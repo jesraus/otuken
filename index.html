@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Ötüken</title>
+<!-- the deployed commit: server.js fills it in on the live site (RENDER_GIT_COMMIT), then style.css and src/** come
+     from jsDelivr at that commit instead of this host; empty = everything from this host (README: How the live site is served) -->
+<meta name="aevum-cdn" content="">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="icon" href="./favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#070e1a">
+<!-- the loading sign (#boot-splash, below): the page showed nothing at all until every module had arrived and the menu
+     was built. src/main.js removes it when the first menu is up. Only the layout is here; the Ötüken look (night sky,
+     steppe, emblem, runes) is in src/ui/brand.css, linked at the end of <head> -->
+<style>
+#boot-splash { position: fixed; inset: 0; z-index: 99998; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; background: #070e1a; pointer-events: none; user-select: none; transition: opacity .22s ease; }
+#boot-splash.out { opacity: 0; }
+#boot-splash b { font: 400 42px/1.18 Georgia, 'Times New Roman', serif; letter-spacing: 12px; margin-right: -12px; background: linear-gradient(180deg, #fff0bf 0%, #eac25e 50%, #b07f2c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#boot-splash i { width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(143, 203, 234, .2); border-top-color: #eac25e; animation: boot-spin .9s linear infinite; }
+@keyframes boot-spin { to { transform: rotate(360deg); } }
+</style>
+<!-- (the import map comes before anything that loads a module: a later one would be ignored) -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<!-- three.js (the biggest download; the minified build of the same version) and the add-ons the game imports: asked for
+     now, with the page, not when the modules that import them have arrived (test/boot-preload-test.mjs keeps them in step) -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/meshopt_decoder.module.js">
+<script>
+/* where the code comes from: jsDelivr at the deployed commit, or this host (no commit, a local server, ?cdn=0);
+   ?cdn=1 tries the CDN on a local server. The stylesheet is written by the parser, so it still holds back the first
+   paint and the scripts below (it comes before the font stylesheet, which would hold this script back); if the CDN
+   copy fails, this host's copy is loaded instead. */
+(function () {
+  var m = document.querySelector('meta[name="aevum-cdn"]'), c = m ? m.content : '', q = location.search, h = location.hostname;
+  var local = h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || /\.localhost$/.test(h);
+  var on = /^[0-9a-f]{40}$/.test(c) && !/[?&]cdn=0/.test(q) && (!local || /[?&]cdn=1/.test(q));
+  window.AEVUM_CODE = on ? 'https://cdn.jsdelivr.net/gh/mrtdemissek/otuken@' + c + '/' : './';
+  document.write('<link rel="stylesheet" id="aevum-css" href="' + window.AEVUM_CODE + 'style.css">');
+  var l = document.getElementById('aevum-css');
+  if (on && l) l.onerror = function () { l.onerror = null; console.warn('[cdn] style.css from this host'); l.href = './style.css'; };
+  /* the icon sprite (284 KB) starts to download now, next to the modules, not after all of them (src/icons.js takes this
+     promise of its text). src/cdn.js knows where assets come from: the asset pin on jsDelivr, or this host */
+  if (typeof fetch === 'function') window.AEVUM_SPRITE = import(window.AEVUM_CODE + 'src/cdn.js').then(function (m) { return m.fetchAsset('icons/icons.svg', undefined, { cache: 'no-cache' }); }).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; });
+  /* drafts, off unless the URL asks: ?menu2 / ?menu3 pick a main menu draft (its module is imported only then), and
+     ?menu3 also turns on the new look for every screen (html.theme3): its fonts and stylesheets are written here, by
+     the parser, so the first paint already has them. Without the flag none of this is requested. */
+  var flag = function (n) { var m = new RegExp('[?&]' + n + '(?:=([^&]*))?(?:&|$)').exec(q); return !!m && m[1] !== '0'; };
+  var d = window.AEVUM_MENU = flag('menu2') ? 'menu2' : flag('eskimenu') ? '' : 'menu3';   /* (owner 2026-11-27: the new look for everyone; ?eskimenu shows the old one) */
+  if (d === 'menu3') {
+    if (document.documentElement) document.documentElement.classList.add('theme3');
+    var t = window.AEVUM_CODE + 'src/ui/', css = function (id, href) { document.write('<link rel="stylesheet" id="' + id + '" href="' + href + '">'); };
+    css('aevum-menu3-font', 'https://fonts.googleapis.com/css2?family=Cormorant+SC:wght@500;600;700&family=Literata:wght@500;600;700;800&family=Mulish:wght@500;600;700;800&display=swap');
+    css('aevum-t3', t + 'theme3.css');
+    css('aevum-menu3-css', t + 'menu3.css');
+  }
+  /* every module of the game is asked for now, in parallel with the stylesheets. (Found level by level - main.js,
+     what it imports, what those import, then the menu's own modules - they took 7 request waves one after the other.)
+     PRE: the static imports of src/main.js; PRE_MENU3: the main menu's modules; PRE_EN: the English texts. */
+  /* PRELOAD-BEGIN the three lists are written by: node tools/build-preload.mjs */
+  var PRE = 'main.js testmode.js sim/game.js demo-battle.js render/renderer.js ui/ui.js input.js audio.js storage.js profile.js cloud/sync.js chatlog.js net/hashparts.js changelog.js cloud/config.js cloud/auth.js cloud/google.js net/notice.js ui/notice-ui.js i18n.js icons.js render/glb-models.js data.js sim/dmath.js sim/mapscript.js sim/ai.js sim/quests.js sim/tutorial.js sim/history.js render/fx.js render/entities.js render/world-batches.js render/floaters.js render/orderlines.js render/textures.js ui/profile-ui.js rank.js ui/cloud-ui.js ui/mention.js ui/gchat-ui.js ui/map-preview.js ui/tutorial-ui.js ui/ask.js ui/graphs-ui.js ui/busy.js cursor.js cdn.js voice-lines.js cloud/rest.js cloud/codec.js avatars.js render/construction.js render/models-sea.js render/static-batch.js ui/banner.js achievements.js ui/theme3.js ui/map-preview-data.js';
+  var PRE_MENU3 = 'ui/menu3.js ui/menu-shared.js ui/privacy-ui.js ui/menu3-art.js';
+  var PRE_EN = 'i18n/en-ui.js i18n/en-data.js i18n/en-sim.js i18n/en-misc.js';
+  /* PRELOAD-END */
+  if (on) {
+    var en = false;   /* (the language, as src/i18n.js picks it) */
+    try {
+      var s = null;
+      try { s = localStorage.getItem('aevum.lang'); } catch (e) { /* no storage */ }
+      if (s === 'tr' || s === 'en') en = s === 'en';
+      else { var ls = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]; en = !ls.some(function (x) { return /^tr\b/i.test(String(x || '')); }); }
+    } catch (e) { en = false; }
+    (PRE + (d === 'menu3' ? ' ' + PRE_MENU3 : '') + (en ? ' ' + PRE_EN : '')).split(' ').forEach(function (p) { if (p) document.write('<link rel="modulepreload" href="' + window.AEVUM_CODE + 'src/' + p + '">'); });
+  }
+})();
+</script>
+<!-- emoji fallback: Windows 10's emoji font lacks the newer icons (🪵 🪨 🪙 🫐); only the glyphs a page uses are downloaded -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap">
+<!-- Ötüken: the Old Turkic (Orkhon) letters under the logo (only that range is downloaded), then the game's own look
+     (src/ui/brand.css), last so it wins over every stylesheet above -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Old+Turkic&display=swap">
+<link rel="stylesheet" id="brand-css" href="./src/ui/brand.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="ui"></div>
+<div id="boot-splash" aria-hidden="true"><span class="brand-emblem bs-emblem"></span><span class="bs-row"><span class="brand-horn"></span><b class="brand-name">ÖTÜKEN</b><span class="brand-horn brand-horn-r"></span></span><span class="brand-runes bs-runes">&#x10C07;&#x10C45;&#x10C1C;&#x10C24;</span><i></i></div>
+<script>
+/* the game's entry module (its imports load from the same place); if it or any module it imports cannot be fetched
+   from the CDN, nothing of it has run yet and the same files are loaded from this host */
+(function () {
+  var base = window.AEVUM_CODE || './';
+  function dropSplash() { var el = document.getElementById('boot-splash'); if (el && el.remove) el.remove(); }
+  function onBootFail() { if (!window.__aevumBooted) dropSplash(); }
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('error', onBootFail);
+    window.addEventListener('unhandledrejection', onBootFail);
+  }
+  function load(src, fallback) {
+    var s = document.createElement('script');
+    s.type = 'module'; s.src = src;
+    s.onerror = fallback
+      ? function () { console.warn('[cdn] code from this host'); window.AEVUM_CODE = './'; load(fallback, null); }
+      : dropSplash;
+    document.body.appendChild(s);
+  }
+  load(base + 'src/main.js', base === './' ? null : './src/main.js');
+})();
+</script>
+</body>
+</html>

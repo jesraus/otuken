@@ -1,0 +1,232 @@
+@charset "utf-8";
+/* Ötüken - the game's own look (name, emblem, loading screen, main menu), over the inherited theme.
+   Linked last from index.html (and by theme3.js / menu3.js / menu2.js for a page that did not), so it wins over
+   style.css, theme3.css, menu3.css and menu2.css. Selectors that restyle the menus are one step more specific
+   (html.theme3 ..., .m2-root ...), because menu2.css / menu3.css can be appended after this file.
+   The name itself lives in src/ui/theme3.js (GAME_NAME); the pictures are in assets/brand/ (all drawn for this game).
+   Colours: Gök Tengri's sky blue, gold, the night of the steppe; motifs: ram horn (koçboynuzu), kilim band, tamga
+   corners, Old Turkic (Orkhon) letters. Prefix br- / brand-. */
+
+:root {
+  --br-night: #070e1a;
+  --br-night2: #0d1d33;
+  --br-sky: #2f7fb8;
+  --br-sky-hi: #8fcbea;
+  --br-gold: #eac25e;
+  --br-gold-hi: #fff0bf;
+  --br-gold-lo: #b07f2c;
+  --br-caps: "Cormorant SC", "Trajan Pro", Georgia, "Times New Roman", serif;
+  /* Old Turkic letters: the web font (index.html links it), then Windows' own, then whatever has them */
+  --br-runes: "Noto Sans Old Turkic", "Segoe UI Historic", sans-serif;
+}
+
+/* ---------- shared pieces ---------- */
+.brand-name {
+  font-family: var(--br-caps); font-weight: 500; line-height: 1.18;   /* (room above for the dots of Ö and Ü) */
+  background: linear-gradient(180deg, var(--br-gold-hi) 0%, var(--br-gold) 50%, var(--br-gold-lo) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.brand-runes {
+  font-family: var(--br-runes); font-weight: 400; line-height: 1; color: var(--br-sky-hi);
+  direction: rtl; unicode-bidi: isolate; white-space: nowrap;
+}
+.brand-emblem { display: inline-block; flex: none; background: url(../../assets/brand/emblem.svg) center / contain no-repeat; }
+.brand-horn { display: inline-block; flex: none; background: url(../../assets/brand/horn.svg) center / contain no-repeat; }
+.brand-horn-r { transform: scaleX(-1); }
+
+/* ---------- the loading screen (index.html #boot-splash) ---------- */
+#boot-splash, html.theme3 #boot-splash {
+  gap: 0;
+  background:
+    url(../../assets/brand/steppe.svg) center bottom / max(100%, 1100px) auto no-repeat,
+    radial-gradient(ellipse 70% 55% at 50% 40%, rgba(47, 127, 184, .32) 0%, rgba(47, 127, 184, 0) 70%),
+    linear-gradient(180deg, #050a13 0%, #0b1b30 62%, #10284a 100%);
+}
+/* the stars of the night sky */
+#boot-splash::before {
+  content: ""; position: absolute; inset: 0 0 32% 0; pointer-events: none; opacity: .8;
+  background:
+    radial-gradient(1.4px 1.4px at 12% 18%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 22% 42%, #cfe6ff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 31% 12%, #fff6d8 50%, transparent 51%),
+    radial-gradient(1px 1px at 41% 30%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 58% 16%, #cfe6ff 50%, transparent 51%),
+    radial-gradient(1px 1px at 66% 38%, #fff 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 74% 10%, #fff6d8 50%, transparent 51%),
+    radial-gradient(1px 1px at 83% 28%, #fff 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 91% 46%, #cfe6ff 50%, transparent 51%),
+    radial-gradient(1px 1px at 6% 52%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 50% 6%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 95% 8%, #fff 50%, transparent 51%);
+  animation: br-twinkle 3.2s ease-in-out infinite alternate;
+}
+/* the kilim band across the top */
+#boot-splash::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 18px; height: 16px; pointer-events: none; opacity: .7;
+  background: url(../../assets/brand/band.svg) center / auto 100% repeat-x;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+}
+#boot-splash .bs-emblem {
+  position: relative; width: 150px; height: 150px; margin-bottom: 22px;
+  filter: drop-shadow(0 0 22px rgba(95, 180, 224, .38)) drop-shadow(0 6px 10px rgba(0, 0, 0, .6));
+  animation: br-rise .6s ease-out both, br-glow 2.6s ease-in-out .6s infinite alternate;
+}
+#boot-splash .bs-row { position: relative; display: flex; align-items: center; gap: 16px; }
+#boot-splash .bs-row .brand-horn { width: 72px; height: 30px; }
+#boot-splash b.brand-name {
+  font: 500 50px/1.18 var(--br-caps); letter-spacing: 14px; margin-right: -14px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .85));
+  animation: br-rise .6s ease-out .1s both;
+}
+#boot-splash .bs-runes { position: relative; margin-top: 10px; font-size: 24px; letter-spacing: 12px; opacity: .85; animation: br-rise .6s ease-out .2s both; }
+#boot-splash i {
+  position: relative; margin-top: 30px; width: 30px; height: 30px;
+  border: 2px solid rgba(143, 203, 234, .18); border-top-color: var(--br-gold); border-right-color: var(--br-sky-hi);
+}
+@keyframes br-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes br-glow { to { filter: drop-shadow(0 0 34px rgba(143, 203, 234, .55)) drop-shadow(0 6px 10px rgba(0, 0, 0, .6)); } }
+@keyframes br-twinkle { to { opacity: .45; } }
+@media (max-height: 520px) {
+  #boot-splash .bs-emblem { width: 96px; height: 96px; margin-bottom: 12px; }
+  #boot-splash b.brand-name { font-size: 36px; letter-spacing: 10px; margin-right: -10px; }
+  #boot-splash .bs-row .brand-horn { width: 52px; height: 22px; }
+  #boot-splash::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #boot-splash::before, #boot-splash .bs-emblem, #boot-splash b.brand-name, #boot-splash .bs-runes { animation: none; }
+}
+
+/* ---------- the login screen (loginScreen in src/ui/cloud-ui.js; owner 2026-12-14: "bu ekran çok güzel") ----------
+   the loading screen's night steppe goes on behind it, so the page does not change look when the menu comes up */
+html .menu > .gate-sky {
+  position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  background:
+    url(../../assets/brand/steppe.svg) center bottom / max(100%, 1100px) auto no-repeat,
+    radial-gradient(ellipse 70% 55% at 50% 40%, rgba(47, 127, 184, .32) 0%, rgba(47, 127, 184, 0) 70%),
+    linear-gradient(180deg, #050a13 0%, #0b1b30 62%, #10284a 100%);
+}
+html .menu > .gate-sky::before {
+  content: ""; position: absolute; inset: 0 0 32% 0; opacity: .8;
+  background:
+    radial-gradient(1.4px 1.4px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 22% 42%, #cfe6ff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 31% 12%, #fff6d8 50%, transparent 51%), radial-gradient(1px 1px at 41% 30%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 58% 16%, #cfe6ff 50%, transparent 51%), radial-gradient(1px 1px at 66% 38%, #fff 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 74% 10%, #fff6d8 50%, transparent 51%), radial-gradient(1px 1px at 83% 28%, #fff 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 91% 46%, #cfe6ff 50%, transparent 51%), radial-gradient(1px 1px at 6% 52%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 50% 6%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 95% 8%, #fff 50%, transparent 51%);
+  animation: br-twinkle 3.2s ease-in-out infinite alternate;
+}
+html .menu > .gate-sky::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 18px; height: 16px; opacity: .7;
+  background: url(../../assets/brand/band.svg) center / auto 100% repeat-x;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+}
+/* the smoke sits on the yurts of steppe.svg, which is drawn max(100%, 1100px) wide from the middle (--x / --y: the roof top, % of its width across / up from the bottom) */
+html .menu:has(> .gate-sky) { animation: none; }   /* (no fade-in: the loading screen's sky goes straight on, the village never shows through) */
+html .menu > .gate-sky .gate-smoke { position: absolute; left: calc(50% + (var(--x) - 50) * max(1%, 11px) - 5px); bottom: calc(var(--y) * max(1vw, 11px)); width: 10px; height: 10px; border-radius: 50%; background: rgba(200, 215, 230, .16); filter: blur(3px); animation: br-smoke 6s linear infinite; }
+@keyframes br-smoke { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(18px, -120px) scale(3.2); opacity: 0; } }
+/* the box itself is no panel any more: the name stands on the sky, the card carries the frame */
+html .menu > .menu-box.acc-gate.gate-night {
+  position: relative; z-index: 1; width: min(440px, calc(94vw / var(--zv, 1))); padding: 0; text-align: center;
+  background: none; border: 0; border-image: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; overflow: visible;
+}
+html .menu > .gate-night .gate-brand { display: flex; flex-direction: column; align-items: center; }
+html .menu > .gate-night .gate-emblem {
+  width: 128px; height: 128px; margin-bottom: 14px;
+  filter: drop-shadow(0 0 22px rgba(95, 180, 224, .38)) drop-shadow(0 6px 10px rgba(0, 0, 0, .6));
+  animation: br-rise .6s ease-out both, br-glow 2.6s ease-in-out .6s infinite alternate;
+}
+html .menu > .gate-night .gate-row { display: flex; align-items: center; gap: 16px; }
+html .menu > .gate-night .gate-row .brand-horn { width: 72px; height: 30px; }
+html .menu > .gate-night .gate-name { font: 500 46px/1.18 var(--br-caps); letter-spacing: 14px; margin-right: -14px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .85)); animation: br-rise .6s ease-out .1s both; }
+html .menu > .gate-night .gate-runes { margin-top: 10px; font-size: 24px; letter-spacing: 12px; opacity: .85; animation: br-rise .6s ease-out .2s both; }
+html .menu > .gate-night .gate-tag { margin-top: 12px; font-weight: 600; font-size: 12px; line-height: 1; letter-spacing: 4px; text-transform: uppercase; color: rgba(232, 214, 170, .75); animation: br-rise .6s ease-out .3s both; }
+html .menu > .gate-night .gate-card {
+  position: relative; isolation: isolate; width: min(380px, 100%); margin: 26px auto 0; padding: 24px 26px 20px; box-sizing: border-box;
+  background: none; border: 0; border-radius: 6px; box-shadow: none; animation: br-rise .6s ease-out .4s both;
+}
+html .menu > .gate-night .gate-card::before { content: ""; position: absolute; inset: 0; z-index: -2; border-radius: 6px; background: linear-gradient(180deg, rgba(16, 34, 58, .78), rgba(9, 18, 32, .86)); box-shadow: 0 18px 40px rgba(0, 0, 0, .5); }
+html .menu > .gate-night .gate-card::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; box-sizing: border-box; opacity: .75; border: 22px solid transparent; border-image: url(../../assets/brand/frame.svg) 30 / 22px stretch; }
+html .menu > .gate-night .gate-card h2 { margin: 0 0 16px; font-size: 22px; color: #f3e3b8; }
+html .menu > .gate-night .gate-card h2::after { display: none; }
+html .menu > .gate-night .gbtn.wide { max-width: none; box-shadow: 0 0 0 1px rgba(234, 194, 94, .5), 0 6px 18px rgba(0, 0, 0, .35); }
+html .menu > .gate-night .gbtn.wide:hover:not(:disabled) { box-shadow: 0 0 0 2px var(--br-gold), 0 10px 24px rgba(0, 0, 0, .45); }
+html .menu > .gate-night .gate-more { margin-top: 14px; font-size: 13px; color: rgba(214, 226, 240, .78); }
+html .menu > .gate-night .gate-more > summary { cursor: pointer; list-style: none; color: var(--br-sky-hi); font-weight: 700; }
+html .menu > .gate-night .gate-more > summary::-webkit-details-marker { display: none; }
+html .menu > .gate-night .gate-more > summary::after { content: " \25BE"; }
+html .menu > .gate-night .gate-more[open] > summary::after { content: " \25B4"; }
+html .menu > .gate-night .gate-more > p { margin: 10px 0 0; font-size: 13px; line-height: 1.5; text-align: left; color: rgba(214, 226, 240, .78); }
+html .menu > .gate-night > .gate-priv { margin-top: 14px; font-size: 12px; color: rgba(214, 226, 240, .55); animation: br-rise .6s ease-out .5s both; }
+html .menu > .gate-night > .gate-priv .gate-plink { color: var(--br-gold); }
+@media (max-height: 640px) {
+  html .menu > .gate-night .gate-emblem { width: 84px; height: 84px; margin-bottom: 8px; }
+  html .menu > .gate-night .gate-name { font-size: 34px; letter-spacing: 10px; margin-right: -10px; }
+  html .menu > .gate-night .gate-row .brand-horn { width: 52px; height: 22px; }
+  html .menu > .gate-night .gate-card { margin-top: 16px; }
+}
+@media (max-width: 480px) {
+  html .menu > .gate-night .gate-name { font-size: 34px; letter-spacing: 10px; margin-right: -10px; }
+  html .menu > .gate-night .gate-row { gap: 10px; }
+  html .menu > .gate-night .gate-row .brand-horn { width: 44px; height: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html .menu > .gate-sky::before, html .menu > .gate-sky .gate-smoke, html .menu > .gate-night .gate-emblem, html .menu > .gate-night .gate-name,
+  html .menu > .gate-night .gate-runes, html .menu > .gate-night .gate-tag, html .menu > .gate-night .gate-card, html .menu > .gate-night > .gate-priv { animation: none; }
+}
+
+/* ---------- main menu v3 (the default): the logo in the top bar ---------- */
+html.theme3 .m3-root .m3-brand { gap: calc(12 * var(--p)); align-items: center; }
+html.theme3 .m3-root .m3-brand .brand-horn { width: calc(78 * var(--p)); height: calc(32 * var(--p)); }
+html.theme3 .m3-root .m3-brand .brand-emblem {
+  width: calc(82 * var(--p)); height: calc(82 * var(--p));
+  filter: drop-shadow(0 0 calc(10 * var(--p)) rgba(95, 180, 224, .35)) drop-shadow(0 2px 3px rgba(0, 0, 0, .7));
+}
+html.theme3 .m3-root .m3-brand-txt { align-items: center; }
+html.theme3 .m3-root .m3-logo.brand-name {
+  font-family: var(--br-caps); font-weight: 500; font-size: calc(48 * var(--p)); line-height: 1.18;
+  letter-spacing: calc(10 * var(--p)); margin-right: calc(-10 * var(--p));
+  background: linear-gradient(180deg, var(--br-gold-hi) 0%, var(--br-gold) 50%, var(--br-gold-lo) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .8));
+}
+html.theme3 .m3-root .m3-brand .brand-runes { font-size: max(10px, calc(17 * var(--p))); letter-spacing: calc(9 * var(--p)); margin-top: calc(2 * var(--p)); opacity: .9; }
+html.theme3 .m3-root .m3-tagline { margin-top: calc(5 * var(--p)); color: #c9d6e2; }
+@media (max-width: 900px) { html.theme3 .m3-root .m3-brand .brand-horn { display: none; } }
+
+/* the top bar: the night-sky glass, a gold kilim band along its bottom edge */
+html.theme3 .m3-root .m3-topbar {
+  background: linear-gradient(180deg, rgba(14, 32, 56, .6), rgba(8, 17, 31, .66));
+  box-shadow: inset 0 1px 0 rgba(143, 203, 234, .12);
+}
+html.theme3 .m3-root .m3-topbar::after {
+  display: block; content: ""; position: absolute; left: calc(40 * var(--p)); right: calc(40 * var(--p)); bottom: calc(-7 * var(--p));
+  height: calc(14 * var(--p)); border: 0; pointer-events: none; opacity: .75;
+  background: url(../../assets/brand/band.svg) center / auto 100% repeat-x;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+html.theme3.gfx-low .m3-root .m3-topbar, html.theme3 .gfx-low .m3-root .m3-topbar { background: linear-gradient(180deg, #0f2036, #08111f); }
+
+/* the sky of Gök Tengri over the village: a blue wash from the top */
+html.theme3 .m3-root .m3-vignette::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(24, 74, 120, .38) 0, rgba(24, 74, 120, 0) calc(320 * var(--p)));
+}
+
+/* the panels: the same glass in night blue, a thin gold line with tamga corners (a 9-slice frame) */
+html.theme3 .m3-root .m3-frame::before { background: linear-gradient(180deg, rgba(16, 34, 58, .62), rgba(9, 18, 32, .72)); border-color: rgba(143, 203, 234, .1); }
+html.theme3 .m3-root .m3-frame:not(.m3-tip)::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; box-sizing: border-box; opacity: .7;
+  border: calc(22 * var(--p)) solid transparent; border-image: url(../../assets/brand/frame.svg) 30 / calc(22 * var(--p)) stretch;
+}
+html.theme3.gfx-low .m3-root .m3-frame::before, html.theme3 .gfx-low .m3-root .m3-frame::before { background: linear-gradient(180deg, #0f2036, #08111f); }
+
+/* ---------- main menu v2 (?menu2) ---------- */
+.m2-root .m2-crest-emblem .brand-emblem { width: 58px; height: 58px; }
+.m2-root .m2-logo.brand-name {
+  font-family: var(--br-caps); font-weight: 500; line-height: 1.18; letter-spacing: 6px;
+  background: linear-gradient(180deg, var(--br-gold-hi) 0%, var(--br-gold) 50%, var(--br-gold-lo) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .6));
+}
+.m2-root .m2-banner .brand-runes { display: block; margin-top: 4px; font-size: 13px; letter-spacing: 6px; }

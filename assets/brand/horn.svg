@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 40" width="96" height="40">
+<!-- Ötüken: the gold ram horn (koçboynuzu) flourish beside the logo, the curl towards the name (right). Original. -->
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0bf"/><stop offset=".5" stop-color="#eac25e"/><stop offset="1" stop-color="#b07f2c"/></linearGradient></defs>
+<g fill="none" stroke="url(#g)" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4 20 H62" stroke-width="2"/>
+  <path d="M62 20 C62 8 80 4 86 12 C91 19 84 27 77 24 C71 21 74 13 80 15" stroke-width="2.6"/>
+  <path d="M62 20 C62 32 80 36 86 28 C88 25 87 22 85 21" stroke-width="1.6" opacity=".8"/>
+  <path d="M22 20 L28 14 L34 20 L28 26 Z" stroke-width="1.6"/>
+</g>
+<g fill="url(#g)"><circle cx="28" cy="20" r="2"/><circle cx="12" cy="20" r="2.4"/><circle cx="46" cy="20" r="1.6"/></g>
+<path d="M28 17.6 L30.4 20 L28 22.4 L25.6 20 Z" fill="#4aa3d6"/>
+</svg>

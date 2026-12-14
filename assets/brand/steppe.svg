@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 260" width="1600" height="260" preserveAspectRatio="xMidYMax slice">
+<!-- Ötüken: the loading screen's horizon - the Ötüken mountains, the steppe, felt tents (otağ / yurt) and a wolf on a
+     hill under the night sky. Original drawing. -->
+<defs>
+  <linearGradient id="m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17375a"/><stop offset="1" stop-color="#0d2038"/></linearGradient>
+  <linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1c30"/><stop offset="1" stop-color="#070d17"/></linearGradient>
+</defs>
+<path d="M0 170 L90 128 L150 150 L240 96 L310 136 L380 112 L470 150 L560 104 L640 70 L720 118 L790 100 L880 140 L960 92 L1040 124 L1120 84 L1200 130 L1290 110 L1380 146 L1470 118 L1600 150 V260 H0 Z" fill="url(#m)"/>
+<path d="M640 70 L662 88 L652 89 L668 102 L645 94 Z M1120 84 L1138 98 L1129 99 L1142 110 L1124 104 Z M240 96 L256 110 L248 111 L262 122 Z" fill="#9cc9e6" opacity=".35"/>
+<path d="M0 214 Q200 176 420 198 T860 192 T1300 186 T1600 196 V260 H0 Z" fill="url(#h)"/>
+<g fill="#060b14">
+  <!-- tents -->
+  <path d="M300 204 V186 Q300 168 324 164 Q348 168 348 186 V204 Z"/><path d="M318 164 L324 156 L330 164 Z"/>
+  <path d="M362 206 V192 Q362 178 380 175 Q398 178 398 192 V206 Z"/>
+  <path d="M1180 198 V180 Q1180 160 1208 156 Q1236 160 1236 180 V198 Z"/><path d="M1201 156 L1208 147 L1215 156 Z"/>
+  <!-- a wolf on the far hill, howling -->
+  <path d="M960 188 L962 176 L970 170 L976 158 L980 152 L978 160 L984 156 L983 166 L992 172 L1004 174 L1014 178 L1018 188 L1012 188 L1010 182 L1000 182 L996 188 L990 188 L990 182 L974 182 L972 188 L966 188 L968 180 Z"/>
+</g>
+<g fill="#e2b85a" opacity=".85">
+  <rect x="320" y="190" width="8" height="12" rx="2"/><rect x="1204" y="184" width="8" height="12" rx="2"/>
+</g>
+<path d="M0 216 Q200 178 420 200 T860 194 T1300 188 T1600 198" fill="none" stroke="#e2b85a" stroke-width="1.2" opacity=".35"/>
+</svg>
