@@ -704,14 +704,19 @@ export class UI {
     row(tr('Oyun Hızı'), 'ecoSpeed', SPEED_UI_OPTS);
     // developer mode (devModeOffered): a sandbox game (no TP, no match history) with the map open and endless resources
     const dev = el('label', 'frow devrow hidden', tr('<input type="checkbox"> <span>Geliştirici modu</span> <small>tüm harita açık, sınırsız kaynak, çağ değiştirme, anında inşa, birim ekleme</small>'));
-    if (sandbox && this.devOn == null && devModeOffered()) this.devOn = true;   // (owner 2026-12-13: the sandbox is for testing: on unless unticked)
+    // (owner 2026-12-14: "sandbox kısmına geliştirici modu ekle") the sandbox offers it everywhere, the live site too: a
+    // sandbox game is already single player with no TP and no match history, so the developer tools change nobody else's game
+    const devOffered = !!sandbox || devModeOffered();
+    if (sandbox && this.devOn == null && devOffered) this.devOn = true;   // (owner 2026-12-13: the sandbox is for testing: on unless unticked)
     const devBox = dev.querySelector('input'); devBox.checked = !!this.devOn;
     devBox.onchange = () => { this._click(); this.devOn = devBox.checked; };
     right.append(dev);
     // (owner 2026-11-20: his developer mode was gone on the live site) also offered to the game's owner, as the server
     // says (the same check as his statistics; no address in the source)
-    if (devModeOffered()) dev.classList.remove('hidden');
-    else { this.devOn = false; Promise.resolve(safe(() => this.app.cloud.isOwner(), false)).then((own) => { if (own && dev.isConnected) dev.classList.remove('hidden'); }).catch(() => {}); }
+    if (devOffered) dev.classList.remove('hidden');
+    // (2026-12-14: no `this.devOn = false` here any more: it unticked the sandbox's default after a visit to this screen; a
+    // hidden row never starts developer mode, the Start button checks it)
+    else { Promise.resolve(safe(() => this.app.cloud.isOwner(), false)).then((own) => { if (own && dev.isConnected) dev.classList.remove('hidden'); }).catch(() => {}); }
     const acts = el('div', 'su-acts'); right.append(acts);
     this._mbtn(acts, tr('Geri'), () => this._menuMain());
     // (building the match freezes the page: the pressed button and its ring are painted first, src/ui/busy.js)
