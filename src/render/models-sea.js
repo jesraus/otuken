@@ -316,7 +316,7 @@ function herdAnim(herd, dt, t) {
       P.hbody.position.y = Math.abs(c) * .025; P.hhead.rotation.x += (s * .06 - P.hhead.rotation.x) * Math.min(1, dt * 6);
     } else {
       hl[0].rotation.x = hl[1].rotation.x = hl[2].rotation.x = hl[3].rotation.x = 0; P.hbody.position.y = 0;
-      const graze = Math.sin(t * .35 + i * 2) > -.3 ? .85 : Math.sin(t * .7) * .1;   // (head down to the grass, now and then up)
+      const graze = Math.sin(t * .35 + i * 2) > -.3 ? (P.graze || .85) : Math.sin(t * .7) * .1;   // (P.graze: the sculpted horse bends its neck)   // (head down to the grass, now and then up)
       P.hhead.rotation.x += (graze - P.hhead.rotation.x) * Math.min(1, dt * 1.5);
       u.w -= dt;
       if (u.w <= 0) {

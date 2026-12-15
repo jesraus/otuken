@@ -28,6 +28,11 @@ const FILES = { 0: BASE.concat(['pasture', 'temple']),   /* (2026-11-21: the tem
 // bring its generated model back. (Every era keeps at least one file, so eraSettled() still fires.)
 const STEPPE = new Set(['towncenter', 'house', 'barracks', 'storage', 'lumbercamp', 'minecamp', 'archery', 'stable', 'blacksmith',
   'market', 'temple', 'university', 'castle', 'siege', 'academy', 'bank', 'factory']);
+// (owner 2026-12-16: "surları da taştan yapalım tahta sur beğenmedim") walls, gates and towers are drawn procedurally
+// in stone in every age (entities.js wallStyle) instead of the Bozkurt Age's palisade files below; ?sur=ahsap brings
+// the palisade back
+export const STONE_WALLS = (() => { try { return !/[?&]sur=ahsap\b/.test(location.search); } catch (e) { return true; } })();
+if (STONE_WALLS) for (const t of ['wallseg', 'wallpost', 'gatehouse', 'tower']) STEPPE.add(t);
 for (const k in FILES) FILES[k] = FILES[k].filter(t => !STEPPE.has(t));// (2026-12-13, same reskin) walls, gates and towers keep the Bozkurt Age's wooden palisade models in the later ages too
 // (the later files are European stone castles with gothic gates): the steppe fortified itself with timber stakes.
 // The farm's middle building likewise keeps the Bozkurt Age's thatched granary (the later file is a Dutch windmill).

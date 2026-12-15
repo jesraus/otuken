@@ -7,16 +7,16 @@
 import * as THREE from 'three';
 
 const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
-const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
+export const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
 const ssub = (d, s, k) => -smin(-d, s, k);   // d minus s, smooth
 // an ellipsoid (centre c, radii r): the usual bound
-function ell(x, y, z, cx, cy, cz, rx, ry, rz) {
+export function ell(x, y, z, cx, cy, cz, rx, ry, rz) {
   const px = (x - cx) / rx, py = (y - cy) / ry, pz = (z - cz) / rz, k0 = len3(px, py, pz);
   const k1 = len3(px / rx, py / ry, pz / rz);
   return k1 > 1e-9 ? k0 * (k0 - 1) / k1 : -Math.min(rx, ry, rz);
 }
 // a round cone from a (radius ra) to b (radius rb)
-function rcone(x, y, z, ax, ay, az, bx, by, bz, ra, rb) {
+export function rcone(x, y, z, ax, ay, az, bx, by, bz, ra, rb) {
   const px = x - ax, py = y - ay, pz = z - az, dx = bx - ax, dy = by - ay, dz = bz - az;
   const h = Math.max(0, Math.min(1, (px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz)));
   return len3(px - dx * h, py - dy * h, pz - dz * h) - (ra + (rb - ra) * h);
@@ -73,7 +73,7 @@ function wolfSdf(x, y, z) {
 
 // surface nets over the box b0..b1: one vertex per cell the surface crosses (the mean of its edge crossings), one quad
 // per grid edge the surface crosses; normals from the field's gradient, so the mesh is smooth
-function mesh(f, b0, b1, cell) {
+export function mesh(f, b0, b1, cell) {
   const nx = Math.ceil((b1[0] - b0[0]) / cell) + 1, ny = Math.ceil((b1[1] - b0[1]) / cell) + 1, nz = Math.ceil((b1[2] - b0[2]) / cell) + 1;
   const V = new Float32Array(nx * ny * nz), at = (i, j, k) => i + nx * (j + ny * k);
   for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) V[at(i, j, k)] = f(b0[0] + i * cell, b0[1] + j * cell, b0[2] + k * cell);

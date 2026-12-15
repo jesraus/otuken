@@ -7,7 +7,8 @@ import { updateConstruction, disposeConstruction, updateRepair } from './constru
 import { SEA_BUILD, SEA_UNITS, makeSeaUnit, seaAnimUnit, seaAnimBuilding, makeFish, seaAnimFish, seaMask, pastureSheepK, dockY, SEA_K } from './models-sea.js';
 import { StaticBatches } from './static-batch.js';
 import { wolfHeadGeo, WOLF_EYES } from './wolf-head.js';
-import { setFowPatch, loadGlbModels, loadEra, glbVersion, hasGlb, glbPlanned, eraSettled, addGlbBuilding, addGlbPiece, glbChimneys, loadCrop, cropGeo, loadSea, hasSea, dockFile, addSeaModel, glbWarmColors, wallEra } from './glb-models.js';
+import { makeHorseSculpt } from './horse-sculpt.js';
+import { setFowPatch, loadGlbModels, loadEra, glbVersion, hasGlb, glbPlanned, eraSettled, STONE_WALLS, addGlbBuilding, addGlbPiece, glbChimneys, loadCrop, cropGeo, loadSea, hasSea, dockFile, addSeaModel, glbWarmColors, wallEra } from './glb-models.js';
 
 const PI = Math.PI;
 
@@ -818,14 +819,14 @@ const BUILD = {
   tower(c) {
     // a 1x1 tower (old saves) is built at 1.5x to stand out; a 3x3 one (mask bit 16) is already drawn at 3x by its
     // footprint, so it keeps its design size (owner 2026-11-14: 4.5x dwarfed the walls). Wall stubs bridge to the walls.
-    const TS = c.mask & 16 ? .9 : TOWER_SCALE, TY = TS;   // (3x3: a slim tower about twice the wall height)
+    const ST = STONE_WALLS && !wallStyle(c).pal, TS = (c.mask & 16 ? .9 : TOWER_SCALE) * (ST ? KTW : 1), TY = TS / (ST ? KTW : 1) * (ST ? KT[Math.min(4, c.era | 0)] : 1);   // (3x3: a slim tower about twice the wall height)
     const n0 = c.body.children.length, r0 = c.roof.children.length;
     const ty = towerModel(c);
     c.towerH = ty * TY;   // (top of the tower without its banner: a generated tower model is stretched to it)
     banner(c, 0, ty - .04, 0, .5);
     for (const [g, from] of [[c.body, n0], [c.roof, r0]]) for (const o of g.children.slice(from)) { o.position.set(o.position.x * TS, o.position.y * TY, o.position.z * TS); o.scale.set(o.scale.x * TS, o.scale.y * TY, o.scale.z * TS); }
     // short stubs toward adjacent wall segments
-    const m = c.mask & 15, big = !!(c.mask & 16), W = (big ? 1 / 3 : 1) * WALL_T, Hm = big ? WALL_H / 3 : WALL_H;
+    const m = c.mask & 15, big = !!(c.mask & 16), W = (big ? 1 / 3 : 1) * WALL_T, Hm = (big ? WALL_H / 3 : WALL_H) * (ST ? KW : 1);
     if (m) {
       const S = wallStyle(c);
       for (let i = 0; i < 4; i++) {
@@ -1160,7 +1161,9 @@ const BUILD = {
       const coats = [0x7d4c2b, e >= 3 ? 0xb9b2a6 : 0x3b2a20];   // (not SM.horse's 0x7a4a2a: that one is painted as wood)
       for (let i = 0; i < 2; i++) {
         const h = new THREE.Group(), P = {}; live.add(h);
-        makeHorse(h, coats[i], P, .62);
+        // (owner 2026-12-16: "gerçekçi olsun") sculpted horses (horse-sculpt.js); ?at=eski: the boxed cavalry horse
+        if (SCULPT_HORSE) makeHorseSculpt(h, mat(coats[i], .88), mat(i && e >= 3 ? 0x5a544c : 0x1e1510, .9), mat(0x2a2420, .7), P, .62);
+        else makeHorse(h, coats[i], P, .62);
         const x0 = i ? .1 : -1.0, x1 = i ? 1.0 : -.1;   // (its half of the corral; the trough's corner is kept clear)
         h.position.set(i ? .5 : -.55, 0, i ? .45 : .7); h.rotation.y = i ? -2.3 : .9;
         h.userData = { P, x0, x1, tx: h.position.x, tz: h.position.z, w: 1.5 + i * 2.2, ph: 0, n: i * 5 };
@@ -1412,6 +1415,14 @@ const WALL_T = 1.6;   // (2026-11-25: 1.4 -> 1.6 with the taller walls)
 // roofT(post + gate tower roof)/spire
 function wallStyle(c) {
   const e = c.era, P = c.P;
+  // (owner 2026-12-16, stone walls) the Bozkurt and Ergenekon Ages: rough fieldstone laid dry, a timber walkway, the
+  // owner's colour as a felt band under it; the Oğuz Age on as before
+  if (e <= 1 && STONE_WALLS) return { body: WM.field, base: MT.dstone, cap: MT.dwood, line: MT.dstone, acc: [WM.lstone, WM.mstone], mer: WM.field, band: c.cm, h: .95 };
+  if (e === 2 && STONE_WALLS) return { body: WM.field2, base: MT.dstone, cap: MT.dstone, line: MT.dstone, acc: [WM.lstone, WM.mstone], mer: WM.field2, h: .95 };
+  // (the brick + plaster of the later ages read as a European castle) the Oğuz Age: dressed stone with darker courses;
+  // the Gök Tengri Age: pale cut stone with a band of turquoise çini and çini caps on the towers
+  if (e === 3 && STONE_WALLS) return { body: WM.field2, base: MT.dstone, cap: MT.dstone, line: WM.mstone, acc: [WM.lstone, WM.mstone], mer: WM.field2, quoin: WM.lstone, h: .95 };
+  if (STONE_WALLS) return { body: WM.cut, base: MT.dstone, cap: WM.lstone, line: WM.lstone, acc: [WM.lstone], nAcc: 3, mer: WM.cut, band: SM.cini, quoin: WM.lstone, roofT: SM.cini, h: .95 };
   if (e <= 1) return e === 0
     ? { pal: 1, stake: MT.wood, stake2: WM.log, plank: MT.dwood }
     : { pal: 1, stake: MT.lwood, stake2: MT.wood, plank: MT.wood, foot: P.base, band: c.cm };
@@ -1419,8 +1430,13 @@ function wallStyle(c) {
   if (e === 3) return { body: MT.plaster, base: MT.brick, cap: MT.brick, line: MT.brick, acc: [WM.plaster2], mer: MT.brick, merCap: MT.tile, quoin: MT.brick, roofT: MT.tile, h: 1.0 };
   return { body: P.wall, base: P.base, cap: P.wall2, line: P.wall2, acc: [MT.brick], nAcc: 3, mer: P.wall, merCap: P.wall2, quoin: P.base, roofT: P.roof, spire: MT.iron, h: 1.0 };
 }
-const WM = { log: mat(0x74512f, .9), lstone: mat(0xaba699, .95), mstone: mat(0x858076, .95), plaster2: mat(0xd6c8a8, .9) };
-if (TEX_ON) { for (const m of [WM.lstone, WM.mstone]) texturize(m, 'rock', { scale: 1.1, str: .35, mot: .3, bump: .12 }); texturize(WM.log, 'bark', { scale: 1.6, str: .55, bump: .4 }); }
+// (stone walls, 2026-12-16) the stone pieces are squashed / stretched upward to the heights the palisade files had
+// (measured in game: wall 3.42, gate 5.4, tower 11.47 and 7.83 in the Bozkurt Age), so the click target and the health
+// bar stay where they were. KW walls (and the towers' wall stubs), KG gates, KT towers; KTW widens the towers a little
+const KW = .818, KG = .96, KT = [1.17, 1.71, 1.71, 1.71, 1.31], KTW = 1.3;
+const WM = { log: mat(0x74512f, .9), lstone: mat(0xaba699, .95), mstone: mat(0x858076, .95), plaster2: mat(0xd6c8a8, .9),
+  field: mat(0x8f877a, .97), field2: mat(0x9d968a, .95), cut: mat(0xcfc3a8, .92) };   // (stone walls: the stacked-stone texture, see textures.js HAND.ashlar)
+if (TEX_ON) { texturize(WM.field, 'ashlar', { scale: 1.6, str: .7, mot: .3, bump: .3, far: .5 }); texturize(WM.field2, 'ashlar', { scale: 1.8, str: .6, mot: .25, bump: .3, far: .5 }); texturize(WM.cut, 'ashlar', { scale: 2.0, str: .5, mot: .2, bump: .3, far: .6 }); for (const m of [WM.lstone, WM.mstone]) texturize(m, 'rock', { scale: 1.1, str: .35, mot: .3, bump: .12 }); texturize(WM.log, 'bark', { scale: 1.6, str: .55, bump: .4 }); }
 // faceted wall pieces (flat normals, base at y=0): a sharpened 6-sided log, a prism with a battered (trapezoid)
 // cross-section along x, and a square frustum
 function flatGeo(tris) {
@@ -1728,8 +1744,8 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
     root.add(crops);
     U.fur = fur; U.crops = crops;
   } else {
-    if (type === 'wall' || type === 'gate') { const pal = type === 'wall' && era <= 1, k = pal ? .14 : .8; bx(slab, pal ? MT.dwood : c.P.base, size * k, .7, size * k, 0, -.66, 0); } // arms carry their own footing: keep the slab hidden under the core (a palisade's log row is thin)
-    else if (type === 'tower' && era <= 1) bx(slab, MT.dwood, size * .14, .7, size * .14, 0, -.66, 0);   // a watchtower stands on its legs (no stone plate)
+    if (type === 'wall' || type === 'gate') { const pal = type === 'wall' && !!wallStyle(c).pal, k = pal ? .14 : .8; bx(slab, pal ? MT.dwood : c.P.base, size * k, .7, size * k, 0, -.66, 0); } // arms carry their own footing: keep the slab hidden under the core (a palisade's log row is thin)
+    else if (type === 'tower' && wallStyle(c).pal) bx(slab, MT.dwood, size * .14, .7, size * .14, 0, -.66, 0);   // a watchtower stands on its legs (no stone plate)
     else if (DEPTH_ON) {
       // (2026-12-14, painted-in light) the plate as before (top +.06) with a lower, darker rim round it (top +.035,
       // the same outer edge): the step catches the light and the yard stops reading as one flat sheet
@@ -1745,6 +1761,13 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
       bx(body, c.P.wall, size * .8, .8, size * .8, 0, 0, 0); py(roof, c.P.roof, size * .9, .5, size * .9, 0, .8, 0);
       bx(body, c.cm, .3, .2, .03, 0, .5, size * .4 + .01);
     }
+    // (stone walls) a stone wall / gate takes the height its palisade file had: its pieces are squashed upward (the
+    // groups' own y scale is the construction rise, see update)
+    if (!glbNext && STONE_WALLS && (type === 'wall' || type === 'gate') && !wallStyle(c).pal) {
+      const k = type === 'wall' ? KW : KG;
+      for (const g of [body, roof]) for (const o of g.children) { o.position.y *= k; o.scale.y *= k; }
+    }
+
     // walls and gates from generated pieces (glb-models.js), laid out like the procedural ones: a straight run is one
     // wall piece, a corner / junction / end a small tower with a half piece toward every linked neighbour; a 3-wide
     // gate is one gatehouse drawn by its middle piece (the two end pieces stay empty, a lone gate gets a short one)
@@ -2344,19 +2367,29 @@ function makeBozkurt(g, color, P, A, sc) {
   P.wolfU = 1;
   if (sc) P.hbody.scale.setScalar(sc);
 }
+const SCULPT_HORSE = (() => { try { return !/[?&]at=eski\b/.test(location.search); } catch (e) { return true; } })();
 function makeHorse(g, coatHex, P, sc) {
   const m = mat(coatHex, .9), dk = mat(0x241a12, .9);
   P.hbody = piv(g, 0, 0, 0);
   bx(P.hbody, m, .3, .32, .8, 0, .46, 0);
+  // (owner 2026-12-16, hand-made horses) a deep chest and a round rump on the barrel, a neck thick at the withers, a
+  // muzzle, a mane down the neck and a full tail, thick thighs and shoulders over the legs: a steppe horse rather than
+  // a box on sticks. Same pivots, the same height and length (all inside the old body's bounds or the head's)
+  bx(P.hbody, m, .32, .3, .26, 0, .44, .26); bx(P.hbody, m, .33, .3, .28, 0, .5, -.25);
   const neck = bx(P.hbody, m, .16, .42, .2, 0, .62, .38); neck.rotation.x = .5;
+  bx(P.hbody, m, .2, .22, .24, 0, .66, .3).rotation.x = .5;
   P.hhead = piv(P.hbody, 0, .98, .58); bx(P.hhead, m, .15, .16, .34, 0, -.06, .08);
+  bx(P.hhead, m, .12, .12, .12, 0, -.08, .22);   // muzzle
   bx(P.hhead, dk, .03, .08, .03, .05, .1, 0); bx(P.hhead, dk, .03, .08, .03, -.05, .1, 0);
-  bx(P.hbody, dk, .05, .3, .05, 0, .7, .36).rotation.x = .5;
-  const tail = bx(P.hbody, dk, .06, .36, .06, 0, .42, -.42); tail.rotation.x = -.3;
+  bx(P.hbody, dk, .06, .3, .07, 0, .7, .36).rotation.x = .5;
+  bx(P.hhead, dk, .05, .06, .1, 0, .06, -.04);   // forelock / mane top
+  const tail = bx(P.hbody, dk, .08, .38, .08, 0, .4, -.42); tail.rotation.x = -.3;
+  bx(P.hbody, dk, .07, .1, .07, 0, .7, -.4);    // tail root
   P.hl = [];
   for (let i = 0; i < 4; i++) {
     const l = piv(P.hbody, (i & 1 ? 1 : -1) * .1, .48, (i & 2 ? -1 : 1) * .3);
     bx(l, m, .08, .48, .09, 0, -.48, 0); bx(l, dk, .092, .07, .102, 0, -.48, 0);   // (hoof clear of the leg's faces)
+    bx(l, m, .1, .2, .13, 0, -.18, 0);   // thigh / shoulder
     P.hl.push(l);
   }
   if (sc) P.hbody.scale.setScalar(sc);
@@ -2612,29 +2645,75 @@ function unitKeep(u) {
   });
   return keep;
 }
-const _bp = new THREE.Vector3(), _bn = new THREE.Vector3(), _bnm = new THREE.Matrix3(), _bc = new THREE.Color();
+const _bp = new THREE.Vector3(), _bn = new THREE.Vector3(), _bnm = new THREE.Matrix3(), _bc = new THREE.Color(), _bv = new THREE.Vector3();
+// (owner 2026-12-16: "birimleri ve atları da elle yapılmış gibi yap") the people and horses get the buildings' hand-made
+// look (see ORG): every part lit as if its edges were rounded (its normals blended with those of the ellipsoid filling
+// its own box: a box limb reads as a carved, rounded one) and painted lighter at its top, darker at its foot. Worked out
+// once per baked part; no new triangles, no size change (the sim never reads a model). ?organik=0: the old flat boxes.
+const UORG = { soft: .8, grad: .26, lift: 1.05, cham: .2 };
+// the boxes of a unit are drawn with their edges and corners cut off (a chamfered box, 44 triangles instead of 12): with
+// the soft light above the silhouette reads carved and rounded instead of ruler-cut. Same bounds as the box it stands for.
+function chamferBox(c, y0) {
+  const k = .5 - c, t = [], v = (x, y, z) => [x, y, z];
+  const tri = (a, b, d) => {   // wound outward (the box is convex round its centre)
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = d[0] - a[0], wy = d[1] - a[1], wz = d[2] - a[2];
+    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    if (nx * (a[0] + b[0] + d[0]) + ny * (a[1] + b[1] + d[1]) + nz * (a[2] + b[2] + d[2]) < 0) t.push(...a, ...d, ...b); else t.push(...a, ...b, ...d);
+  };
+  const quad = (a, b, c2, d) => { tri(a, b, c2); tri(a, c2, d); };
+  const P = (ax, s0, p, q) => { const o = [0, 0, 0]; o[ax] = s0 * .5; o[(ax + 1) % 3] = p * k; o[(ax + 2) % 3] = q * k; return o; };
+  for (let ax = 0; ax < 3; ax++) for (const s0 of [-1, 1]) quad(P(ax, s0, -1, -1), P(ax, s0, 1, -1), P(ax, s0, 1, 1), P(ax, s0, -1, 1));   // faces
+  for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++) for (const sa of [-1, 1]) for (const sb of [-1, 1]) {   // edge bevels
+    const third = 3 - a - b, pt = (onA, w) => { const o = [0, 0, 0]; o[a] = onA ? sa * .5 : sa * k; o[b] = onA ? sb * k : sb * .5; o[third] = w * k; return o; };
+    quad(pt(1, -1), pt(1, 1), pt(0, 1), pt(0, -1));
+  }
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) tri(v(sx * .5, sy * k, sz * k), v(sx * k, sy * .5, sz * k), v(sx * k, sy * k, sz * .5));   // corners
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(t, 3));
+  g.computeVertexNormals();
+  if (y0) g.translate(0, y0, 0);
+  g.computeBoundingBox();
+  return g;
+}
+const CHAM = chamferBox(UORG.cham, .5), CHAMC = chamferBox(UORG.cham, 0);
+// (only where it shows: a part at least this thick both ways; a belt, a trim band or a strap stays a plain box)
+function partGeo(p) {
+  const g = p.geo;
+  if (!ORG_ON || (g !== G.box && g !== G.cbox)) return g;
+  const e = p.rel.elements, a = Math.hypot(e[0], e[1], e[2]), b = Math.hypot(e[4], e[5], e[6]), c = Math.hypot(e[8], e[9], e[10]);
+  const mid = a + b + c - Math.max(a, b, c) - Math.min(a, b, c);
+  return Math.min(a, b, c) < .045 || mid < .06 ? g : g === G.box ? CHAM : CHAMC;
+}
 // parts [{ geo, mat, rel }] -> one non-indexed geometry (position, normal, color, rm, emi) in the segment's space
 function segGeo(parts) {
   let n = 0;
-  for (const p of parts) n += p.geo.index ? p.geo.index.count : p.geo.attributes.position.count;
+  for (const p of parts) { const g = partGeo(p); n += g.index ? g.index.count : g.attributes.position.count; }
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), rm = new Float32Array(n * 2), emi = new Float32Array(n * 3);
   let o = 0;
   for (const p of parts) {
-    const g = p.geo, P = g.attributes.position, N = g.attributes.normal, I = g.index, m = p.rel, mt = p.mat;
+    const g = partGeo(p), P = g.attributes.position, N = g.attributes.normal, I = g.index, m = p.rel, mt = p.mat;
     const cnt = I ? I.count : P.count, flip = m.determinant() < 0;
     _bnm.getNormalMatrix(m);
     const cr = mt.color ? mt.color.r : 1, cg = mt.color ? mt.color.g : 1, cb = mt.color ? mt.color.b : 1;
     const r = mt.roughness != null ? mt.roughness : 1, me = mt.metalness || 0;
+    // the part's own box (local): soft light only on simple parts (a sculpted head is round already)
+    if (!g.boundingBox) g.computeBoundingBox();
+    const bb = g.boundingBox, hx = (bb.max.x - bb.min.x) / 2, hy = (bb.max.y - bb.min.y) / 2, hz = (bb.max.z - bb.min.z) / 2;
+    const ccx = (bb.max.x + bb.min.x) / 2, ccy = (bb.max.y + bb.min.y) / 2, ccz = (bb.max.z + bb.min.z) / 2;
+    const soft = ORG_ON && P.count < 400 && hx > 1e-4 && hy > 1e-4 && hz > 1e-4 ? UORG.soft : 0, grad = ORG_ON && hy > 1e-4;
     if (mt.emissive) _bc.copy(mt.emissive).multiplyScalar(mt.emissiveIntensity != null ? mt.emissiveIntensity : 1); else _bc.setRGB(0, 0, 0);
     for (let i = 0; i < cnt; i++) {
       // a mirrored part flips its winding when baked (three flips the front face per object instead)
       const j = flip ? i - (i % 3) + (i % 3 === 1 ? 2 : i % 3 === 2 ? 1 : 0) : i;
       const vi = I ? I.getX(j) : j;
-      _bp.fromBufferAttribute(P, vi).applyMatrix4(m);
-      if (N) _bn.fromBufferAttribute(N, vi).applyMatrix3(_bnm).normalize(); else _bn.set(0, 1, 0);
+      _bp.fromBufferAttribute(P, vi);
+      if (N) _bn.fromBufferAttribute(N, vi); else _bn.set(0, 1, 0);
+      if (soft) { _bv.set((_bp.x - ccx) / (hx * hx), (_bp.y - ccy) / (hy * hy), (_bp.z - ccz) / (hz * hz)).normalize(); _bn.multiplyScalar(1 - soft).addScaledVector(_bv, soft); }
+      const sh = grad ? UORG.lift - UORG.grad * Math.pow(1 - (_bp.y - bb.min.y) / (2 * hy), 1.4) : 1;
+      _bp.applyMatrix4(m); _bn.applyMatrix3(_bnm).normalize();
       pos[o * 3] = _bp.x; pos[o * 3 + 1] = _bp.y; pos[o * 3 + 2] = _bp.z;
       nor[o * 3] = _bn.x; nor[o * 3 + 1] = _bn.y; nor[o * 3 + 2] = _bn.z;
-      col[o * 3] = cr; col[o * 3 + 1] = cg; col[o * 3 + 2] = cb;
+      col[o * 3] = cr * sh; col[o * 3 + 1] = cg * sh; col[o * 3 + 2] = cb * sh;
       rm[o * 2] = r; rm[o * 2 + 1] = me;
       emi[o * 3] = _bc.r; emi[o * 3 + 1] = _bc.g; emi[o * 3 + 2] = _bc.b;
       o++;
