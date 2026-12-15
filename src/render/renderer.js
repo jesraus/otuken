@@ -1276,7 +1276,7 @@ export class Renderer {
     this._falling = [];
     const list = [];
     for (const e of this.game.entities.values()) if (e.kind === 'resource' && e.type === 'tree') list.push(e);
-    const trunkMat = texturize(this.patchMaterial(new THREE.MeshLambertMaterial({ color: 0x7a5533 }), { sway: 0.012, hide: true }), 'wood', { scale: 4, str: .5, mot: .2, bump: .5 });   // (bark; no-op with ?doku=0)
+    const trunkMat = texturize(this.patchMaterial(new THREE.MeshLambertMaterial({ color: 0x7a5533 }), { sway: 0.012, hide: true }), 'bark', { scale: 2, str: .55, mot: .2, bump: .5 });   // (bark; no-op with ?doku=0)
     const leafMat = this.patchMaterial(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { sway: 0.03, hide: true });
     const bTrunk = new THREE.CylinderGeometry(0.08, 0.14, 1.0, 6).translate(0, 0.5, 0);
     const bLeaf = this._foliageGeo([

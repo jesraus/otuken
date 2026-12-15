@@ -6,10 +6,45 @@
 // On by default since 2026-12-14 (owner, after the A/B trial against a Blender-made model: "kodla yapmak kazandı");
 // ?doku=0 turns it off. A look only: nothing here is read by the game.
 import * as THREE from 'three';
+import { assetUrls } from '../cdn.js';
 
 export const TEX_ON = (() => { try { return !/[?&]doku=0\b/.test(location.search); } catch (e) { return false; } })();
 
 const S = 256;   // texture size (px, tileable)
+
+// ---------- hand-painted detail (owner 2026-12-14: "Yes, try them", after Gemini's search) ----------
+// A few kinds take their detail (R) from a hand-painted tiling texture (CC BY 4.0, beefpuppy "Hand Painted Tiling
+// Textures", assets/textures/painted/, LICENSE.txt there) instead of the canvas painted here: only its light and shade,
+// normalised to the same mean, so the materials keep their own colours (and the team colour). The painted canvas is
+// drawn first and stays if the file does not come. k: repeats per painted repeat; c: contrast. ?el=0 turns it off.
+const HAND_ON = (() => { try { return !/[?&]el=0\b/.test(location.search); } catch (e) { return true; } })();
+const HAND = { wood: { file: 'planks', k: .55, c: .42 }, bark: { file: 'bark', k: 1, c: .45 },
+  earth: { file: 'dirt', k: .55, c: .26 }, flag: { file: 'flagstone', k: .6, c: .34 } };   // (bigger and softer: at 1.1 / .38 the yard read as speckle)
+const HAND_DONE = new Set(), HAND_U = new Map();   // kinds whose file is in; kind -> its materials' uniforms
+function handDetail(kind, tex) {
+  const P = HAND[kind];
+  if (!HAND_ON || !P || typeof Image === 'undefined') return;
+  const img = new Image(); img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    try {
+      const tmp = document.createElement('canvas'); tmp.width = tmp.height = S;
+      const tx = tmp.getContext('2d', { willReadFrequently: true }); tx.drawImage(img, 0, 0, S, S);
+      const src = tx.getImageData(0, 0, S, S).data, cx = tex.image.getContext('2d', { willReadFrequently: true });
+      const im = cx.getImageData(0, 0, S, S), d = im.data, n = S * S, L = new Float32Array(n);
+      let sum = 0, sq = 0;
+      for (let i = 0; i < n; i++) { const l = .3 * src[i * 4] + .55 * src[i * 4 + 1] + .15 * src[i * 4 + 2]; L[i] = l; sum += l; sq += l * l; }
+      const mean = sum / n, sd = Math.max(4, Math.sqrt(Math.max(0, sq / n - mean * mean)));
+      for (let i = 0; i < n; i++) d[i * 4] = Math.max(0, Math.min(255, 128 + (L[i] - mean) / sd * 128 * P.c));
+      cx.putImageData(im, 0, 0); tex.needsUpdate = true;
+      HAND_DONE.add(kind);
+      for (const U of HAND_U.get(kind) || []) U.uTpScale.value *= P.k;
+    } catch (err) { console.warn('[doku] hand-painted detail failed', kind, err); }
+  };
+  // (on the live site the first address is the CDN pinned to an asset commit: a file newer than the pin comes from the host)
+  const urls = assetUrls('textures/painted/' + P.file + '.jpg');
+  img.onerror = () => { if (urls.length > 1) img.src = urls.splice(0, 1) && urls[0]; else console.warn('[doku] hand-painted texture did not load', kind); };
+  img.src = urls[0];
+}
 // a seeded random so every start paints the same textures
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 // periodic value noise on an n x n lattice (tiles over the texture)
@@ -30,30 +65,55 @@ function fbm(r, octs) {   // octs: [[lattice, weight], ...]
 function wrapDraw(cx, fn) { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { cx.save(); cx.translate(ox, oy); fn(cx); cx.restore(); } }
 
 const PAINT = {
-  // felt: matted fibres, a few soft stains, faint stitched quilting rows
+  // felt: (owner 2026-12-14: "çizdiğin modele doku ekle", the iskele's look) the cover is big overlapping felt sheets,
+  // each its own shade, with a soft shadow under each sheet's lower edge, stitching along it and a few broad stains:
+  // large enough to read from the game camera, no fine speckle (owner's rule)
   felt(cx, r) {
-    const n = fbm(r, [[4, 1], [8, .6], [16, .4], [32, .3]]);
-    field(cx, (u, v) => 108 + (n(u, v) - .5) * 70);
-    for (let i = 0; i < 2600; i++) {
-      const x = r() * S, y = r() * S, a = r() * Math.PI, l = 2 + r() * 5, c = r() < .5 ? 'rgba(0,0,0,' : 'rgba(255,255,255,';
-      cx.strokeStyle = c + (.05 + r() * .09) + ')'; cx.lineWidth = .7;
-      wrapDraw(cx, (k) => { k.beginPath(); k.moveTo(x, y); k.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); k.stroke(); });
+    const n = fbm(r, [[2, 1], [4, .5], [8, .2]]);
+    field(cx, (u, v) => 128 + (n(u, v) - .5) * 46);
+    const rows = 3, h = S / rows;
+    for (let row = 0; row < rows; row++) {
+      const y = row * h; let x = r() * 60;
+      while (x < S + 60) {
+        const w = 80 + r() * 70, t = (r() - .5) * 2, xx = x;
+        cx.fillStyle = t > 0 ? 'rgba(255,255,255,' + (t * .16) + ')' : 'rgba(0,0,0,' + (-t * .16) + ')';
+        wrapDraw(cx, (k) => k.fillRect(xx, y, w, h));
+        cx.fillStyle = 'rgba(0,0,0,.2)'; wrapDraw(cx, (k) => k.fillRect(xx, y, 2, h));   // the sheet's side edge
+        x += w;
+      }
+      wrapDraw(cx, (k) => {   // the shadow under the sheet above, and its lit rim
+        const g = k.createLinearGradient(0, y, 0, y + 12); g.addColorStop(0, 'rgba(0,0,0,.34)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        k.fillStyle = g; k.fillRect(0, y, S, 12); k.fillStyle = 'rgba(255,255,255,.14)'; k.fillRect(0, y - 3, S, 2);
+      });
+      cx.strokeStyle = 'rgba(0,0,0,.12)'; cx.lineWidth = 1.4; cx.setLineDash([4, 4]);
+      wrapDraw(cx, (k) => { k.beginPath(); k.moveTo(0, y - 7); k.lineTo(S, y - 7); k.stroke(); });
+      cx.setLineDash([]);
     }
-    cx.strokeStyle = 'rgba(0,0,0,.16)'; cx.lineWidth = 1; cx.setLineDash([3, 3]);
-    for (let y = 32; y < S; y += 64) wrapDraw(cx, (k) => { k.beginPath(); k.moveTo(0, y + Math.sin(y) * 2); k.lineTo(S, y + Math.sin(y) * 2); k.stroke(); });
-    cx.setLineDash([]);
+    for (let i = 0; i < 7; i++) {   // broad stains, darker near nothing in particular
+      const x = r() * S, y = r() * S, rr = 18 + r() * 30, al = .08 + r() * .1;
+      wrapDraw(cx, (k) => { const g = k.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, 'rgba(0,0,0,' + al + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); k.fillStyle = g; k.fillRect(x - rr, y - rr, rr * 2, rr * 2); });
+    }
   },
-  // wood: grain running up the texture, plank seams, a few knots
+  // wood: broad planks, each its own shade (light honey to dark brown, like the iskele's), dark seams, soft grain, knots
   wood(cx, r) {
-    const n = fbm(r, [[4, 1], [16, .35]]), w = vnoise(8, r);
-    field(cx, (u, v) => { const g = Math.sin((u * 26 + w(u * .5, v) * 3.2) * Math.PI); return 116 + g * 16 + (n(u, v) - .5) * 50; });
-    cx.fillStyle = 'rgba(0,0,0,.42)';
-    for (let x = 0; x < S; x += 64) cx.fillRect(x, 0, 2, S);
-    for (let i = 0; i < 5; i++) {
+    const n = fbm(r, [[4, 1], [16, .3]]), w = vnoise(8, r);
+    field(cx, (u, v) => { const g = Math.sin((u * 20 + w(u * .5, v) * 3.2) * Math.PI); return 128 + g * 10 + (n(u, v) - .5) * 34; });
+    const pw = 32;
+    for (let x = 0; x < S; x += pw) {
+      const t = (r() - .5) * 2;
+      cx.fillStyle = t > 0 ? 'rgba(255,255,255,' + (t * .24) + ')' : 'rgba(0,0,0,' + (-t * .28) + ')';
+      cx.fillRect(x, 0, pw, S);
+      cx.fillStyle = 'rgba(0,0,0,.48)'; cx.fillRect(x, 0, 2.5, S);
+      cx.fillStyle = 'rgba(255,255,255,.12)'; cx.fillRect(x + 2.5, 0, 1.5, S);
+      const yj = r() * S; cx.fillStyle = 'rgba(0,0,0,.4)'; wrapDraw(cx, (k) => k.fillRect(x, yj, pw, 2));   // a butt joint
+    }
+    for (let i = 0; i < 6; i++) {
       const x = r() * S, y = r() * S;
-      wrapDraw(cx, (k) => { const g = k.createRadialGradient(x, y, 0, x, y, 6); g.addColorStop(0, 'rgba(0,0,0,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); k.fillStyle = g; k.fillRect(x - 8, y - 12, 16, 24); });
+      wrapDraw(cx, (k) => { const g = k.createRadialGradient(x, y, 0, x, y, 7); g.addColorStop(0, 'rgba(0,0,0,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); k.fillStyle = g; k.fillRect(x - 8, y - 12, 16, 24); });
     }
   },
+  // bark: the painted fallback is the wood's (the hand-painted bark file replaces it, see HAND)
+  bark(cx, r) { PAINT.wood(cx, r); },
   // hide / leather: mottled patches and fine creases
   hide(cx, r) {
     const n = fbm(r, [[3, 1], [6, .8], [12, .5], [24, .35]]);
@@ -103,7 +163,7 @@ const PAINT = {
   flag(cx, r) {
     const n = fbm(r, [[6, 1], [24, .5]]);
     field(cx, (u, v) => 128 + (n(u, v) - .5) * 50);
-    cx.strokeStyle = 'rgba(0,0,0,.6)'; cx.lineWidth = 3;
+    cx.strokeStyle = 'rgba(0,0,0,.34)'; cx.lineWidth = 2.5;   // (2026-12-14: .6 / 3 px joints crowded the yards from afar)
     for (let row = 0, y = 0; row < 5; row++, y += 51.2) {   // rows of slabs, each row its own joints
       wrapDraw(cx, (k) => { k.beginPath(); k.moveTo(0, y); k.lineTo(S, y + (row & 1 ? 2 : -2)); k.stroke(); });
       let x = r() * 40;
@@ -122,23 +182,25 @@ const PAINT = {
         const t = (r() - .5) * 40;
         cx.fillStyle = t > 0 ? 'rgba(255,255,255,' + (t / 160) + ')' : 'rgba(0,0,0,' + (-t / 160) + ')';
         wrapDraw(cx, (k) => k.fillRect(x + 2, row * bh + 2, 60, bh - 4));
-        cx.fillStyle = 'rgba(0,0,0,.55)'; wrapDraw(cx, (k) => k.fillRect(x, row * bh, 3, bh));
+        cx.fillStyle = 'rgba(0,0,0,.38)'; wrapDraw(cx, (k) => k.fillRect(x, row * bh, 3, bh));
       }
-      cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillRect(0, row * bh, S, 3);
+      cx.fillStyle = 'rgba(0,0,0,.38)'; cx.fillRect(0, row * bh, S, 3);
     }
   },
   // çini: glazed square tiles, each a little different, pale grout, a small star in every fourth (Gök Tengri domes)
   tile(cx, r) {
-    field(cx, () => 150);
-    const t = 32;
+    // (owner 2026-12-14: from afar the blue ages "göz yoruyor, detaylar iç içe girmiş") twice the tile size, the tiles
+    // closer in tone, a soft grout and glint, the star only on every fourth tile and faint: it still reads as çini
+    field(cx, () => 140);
+    const t = 64;
     for (let y = 0; y < S; y += t) for (let x = 0; x < S; x += t) {
-      const v = 120 + r() * 60 | 0;
+      const v = 132 + r() * 28 | 0;
       cx.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; cx.fillRect(x + 2, y + 2, t - 4, t - 4);
-      cx.fillStyle = 'rgba(255,255,255,.35)'; cx.fillRect(x + 4, y + 4, t - 14, 3);   // the glaze's glint
-      if (((x + y) / t) % 4 === 0) { cx.fillStyle = 'rgba(255,255,255,.45)'; cx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i & 1 ? 3 : 8; cx.lineTo(x + t / 2 + Math.cos(a) * rr, y + t / 2 + Math.sin(a) * rr); } cx.fill(); }
+      cx.fillStyle = 'rgba(255,255,255,.14)'; cx.fillRect(x + 7, y + 7, t - 24, 4);   // the glaze's glint
+      if (((x + y) / t) % 4 === 0) { cx.fillStyle = 'rgba(255,255,255,.2)'; cx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i & 1 ? 6 : 15; cx.lineTo(x + t / 2 + Math.cos(a) * rr, y + t / 2 + Math.sin(a) * rr); } cx.fill(); }
     }
-    cx.fillStyle = 'rgba(255,255,255,.55)';
-    for (let i = 0; i < S; i += t) { cx.fillRect(0, i, S, 2); cx.fillRect(i, 0, 2, S); }   // the grout
+    cx.fillStyle = 'rgba(255,255,255,.26)';
+    for (let i = 0; i < S; i += t) { cx.fillRect(0, i, S, 2.5); cx.fillRect(i, 0, 2.5, S); }   // the grout
   },
   // rock: rough stone, cracks and lichen-dark speckles (stone heaps, boulders, balbals, rammed stone)
   rock(cx, r) {
@@ -174,14 +236,23 @@ const PAINT = {
       }
     }
   },
-  // earth: soft lumps and scattered pebbles
+  // earth: (owner 2026-12-14) a trodden yard: broad light and dark patches, worn paths, scattered straw; big shapes only
   earth(cx, r) {
-    // (owner 2026-12-14: the 220 dark pebbles read as noise) soft lumps and a few faint, larger stones
-    const n = fbm(r, [[3, 1], [6, .6], [12, .3]]);
-    field(cx, (u, v) => 118 + (n(u, v) - .5) * 60);
-    for (let i = 0; i < 40; i++) {
-      const x = r() * S, y = r() * S, s = 2 + r() * 3, lt = r() < .5, rot = r() * 3;
-      wrapDraw(cx, (k) => { k.fillStyle = lt ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.12)'; k.beginPath(); k.ellipse(x, y, s, s * .7, rot, 0, Math.PI * 2); k.fill(); });
+    const n = fbm(r, [[2, 1], [4, .7], [8, .3]]);
+    field(cx, (u, v) => 128 + (n(u, v) - .5) * 80);
+    for (let i = 0; i < 10; i++) {   // trodden, lighter patches
+      const x = r() * S, y = r() * S, rx = 20 + r() * 36, ry = 12 + r() * 20, rot = r() * 3;
+      wrapDraw(cx, (k) => { k.save(); k.translate(x, y); k.rotate(rot); k.scale(1, ry / rx); const g = k.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, 'rgba(255,255,255,.16)'); g.addColorStop(1, 'rgba(255,255,255,0)'); k.fillStyle = g; k.fillRect(-rx, -rx, rx * 2, rx * 2); k.restore(); });
+    }
+    for (let i = 0; i < 10; i++) {   // stones: few, larger and softer than pebbles (26 small ones read as specks)
+      const x = r() * S, y = r() * S, sz = 5 + r() * 4, rot = r() * 3;
+      wrapDraw(cx, (k) => { k.fillStyle = 'rgba(0,0,0,.1)'; k.beginPath(); k.ellipse(x + 1, y + 1.5, sz, sz * .7, rot, 0, Math.PI * 2); k.fill(); k.fillStyle = 'rgba(255,255,255,.14)'; k.beginPath(); k.ellipse(x, y, sz, sz * .7, rot, 0, Math.PI * 2); k.fill(); });
+    }
+    cx.lineCap = 'round';
+    for (let i = 0; i < 40; i++) {   // straw
+      const x = r() * S, y = r() * S, a = r() * Math.PI, l = 6 + r() * 8;
+      cx.strokeStyle = 'rgba(255,255,255,' + (.14 + r() * .1) + ')'; cx.lineWidth = 1.6;
+      wrapDraw(cx, (k) => { k.beginPath(); k.moveTo(x, y); k.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); k.stroke(); });
     }
   },
 };
@@ -206,6 +277,7 @@ function makeTex(kind) {
   t = new THREE.CanvasTexture(cv);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace;
   TEX.set(kind, t);
+  handDetail(kind, t);
   return t;
 }
 
@@ -216,7 +288,10 @@ function makeTex(kind) {
 export function texturize(mat, kind, o = {}) {
   if (!TEX_ON || !mat || mat.userData.tex) return mat;
   mat.userData.tex = kind;
-  const U = { uTpTex: { value: makeTex(kind) }, uTpScale: { value: o.scale || 1.4 }, uTpStr: { value: o.str ?? .55 }, uTpMot: { value: o.mot ?? .3 }, uTpBump: { value: o.bump ?? .9 } };
+  // far: how much of a regular pattern's detail fades out once it is only a few pixels on screen (0 = never; owner
+  // 2026-12-14: tiles and paving joints "iç içe girmiş" from afar). The broad mottling stays.
+  const U = { uTpTex: { value: makeTex(kind) }, uTpScale: { value: o.scale || 1.4 }, uTpStr: { value: o.str ?? .55 }, uTpMot: { value: o.mot ?? .3 }, uTpBump: { value: o.bump ?? .9 }, uTpFar: { value: o.far || 0 }, uTpTint: { value: new THREE.Vector3(...(o.tint || [1, 1, 1])) } };
+  if (HAND_ON && HAND[kind]) { if (HAND_DONE.has(kind)) U.uTpScale.value *= HAND[kind].k; else { let a = HAND_U.get(kind); if (!a) HAND_U.set(kind, a = []); a.push(U); } }
   mat.userData.tpU = U;   // (live tuning from the console: material.userData.tpU.uTpStr.value = ...)
   const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey && mat.customProgramCacheKey.call(mat);
   mat.onBeforeCompile = (sh, rr) => {
@@ -231,7 +306,7 @@ export function texturize(mat, kind, o = {}) {
         tpW = instanceMatrix * tpW; tpN = mat3(instanceMatrix) * tpN;
         #endif
         tpW = modelMatrix * tpW; vTpP = tpW.xyz; vTpN = mat3(modelMatrix) * tpN; }`);
-    sh.fragmentShader = 'uniform sampler2D uTpTex;\nuniform float uTpScale;\nuniform float uTpStr;\nuniform float uTpMot;\nuniform float uTpBump;\nvarying vec3 vTpP;\nvarying vec3 vTpN;\n' +
+    sh.fragmentShader = 'uniform sampler2D uTpTex;\nuniform float uTpScale;\nuniform float uTpStr;\nuniform float uTpMot;\nuniform float uTpBump;\nuniform float uTpFar;\nuniform vec3 uTpTint;\nvarying vec3 vTpP;\nvarying vec3 vTpN;\n' +
       sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
       vec3 tpB = abs(normalize(vTpN)); tpB = pow(tpB, vec3(4.0)); tpB /= (tpB.x + tpB.y + tpB.z + 1e-5);
@@ -240,11 +315,14 @@ export function texturize(mat, kind, o = {}) {
       vec3 tpQ = tpP / 6.0;
       float tpM = texture2D(uTpTex, tpQ.zy).g * tpB.x + texture2D(uTpTex, tpQ.xz).g * tpB.y + texture2D(uTpTex, tpQ.xy).g * tpB.z;
       float tpD = tpA.r;
-      diffuseColor.rgb *= mix(1.0, tpD * 2.0, uTpStr) * mix(1.0, tpM * 2.0, uTpMot);`)
+      // texture repeats per screen pixel: past ~1/50 a pattern's joints are a few pixels apart and start to crowd
+      float tpFar = 1.0 - smoothstep(.02, .07, length(fwidth(tpP))) * uTpFar;
+      diffuseColor.rgb *= mix(1.0, tpD * 2.0, uTpStr * tpFar) * mix(1.0, tpM * 2.0, uTpMot);
+      diffuseColor.rgb *= mix(vec3(1.0), uTpTint, clamp(1.3 - tpM * 2.0 - (tpD - .5), 0.0, 1.0));`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float hx = dFdx(tpD), hy = dFdy(tpD);
         vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
-        vec3 gr = sign(det) * (hx * r1 + hy * r2); normal = normalize(abs(det) * normal - uTpBump * gr); }`);
+        vec3 gr = sign(det) * (hx * r1 + hy * r2); normal = normalize(abs(det) * normal - uTpBump * tpFar * gr); }`);
   };
   mat.customProgramCacheKey = () => (prevKey || '') + '|tp:' + kind + (o.space === 'object' ? ':o' : '');
   mat.needsUpdate = true;

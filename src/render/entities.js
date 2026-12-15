@@ -6,6 +6,7 @@ import { TEX_ON, texturize } from './textures.js';
 import { updateConstruction, disposeConstruction, updateRepair } from './construction.js';
 import { SEA_BUILD, SEA_UNITS, makeSeaUnit, seaAnimUnit, seaAnimBuilding, makeFish, seaAnimFish, seaMask, pastureSheepK, dockY, SEA_K } from './models-sea.js';
 import { StaticBatches } from './static-batch.js';
+import { wolfHeadGeo, WOLF_EYES } from './wolf-head.js';
 import { setFowPatch, loadGlbModels, loadEra, glbVersion, hasGlb, glbPlanned, eraSettled, addGlbBuilding, addGlbPiece, glbChimneys, loadCrop, cropGeo, loadSea, hasSea, dockFile, addSeaModel, glbWarmColors, wallEra } from './glb-models.js';
 
 const PI = Math.PI;
@@ -60,7 +61,7 @@ function mat(hex, rough = .85, metal = 0, emissive = 0) {
 const DARK = new Map();
 function darkOf(m) {
   let d = DARK.get(m);
-  if (!d) { d = m.clone(); d.color.multiplyScalar(.42); DARK.set(m, d); }
+  if (!d) { d = m.clone(); d.color.multiplyScalar(.42); DARK.set(m, d); if (SHADED.has(m)) shadeMat(d); }   // (the clone drops the painted-in light, see shadeMat)
   return d;
 }
 const MT = {
@@ -213,17 +214,169 @@ const py = (p, m, w, h, d, x, y, z) => mk(G.pyr, p, m, w, h, d, x, y, z);
 const sp = (p, m, r, x, y, z) => mk(G.sph, p, m, r * 2, r * 2, r * 2, x, y, z);
 function piv(p, x, y, z) { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; }
 
-function bake(group) {
+// ---------- painted-in light (2026-12-14) ----------
+// (owner, next to the generated dock: the procedural camps looked "çok düz") the generated models carry light and
+// shade painted into their texture; the procedural buildings were one even colour per material. bake() now gives a
+// building's vertices a shade (attribute aSh, 0 = as before): low parts sit in the building's own shade and darkest
+// where they meet the ground, undersides (eaves, a roof seen from below) are dark, faces turned to the sky a little
+// lighter, and every part (a pole, a plank, a felt cover) its own slightly different tone, so the parts read apart.
+// Worked out once when a model is built; the shader only multiplies the colour by it. A look only (the sim never reads
+// a model); ?derin=0 turns it off for an A/B look.
+const DEPTH_ON = (() => { try { return !/[?&]derin=0\b/.test(location.search); } catch (e) { return true; } })();
+const SHADED = new WeakSet();
+function shadeMat(m) {
+  if (!m || !m.isMaterial || m.isShaderMaterial || SHADED.has(m)) return;
+  SHADED.add(m);
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey && m.customProgramCacheKey.call(m);
+  m.onBeforeCompile = (s, r) => {
+    if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(m, s, r);
+    // (a mesh without aSh, e.g. a unit drawn with the same material, reads 0: no change)
+    s.vertexShader = 'attribute float aSh;\nvarying float vSh;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSh = aSh;');
+    s.fragmentShader = 'varying float vSh;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= clamp(1.0 - vSh, .35, 1.25);');
+  };
+  m.customProgramCacheKey = () => (prevKey || '') + '|sh';
+  m.needsUpdate = true;
+}
+// sh: {H: the building's height, slab: true for the ground plate, seed}; part: this part's own tone (+ darker)
+function shadeGeo(g, sh, part) {
+  const p = g.attributes.position.array, nr = g.attributes.normal ? g.attributes.normal.array : null, n = p.length / 3;
+  const out = new Float32Array(n), H = Math.max(.5, sh.H || 0);
+  // the part's own bottom and top: every part (a felt wall, a dome, a tent, a post, a bale) is painted lighter at its top
+  // and darker at its foot, the way the generated models are painted
+  let y0 = Infinity, y1 = -Infinity;
+  for (let i = 1; i < p.length; i += 3) { if (p[i] < y0) y0 = p[i]; if (p[i] > y1) y1 = p[i]; }
+  const ph = y1 - y0, partK = ph > .08 ? Math.min(1, ph / .6) : 0;
+  for (let i = 0; i < n; i++) {
+    let s = part;
+    if (!sh.slab) {
+      const y = p[i * 3 + 1], ny = nr ? nr[i * 3 + 1] : 0, h = Math.min(1, Math.max(0, y / H));
+      s += .16 * Math.pow(1 - h, 1.6);                                   // the lower part in the building's own shade
+      if (partK) s += partK * (.38 * Math.pow(1 - (y - y0) / ph, 1.4) - .09);   // the part's own top-to-foot gradient
+      if (ny > -.6 && ny < .6) s += .2 * (1 - Math.min(1, Math.max(0, y / .3)));   // sides: darkest where they meet the ground
+      if (ny < -.4) s += .4 * Math.min(1, (-ny - .4) / .4);          // undersides
+      else if (ny > .6) s -= .07;                                     // turned to the sky
+    }
+    out[i] = s;
+  }
+  g.setAttribute('aSh', new THREE.BufferAttribute(out, 1));
+}
+
+// ---------- hand-made look (2026-12-14) ----------
+// (owner: "her şey çok köşeli hissettiriyor. aevumda ağaçlar mesela sivri kenarlardan oluşuyor ama smooth hissettiriyor.
+// bu yapılar öyle hissettirmiyor. teknoloji tasarım ödevi gibi hissettiriyor") more sides did not help (?yeni, turned
+// down): the camps read as drafted because every part is a perfect box, every line ruler-straight and every face one
+// flat tone with a hard edge. bake() now gives the parts of a building (not its ground plate) three things, worked
+// out once when the model is built:
+//  - soft light: each part is lit as if its edges were rounded (its face normals blended with those of the ellipsoid
+//    that fills the part's own box: flat across a broad face, turning round at its edges and ends); no new triangles
+//  - a hand-made wobble: long faces are split a little and the whole building is bent by a gentle sideways wave, so
+//    no wall, eave or rail is ruler-straight (nothing moves at the ground, nothing moves up or down)
+//  - thin posts and poles stand a hair off vertical, as if driven in by hand
+// A look only: the sizes and the footprint stay (the wave is a few hundredths sideways), the measured height too
+// (nothing is raised). ?organik=0 draws the old drafted look for an A/B.
+const ORG_ON = (() => { try { return !/[?&]organik=0\b/.test(location.search); } catch (e) { return true; } })();
+const ORG = { soft: .72, L: .42, cap: 2, amp: .075, lean: .06, tip: .07 };   // (tip: the most a post's top may move)
+const _nm = new THREE.Matrix3(), _im = new THREE.Matrix4(), _lm = new THREE.Matrix4(), _tm = new THREE.Matrix4(), _ov = new THREE.Vector3(), _ax = new THREE.Vector3();
+// split every triangle whose longest edge is over L into n x n (n up to cap) smaller ones (position, normal, uv)
+function tessellate(g, L, cap) {
+  const P = g.attributes.position.array, N = g.attributes.normal.array, U = g.attributes.uv ? g.attributes.uv.array : null, T = P.length / 9;
+  let need = 0;
+  const ns = new Uint8Array(T);
+  for (let t = 0; t < T; t++) {
+    const o = t * 9;
+    const e = Math.max(Math.hypot(P[o + 3] - P[o], P[o + 4] - P[o + 1], P[o + 5] - P[o + 2]), Math.hypot(P[o + 6] - P[o + 3], P[o + 7] - P[o + 4], P[o + 8] - P[o + 5]), Math.hypot(P[o] - P[o + 6], P[o + 1] - P[o + 7], P[o + 2] - P[o + 8]));
+    ns[t] = Math.max(1, Math.min(cap, Math.ceil(e / L))); need += ns[t] * ns[t];
+  }
+  if (need === T) return g;
+  const p = new Float32Array(need * 9), nn = new Float32Array(need * 9), uu = new Float32Array(need * 6);
+  let w = 0;
+  const put = (t, a, b) => {   // the point at barycentric (1 - a - b, a, b) of triangle t
+    const c = 1 - a - b, o = t * 9, q = t * 6;
+    for (let i = 0; i < 3; i++) { p[w * 3 + i] = P[o + i] * c + P[o + 3 + i] * a + P[o + 6 + i] * b; nn[w * 3 + i] = N[o + i] * c + N[o + 3 + i] * a + N[o + 6 + i] * b; }
+    if (U) for (let i = 0; i < 2; i++) uu[w * 2 + i] = U[q + i] * c + U[q + 2 + i] * a + U[q + 4 + i] * b;
+    w++;
+  };
+  for (let t = 0; t < T; t++) {
+    const n = ns[t];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) {
+      put(t, i / n, j / n); put(t, (i + 1) / n, j / n); put(t, i / n, (j + 1) / n);
+      if (j < n - i - 1) { put(t, (i + 1) / n, j / n); put(t, (i + 1) / n, (j + 1) / n); put(t, i / n, (j + 1) / n); }
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nn, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uu, 2));
+  g.dispose();
+  return out;
+}
+// soft light (see above): g in building space, mw the part's own transform, lb its local box
+function softNormals(g, mw, lb, k) {
+  const h = [(lb.max.x - lb.min.x) / 2, (lb.max.y - lb.min.y) / 2, (lb.max.z - lb.min.z) / 2];
+  if (h[0] < 1e-4 || h[1] < 1e-4 || h[2] < 1e-4) return;   // (a flat sheet: nothing to round)
+  const c = [(lb.max.x + lb.min.x) / 2, (lb.max.y + lb.min.y) / 2, (lb.max.z + lb.min.z) / 2];
+  _im.copy(mw).invert(); const e = _nm.getNormalMatrix(mw).elements;
+  const P = g.attributes.position.array, N = g.attributes.normal.array;
+  for (let i = 0; i < P.length; i += 3) {
+    _ov.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(_im);
+    const ux = (_ov.x - c[0]) / (h[0] * h[0]), uy = (_ov.y - c[1]) / (h[1] * h[1]), uz = (_ov.z - c[2]) / (h[2] * h[2]);
+    let wx = e[0] * ux + e[3] * uy + e[6] * uz, wy = e[1] * ux + e[4] * uy + e[7] * uz, wz = e[2] * ux + e[5] * uy + e[8] * uz;
+    const wl = Math.hypot(wx, wy, wz); if (wl < 1e-9) continue;
+    wx = N[i] * (1 - k) + wx / wl * k; wy = N[i + 1] * (1 - k) + wy / wl * k; wz = N[i + 2] * (1 - k) + wz / wl * k;
+    const l = Math.hypot(wx, wy, wz) || 1;
+    N[i] = wx / l; N[i + 1] = wy / l; N[i + 2] = wz / l;
+  }
+}
+// the gentle sideways wave (continuous, so parts that meet stay together); none at the ground, full from y = .35.
+// Nothing is pushed past the plot's edge (lim, half the building's size) further than it already stood.
+const pull = (n, o, lim) => (Math.abs(n) > lim && Math.abs(n) > Math.abs(o)) ? Math.sign(n) * Math.max(lim, Math.abs(o)) : n;
+function wobble(g, amp, seed, lim) {
+  const P = g.attributes.position.array, s = (seed % 97) * .37;
+  for (let i = 0; i < P.length; i += 3) {
+    const x = P[i], y = P[i + 1], z = P[i + 2], f = amp * Math.min(1, Math.max(0, y / .35));
+    if (!f) continue;
+    P[i] = pull(x + f * (Math.sin(1.9 * y + 1.3 * z + s) * .65 + Math.sin(3.7 * z - 2.3 * y + 2.1 * x + s * 1.7) * .35), x, lim);
+    P[i + 2] = pull(z + f * (Math.sin(1.7 * y + 1.4 * x + s * 2.3) * .65 + Math.sin(3.3 * x + 2.6 * y - 1.9 * z + s * .7) * .35), z, lim);
+  }
+}
+
+function bake(group, sh) {
   const by = new Map(), kept = [];
   group.updateMatrixWorld(true);
+  let k = 0;
+  const rnd = () => { k++; const x = Math.sin(((sh && sh.seed) | 0) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+  const org = ORG_ON && sh && !sh.slab && !sh.noOrg;
+  // (small buildings bend less: the wave is a share of the building's size)
+  const amp = ORG.amp * Math.min(1, Math.max(.35, ((sh && sh.size) || 3) / 3));
   group.traverse(o => {
     if (!o.isMesh) return;
     // a generated model's mesh keeps its shared geometry (2026-11-18: copying ~10k triangles per building made each
     // placement a 7-20 ms hitch and kept the static batches from instancing it); it is re-added below with the same
     // world transform (that of the group's own scale too, e.g. a wall's height stretch)
     if (o.userData.glb) { kept.push([o, o.matrixWorld.clone()]); return; }
-    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    g.applyMatrix4(o.matrixWorld);
+    let mw = o.matrixWorld;
+    if (org && (o.geometry === G.cyl || o.geometry === G.box)) {
+      // (a thin post or pole, standing on its foot: tilt it a hair round that foot)
+      const sx = _ov.setFromMatrixColumn(mw, 0).length(), sy = _ov.setFromMatrixColumn(mw, 1).length(), sz = _ov.setFromMatrixColumn(mw, 2).length();
+      if (sy > .3 && sx < .13 && sz < .13 && Math.abs(mw.elements[5] / sy) > .97) {
+        const a = rnd() * PI * 2, t = Math.min(ORG.lean * (.4 + .6 * rnd()), ORG.tip / sy);
+        _ax.set(Math.cos(a), 0, Math.sin(a));
+        _ov.setFromMatrixPosition(mw);
+        _lm.makeTranslation(_ov.x, _ov.y, _ov.z).multiply(_tm.makeRotationAxis(_ax, t)).multiply(_tm.makeTranslation(-_ov.x, -_ov.y, -_ov.z));
+        mw = _lm.multiply(mw).clone();
+      }
+    }
+    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.applyMatrix4(mw);
+    if (org && g.attributes.normal) {
+      g = tessellate(g, ORG.L, ORG.cap);
+      if (o.geometry.attributes.position.count < 400) {   // (not the sculpted heads: they are round already)
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        softNormals(g, mw, o.geometry.boundingBox, ORG.soft);
+      }
+      wobble(g, amp, (sh.seed | 0) + 13, ((sh.size || 3) / 2));
+    }
+    if (sh) shadeGeo(g, sh, (o.userData.sh || 0) + (sh.slab || o.material.userData.team ? 0 : (rnd() - .5) * .14));   // (team colour stays one tone)
     let a = by.get(o.material); if (!a) by.set(o.material, a = []);
     a.push(g);
   });
@@ -232,6 +385,7 @@ function bake(group) {
     let geo = null;
     try { geo = mergeGeometries(a, false); } catch (err) { geo = null; }
     if (!geo) geo = a[0]; else for (const g of a) g.dispose();
+    if (sh) shadeMat(m);
     const mesh = new THREE.Mesh(geo, m);
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.own = true; mesh.userData.m0 = m;
     group.add(mesh);
@@ -407,25 +561,28 @@ const SM = {
   // Ergenekon's iron hoops and stone footings and flagged yards; the Gök Tengri Age's turquoise çini domes and cut
   // stone walls and its pale paving
   hoop: mat(0x2b2d31, .5, .6), plinth: mat(0x6d6a64, .95), pave: mat(0x8d8579, 1), paveL: mat(0xb9b0a0, 1),
-  cini: mat(0x2aa3a8, .35, .1), ashlar: mat(0xd9cdb4, .9),
+  cini: mat(0x2aa3a8, .55, .05),   // (2026-12-14: .35 / .1: the glaze glared from afar)
+  ashlar: mat(0xd9cdb4, .9),
 };
 // painted detail on the steppe camps' materials (textures.js; on unless ?doku=0)
 if (TEX_ON) {
-  texturize(SM.lattice, 'lattice', { scale: 2.6, str: .9, mot: .1, bump: .5 });
+  texturize(SM.lattice, 'lattice', { scale: 2.6, str: .9, mot: .1, bump: .5, far: .6 });
   texturize(SM.hideD, 'hide', { scale: 1.3, str: .55, bump: .5 });
-  for (const m of [SM.boz, SM.boz2]) texturize(m, 'felt', { scale: 1.0, str: .4, mot: .4, bump: .22 });
-  for (const m of [SM.pave, SM.paveL]) texturize(m, 'flag', { scale: .7, str: .6, mot: .3, bump: .5 });
+  // (owner 2026-12-14: "çizdiğin modele doku ekle") felt, wood and earth read from the game camera: big sheets / planks / patches, stronger, with a dirt tint
+  const FELT_T = { scale: .75, str: .75, mot: .45, bump: .35, tint: [1.0, .9, .74] };
+  for (const m of [SM.boz, SM.boz2]) texturize(m, 'felt', { ...FELT_T, tint: [.96, .92, .84] });
+  for (const m of [SM.pave, SM.paveL]) texturize(m, 'flag', { scale: .7, str: .6, mot: .3, bump: .25, far: .4 });
   for (const m of [MT.stone, MT.dstone]) texturize(m, 'rock', { scale: 1.1, str: .35, mot: .3, bump: .12 });
-  texturize(SM.plinth, 'ashlar', { scale: 2.2, str: .6, mot: .2, bump: .5 });
-  texturize(SM.ashlar, 'ashlar', { scale: 2.0, str: .55, mot: .25, bump: .5 });
-  texturize(SM.cini, 'tile', { scale: 1.4, str: .45, mot: .2, bump: .3 });   // (3.2: tiles too small, the domes glittered)
+  texturize(SM.plinth, 'ashlar', { scale: 2.2, str: .6, mot: .2, bump: .5, far: .7 });
+  texturize(SM.ashlar, 'ashlar', { scale: 2.0, str: .55, mot: .25, bump: .5, far: .7 });
+  texturize(SM.cini, 'tile', { scale: 1.4, str: .45, mot: .2, bump: .3, far: .75 });   // (3.2: tiles too small, the domes glittered)
   texturize(SM.hoop, 'hide', { scale: 3, str: .3, mot: .2, bump: .3 });
-  for (const m of [SM.felt, SM.felt2, SM.feltR, MT.canvas, XM.linen]) texturize(m, 'felt', { scale: 1.0, str: .35, mot: .35, bump: .22 });
-  for (const m of [MT.wood, MT.dwood, MT.lwood, SM.door, SM.birch]) texturize(m, 'wood', { scale: 1.8, str: .4, bump: .3 });   // (bump .6 speckled thin poles up close)
+  for (const m of [SM.felt, SM.felt2, SM.feltR, MT.canvas, XM.linen]) texturize(m, 'felt', FELT_T);
+  for (const m of [MT.wood, MT.dwood, MT.lwood, SM.door, SM.birch]) texturize(m, 'wood', { scale: 1.3, str: .65, mot: .35, bump: .35, tint: [1.04, .9, .72] });   // (bump .6 speckled thin poles up close)
   for (const m of [XM.hide, MT.leather, SM.horse, SM.horse2]) texturize(m, 'hide', { scale: 1.5, str: .5, bump: .6 });
   texturize(XM.fur, 'fur', { scale: 2.2, str: .55, bump: .6 });
-  texturize(SM.rug, 'rug', { scale: 2.4, str: .5, mot: .15, bump: .4 });
-  for (const m of [FM.yard, FM.path, SM.earth, SM.earth2, SM.earthL]) texturize(m, 'earth', { scale: 1.0, str: .4, mot: .35, bump: .12 });
+  texturize(SM.rug, 'rug', { scale: 2.4, str: .5, mot: .15, bump: .4, far: .6 });
+  for (const m of [FM.yard, FM.path, SM.earth, SM.earth2, SM.earthL]) texturize(m, 'earth', { scale: .55, str: .65, mot: .45, bump: .12, tint: [1.02, .9, .76] });
 }
 G.yw = new THREE.CylinderGeometry(.5, .5, 1, 16).translate(0, .5, 0);   // yurt wall (and its bands)
 // the yurt roof: a low dome of poles under felt, open at the top for the tündük (radius .1 there)
@@ -553,11 +710,30 @@ function tug(c, x, y, z, h, o) {
   if (o.flag !== false) bx(c.roof, c.cm, .3, .19, .025, x + .17, t - .66, z);
   return t + .2;
 }
-// Bozkurt: a wolf's head finial looking toward +z
-function wolfHead(c, x, y, z, s, m) {
-  bx(c.roof, m, .12 * s, .11 * s, .13 * s, x, y, z);
-  cn(c.roof, m, .042 * s, .15 * s, x, y + .045 * s, z + .055 * s).rotation.x = PI / 2;   // snout
-  for (const sx of [-1, 1]) cn(c.roof, m, .028 * s, .09 * s, x + sx * .035 * s, y + .1 * s, z - .025 * s);   // ears
+// Bozkurt: a wolf's head finial looking toward +z. (2026-12-14, owner: "kare ve yuvarlaktan ibaret ... gerçek bir kurt
+// kafası istiyorum, göze hitap etmeli") the sculpted head of wolf-head.js (ears, a long snout over an open jaw, cheek
+// ruffs, a maned neck) with ruby eyes, in place of a box and three cones. It is drawn in a copy of its metal marked fin,
+// which groupMaxY skips, and an invisible mark stands at the old finial's top: the building's measured height (its
+// click box, its health bar) stays as it was.
+const FIN = new Map();
+function finMat(m) {
+  let f = FIN.get(m);
+  if (!f) {
+    f = m.clone(); f.userData = Object.assign({}, m.userData, { fin: true });
+    // (a polished metal head shows its many faces turned away from the sky as dark: a softer sheen and a little glow of
+    // its own keep it reading as gold from the game's camera)
+    if (f.metalness > .5) { f.metalness = .75; f.roughness = .35; f.emissive.copy(f.color).multiplyScalar(.2); f.emissiveIntensity = 1; }
+    FIN.set(m, f);
+  }
+  return f;
+}
+const FIN_MARK = new THREE.MeshBasicMaterial({ visible: false });
+const WOLF_EYE = mat(0xd8201a, .3, 0, 0x7a0c00);
+function wolfHead(c, x, y, z, s, m, big = 1) {   // (big: the crowns' heads are drawn larger, their mark stays)
+  const f = .2 * s * big;
+  mk(wolfHeadGeo(big === 1), c.roof, finMat(m), f, f, f, x, y, z).userData.sh = -.18;   // (lighter than the painted-in shade would leave it)
+  for (const [ex, ey, ez] of WOLF_EYES) sp(c.roof, finMat(WOLF_EYE), .043 * f, x + ex * f, y + ey * f, z + ez * f);
+  bx(c.roof, FIN_MARK, .01, .01, .01, x, y + .19 * s - .01, z);
 }
 // a balbal: a rough standing stone carved as a man (head on a body), turned by a
 function balbal(c, x, z, h, a) {
@@ -598,16 +774,6 @@ function rails(c, x0, z0, x1, z1, h) {
 // four wooden poles at the corners of a w x d rectangle
 function poles(c, w, d, x, z, h) {
   for (let i = 0; i < 4; i++) cy(c.body, MT.dwood, .04, h, x + (i & 1 ? 1 : -1) * w / 2, 0, z + (i & 2 ? 1 : -1) * d / 2);
-}
-// a steppe horse standing at (x, z), facing a
-function horse(c, x, z, a, m) {
-  const g = piv(c.body, x, 0, z); g.rotation.y = a || 0;
-  bx(g, m, .2, .2, .5, 0, .3, 0);
-  for (let i = 0; i < 4; i++) bx(g, m, .055, .32, .055, (i & 1 ? 1 : -1) * .07, 0, (i & 2 ? 1 : -1) * .19);
-  bx(g, m, .09, .28, .1, 0, .42, .24).rotation.x = .55;   // neck
-  bx(g, m, .09, .09, .2, 0, .6, .36).rotation.x = .35;    // head
-  bx(g, SM.hair, .03, .22, .06, 0, .45, .2).rotation.x = .55;   // mane
-  bx(g, SM.hair, .04, .28, .05, 0, .16, -.27).rotation.x = -.3;   // tail
 }
 // the sacred tree (Ulu Kayın, a birch) hung with prayer rags (çaput) in red, blue and white
 function kayin(c, x, z) {
@@ -890,7 +1056,7 @@ const BUILD = {
     yurt(c, 0, z0, R, H, RH, Object.assign({}, S, { dw: .42, dh: .72, smoke: e < 2 }));
     if (e >= 2) {
       const top = crown(c, S, 0, H + RH - .05, z0, .36);
-      if (e >= 3) wolfHead(c, 0, top - .02, z0, 1.6, MT.gold); else cn(c.roof, MT.iron, .05, .3, 0, top - .02, z0);
+      if (e >= 3) wolfHead(c, 0, top - .02, z0, 1.6, MT.gold, 1.5); else cn(c.roof, MT.iron, .05, .3, 0, top - .02, z0);
     }
     awning(c, S, 0, fz, 1.16, .96);
     tug(c, -1.45, 0, 1.2, 2.7, Object.assign({}, S, { wolf: e >= 1 }));
@@ -973,7 +1139,10 @@ const BUILD = {
     bx(c.body, MT.hay, .5, .3, .25, .8, 0, .15); bx(c.body, MT.hay, .4, .26, .25, .75, .3, .17);
     tug(c, -1.3, 0, .45, 1.5, S);
   },
-  // Çiftlik: an open felt-roofed horse shelter along the back, a fenced corral with two steppe horses, hay and a trough
+  // Çiftlik: an open felt-roofed horse shelter along the back, a fenced corral with two steppe horses, hay and a trough.
+  // (2026-12-14, owner: "çiftlikteki atlar rezil duruyor ... oyunda zaten at var koy içine gezsinler") the horses are the
+  // cavalry's own horse (makeHorse) and walk about the corral, each in its own half, and graze (live: seaAnimBuilding,
+  // drawn like the pasture's sheep). A look only: they stay inside the fence and nothing in the game reads them.
   stable(c) {
     const S = stp(c), e = c.era, sz = -.85;
     ground(c);
@@ -985,7 +1154,18 @@ const BUILD = {
     if (S.band) for (const s of [-1, 1]) bx(c.roof, S.band, 2.69, .07, .03, 0, .72, sz + s * .565);
     bx(c.roof, c.cm, 2.69, .05, .035, 0, .67, sz + .57);
     rails(c, -1.35, -.15, -1.35, 1.35, .5); rails(c, -1.35, 1.35, -.3, 1.35, .5); rails(c, .3, 1.35, 1.35, 1.35, .5); rails(c, 1.35, 1.35, 1.35, -.15, .5);
-    horse(c, -.55, .55, .9, SM.horse); horse(c, .45, .2, -2.3, e >= 3 ? SM.horse2 : SM.horse);
+    {
+      const live = new THREE.Group(); c.live = live; live.userData.herd = [];
+      const coats = [0x7d4c2b, e >= 3 ? 0xb9b2a6 : 0x3b2a20];   // (not SM.horse's 0x7a4a2a: that one is painted as wood)
+      for (let i = 0; i < 2; i++) {
+        const h = new THREE.Group(), P = {}; live.add(h);
+        makeHorse(h, coats[i], P, .62);
+        const x0 = i ? .1 : -1.0, x1 = i ? 1.0 : -.1;   // (its half of the corral; the trough's corner is kept clear)
+        h.position.set(i ? .5 : -.55, 0, i ? .45 : .7); h.rotation.y = i ? -2.3 : .9;
+        h.userData = { P, x0, x1, tx: h.position.x, tz: h.position.z, w: 1.5 + i * 2.2, ph: 0, n: i * 5 };
+        live.userData.herd.push(h);
+      }
+    }
     const h1 = mk(G.wheel, c.body, MT.hay, .4, .36, .36, -1.0, .18, -.05); h1.rotation.y = .4;
     mk(G.wheel, c.body, MT.hay, .4, .36, .36, -.55, .18, -.1);
     bx(c.body, MT.wood, .7, .16, .22, .8, 0, .95); bx(c.body, XM.water, .62, .02, .16, .8, .15, .95);
@@ -1136,7 +1316,7 @@ const BUILD = {
     for (const s of [-1, 1]) bx(c.body, c.cm, .4, .62, .03, s * .9, .3, W + T / 2 + .016);
     yurt(c, 0, -.35, .85, .9, .85, Object.assign({}, S, { door: true }));
     const top = crown(c, S, 0, .9 + .85 - .05, -.35, .3);
-    if (e >= 3) wolfHead(c, 0, top - .02, -.35, 1.4, MT.gold); else cn(c.roof, S.tip, .05, .28, 0, top - .02, -.35);
+    if (e >= 3) wolfHead(c, 0, top - .02, -.35, 1.4, MT.gold, 1.5); else cn(c.roof, S.tip, .05, .28, 0, top - .02, -.35);
     yurt(c, -.85, .7, .32, .34, .3, Object.assign({}, S, { cap: null, a: .6 })); yurt(c, .85, .7, .32, .34, .3, Object.assign({}, S, { cap: null, a: -.6 }));
   },
   // Mancınık Ocağı: an open timber shed under felt, beams and wheels for the engines, a half-built mancınık
@@ -1185,7 +1365,7 @@ const BUILD = {
     ground(c);
     yurt(c, 0, z0, R, .85, .8, Object.assign({}, S, { dw: .38, dh: .6 }));
     const top = crown(c, S, 0, .85 + .8 - .05, z0, .3);
-    wolfHead(c, 0, top - .02, z0, 1.3, MT.gold);
+    wolfHead(c, 0, top - .02, z0, 1.3, MT.gold, 1.5);
     awning(c, S, 0, z0 + R, 1.1, .9);
     for (let i = 0; i < 7; i++) {
       const a = PI * (.08 + .84 * i / 6);
@@ -1239,7 +1419,7 @@ function wallStyle(c) {
   return { body: P.wall, base: P.base, cap: P.wall2, line: P.wall2, acc: [MT.brick], nAcc: 3, mer: P.wall, merCap: P.wall2, quoin: P.base, roofT: P.roof, spire: MT.iron, h: 1.0 };
 }
 const WM = { log: mat(0x74512f, .9), lstone: mat(0xaba699, .95), mstone: mat(0x858076, .95), plaster2: mat(0xd6c8a8, .9) };
-if (TEX_ON) { for (const m of [WM.lstone, WM.mstone]) texturize(m, 'rock', { scale: 1.1, str: .35, mot: .3, bump: .12 }); texturize(WM.log, 'wood', { scale: 1.8, str: .4, bump: .3 }); }
+if (TEX_ON) { for (const m of [WM.lstone, WM.mstone]) texturize(m, 'rock', { scale: 1.1, str: .35, mot: .3, bump: .12 }); texturize(WM.log, 'bark', { scale: 1.6, str: .55, bump: .4 }); }
 // faceted wall pieces (flat normals, base at y=0): a sharpened 6-sided log, a prism with a battered (trapezoid)
 // cross-section along x, and a square frustum
 function flatGeo(tris) {
@@ -1496,7 +1676,7 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
   const t = era <= 1 ? 0 : era - 1;
   const body = new THREE.Group(), roof = new THREE.Group(), slab = new THREE.Group(), scaf = new THREE.Group();
   root.add(slab, body, roof, scaf);
-  const c = { body, roof, slab, P: PAL[era], t, era, s: size, cm: mat(color, .8, 0), chim: [], spin: null, mask: mask | 0, seed: seed | 0 };
+  const c = { body, roof, slab, P: PAL[era], t, era, s: size, cm: ((m) => (m.userData.team = true, m))(mat(color, .8, 0)), chim: [], spin: null, mask: mask | 0, seed: seed | 0 };
   const U = root.userData;
   if (type === 'farm' && size >= 9) {
     // the big farm: 3x3 cells, a granary in the middle, 8 plots around it (ring order = sim FARM_CELLS)
@@ -1549,10 +1729,15 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
   } else {
     if (type === 'wall' || type === 'gate') { const pal = type === 'wall' && era <= 1, k = pal ? .14 : .8; bx(slab, pal ? MT.dwood : c.P.base, size * k, .7, size * k, 0, -.66, 0); } // arms carry their own footing: keep the slab hidden under the core (a palisade's log row is thin)
     else if (type === 'tower' && era <= 1) bx(slab, MT.dwood, size * .14, .7, size * .14, 0, -.66, 0);   // a watchtower stands on its legs (no stone plate)
-    else bx(slab, c.P.base, size * .94, .7, size * .94, 0, -.64, 0);
+    else if (DEPTH_ON) {
+      // (2026-12-14, painted-in light) the plate as before (top +.06) with a lower, darker rim round it (top +.035,
+      // the same outer edge): the step catches the light and the yard stops reading as one flat sheet
+      bx(slab, c.P.base, size * .86, .7, size * .86, 0, -.64, 0).userData.sh = -.03;
+      bx(slab, c.P.base, size * .94, .7, size * .94, 0, -.665, 0).userData.sh = .16;
+    } else bx(slab, c.P.base, size * .94, .7, size * .94, 0, -.64, 0);
     // (a building drawn from a generated model below skips the procedural one: it was built and thrown away)
     const glbNext = !noGlb && !SEA_BUILD[type] && hasGlb((type === 'wall' || type === 'gate') ? glbKey(type) : type, era);
-    if (!glbNext) try { if (SEA_BUILD[type]) { SEA_BUILD[type](c); if (c.noSlab) slab.clear(); if (c.live) { root.add(c.live); U.live = c.live; } } else (BUILD[type] || BUILD.house)(c); }
+    if (!glbNext) try { if (SEA_BUILD[type]) { SEA_BUILD[type](c); if (c.noSlab) slab.clear(); } else (BUILD[type] || BUILD.house)(c); if (c.live) { root.add(c.live); U.live = c.live; } }
     catch (err) {
       console.warn('[entities] building model failed:', type, era, err);
       body.clear(); roof.clear(); c.chim.length = 0; c.spin = null;
@@ -1613,7 +1798,10 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
   // group scales (construction rise, finish bounce) are unaffected.
   const big = bigScale(type, mask);
   if (big) for (const g of [body, roof, scaf]) g.scale.set(big[0], big[1], big[2]);
-  bake(slab); bake(body); bake(roof); if (big) bake(scaf);   // (scaffold too: it rises with the wall)
+  // (painted-in light, see shadeGeo; the building's height from its parts before they are merged)
+  let SH = null;
+  if (DEPTH_ON) { const hb = new THREE.Box3().setFromObject(body).union(new THREE.Box3().setFromObject(roof)); SH = { H: hb.isEmpty() ? 1 : hb.max.y, seed: (seed | 0) + size * 7 + era * 131, size, noOrg: type === 'wall' || type === 'gate' }; }   // (walls and gates join their neighbours: no wave, it would open the joins)
+  bake(slab, SH && Object.assign({}, SH, { slab: true })); bake(body, SH); bake(roof, SH); if (big) bake(scaf);   // (scaffold too: it rises with the wall)
   if (big) for (const g of [body, roof, scaf]) g.scale.set(1, 1, 1);
   U.slab = slab; U.body = body; U.roof = roof; U.scaf = scaf; U.chim = c.chim; U.spin = null; U.towerH = c.towerH || 0;
   if (c.spin) {
@@ -2560,7 +2748,7 @@ function groupMaxY(grp) {
   let my = -Infinity;
   if (!grp) return my;
   grp.traverse(o => {
-    if (!o.isMesh || !o.geometry) return;
+    if (!o.isMesh || !o.geometry || (o.material && o.material.userData && o.material.userData.fin)) return;   // (a finial: see wolfHead)
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     _tmpB.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
     if (_tmpB.max.y > my) my = _tmpB.max.y;
@@ -3085,11 +3273,12 @@ export class EntityView {
     v.root.userData.id = e.id;
     const U = v.root.userData;
     // pasture sheep: the meshes stay in their (animated) groups but are drawn through shared instanced batches (_sheep)
-    if (U.live && U.live.userData.sheep) {
+    if (U.live && (U.live.userData.sheep || U.live.userData.herd)) {
       const sl = U.sheepSlots = [];
       // (the 9x9 pasture of 2026-11-20 draws its design 3x: the sheep keep the size they had in the 6x6 one, 2x)
       const shk = pastureSheepK(v.k);
-      for (const sh of U.live.userData.sheep) { sh.scale.setScalar(shk); sh.traverse(o => { if (o.isMesh) sl.push({ o, sh, k: o.geometry.uuid + o.material.uuid }); }); }
+      for (const sh of U.live.userData.sheep || []) { sh.scale.setScalar(shk); sh.traverse(o => { if (o.isMesh) sl.push({ o, sh, k: o.geometry.uuid + o.material.uuid }); }); }
+      for (const sh of U.live.userData.herd || []) sh.traverse(o => { if (o.isMesh) sl.push({ o, sh, k: o.geometry.uuid + o.material.uuid }); });   // (the stable's horses)
     }
     if (e.type === 'farm') v.h = .5;
     else { v.root.updateMatrixWorld(true); const b1 = groupMaxY(U.body), b2 = groupMaxY(U.roof); v.h = Math.max(.6, isFinite(b1) ? b1 : 0, isFinite(b2) ? b2 : 0); }
@@ -3315,7 +3504,7 @@ export class EntityView {
     if (age !== v.age) { if (glbPlanned(e.type, age) && !hasGlb(glbKey(e.type), age) && !eraSettled(age)) loadEra(age); else this._buildBuildingMesh(v, e, age); }
     // a generated model finished loading after this building was drawn: swap it in (quietly, no finish bounce)
     else if (v.glbv !== glbVersion()) {
-      if ((!v.root.userData.glb || v._glbPart) && (hasGlb(glbKey(e.type), age) || (e.type === 'dock' && hasSea(dockFile(age))))) {
+      if (((!v.root.userData.glb || v._glbPart) && (hasGlb(glbKey(e.type), age) || (e.type === 'dock' && hasSea(dockFile(age)))))) {
         v.quiet = true; this._buildBuildingMesh(v, e, age);
       } else if ((!glbPlanned(e.type, age) && e.type !== 'dock') || (e.type !== 'dock' && eraSettled(age))) {
         v.glbv = glbVersion(); v._glbPart = false;

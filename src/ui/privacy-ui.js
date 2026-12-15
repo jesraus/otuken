@@ -53,6 +53,11 @@ const TR = [
   ['Değişiklikler', [
     'Bu metni oyun değiştikçe güncelleyebiliriz. Güncel hali her zaman burada olur.',
   ]],
+  // (2026-12-14) the licences that ask to be credited in the game itself (full list: assets/LICENSE.md)
+  ['Kullanılan içerikler', [
+    'El boyaması dokular: "Hand Painted Tiling Textures", beefpuppy (beefpuppy.itch.io/hptt), CC BY 4.0. Küçültülüp oyunun renkleriyle kullanıldı.',
+    'Simgeler: game-icons.net sanatçıları, CC BY 3.0.',
+  ]],
 ];
 
 const EN = [
@@ -99,6 +104,10 @@ const EN = [
   ]],
   ['Changes', [
     'We may update this notice as the game changes. The current version is always here.',
+  ]],
+  ['Credits', [
+    'Hand-painted textures: "Hand Painted Tiling Textures" by beefpuppy (beefpuppy.itch.io/hptt), CC BY 4.0. Downscaled and used under the game\'s own colours.',
+    'Icons: the game-icons.net artists, CC BY 3.0.',
   ]],
 ];
 

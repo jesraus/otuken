@@ -272,6 +272,7 @@ export function seaAnimBuilding(view, v, e, dt, t, U) {
   const live = U.live; if (!live) return;
   live.visible = !!e.done;
   if (!e.done) return;
+  if (live.userData.herd) { herdAnim(live.userData.herd, dt, t); return; }
   const sh = live.userData.sheep; if (!sh) return;
   const n = Math.max(0, Math.min(8, ((e.pasture && e.pasture.sheep) != null ? e.pasture.sheep : 3) | 0));
   const sp = .22 * pastureSheepK(v.k);   // (model units a second under the k-scaled root: the same world speed in any pen)
@@ -292,6 +293,37 @@ export function seaAnimBuilding(view, v, e, dt, t, U) {
         u.w = 2 + ((i * 7 + (t * 10) | 0) % 5);
         const a = (t * 1.7 + i * 2.1) % 6.283, r = .2 + ((i * 13 + (t | 0)) % 9) / 9 * .9;
         u.tx = Math.max(-1.15, Math.min(1.15, Math.cos(a) * r)); u.tz = Math.max(-.5, Math.min(1.15, Math.sin(a) * r + .3));
+      }
+    }
+  }
+}
+
+// the stable's two horses (entities.js stable): each walks to a spot in its own half of the corral, turning first and
+// stepping with the cavalry horse's gait, then stands and grazes a while. Model units under the building's root.
+const hash = (n) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+function herdAnim(herd, dt, t) {
+  for (let i = 0; i < herd.length; i++) {
+    const h = herd[i], u = h.userData, P = u.P, hl = P.hl;
+    const dx = u.tx - h.position.x, dz = u.tz - h.position.z, d = Math.sqrt(dx * dx + dz * dz);
+    let dr = Math.atan2(dx, dz) - h.rotation.y; while (dr > PI) dr -= PI * 2; while (dr < -PI) dr += PI * 2;
+    if (d > .03) {
+      h.rotation.y += dr * Math.min(1, dt * 2.5);
+      const st = Math.abs(dr) < .5 ? Math.min(d, dt * .26) : 0;   // (turns on the spot first, then walks)
+      h.position.x += Math.sin(h.rotation.y) * st; h.position.z += Math.cos(h.rotation.y) * st;
+      u.ph += st * 26 + (st ? 0 : dt * 3);
+      const s = Math.sin(u.ph), c = Math.cos(u.ph), A = .5;
+      hl[0].rotation.x = hl[3].rotation.x = s * A; hl[1].rotation.x = hl[2].rotation.x = -s * A;
+      P.hbody.position.y = Math.abs(c) * .025; P.hhead.rotation.x += (s * .06 - P.hhead.rotation.x) * Math.min(1, dt * 6);
+    } else {
+      hl[0].rotation.x = hl[1].rotation.x = hl[2].rotation.x = hl[3].rotation.x = 0; P.hbody.position.y = 0;
+      const graze = Math.sin(t * .35 + i * 2) > -.3 ? .85 : Math.sin(t * .7) * .1;   // (head down to the grass, now and then up)
+      P.hhead.rotation.x += (graze - P.hhead.rotation.x) * Math.min(1, dt * 1.5);
+      u.w -= dt;
+      if (u.w <= 0) {
+        u.n++; u.w = 3 + hash(u.n * 3.1 + i) * 5;
+        u.tx = u.x0 + hash(u.n * 7.7 + i * 1.3) * (u.x1 - u.x0);
+        u.tz = .4 + hash(u.n * 5.3 + i * 2.9) * .6;
+        if (u.tx > .3 && u.tz > .7) u.tz = .7;   // (clear of the trough)
       }
     }
   }

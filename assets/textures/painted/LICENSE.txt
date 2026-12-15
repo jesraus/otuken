@@ -1,0 +1,4 @@
+﻿Hand Painted Tiling Textures by beefpuppy (https://beefpuppy.itch.io/hptt), CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/): Wood_02 -> planks.jpg, Dirt_01 -> dirt.jpg, Rock_01 -> flagstone.jpg,
+Bark_01 -> bark.jpg. Changed: downscaled to 256 px; only their light and shade is used, under the game's own colours
+(src/render/textures.js).
