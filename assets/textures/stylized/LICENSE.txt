@@ -1,0 +1,11 @@
+﻿Stylized textures (2026-12-15; the default look, ?yeni2=0 turns them off)
+
+Source: Stylized Textures, https://stylizedtextures.com (formerly the stylized section of 3dtextures.me)
+Licence: CC0 1.0 Universal (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/
+No attribution required.
+
+patched.jpg     Stylized Leather Patch 001 (basecolor, scaled to 256 px)
+thatch.jpg      Stylized Thatched Roof 002 (basecolor, scaled to 256 px)
+thatch-red.jpg  Stylized Thatched Roof 001 (basecolor, scaled to 256 px)
+stonewall.jpg   Stylized Stone Wall 004 (basecolor, scaled to 256 px)
+cobble.jpg      Stylized Stone Floor 011 (basecolor, scaled to 256 px)

@@ -20,6 +20,18 @@ const S = 256;   // texture size (px, tileable)
 const HAND_ON = (() => { try { return !/[?&]el=0\b/.test(location.search); } catch (e) { return true; } })();
 const HAND = { wood: { file: 'planks', k: .55, c: .42 }, bark: { file: 'bark', k: 1, c: .45 },
   earth: { file: 'dirt', k: .55, c: .26 }, flag: { file: 'flagstone', k: .6, c: .34 } };   // (bigger and softer: at 1.1 / .38 the yard read as speckle)
+// (owner 2026-12-15: "başka texture pack arayışına girelim. oyun içinde yapmacık durmasın", then "Yes, download"; on
+// by default since "New pack (right)", ?yeni2=0 brings back the previous look) CC0 stylized textures (stylizedtextures.com, assets/textures/stylized/, LICENSE.txt there) in the same way, light
+// and shade only: the felt becomes patched sheets, the shelter roofs thatch, the cut stone stacked stone, the yards cobbles
+export const YENI2 = (() => { try { return !/[?&]yeni2=0\b/.test(location.search); } catch (e) { return true; } })();
+if (YENI2) Object.assign(HAND, { felt: { dir: 'stylized', file: 'patched', k: .5, c: .3 }, thatch: { dir: 'stylized', file: 'thatch', k: 1.1, c: .35 },
+  ashlar: { dir: 'stylized', file: 'stonewall', k: .4, c: .5 }, flag: { dir: 'stylized', file: 'cobble', k: .5, c: .45 } });
+// (2026-12-15) the bump comes from the screen-space change of the detail (dFdx / dFdy, per 2x2 pixel block): it is
+// constant over each texel when the texture is magnified (every texel lit as its own little facet) and jumps from block
+// to block when it is shrunk, so the surfaces crawl in pixel squares from the game camera: the "yapmacık", technical
+// look. SOFT drops that bump (the light and shade of the detail stays, mip-mapped and smooth) and gives the çini, whose
+// pattern was mostly bump, a little more colour detail. On with the new pack (off with ?yeni2=0).
+const SOFT = YENI2;
 const HAND_DONE = new Set(), HAND_U = new Map();   // kinds whose file is in; kind -> its materials' uniforms
 function handDetail(kind, tex) {
   const P = HAND[kind];
@@ -41,7 +53,7 @@ function handDetail(kind, tex) {
     } catch (err) { console.warn('[doku] hand-painted detail failed', kind, err); }
   };
   // (on the live site the first address is the CDN pinned to an asset commit: a file newer than the pin comes from the host)
-  const urls = assetUrls('textures/painted/' + P.file + '.jpg');
+  const urls = assetUrls('textures/' + (P.dir || 'painted') + '/' + P.file + '.jpg');
   img.onerror = () => { if (urls.length > 1) img.src = urls.splice(0, 1) && urls[0]; else console.warn('[doku] hand-painted texture did not load', kind); };
   img.src = urls[0];
 }
@@ -114,6 +126,8 @@ const PAINT = {
   },
   // bark: the painted fallback is the wood's (the hand-painted bark file replaces it, see HAND)
   bark(cx, r) { PAINT.wood(cx, r); },
+  // thatch (?yeni2=1, the shelter roofs): the felt's painted canvas until the file comes
+  thatch(cx, r) { PAINT.felt(cx, r); },
   // hide / leather: mottled patches and fine creases
   hide(cx, r) {
     const n = fbm(r, [[3, 1], [6, .8], [12, .5], [24, .35]]);
@@ -291,6 +305,7 @@ export function texturize(mat, kind, o = {}) {
   // far: how much of a regular pattern's detail fades out once it is only a few pixels on screen (0 = never; owner
   // 2026-12-14: tiles and paving joints "iç içe girmiş" from afar). The broad mottling stays.
   const U = { uTpTex: { value: makeTex(kind) }, uTpScale: { value: o.scale || 1.4 }, uTpStr: { value: o.str ?? .55 }, uTpMot: { value: o.mot ?? .3 }, uTpBump: { value: o.bump ?? .9 }, uTpFar: { value: o.far || 0 }, uTpTint: { value: new THREE.Vector3(...(o.tint || [1, 1, 1])) } };
+  if (SOFT) { U.uTpBump.value = 0; if (kind === 'tile') U.uTpStr.value = Math.min(1, U.uTpStr.value * 1.8); }
   if (HAND_ON && HAND[kind]) { if (HAND_DONE.has(kind)) U.uTpScale.value *= HAND[kind].k; else { let a = HAND_U.get(kind); if (!a) HAND_U.set(kind, a = []); a.push(U); } }
   mat.userData.tpU = U;   // (live tuning from the console: material.userData.tpU.uTpStr.value = ...)
   const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey && mat.customProgramCacheKey.call(mat);

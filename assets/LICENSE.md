@@ -9,6 +9,7 @@ are **not** covered by the AGPL; each group has its own licence:
 | `assets/icons/` | CC BY 3.0, game-icons.net authors (see `assets/icons/LICENSE.md`) |
 | `assets/sfx/` | Per file, see `assets/sfx/LICENSES.md` |
 | `assets/textures/painted/` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), "Hand Painted Tiling Textures" by beefpuppy (https://beefpuppy.itch.io/hptt), downscaled; see `LICENSE.txt` there |
+| `assets/textures/stylized/` | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), Stylized Textures (stylizedtextures.com), see `assets/textures/stylized/LICENSE.txt` |
 
 **Sounds marked LIB or KIT in `assets/sfx/LICENSES.md` are not in the public repository.** They come from a free
 sound pack that grants no licence to redistribute it, so only the official game ships them. Without them the game

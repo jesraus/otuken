@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BUILDINGS } from '../data.js';
-import { TEX_ON, texturize } from './textures.js';
+import { TEX_ON, YENI2, texturize } from './textures.js';
 import { updateConstruction, disposeConstruction, updateRepair } from './construction.js';
 import { SEA_BUILD, SEA_UNITS, makeSeaUnit, seaAnimUnit, seaAnimBuilding, makeFish, seaAnimFish, seaMask, pastureSheepK, dockY, SEA_K } from './models-sea.js';
 import { StaticBatches } from './static-batch.js';
@@ -577,6 +577,7 @@ if (TEX_ON) {
   texturize(SM.ashlar, 'ashlar', { scale: 2.0, str: .55, mot: .25, bump: .5, far: .7 });
   texturize(SM.cini, 'tile', { scale: 1.4, str: .45, mot: .2, bump: .3, far: .75 });   // (3.2: tiles too small, the domes glittered)
   texturize(SM.hoop, 'hide', { scale: 3, str: .3, mot: .2, bump: .3 });
+  if (YENI2) texturize(SM.feltR, 'thatch', { ...FELT_T, tint: [1, .95, .85] });   // (the new pack: the shelter roofs are thatch; ?yeni2=0: felt)
   for (const m of [SM.felt, SM.felt2, SM.feltR, MT.canvas, XM.linen]) texturize(m, 'felt', FELT_T);
   for (const m of [MT.wood, MT.dwood, MT.lwood, SM.door, SM.birch]) texturize(m, 'wood', { scale: 1.3, str: .65, mot: .35, bump: .35, tint: [1.04, .9, .72] });   // (bump .6 speckled thin poles up close)
   for (const m of [XM.hide, MT.leather, SM.horse, SM.horse2]) texturize(m, 'hide', { scale: 1.5, str: .5, bump: .6 });
