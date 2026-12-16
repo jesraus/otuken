@@ -8,6 +8,7 @@ import { SEA_BUILD, SEA_UNITS, makeSeaUnit, seaAnimUnit, seaAnimBuilding, makeFi
 import { StaticBatches } from './static-batch.js';
 import { wolfHeadGeo, WOLF_EYES } from './wolf-head.js';
 import { makeHorseSculpt } from './horse-sculpt.js';
+import { FX_ON, FX_T, fxFire, fxLava, fxWater, fxFlag, FLAG_GEO } from './fx-shaders.js';
 import { setFowPatch, loadGlbModels, loadEra, glbVersion, hasGlb, glbPlanned, eraSettled, STONE_WALLS, addGlbBuilding, addGlbPiece, glbChimneys, loadCrop, cropGeo, loadSea, hasSea, dockFile, addSeaModel, glbWarmColors, wallEra } from './glb-models.js';
 
 const PI = Math.PI;
@@ -96,6 +97,88 @@ const XM = {
   // healer (Büyücü): staff orb, her hair, embroidery, the dark robe of the last age
   orb: mat(0x9af7d6, .35, 0, 0x2fd8a4), hairF: mat(0x6a3a22, .95), emb: mat(0xd9c27a, .7, .2), robe4: mat(0x2b2e38, .85),
 };
+// (owner 2026-12-16: "dalgalansın") a waving cloth flag in its owner's colour, hanging from a pole on its left
+// (x0: the pole side, y0: its bottom edge, as the old board's): its own material per colour, so nothing else waves
+const FLAGM = new Map();
+function flagMat(hex) {
+  let m = FLAGM.get(hex);
+  if (!m) { m = fxFlag(new THREE.MeshStandardMaterial({ color: hex, roughness: .85, metalness: 0 })); m.userData.team = true; FLAGM.set(hex, m); }
+  return m;
+}
+function flag(p, c, w, h, x0, y0, z) {
+  if (!FX_ON) return bx(p, c.cm, w, h, .025, x0 + w / 2, y0, z);
+  const o = mk(FLAG_GEO, p, flagMat(c.cm.color.getHex()), w, h, 1, x0, y0 + h / 2, z);
+  return o;
+}
+// (owner 2026-12-16) moving fire, lava and water (fx-shaders.js); the lava of Ergenekon's cleft and pool is its own material
+fxFire(MT.glow); fxWater(XM.water);
+// (owner 2026-12-16) the hay bales' twine and rolled ends, the burial mound's grass; hay takes the straw texture
+const BALE = { twine: mat(0x6e5232, .95), end: mat(0xc4a556, 1), ring: mat(0x9c7f3a, 1),
+  // a round bale lying along x, length 1, thickness 1: a slight belly, its edges rolled round, flat-ish ends
+  geo: (() => { const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12, y = -.5 + t; const e = Math.min(t, 1 - t) / .1; pts.push(new THREE.Vector2(i === 0 || i === 12 ? 0 : (e < 1 ? .4 + .1 * Math.sin(e * PI / 2) : .5 + .015 * Math.sin(t * PI)), y)); } pts.splice(1, 0, new THREE.Vector2(.36, -.5)); pts.splice(pts.length - 1, 0, new THREE.Vector2(.36, .5)); return new THREE.LatheGeometry(pts, 20).rotateZ(PI / 2); })(),
+  ringGeo: new THREE.TorusGeometry(.5, .06, 4, 18).rotateY(PI / 2) };
+const MOUND = { grass: mat(0x728f48, .96), grass2: mat(0x68873f, .96), kerb: mat(0x8a8478, .97), geo: new THREE.SphereGeometry(.5, 32, 16) };   // (geo: a smooth bowl; the 10-sided sphere showed its corners)
+if (FX_ON) { texturize(MT.hay, 'thatch', { scale: 1.6, str: .85, mot: .4, bump: .35, tint: [1.05, .97, .78] }); texturize(BALE.end, 'thatch', { scale: 2.4, str: .7, mot: .3, bump: .3 }); for (const m of [MOUND.grass, MOUND.grass2]) texturize(m, 'grass', { scale: 1.1, str: .75, mot: .45, bump: .2 }); texturize(MOUND.kerb, 'rock', { scale: 1.1, str: .4, mot: .3, bump: .15 }); }
+const LAVA = MT.lava = fxLava(mat(0xff6a1a, .65, 0, 0xff4a08));
+// (owner 2026-12-16: "o lav olmuş mu") Ergenekon's lava as a stream, not a stick: it wells out of a cleft high on the
+// mountain (where its face turns over), runs down the rock's face (on its measured surface, half sunk in it), widening as it goes, then turns onto
+// the ground and spills into an uneven pool. A flattened tube along a smooth path; uv.x runs across the stream (0..1,
+// the shader keeps its middle hottest), uv.y along it in building units (the texture flows that way). The pool's uv.x
+// runs from its middle (.5) to its rim (1), so the rim cools in the same way.
+let _lavaFlow = null, _lavaPool = null;
+function lavaFlowGeo() {
+  if (_lavaFlow) return _lavaFlow;
+  // (the rock's face, measured: a plane from (y .1, z 0) up to its edge at (y 1.05, z .214), then the top falls back;
+  //  the path keeps ~.02 off it, starting just behind the edge so the lava wells out over it)
+  const path = new THREE.CatmullRomCurve3([[-.3, 1.13, .1], [-.3, 1.06, .235], [-.29, .9, .2], [-.31, .7, .148], [-.28, .5, .1], [-.3, .3, .058], [-.3, .16, .035], [-.3, .11, .12], [-.3, .095, .3], [-.3, .09, .42]].map(p => new THREE.Vector3(...p)));
+  const NS = 48, NA = 12, L = path.getLength(), pos = [], uv = [], idx = [];
+  const X = new THREE.Vector3(1, 0, 0), T = new THREE.Vector3(), O = new THREE.Vector3(), A = new THREE.Vector3();
+  for (let i = 0; i <= NS; i++) {
+    const t = i / NS, P = path.getPointAt(t); path.getTangentAt(t, T);
+    O.set(0, T.z, -T.y).normalize();                                  // out of the rock (up, once on the ground)
+    A.crossVectors(T, O).normalize(); if (A.x < 0) A.negate();         // across the stream
+    const w = (.11 + .11 * Math.pow(t, 1.2)) * (1 + .1 * Math.sin(t * 17)), h = .028;   // (a flat sheet on the rock, not a tube)   // (half width: widens downhill, a little uneven)
+    for (let j = 0; j <= NA; j++) {
+      const a = j / NA * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      const sk = sa * h - .008;   // (a hair sunk into the rock)
+      pos.push(P.x + A.x * ca * w + O.x * sk, P.y + A.y * ca * w + O.y * sk, P.z + A.z * ca * w + O.z * sk);
+      uv.push(sa >= 0 ? .5 - .5 * ca : .5, t * L);
+    }
+  }
+  for (let i = 0; i < NS; i++) for (let j = 0; j < NA; j++) {
+    const a = i * (NA + 1) + j, b = a + NA + 1;
+    idx.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  // (the tube's winding may face inward: turn the normals out of the rock)
+  const n = g.attributes.normal; let dot = 0;
+  for (let i = 0; i <= NS; i += 8) { const k = i * (NA + 1) + NA / 4; path.getTangentAt(i / NS, T); O.set(0, T.z, -T.y).normalize(); dot += n.getX(k) * O.x + n.getY(k) * O.y + n.getZ(k) * O.z; }
+  if (dot < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = q; } g.setIndex(idx); g.computeVertexNormals(); }
+  return (_lavaFlow = g);
+}
+function lavaPoolGeo() {
+  if (_lavaPool) return _lavaPool;
+  const NA = 48, NR = 8, pos = [], uv = [], idx = [];
+  const R = a => .37 + .04 * Math.sin(a * 3 + .7) + .025 * Math.sin(a * 7 + 2.1);   // (an uneven rim)
+  pos.push(0, .11, 0); uv.push(.5, 0);   // (the plot's floor is at .06)
+  for (let r = 1; r <= NR; r++) for (let i = 0; i < NA; i++) {
+    const a = i / NA * Math.PI * 2, k = r / NR, rr = R(a) * k;
+    pos.push(Math.cos(a) * rr, .11 - .025 * k * k, Math.sin(a) * rr); uv.push(.5 + .5 * k, 0);
+  }
+  for (let i = 0; i < NA; i++) { const a = R(i / NA * Math.PI * 2), an = i / NA * Math.PI * 2; pos.push(Math.cos(an) * (a + .015), .05, Math.sin(an) * (a + .015)); uv.push(1, 0); }   // (the skirt down to the ground)
+  for (let i = 0; i < NA; i++) idx.push(0, 1 + (i + 1) % NA, 1 + i);
+  for (let r = 1; r <= NR; r++) for (let i = 0; i < NA; i++) {
+    const a = 1 + (r - 1) * NA + i, b = 1 + (r - 1) * NA + (i + 1) % NA, c2 = 1 + r * NA + i, d = 1 + r * NA + (i + 1) % NA;
+    idx.push(a, b, c2, b, d, c2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return (_lavaPool = g);
+}   // (in MT: the fog of war patches it with the rest)
+
 // buildings: a thin outline laid exactly on the footprint (one geometry per size, line width fixed in world units)
 const SQG = new Map(), SQ_W = .09;
 function sqGeo(size) {
@@ -486,7 +569,7 @@ function merlons(c, w, d, x, y, z, par) {
 }
 function banner(c, x, y, z, h) {
   cy(c.roof, c.P.trim, .025, h, x, y, z);
-  bx(c.roof, c.cm, .3, .2, .025, x + .17, y + h - .24, z);
+  flag(c.roof, c, .3, .2, x + .02, y + h - .24, z);
   sp(c.roof, MT.bronze, .04, x, y + h + .02, z);
 }
 function chimney(c, x, y, z, h, w) {
@@ -709,7 +792,7 @@ function tug(c, x, y, z, h, o) {
   if (o.wolf) wolfHead(c, x, t, z, 1.3, o.tip && o.tip !== XM.bone ? o.tip : MT.gold);
   else cn(c.roof, o.tip || MT.gold, .045, .2, x, t, z);
   cn(c.roof, o.hair || SM.hair, .1, .44, x, t - .03, z).rotation.x = PI;   // the horsetail, hanging down
-  if (o.flag !== false) bx(c.roof, c.cm, .3, .19, .025, x + .17, t - .66, z);
+  if (o.flag !== false) flag(c.roof, c, .3, .19, x + .02, t - .66, z);
   return t + .2;
 }
 // Bozkurt: a wolf's head finial looking toward +z. (2026-12-14, owner: "kare ve yuvarlaktan ibaret ... gerçek bir kurt
@@ -737,10 +820,42 @@ function wolfHead(c, x, y, z, s, m, big = 1) {   // (big: the crowns' heads are 
   for (const [ex, ey, ez] of WOLF_EYES) sp(c.roof, finMat(WOLF_EYE), .043 * f, x + ex * f, y + ey * f, z + ez * f);
   bx(c.roof, FIN_MARK, .01, .01, .01, x, y + .19 * s - .01, z);
 }
+// (owner 2026-12-16: "şunlara da bi el at", a red ring, a brown bowl with a green cap, a box for a door) the Ulu
+// Kurgan as a burial mound: a low earth skirt, a smooth grassy mound with a small cairn on its crown, a kerb of rough
+// stones round its foot, a stone-framed door (two uprights and a lintel over the dark way in) with low walls along
+// its passage, a fire before it, balbals keeping watch round it and the owner's banners at the door. Same footprint
+// and height as before.
+function kurgan(c) {
+  cy(c.body, MT.soil, 1.24, .05, 0, 0, 0);                                                 // the earth it was heaped on
+  mk(MOUND.geo, c.body, MT.soil, 2.34, .42, 2.34, 0, .02, 0);                             // the earth showing at its foot
+  mk(MOUND.geo, c.body, MOUND.grass, 2.24, 1.32, 2.24, 0, .03, 0);                        // the mound
+  mk(MOUND.geo, c.body, MOUND.grass2, 1.3, .55, 1.15, -.3, .3, -.35);                     // (a gentle swell, so it is not one perfect bowl)
+  for (const [dx, dz, k, y] of [[0, 0, .32, .62], [.16, .1, .22, .6], [-.15, .09, .2, .6], [.03, -.16, .2, .61], [.04, .03, .18, .78]]) mk(G.rock, c.body, MT.stone, k, k * .8, k, dx, y, dz).rotation.y = dx * 9;   // the cairn
+  for (let i = 0; i < 24; i++) {                                                           // the kerb
+    const a = i / 24 * PI * 2; if (Math.abs(a - PI / 2) < .2) continue;
+    const k = .2 + ((i * 7) % 5) * .02;
+    mk(G.rock, c.body, MOUND.kerb, k, k * .75, k * .9, Math.cos(a) * 1.17, .04, Math.sin(a) * 1.17).rotation.y = -a + i;
+  }
+  // the door: uprights and a lintel over the dark way in, set in the mound's flank, its passage walled
+  bx(c.body, MT.black, .26, .34, .1, 0, .03, 1.0);
+  for (const sx of [-1, 1]) { bx(c.body, MT.stone, .1, .38, .14, sx * .18, .02, 1.02); bx(c.body, WM.field, .08, .2, .34, sx * .25, .02, 1.17); }
+  bx(c.body, MT.dstone, .56, .1, .2, 0, .4, 1.02);
+  bx(c.body, MT.stone, .3, .02, .3, 0, .03, 1.2);                                          // the threshold slab
+  fire(c, 0, .05, 1.3, .45);
+  for (let i = 0; i < 7; i++) { const a = i * PI * 2 / 7 + .45; if (Math.abs(a - PI / 2) < .45 || Math.abs(a - PI * 2.5) < .45) continue; balbal(c, Math.cos(a) * 1.3, Math.sin(a) * 1.3, .32 + (i % 3) * .05, PI / 2 - a); }
+  banner(c, .55, .05, 1.08, 1.17); banner(c, -.55, .05, 1.08, 1.17);
+}
 // a balbal: a rough standing stone carved as a man (head on a body), turned by a
 function balbal(c, x, z, h, a) {
-  bx(c.body, MT.stone, .16, h, .11, x, 0, z).rotation.y = a || 0;
-  bx(c.body, MT.dstone, .13, .12, .1, x, h, z).rotation.y = a || 0;
+  if (!FX_ON) { bx(c.body, MT.stone, .16, h, .11, x, 0, z).rotation.y = a || 0; bx(c.body, MT.dstone, .13, .12, .1, x, h, z).rotation.y = a || 0; return; }
+  // (owner 2026-12-16) a carved figure, not two boxes: a body tapering to the shoulders, a belt, the forearms folded
+  // over the chest holding a cup, a round head with a heavy brow
+  const g = piv(c.body, x, 0, z); g.rotation.y = a || 0;
+  bx(g, MT.stone, .17, h * .6, .12, 0, 0, 0); bx(g, MT.stone, .15, h * .42, .11, 0, h * .58, 0);
+  bx(g, MT.dstone, .175, .025, .125, 0, h * .5, 0);                             // the belt
+  bx(g, MT.dstone, .13, .03, .03, 0, h * .7, .06); sp(g, MT.dstone, .022, .02, h * .74, .075);   // the arms and the cup
+  mk(G.sph, g, MT.stone, .13, .15, .12, 0, h + .065, 0);                         // the head
+  bx(g, MT.dstone, .1, .018, .02, 0, h + .085, .05);                             // the brow
 }
 // a bitig taşı (Orkhon stele): a slab on a turtle plinth, a crest on top, rune lines on its face, turned by a
 function bitig(c, x, z, h, a) {
@@ -750,12 +865,51 @@ function bitig(c, x, z, h, a) {
   bx(g, MT.dstone, .38, .14, .13, 0, .1 + h, 0);
   for (let i = 0; i < 4; i++) bx(g, MT.black, .2, .018, .012, 0, .28 + i * h * .17, .055);
 }
+// (owner 2026-12-16: "şu görüntü hiç hoş değil", a grey ball with a flat orange board on it) a smelting kiln: a dome of
+// stones on a low ring, a vaulted mouth jutting out in front (a block with a rounded top), dark inside, the fire burning
+// on its floor, and a short flue on top where the smoke rises. Same place and size as the old ball.
+function kiln(c, x, z, k = 1, m = WM.field) {
+  const g = piv(c.body, x, 0, z); g.scale.setScalar(k);                       // (k: its size, 1 = the smelters' kilns)
+  cy(g, MT.dstone, .38, .1, 0, .04, 0);                                        // the footing ring
+  mk(G.dome, g, m, .72, .72, .72, 0, .13, 0);                                  // the dome
+  const mz = .27, md = .16;                                                    // the mouth's housing
+  bx(g, m, .3, .2, md, 0, .1, mz + md / 2 - .02);
+  mk(G.cyl, g, m, .3, md, .3, 0, .3, mz - .02).rotation.x = PI / 2;            // (its rounded top)
+  const fz = mz + md - .01;                                                    // the opening, flush with the front
+  bx(g, MT.black, .17, .14, .02, 0, .1, fz);
+  mk(G.cyl, g, MT.black, .17, .02, .17, 0, .24, fz - .01).rotation.x = PI / 2;
+  mk(G.sph, g, MT.glow, .15, .06, .03, 0, .1, fz + .016);                     // the bed of embers on its floor (just before the dark: the opening is a plate)
+  for (const [dx, hh] of [[-.035, .1], [.03, .13], [0, .08]]) mk(G.cone, g, MT.glow, .05, hh, .02, dx, .1, fz + .018);   // its flames
+  bx(g, MT.dstone, .34, .03, .07, 0, .07, fz + .02);                           // the sill
+  cy(g, MT.dstone, .07, .2, .08, .4, -.04); cy(g, MT.dstone, .085, .03, .08, .6, -.04);   // the flue
+  c.chim.push(x + .08 * k, .68 * k, z - .04 * k);
+}
+// (owner 2026-12-16: "şunlara da bi el at", a stone block with an orange square on top) an open fire: a ring of
+// rough stones, two crossed logs, a glowing bed of embers and a few tongues of flame (the fire shader moves them).
+// y: what it stands on; k: its size (1: about a third of a tile across).
+function fire(c, x, y, z, k = 1, ring = true) {
+  if (ring) for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + .3; mk(G.rock, c.body, MT.dstone, .09 * k, .065 * k, .08 * k, x + Math.cos(a) * .15 * k, y + .02 * k, z + Math.sin(a) * .15 * k).rotation.y = a * 2.3; }
+  for (const a of [.4, -.7]) { const p = piv(c.body, x, y + .035 * k, z); p.rotation.y = a; mk(G.wheel, p, MT.dwood, .24 * k, .05 * k, .05 * k, 0, 0, 0).rotation.z = .12; }
+  mk(G.sph, c.body, MT.glow, .19 * k, .05 * k, .19 * k, x, y + .03 * k, z);
+  for (const [dx, dz, h, r] of [[0, 0, .24, .09], [.04, -.03, .17, .07], [-.045, .02, .15, .07], [.01, .05, .12, .06]]) mk(G.cone, c.body, MT.glow, r * k, h * k, r * k, x + dx * k, y + .04 * k, z + dz * k);
+  c.chim.push(x, y + .45 * k, z);
+}
+// (owner 2026-12-16) a round hay bale lying on its side: pressed straw (the thatch texture), two twine bands round it,
+// its ends a shade darker where the roll shows. w: its length, d: its thickness; ry: which way it lies.
+function bale(c, w, d, x, z, ry) {
+  const p = piv(c.body, x, d / 2, z); p.rotation.y = ry || 0;
+  mk(BALE.geo, p, MT.hay, w, d, d, 0, 0, 0);
+  for (const s of [-1, 1]) {
+    mk(G.wheel, p, BALE.twine, .022, d * 1.1, d * 1.1, s * w * .25, 0, 0);
+    mk(G.wheel, p, BALE.end, .012, d * .72, d * .72, s * (w / 2 - .002), 0, 0);                 // the rolled end
+    for (const r of [.52, .3]) mk(BALE.ringGeo, p, BALE.ring, .25, d * r, d * r, s * (w / 2 + .004), 0, 0);   // (the roll's turns)
+  }
+}
 // a cauldron (kazan) on a tripod over its fire
 function kazan(c, x, z) {
   for (let i = 0; i < 3; i++) { const a = i * 2.094; bx(c.body, MT.dwood, .03, .55, .03, x + Math.cos(a) * .15, 0, z + Math.sin(a) * .15).rotation.set(-Math.sin(a) * .28, 0, Math.cos(a) * .28); }
   mk(G.dome, c.body, MT.black, .3, .22, .3, x, .3, z).rotation.x = PI;
-  bx(c.body, MT.glow, .16, .07, .16, x, .06, z);
-  c.chim.push(x, .5, z);
+  if (FX_ON) fire(c, x, 0, z, .75, false); else { bx(c.body, MT.glow, .16, .07, .16, x, .06, z); c.chim.push(x, .5, z); }
 }
 // a kilim laid on the ground: a red field, a gold and a blue lozenge
 function kilim(c, x, z, w, d, a) {
@@ -798,6 +952,7 @@ const BUILD = {
   // huge iron stake up at the sky, more stakes stacked beside it and an owner-colour band and banner
   // Ulu Kurgan (titans): a grassy burial mound on a stone ring, a stone-lined door, balbal stones and a Tengri banner
   otuken(c) {
+    if (FX_ON) return kurgan(c);
     cy(c.body, MT.dstone, 1.3, .14, 0, 0, 0); cy(c.body, c.cm, 1.32, .05, 0, .12, 0);
     mk(G.sph, c.body, MT.soil, 2.3, 1.3, 2.3, 0, .1, 0); mk(G.sph, c.body, MT.green, 2.1, 1.25, 2.1, 0, .16, 0); mk(G.sph, c.body, MT.dgreen, 1.1, .6, 1.1, .25, .55, -.2);
     bx(c.body, MT.stone, .5, .5, .3, 0, .1, 1.0); bx(c.body, MT.black, .28, .36, .05, 0, .12, 1.16); bx(c.body, MT.dstone, .62, .1, .34, 0, .6, 1.0);
@@ -928,7 +1083,7 @@ const BUILD = {
         bx(c.body, S.mer, .13, .17, .13, i * q, TH - .03, j * q);   // (on the walkway cap, not level with its side faces)
         if (S.merCap) bx(c.body, S.merCap, .15, .03, .15, i * q, TH + .14, j * q);
       }
-      cy(c.body, MT.dwood, .014, .34, 0, TH - .04, 0); bx(c.body, c.cm, .17, .1, .015, .085, TH + .18, 0);   // team pennant
+      cy(c.body, MT.dwood, .014, .34, 0, TH - .04, 0); flag(c.body, c, .17, .1, .0, TH + .18, 0);   // team pennant
     }
   },
   // gate: a gatehouse along the wall line (from c.mask). A gate is opened 3 tiles wide (game.cmdOpenGate): each piece
@@ -1067,7 +1222,7 @@ const BUILD = {
       for (let i = 0; i < 7; i++) { const a = -.6 + i * .5; cy(c.body, MT.dwood, .05, .55 + (i % 3) * .08, Math.cos(a) * 1.75, 0, Math.sin(a) * 1.75 - .2); }
       sp(c.body, XM.bone, .07, 1.75, .6, -.2); sp(c.body, XM.bone, .07, 1.2, .62, 1.1);
       for (let i = 0; i < 6; i++) bx(c.body, MT.dstone, .12, .1, .12, 1.2 + Math.cos(i) * .2, 0, 1.15 + Math.sin(i) * .2);
-      bx(c.body, MT.glow, .16, .08, .16, 1.2, .04, 1.15); c.chim.push(1.2, .4, 1.15);
+      if (FX_ON) fire(c, 1.2, 0, 1.15, .8, false); else { bx(c.body, MT.glow, .16, .08, .16, 1.2, .04, 1.15); c.chim.push(1.2, .4, 1.15); }
     } else kazan(c, 1.25, 1.15);
     if (e === 1) {   // a kağnı (ox cart) with two big wheels
       bx(c.body, MT.lwood, .5, .07, .8, 1.35, .28, -1.2);
@@ -1170,8 +1325,8 @@ const BUILD = {
         live.userData.herd.push(h);
       }
     }
-    const h1 = mk(G.wheel, c.body, MT.hay, .4, .36, .36, -1.0, .18, -.05); h1.rotation.y = .4;
-    mk(G.wheel, c.body, MT.hay, .4, .36, .36, -.55, .18, -.1);
+    if (FX_ON) { bale(c, .4, .36, -1.0, -.05, .4); bale(c, .4, .36, -.55, -.1, 0); }
+    else { const h1 = mk(G.wheel, c.body, MT.hay, .4, .36, .36, -1.0, .18, -.05); h1.rotation.y = .4; mk(G.wheel, c.body, MT.hay, .4, .36, .36, -.55, .18, -.1); }
     bx(c.body, MT.wood, .7, .16, .22, .8, 0, .95); bx(c.body, XM.water, .62, .02, .16, .8, .15, .95);
     tug(c, 1.15, 0, -.25, 1.5, Object.assign({}, S, { hair: SM.hairW }));
   },
@@ -1180,9 +1335,8 @@ const BUILD = {
     const S = stp(c), e = c.era, fx = .72, fz = -.65;
     ground(c);
     yurt(c, -.65, -.55, .65, .6, .56, Object.assign({}, S));
-    mk(G.sph, c.body, e >= 2 ? MT.dstone : SM.earth2, 1.05, 1.15, 1.05, fx, .2, fz);
-    cy(c.body, MT.dstone, .14, .45, fx, .62, fz); c.chim.push(fx, 1.15, fz);
-    bx(c.body, MT.glow, .3, .22, .06, fx, .06, fz + .49);
+    if (FX_ON) kiln(c, fx, fz - .05, 1.45, e >= 2 ? WM.field : SM.earth2);   // (the forge: a vaulted kiln, clay at first, stone later)
+    else { mk(G.sph, c.body, e >= 2 ? MT.dstone : SM.earth2, 1.05, 1.15, 1.05, fx, .2, fz); cy(c.body, MT.dstone, .14, .45, fx, .62, fz); c.chim.push(fx, 1.15, fz); bx(c.body, MT.glow, .3, .22, .06, fx, .06, fz + .49); }
     mk(G.sph, c.body, MT.leather, .42, .18, .3, fx + .52, .3, fz + .3); bx(c.body, MT.dwood, .46, .03, .32, fx + .5, .4, fz + .3);
     for (let i = 0; i < 4; i++) cy(c.body, MT.dwood, .04, .72, .25 + (i & 1) * 1.0, 0, .2 + (i & 2 ? .85 : 0));
     py(c.roof, S.awn, 1.3, .4, 1.15, .75, .7, .62);
@@ -1230,17 +1384,19 @@ const BUILD = {
     if (e === 0) {
       for (let i = 0; i < 8; i++) { const a = i * PI / 4 + .2, h = .75 + ((i * 5) % 3) * .2; const o = bx(c.body, i % 2 ? MT.stone : MT.dstone, .3, h, .2, Math.cos(a) * 1.1, 0, Math.sin(a) * 1.1); o.rotation.y = -a + PI / 2; }
       bx(c.roof, MT.stone, 1.0, .16, .26, Math.cos(.2 + PI / 8) * 1.08, .95, Math.sin(.2 + PI / 8) * 1.08).rotation.y = -(.2 + PI / 8) + PI / 2;
-      cy(c.body, MT.dstone, .32, .3, 0, 0, 0); bx(c.body, MT.glow, .2, .12, .2, 0, .3, 0); c.chim.push(0, .7, 0);
+      if (FX_ON) { cy(c.body, MT.dstone, .36, .08, 0, 0, 0); fire(c, 0, .06, 0, 1.3); }   // (the fire pit in the ring)
+      else { cy(c.body, MT.dstone, .32, .3, 0, 0, 0); bx(c.body, MT.glow, .2, .12, .2, 0, .3, 0); c.chim.push(0, .7, 0); }
       sp(c.body, XM.bone, .07, .25, .34, .2); tug(c, .2, 0, -.55, 1.3, S);
       return;
     }
     kayin(c, -.62, -.5);
-    bx(c.body, MT.dstone, .55, .3, .42, .3, 0, .3); bx(c.body, MT.stone, .64, .06, .5, .3, .3, .3); bx(c.body, MT.glow, .2, .1, .16, .3, .36, .3); c.chim.push(.3, .65, .3);
+    if (FX_ON) { bx(c.body, WM.field, .55, .3, .42, .3, 0, .3); bx(c.body, SM.pave, .64, .06, .5, .3, .3, .3); fire(c, .3, .36, .3, .85, false); }   // (the altar: stacked stones, a slab, the fire on it)
+    else { bx(c.body, MT.dstone, .55, .3, .42, .3, 0, .3); bx(c.body, MT.stone, .64, .06, .5, .3, .3, .3); bx(c.body, MT.glow, .2, .1, .16, .3, .36, .3); c.chim.push(.3, .65, .3); }
     for (let i = 0; i < 5; i++) balbal(c, -1.2 + i * .34, 1.2, .38 + (i % 2) * .08, (i - 2) * .08);
     if (e >= 2) { yurt(c, .9, -.85, .48, .45, .45, Object.assign({}, S, { a: -.5, roof: e >= 3 ? SM.sky : S.roof })); bitig(c, -1.1, .35, .75, .35); }
     else tug(c, .95, 0, -.8, 1.5, S);
     sunPole(c, 1.15, .45, e >= 3 ? 2.2 : 1.7, e >= 4);
-    bx(c.roof, c.cm, .3, .19, .025, 1.32, e >= 3 ? 1.75 : 1.25, .45);   // the owner's pennant on the sun pole
+    flag(c.roof, c, .3, .19, 1.17, e >= 3 ? 1.75 : 1.25, .45);   // the owner's pennant on the sun pole
   },
   // Baltacı Yurdu: a felt lean-to on poles, stacked logs, a saw horse, a stump with an axe
   lumbercamp(c) {
@@ -1348,14 +1504,17 @@ const BUILD = {
     mk(G.rock, c.body, MT.dstone, 2.7, 2.3, 2.1, -.35, .75, -.75).rotation.set(.2, .5, .1);
     mk(G.rock, c.body, WM.mstone, 1.6, 1.4, 1.4, .95, .45, -1.05).rotation.set(.8, .3, .2);
     mk(G.rock, c.body, MT.iron, 1.0, .9, .9, -1.35, .3, -.95).rotation.set(.4, 1.2, .3);
-    bx(c.body, MT.glow, .16, 1.25, .5, -.3, .05, .05).rotation.z = .18;
-    cy(c.body, MT.glow, .34, .05, -.3, .04, .55); cy(c.body, MT.dstone, .4, .04, -.3, .02, .55);
+    if (FX_ON) { mk(lavaFlowGeo(), c.body, LAVA, 1, 1, 1, 0, 0, 0); mk(lavaPoolGeo(), c.body, LAVA, 1, 1, 1, -.3, 0, .55); cy(c.body, MT.dstone, .45, .03, -.3, .05, .55); }
+    else { bx(c.body, LAVA, .16, 1.25, .5, -.3, .05, .05).rotation.z = .18; cy(c.body, LAVA, .34, .05, -.3, .04, .55); cy(c.body, MT.dstone, .4, .04, -.3, .02, .55); }
     for (let i = 0; i < 5; i++) {
       const a = PI * (.15 + i * .175), x = -.3 + Math.cos(a) * .8, z = .55 + Math.sin(a) * .62;
       mk(G.sph, c.body, MT.leather, .34, .16, .26, x, .2, z).rotation.y = -a;
       bx(c.body, MT.dwood, .36, .03, .26, x, .29, z).rotation.y = -a;
     }
-    for (const fx of [-1.35, 1.25]) { mk(G.sph, c.body, MT.dstone, .7, .75, .7, fx, .15, .95); bx(c.body, MT.glow, .2, .16, .05, fx, .08, 1.29); c.chim.push(fx, .65, .95); }
+    for (const fx of [-1.35, 1.25]) {
+      if (FX_ON) kiln(c, fx, .95);
+      else { mk(G.sph, c.body, MT.dstone, .7, .75, .7, fx, .15, .95); bx(c.body, MT.glow, .2, .16, .05, fx, .08, 1.29); c.chim.push(fx, .65, .95); }
+    }
     for (let i = 0; i < 6; i++) bx(c.body, MT.iron, .26, .07, .1, .55 + (i % 3) * .06, .06 + (i > 2 ? .07 : 0), .5 + (i % 3) * .12);
     bx(c.body, MT.wood, .16, .22, .16, .3, 0, 1.3); bx(c.body, MT.iron, .32, .1, .14, .3, .22, 1.3);
     c.chim.push(-.35, 2.0, -.7);
@@ -1975,6 +2134,9 @@ function makeResource(e) {
 // ---------- units ----------
 const KIT = {
   villager: { villager: 1 },
+  // (owner 2026-12-16) specialist villagers: the plain villager with the gear of the one job, readable from the camera
+  oduncu: { villager: 1, spec: 'wood' },    // a big axe across the back, a red sash
+  madenci: { villager: 1, spec: 'mine' },   // a pick across the back, a leather apron
   spearman: { weapon: 'spear', shield: 1, helm: 'cap' },
   swordsman: { weapon: 'sword', shield: 1, helm: 'bronze' },
   archer: { weapon: 'bow', helm: 'hood' },
@@ -2045,6 +2207,22 @@ function newBodyArm(arm, armM) {
   mk(BG.sph, arm, armM, .11, .1, .11, 0, -.02, 0);   // shoulder cap
   mk(BG.limb, arm, armM, .085, .32, .085, 0, -.32, 0);
   mk(BG.sph, arm, MT.skin, .075, .075, .075, 0, -.34, 0);   // hand
+}
+
+// the specialist's own gear (KIT spec), on the villager's body
+function specGear(P, spec, A) {
+  const wood = A === 0 ? MT.dwood : MT.wood, blade = A === 0 ? MT.stone : A === 1 ? MT.bronze : MT.steel;
+  if (spec === 'wood') {
+    const ax = piv(P.torso, .0, .08, -.14); ax.rotation.z = .65;
+    bx(ax, wood, .035, .56, .035, 0, 0, 0);
+    bx(ax, blade, .03, .15, .16, 0, .22, .07);
+    bx(P.torso, UG.red, .32, .05, .205, 0, -.05, 0);                                         // red sash
+  } else if (spec === 'mine') {
+    const pk = piv(P.torso, .0, .08, -.14); pk.rotation.z = -.65;
+    bx(pk, wood, .035, .52, .035, 0, 0, 0);
+    const hd = bx(pk, blade, .04, .04, .44, 0, .24, 0); hd.rotation.x = .12;
+    bx(P.torso, MT.leather, .26, .26, .03, 0, -.07, .1);                                    // leather apron
+  }
 }
 
 function makeHuman(g, color, k, P, age) {
@@ -2182,6 +2360,7 @@ function makeHuman(g, color, k, P, age) {
       else bx(tg, hm || MT.iron, .09, .09, .15, 0, -.045, .36);
     }
     P.bundle = bx(P.torso, MT.wood, .24, .22, .14, 0, .1, -.16); P.bundle.visible = false; P.bundle.userData.dyn = 1; // material swapped per load
+    if (k.spec) specGear(P, k.spec, A);
   }
 }
 // Büyücü (healer): a woman in a long hooded robe in the owner's colour with a staff topped by a glowing orb. Same rig
@@ -3068,7 +3247,7 @@ export class EntityView {
     this.ghost = null; this.ghostType = null; this.ghostValid = null;
     this.flag = new THREE.Group();
     cy(this.flag, MT.dwood, .03, 1.3, 0, 0, 0);
-    this.flagCloth = bx(this.flag, mat(0xffffff, .8), .4, .26, .03, .22, 1.0, 0);
+    this.flagCloth = FX_ON ? mk(FLAG_GEO, this.flag, flagMat(0xffffff), .4, .26, 1, .02, 1.13, 0) : bx(this.flag, mat(0xffffff, .8), .4, .26, .03, .22, 1.0, 0);   // (a waving cloth: see flag())
     this.flag.visible = false; scene.add(this.flag);
     this._dead = [];
     this._waves = new Map();
@@ -4164,7 +4343,7 @@ export class EntityView {
   update(dt, time, camFr, shFr) {
     const game = this.game, map = game.map;
     if (!map) return;
-    this.frame++; this.t += dt;
+    this.frame++; this.t += dt; FX_T.value = this.t % 3600;
     const f = this.frame, gt = game.time || 0, tm = this.t;
     MINE_T.value = tm;
     const R = this.ctx.renderer, cam = R && R.camera;
@@ -4265,8 +4444,8 @@ export class EntityView {
     if (flagB) {
       const r = flagB.rally;
       this.flag.visible = true; this.flag.position.set(r.x, map.heightAt(r.x, r.z), r.z);
-      this.flagCloth.material = mat(this._color(meId), .8, 0);
-      this.flagCloth.scale.y = .26 * (1 + Math.sin(tm * 5) * .06);
+      if (FX_ON) this.flagCloth.material = flagMat(this._color(meId));
+      else { this.flagCloth.material = mat(this._color(meId), .8, 0); this.flagCloth.scale.y = .26 * (1 + Math.sin(tm * 5) * .06); }
     } else if (this.flag.visible) this.flag.visible = false;
   }
 

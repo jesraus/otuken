@@ -1,5 +1,5 @@
 // Dynamic quest chain for player 0. Pure JS, uses only the public Game API.
-import { UNITS } from '../data.js';
+import { UNITS, isWorker } from '../data.js';
 import { dhypot } from './dmath.js';
 import { tr } from '../i18n.js';
 
@@ -25,7 +25,7 @@ const DEFS = [
   { id: 'pasture1', title: tr('İlk Ağıl'), desc: tr('Bir koyun ağılı kur (köylü seç → Ekonomi → Ağıl).'), reward: { food: 100 },
     check: (g) => cntB(g, 'pasture') >= 1, prog: (g) => frac(cntB(g, 'pasture'), 1) },
   { id: 'vill10', title: tr('Büyüyen Köy'), desc: tr('10 köylüye ulaş.'), reward: { wood: 150 },
-    check: (g) => cntU(g, u => u.type === 'villager') >= 10, prog: (g) => frac(cntU(g, u => u.type === 'villager'), 10) },
+    check: (g) => cntU(g, u => isWorker(u.type)) >= 10, prog: (g) => frac(cntU(g, u => isWorker(u.type)), 10) },   // (woodcutters / miners count too)
   { id: 'house1', title: tr('Ambar'), desc: tr('Kaynakların yakınına bir ambar inşa et.'), reward: { wood: 75 },
     check: (g) => cntB(g, 'storage') >= 1, prog: (g) => frac(cntB(g, 'storage'), 1) },
   { id: 'barracks1', title: tr('Silah Başına'), desc: tr('İlk Er Otağını inşa et (köylü seç → Askeri → Er Otağı).'), reward: { food: 150 },

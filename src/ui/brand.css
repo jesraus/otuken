@@ -230,3 +230,123 @@ html.theme3.gfx-low .m3-root .m3-frame::before, html.theme3 .gfx-low .m3-root .m
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .6));
 }
 .m2-root .m2-banner .brand-runes { display: block; margin-top: 4px; font-size: 13px; letter-spacing: 6px; }
+
+/* ---------- main menu v3: Ötüken's play list and tiles (owner 2026-12-16: "ana menüyü ... ötükene özgü bir şekilde
+   düzenleyelim ... genel hissiyatı ve kullanışlılığı bozma"). Same places, sizes and glass; the night-blue of the
+   panels, a woven kilim strip down each button, the gold Yeni Oyun with a ram horn. Icons and the steppe scenes are
+   src/ui/menu3-otuken.js; ?menu=eski (no .m3-otk) keeps the old look. ---------- */
+#ui .m3-otk .m3-item:not(.m3-item-new), #ui .m3-otk .m3-tile {
+  background: linear-gradient(180deg, rgba(16, 34, 58, .62), rgba(9, 18, 32, .72));
+  border-color: rgba(143, 203, 234, .1);
+}
+#ui .m3-otk .m3-item:not(.m3-item-new):hover:not(:disabled), #ui .m3-otk .m3-tile:hover {
+  background: linear-gradient(180deg, rgba(26, 54, 90, .7), rgba(12, 26, 46, .78));
+  border-color: rgba(234, 194, 94, .38);
+}
+/* the kilim strip: red, gold, sky blue, woven down the button's left edge */
+#ui .m3-otk .m3-item::before {
+  content: ""; position: absolute; left: calc(11 * var(--p)); top: calc(13 * var(--p)); bottom: calc(13 * var(--p)); width: calc(5 * var(--p));
+  border-radius: calc(2 * var(--p)); pointer-events: none; opacity: .8;
+  background: repeating-linear-gradient(180deg, #b8342a 0 calc(5 * var(--p)), #eac25e calc(5 * var(--p)) calc(7 * var(--p)),
+    #2f7fb8 calc(7 * var(--p)) calc(12 * var(--p)), #eac25e calc(12 * var(--p)) calc(14 * var(--p)));
+}
+#ui .m3-otk .m3-item:disabled::before { opacity: .35; }
+#ui .m3-otk .m3-item.m3-item-new::before {
+  opacity: .9;
+  background: repeating-linear-gradient(180deg, #8c2a20 0 calc(5 * var(--p)), #fff0bf calc(5 * var(--p)) calc(7 * var(--p)),
+    #33200a calc(7 * var(--p)) calc(12 * var(--p)), #fff0bf calc(12 * var(--p)) calc(14 * var(--p)));
+}
+/* the ram horn pressed into the gold of Yeni Oyun, where the other buttons have their scene */
+#ui .m3-otk .m3-item.m3-item-new::after {
+  content: ""; position: absolute; right: calc(54 * var(--p)); top: 50%; width: calc(96 * var(--p)); height: calc(40 * var(--p));
+  transform: translateY(-50%) scaleX(-1); pointer-events: none; opacity: .3; mix-blend-mode: multiply;
+  background: url(../../assets/brand/horn.svg) center / contain no-repeat; filter: grayscale(1) brightness(.55);
+}
+/* the tiles: the gold kilim band across their top */
+#ui .m3-otk .m3-tile::before {
+  content: ""; position: absolute; left: calc(18 * var(--p)); right: calc(18 * var(--p)); top: calc(6 * var(--p)); height: calc(10 * var(--p));
+  pointer-events: none; opacity: .5;
+  background: url(../../assets/brand/band.svg) center / auto 100% repeat-x;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+}
+#ui .m3-otk .m3-tile:hover::before { opacity: .8; }
+.gfx-low #ui .m3-otk .m3-item:not(.m3-item-new), .gfx-low #ui .m3-otk .m3-tile, html.gfx-low #ui .m3-otk .m3-item:not(.m3-item-new), html.gfx-low #ui .m3-otk .m3-tile { background: linear-gradient(180deg, #0f2036, #08111f); }
+
+/* ---------- main menu v3: Ötüken's own arrangement (owner 2026-12-16: "genel yerleşimini de biraz değiştir aevumdan
+   biraz uzaklaşalım"; menu3.js otkLayout). Genel Sohbet | the field with the crest and the row of play cards |
+   Haftanın Oyuncuları and the tip. ---------- */
+#ui .m3-otk-lay .m3-body {
+  grid-template-columns: calc(440 * var(--p)) minmax(0, 1fr) calc(420 * var(--p));
+  padding: calc(28 * var(--p)) calc(28 * var(--p)) calc(24 * var(--p)) calc(28 * var(--p));
+}
+/* the name over the field is the crest now: the small one in the bar is kept for the other menu screens */
+#ui .m3-otk-lay > .m3-topbar .m3-brand { visibility: hidden; }
+#ui .m3-otk-lay .m3-chat-col { padding: calc(92 * var(--p)) 0 0; }   /* (room under the hanging banner of the player card) */
+#ui .m3-otk-lay .m3-side-col { display: flex; flex-direction: column; gap: calc(14 * var(--p)); min-height: 0; }
+#ui .m3-otk-lay .m3-side-col > * { pointer-events: auto; }
+#ui .m3-otk-lay .m3-side-col .m3-wcard { flex: 1 1 auto; min-height: 0; }
+#ui .m3-otk-lay .m3-root .m3-tip.m3-frame, #ui .m3-otk-lay .m3-tip.m3-frame {
+  position: relative; left: auto; bottom: auto; transform: none; width: 100%; flex: none;
+}
+#ui .m3-otk-lay .m3-side-col .m3-foot { margin-top: 0; justify-content: flex-end; }
+
+/* the field: the crest at the top, the play row at the bottom, the battle seen between them */
+#ui .m3-otk-lay .m3-stage { display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-width: 0; }
+.m3-crest { display: flex; flex-direction: column; align-items: center; margin-top: calc(6 * var(--p)); user-select: none; pointer-events: none !important;
+  filter: drop-shadow(0 calc(3 * var(--p)) calc(8 * var(--p)) rgba(0, 0, 0, .75)); }
+.m3-crest-emb { width: calc(104 * var(--p)); height: calc(104 * var(--p)); filter: drop-shadow(0 0 calc(18 * var(--p)) rgba(95, 180, 224, .4)); }
+.m3-crest-row { display: flex; align-items: center; gap: calc(16 * var(--p)); margin-top: calc(6 * var(--p)); }
+.m3-crest-row .brand-horn { width: calc(80 * var(--p)); height: calc(34 * var(--p)); }
+.m3-crest-name { font: 500 calc(64 * var(--p)) / 1.18 var(--br-caps); letter-spacing: calc(16 * var(--p)); margin-right: calc(-16 * var(--p)); }
+.m3-crest-runes { margin-top: calc(4 * var(--p)); font-size: calc(22 * var(--p)); letter-spacing: calc(12 * var(--p)); }
+.m3-crest-tag { margin-top: calc(10 * var(--p)); font-weight: 700; font-size: max(9px, calc(13 * var(--p))); letter-spacing: calc(5 * var(--p)); text-transform: uppercase; color: var(--br-gold); opacity: .85; }
+
+/* the play row: cards side by side, Yeni Oyun the big one in the middle */
+.m3-playrow { display: flex; flex-direction: column; align-items: center; gap: calc(14 * var(--p)); width: 100%; }
+.m3-playrow > * { pointer-events: auto; }
+#ui .m3-otk-lay .m3-list { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: calc(12 * var(--p)); margin: 0; }
+#ui .m3-otk-lay .m3-item {
+  flex-direction: column; justify-content: flex-start; align-items: center; gap: calc(8 * var(--p)); text-align: center;
+  width: calc(172 * var(--p)); height: calc(138 * var(--p)); padding: calc(26 * var(--p)) calc(8 * var(--p)) calc(12 * var(--p));
+}
+#ui .m3-otk-lay .m3-item.m3-item-new { width: calc(206 * var(--p)); height: calc(164 * var(--p)); padding-top: calc(28 * var(--p)); }
+#ui .m3-otk-lay .m3-item .m3-chev { display: none; }
+#ui .m3-otk-lay .m3-item-ico:has(.m3-pic) { width: calc(58 * var(--p)); height: calc(58 * var(--p)); }
+#ui .m3-otk-lay .m3-item-new .m3-item-ico:has(.m3-pic) { width: calc(74 * var(--p)); height: calc(74 * var(--p)); }
+#ui .m3-otk-lay .m3-item-txt { align-items: center; flex: none; width: 100%; }
+#ui .m3-otk-lay .m3-item-title { font-size: calc(19 * var(--p)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#ui .m3-otk-lay .m3-item-new .m3-item-title { font-size: calc(27 * var(--p)); }
+#ui .m3-otk-lay .m3-item-sub { font-size: max(9.5px, calc(13.5 * var(--p))); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#ui .m3-otk-lay .m3-item > .btn-spin { right: auto; left: 50%; top: calc(46 * var(--p)); margin: 0 0 0 calc(-9 * var(--p)); }
+#ui .m3-otk-lay .m3-item.is-busy .m3-item-ico { visibility: hidden; }
+/* the scene sits in the lower half of the card, the kilim strip runs across its top */
+#ui .m3-otk-lay .m3-item-art { left: 0; right: 0; top: auto; width: 100%; height: 50%; opacity: .9;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 50%); mask-image: linear-gradient(180deg, transparent, #000 50%); }
+#ui .m3-otk-lay .m3-item::before {
+  left: calc(16 * var(--p)); right: calc(16 * var(--p)); top: calc(9 * var(--p)); bottom: auto; width: auto; height: calc(5 * var(--p));
+  background: repeating-linear-gradient(90deg, #b8342a 0 calc(5 * var(--p)), #eac25e calc(5 * var(--p)) calc(7 * var(--p)),
+    #2f7fb8 calc(7 * var(--p)) calc(12 * var(--p)), #eac25e calc(12 * var(--p)) calc(14 * var(--p)));
+}
+#ui .m3-otk-lay .m3-item.m3-item-new::before {
+  background: repeating-linear-gradient(90deg, #8c2a20 0 calc(5 * var(--p)), #fff0bf calc(5 * var(--p)) calc(7 * var(--p)),
+    #33200a calc(7 * var(--p)) calc(12 * var(--p)), #fff0bf calc(12 * var(--p)) calc(14 * var(--p)));
+}
+#ui .m3-otk-lay .m3-item.m3-item-new::after { right: 50%; top: auto; bottom: calc(6 * var(--p)); width: calc(120 * var(--p)); height: calc(30 * var(--p)); transform: translateX(50%); opacity: .22; }
+#ui .m3-otk-lay .m3-it-resume { order: 0; } #ui .m3-otk-lay .m3-it-multi { order: 1; } #ui .m3-otk-lay .m3-it-sandbox { order: 2; }
+#ui .m3-otk-lay .m3-item-new { order: 3; } #ui .m3-otk-lay .m3-it-cont { order: 4; } #ui .m3-otk-lay .m3-it-saves { order: 5; }
+#ui .m3-otk-lay .m3-list > :not(.m3-item) { order: 6; flex-basis: 100%; }   /* (an interrupted online game's card: its own line) */
+/* Arkadaşlar / Nasıl Oynanır: two small pills under the row */
+#ui .m3-otk-lay .m3-tiles { display: flex; justify-content: center; gap: calc(12 * var(--p)); margin: 0; }
+#ui .m3-otk-lay .m3-tile { flex-direction: row; height: calc(46 * var(--p)); padding: 0 calc(22 * var(--p)) 0 calc(14 * var(--p)); gap: calc(10 * var(--p)); border-radius: 999px; }
+#ui .m3-otk-lay .m3-tile-ico:has(.m3-pic) { width: calc(32 * var(--p)); height: calc(32 * var(--p)); }
+#ui .m3-otk-lay .m3-tile::before { display: none; }
+#ui .m3-otk-lay .m3-playrow .m3-note, #ui .m3-otk-lay .m3-playrow .m3-expired { max-width: calc(700 * var(--p)); }
+
+/* touch and small screens: the chat goes (as before), the field and the right column stay */
+/* (the hidden chat leaves the grid: two columns, the field and the right one) */
+html.touch #ui .m3-otk-lay .m3-body { grid-template-columns: minmax(0, 1fr) calc(420 * var(--p)); }
+@media (max-width: 980px), (max-height: 560px) {
+  #ui .m3-otk-lay .m3-body { grid-template-columns: minmax(0, 1fr) minmax(0, 280px); }
+  #ui .m3-otk-lay .m3-side-col .m3-wcard { flex: 0 1 auto; max-height: 360px; }
+  #ui .m3-otk-lay .m3-side-col .m3-tip { margin-top: auto; }
+}

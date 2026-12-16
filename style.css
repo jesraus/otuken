@@ -728,7 +728,7 @@ button.gbtn, button.gbtn .gbtn-t { color: #1f1f1f !important; text-shadow: none 
 }
 
 /* shortcut bar (control groups 1-9), centred above the bottom panels */
-.groupbar { --bw: 756px; position: absolute; left: calc(max(var(--bl-x), calc(50% - var(--bw) / 2)) + var(--bw) / 2); transform: translateX(-50%); bottom: 10px; display: flex; gap: 4px; pointer-events: auto; }
+.groupbar { --bw: 756px; position: absolute; left: calc(max(var(--bl-x), calc(50% - var(--bw) / 2)) + min(var(--bw), calc(100vw / var(--zv, 1) - var(--bl-x) - 10px)) / 2); transform: translateX(-50%); bottom: 10px; display: flex; gap: 4px; pointer-events: auto; }
 @media (max-width: 1280px) { .groupbar { --bw: 666px; } }
 #ui .grp { position: relative; width: 46px; height: 40px; display: flex; align-items: center; justify-content: center; gap: 2px; padding: 0 4px; background: rgba(12,15,22,.72); border: 1px solid rgba(255,255,255,.12); border-radius: 7px; transition: border-color .12s, background .12s; }
 #ui .grp i { position: absolute; left: 4px; top: 2px; font-style: normal; font-size: 10px; font-weight: 700; color: rgba(255,255,255,.55); }
@@ -1118,12 +1118,48 @@ img.gi { object-fit: contain; -webkit-user-drag: none; user-select: none; }
 /* ---- bottom-left block (owner 2026-11-22: the layout of the medeniyet-rts fork, in our own panels): the next age
    box on top, under it the minimap and the resource panel (as tall as the minimap). One width (438px), 8px gaps.
    --bl-z shrinks the whole block on narrow windows; --bl-x is where the space right of it starts (bottom panels). */
-.hud { --bl-z: 1; --bl-x: calc(20px + 438px * var(--bl-z)); }
+.hud { --bl-z: 1; --bl-x: calc(20px + 652px * var(--bl-z)); }   /* (2026-12-16: + the unit panel, 8 + 206) */
 html.ui-w1140 .hud { --bl-z: .86; }   /* (the HUD's own width <= 1140 px: UI._applyUiZoom) */
 html.ui-w920 .hud { --bl-z: .72; }
-.hudbl { position: absolute; left: 10px; bottom: 10px; width: 438px; display: flex; flex-direction: column; gap: 8px; zoom: var(--bl-z); pointer-events: none; }
+.hudbl { position: absolute; left: 10px; bottom: 10px; width: 652px; display: flex; flex-direction: column; gap: 8px; zoom: var(--bl-z); pointer-events: none; }
 .hudbl .blrow { display: flex; gap: 8px; align-items: stretch; }
 .hudbl .minimap { position: relative; left: auto; bottom: auto; flex: none; }
+.hudbl .respanel { flex: 0 0 auto; width: 198px; }
+/* (owner 2026-12-16) unit panel right of the resources: count of each unit type, a + to train one (Shift: five) */
+.unitpanel { flex: 0 0 206px; width: 206px; min-height: 0; contain: size;   /* (owner: the list scrolls inside, the panel never makes the row taller than the minimap) */ display: flex; flex-direction: column; padding: 6px 6px 5px 8px; }
+.unitpanel .up-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 0 5px; margin-bottom: 3px; border-bottom: 1px solid var(--line); }
+.unitpanel .up-title { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--gold); white-space: nowrap; }
+.unitpanel .up-list { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: rgba(232,194,106,.35) transparent; margin-right: -3px; padding-right: 3px; }
+.unitpanel .up-row { display: grid; grid-template-columns: minmax(0, 1fr) 28px 24px 22px; align-items: center; column-gap: 3px; height: 26px; border-radius: 5px; }
+.unitpanel .up-row:hover { background: rgba(255,255,255,.05); }
+.unitpanel .up-row.none .up-pick, .unitpanel .up-row.none .up-n { opacity: .5; }
+.unitpanel .up-pick { min-width: 0; display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 2px; border: 0; background: none; color: #e9dfc8; font: 12px/1 inherit; text-align: left; cursor: pointer; }
+.unitpanel .up-pick .gi { flex: none; width: 22px; height: 22px; }
+.unitpanel .up-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unitpanel .up-n { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.unitpanel .up-q { text-align: left; font-size: 10.5px; color: #8fd18a; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.unitpanel .up-train { width: 22px; height: 22px; padding: 0; border-radius: 5px; border: 1px solid rgba(232,194,106,.55); background: rgba(232,194,106,.16); color: var(--gold); font: 700 15px/1 inherit; cursor: pointer; }
+.unitpanel .up-train:hover:not(:disabled) { background: rgba(232,194,106,.34); color: #fff; }
+.unitpanel .up-train:disabled { opacity: .35; cursor: default; filter: grayscale(1); }
+.unitpanel .up-train.ph { border: 0; background: none; }
+.unitpanel .up-empty { padding: 8px 2px; font-size: 12px; opacity: .6; }
+/* (owner 2026-12-16) production panel bottom-right: unit, how many, time to the next one, time to the last one */
+.prodpanel { position: absolute; right: 10px; bottom: 10px; width: 262px; max-height: 236px; display: flex; flex-direction: column; padding: 6px 8px; zoom: var(--bl-z); }
+.prodpanel.hidden { display: none; }
+.prodpanel .pp-head { flex: none; font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--gold); padding: 0 0 5px; margin-bottom: 3px; border-bottom: 1px solid var(--line); }
+.prodpanel .pp-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.prodpanel .pp-row { position: relative; width: 100%; display: grid; grid-template-columns: 24px minmax(0, 1fr) 30px 40px; grid-template-rows: 20px 13px; align-items: center; column-gap: 5px; padding: 3px 2px 5px; border: 0; border-radius: 5px; background: none; color: #e9dfc8; font: 12px/1 inherit; text-align: left; cursor: pointer; }
+.prodpanel .pp-row:hover { background: rgba(255,255,255,.05); }
+.prodpanel .pp-row > .gi { grid-row: 1 / 3; width: 24px; height: 24px; }
+.prodpanel .pp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prodpanel .pp-n { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.prodpanel .pp-t { text-align: right; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prodpanel .pp-row.stuck .pp-t { color: #ff8a7a; font-size: 10.5px; }
+.prodpanel .pp-all { grid-column: 3 / 5; grid-row: 2; text-align: right; font-size: 10.5px; opacity: .7; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.prodpanel .pp-bar { grid-column: 2 / 3; grid-row: 2; height: 4px; border-radius: 2px; background: rgba(255,255,255,.1); overflow: hidden; }
+.prodpanel .pp-bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #c9a24a, #ffd76a); transition: width .2s linear; }
+.prodpanel.lift { bottom: calc(196px + 130px); }   /* (the bottom panels reach under it: army-panels.js lifts it above them) */
+.hud.spectator-hud .unitpanel, .hud.spectator-hud .prodpanel { display: none; }
 /* resources: idle villagers + population, then food / wood / stone / gold; the numbers sit in right-aligned columns */
 .respanel { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding: 6px 8px; }
 .respanel .rtop { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 0 6px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
@@ -1179,7 +1215,8 @@ html.ui-w920 .hud { --bl-z: .72; }
    (html.touch is set by src/input.js; desktop never gets it) */
 @media (max-height: 520px) {
   html.touch .hudbl { zoom: .48; }
-  html.touch .bottom { zoom: .5; left: 440px !important; }   /* (in its own zoomed px: just right of the shrunk .hudbl) */
+  html.touch .bottom { zoom: .5; left: 660px !important; }   /* (in its own zoomed px: just right of the shrunk .hudbl) */
+  html.touch .prodpanel { zoom: .5; bottom: auto; top: 120px; }
   html.touch .hudtop { zoom: .6; }
   html.touch .groupbar { display: none; }
   html.touch .selpanel { width: 330px !important; min-width: 330px; }

@@ -25,6 +25,11 @@ function U(id, name, cls, age, cost, time, hp, atk, armor, speed, range, rof, lo
 // fastest raider, Kapıkulu the slow heavy horse
 export const UNITS = {
   villager: U('villager', 'Köylü', 'civil', 0, { food: 40 }, 18, 25, 3, 0, 2.2, 0, 1.5, 6, 1, {}, null, '🧑‍🌾', 'Kaynak toplar, bina kurar ve onarır.'),
+  // (owner 2026-12-16: "oduncu köylü, madenci köylü"; the hunter was dropped the same day) specialist workers: faster at their one job (SPEC_RATE),
+  // carry more (SPEC_CARRY), cost more, do nothing else (no building, no other resource) and go to work by themselves
+  // (nearest patch to the town center; a full mine sends them on to the next one). The AI keeps plain villagers.
+  oduncu: U('oduncu', 'Oduncu Köylü', 'civil', 0, { food: 60, wood: 20 }, 20, 25, 3, 0, 2.2, 0, 1.5, 6, 1, {}, null, '🪓', 'Yalnız odun keser; bu işte düz köylüden çok daha hızlıdır ve fazla taşır. Çıkar çıkmaz Kağan Otağı\'na en yakın ormana kendiliğinden gider. Bina kuramaz.'),
+  madenci: U('madenci', 'Madenci Köylü', 'civil', 0, { food: 60, wood: 20 }, 20, 25, 3, 0, 2.2, 0, 1.5, 6, 1, {}, null, '⛏️', 'Yalnız taş, altın ve bor kazar; bu işte düz köylüden çok daha hızlıdır ve fazla taşır. Çıkar çıkmaz Kağan Otağı\'na en yakın madene gider, maden doluysa bir sonrakine. Bina kuramaz.'),
   spearman: U('spearman', 'Kargıcı', 'infantry', 0, { food: 30, wood: 20 }, 18, 45, 4, 0, 2.3, 0, 1.4, 6, 1, { cavalry: 2.5 }, null, '🔱', 'Kargı (mızrak) taşıyan ucuz piyade. Süvariye karşı güçlü.'),
   swordsman: U('swordsman', 'Alp', 'infantry', 1, { food: 45, gold: 25 }, 22, 60, 7, 1, 2.2, 0, 1.4, 6, 1, { building: 1.5, siege: 1.5 }, null, '⚔️', 'Bozkırın yiğit kılıççısı. Dengeli yakın dövüş piyadesi.'),
   archer: U('archer', 'Kemankeş', 'ranged', 1, { wood: 40, gold: 25 }, 22, 35, 5, 0, 2.3, 5, 1.8, 7, 1, { infantry: 1.4 }, 'arrow', '🏹', 'Türk yayıyla ok atan menzilli birlik. Piyadeye karşı etkili.'),
@@ -86,6 +91,23 @@ for (const u of Object.values(UNITS)) { const k = SOLDIER_SPEED[u.cls]; if (k) u
 function B(id, name, age, cost, time, hp, size, popCap, trains, researches, dropoff, atk, range, los, icon, desc) {
   return { id, name, age, cost, time, hp, size, popCap, trains, researches, dropoff, atk, range, los, icon, desc };
 }
+
+// workers: the plain villager and the three specialists. spec: the one job of a specialist, as the resource tile types it
+// works (manual orders) and the ones it picks by itself (auto: no live wolves / bears, no bor before it is wanted).
+for (const t of ['villager', 'oduncu', 'madenci']) UNITS[t].worker = true;
+UNITS.oduncu.spec = 'wood'; UNITS.madenci.spec = 'mine';
+UNITS.oduncu.short = 'Oduncu'; UNITS.madenci.short = 'Madenci';   // (narrow HUD lists)
+export const SPEC_JOBS = {
+  wood: { work: { tree: 1 }, auto: ['tree'] },
+  mine: { work: { stone: 1, gold: 1, bor: 1 }, auto: ['stone', 'gold'] },
+};
+export const SPEC_RATE = 1.6, SPEC_CARRY = 10;   // gather speed x1.6 at their job, +10 load
+export const SPEC_UNITS = ['oduncu', 'madenci'];
+export const isWorker = (type) => !!(UNITS[type] && UNITS[type].worker);
+export const specOf = (type) => (UNITS[type] && UNITS[type].spec) || null;
+// a drop-off camp (lumber camp, mining camp, mill, storage): a drop-off whose only units, if any, are specialists
+export const isDropCamp = (type) => { const d = BUILDINGS[type]; return !!d && !!d.dropoff && !(d.trains || []).some(u => !(UNITS[u] && UNITS[u].spec)); };
+
 export const BUILDINGS = {
   towncenter: B('towncenter', 'Kağan Otağı', 0, { wood: 400, stone: 200 }, 90, 2400, 4, 5, ['villager'], ['basket', 'loom', 'wheelbarrow', 'feltvest', 'backpack'], RES.concat('bor'), 6, 7, 10, '🏛️', 'Köylü üretir, tüm kaynaklar teslim alınır, çağ atlanır ve ekonomi geliştirmeleri araştırılır. +5 nüfus kapasitesi, okla kendini savunur.'),
   house: B('house', 'Ev', 0, { wood: 30 }, 15, 500, 2, 5, [], [], null, 0, 0, 4, '🏠', '+5 nüfus kapasitesi.'),
@@ -108,8 +130,8 @@ export const BUILDINGS = {
   siege: B('siege', 'Mancınık Ocağı', 2, { wood: 200, stone: 100 }, 40, 1200, 3, 0, ['ram', 'catapult', 'cannon'], ['siegecraft', 'guncarriage', 'steelcarriage'], null, 0, 0, 6, '🛠️', 'Kuşatma silahları üretir (Koçbaşı, Mancınık, Çark Yayı) ve kuşatma hızı ile dayanıklılık geliştirmeleri araştırır.'),
   factory: B('factory', 'Ergenekon Ocağı', 4, { wood: 300, stone: 200, gold: 200 }, 60, 2200, 4, 0, ['artillery', 'cannon'], ['assembly', 'steam', 'rifling', 'explosives'], null, 0, 0, 7, '🏭', 'Demir dağı eriten ocak: ağır kuşatma silahları üretir (Çark Yayı, Büyük Mancınık) ve üretim hızı, ekonomi ile silah geliştirmeleri araştırır.'),
   mill: B('mill', 'Değirmen', 0, { wood: 100 }, 25, 800, 3, 0, [], [], ['food'], 0, 0, 5, '🌬️', 'Yiyecek teslim noktası (eski kayıtlar).'),
-  lumbercamp: B('lumbercamp', 'Baltacı Yurdu', 0, { wood: 70 }, 18, 600, 2, 0, [], ['axe', 'saw', 'twomansaw', 'steamsaw'], ['wood'], 0, 0, 5, '🪵', 'Odun teslim noktası. Odun toplama hızı geliştirmeleri araştırılır.'),
-  minecamp: B('minecamp', 'Maden Ocağı', 0, { wood: 70 }, 18, 600, 2, 0, [], ['pickaxe', 'shaft', 'blasting', 'steampump'], ['stone', 'gold', 'bor'], 0, 0, 5, '⛏️', 'Taş, altın ve bor teslim noktası. Taş ve altın toplama hızı geliştirmeleri araştırılır.'),
+  lumbercamp: B('lumbercamp', 'Baltacı Yurdu', 0, { wood: 70 }, 18, 600, 2, 0, ['oduncu'], ['axe', 'saw', 'twomansaw', 'steamsaw'], ['wood'], 0, 0, 5, '🪵', 'Odun teslim noktası. Odun toplama hızı geliştirmeleri araştırılır.'),
+  minecamp: B('minecamp', 'Maden Ocağı', 0, { wood: 70 }, 18, 600, 2, 0, ['madenci'], ['pickaxe', 'shaft', 'blasting', 'steampump'], ['stone', 'gold', 'bor'], 0, 0, 5, '⛏️', 'Taş, altın ve bor teslim noktası. Taş ve altın toplama hızı geliştirmeleri araştırılır.'),
   temple: B('temple', 'Tapınak', 0, { wood: 150, stone: 75 }, 35, 1100, 3, 0, ['healer', 'karakam', 'baksi'], ['herbs', 'townwatch', 'umay', 'yersu', 'kut', 'medicine', 'ulgen', 'hospital', 'tengri'], null, 0, 0, 7, '⛩️', 'Şamanları yetiştirir (Kam Ana, Kara Kam, Baksı); Umay Ana, Yer-Su, Kut, Ülgen ve Gök Tengri’nin kutsamalarıyla can, şifa ve dayanıklılık geliştirmeleri araştırır. 7 kare içindeki dost birlikleri savaş dışında yavaşça iyileştirir (1 can/sn).'),
   academy: B('academy', 'Kurultay', 3, { wood: 250, stone: 150, gold: 200 }, 50, 1500, 3, 0, [], ['formation', 'corning', 'conscription', 'siegeeng', 'mobilization', 'smokeless'], null, 0, 0, 6, '🎖️', 'İleri askeri araştırmalar: eğitim hızı, piyade canı, menzilli hasar ve kuşatma menzili geliştirmeleri.'),
   dock: B('dock', 'İskele', 0, { wood: 150 }, 35, 1200, 3, 0, ['fishboat', 'transport', 'galley', 'galleon', 'ironclad'], ['nets', 'trawl', 'shipwright', 'gunnery', 'careening', 'copper', 'turret'], null, 0, 0, 6, '⚓', 'Kıyıya kurulur (7x7 alanda en az 6 su, 7 kara karesi; ağaç, taş veya balık olmamalı). Gemi üretir, balıkçı teknelerinin teslim noktasıdır ve denizcilik geliştirmeleri araştırılır.'),

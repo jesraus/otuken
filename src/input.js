@@ -1,5 +1,5 @@
 // Mouse / keyboard input: selection, commands, placement, camera.
-import { BUILDINGS, UNITS } from './data.js';
+import { BUILDINGS, UNITS, isDropCamp, isWorker, specOf, SPEC_JOBS } from './data.js';
 import { RES_ICONS } from './icons.js';
 import { MINE_CAP, NO_ROTATE, cargoCap } from './sim/game.js';
 import { tr } from './i18n.js';
@@ -114,11 +114,11 @@ export class Input {
   // ---------- helpers ----------
   ent(id) { return id == null ? null : this.game.getEntity(id); }
   ownUnits() { return this.app.selection.filter(id => { const e = this.ent(id); return e && e.kind === 'unit' && e.owner === this.me() && !e.dead && !e.aboard && !e.garrisoned; }); }
-  ownVillagers() { return this.app.selection.filter(id => { const e = this.ent(id); return e && e.kind === 'unit' && e.owner === this.me() && !e.dead && !e.aboard && !e.garrisoned && e.type === 'villager'; }); }
+  ownVillagers() { return this.app.selection.filter(id => { const e = this.ent(id); return e && e.kind === 'unit' && e.owner === this.me() && !e.dead && !e.aboard && !e.garrisoned && isWorker(e.type); }); }
   // a building that trains units (only those take a rally flag)
   _trains(id) { const e = this.ent(id); return !!e && !!BUILDINGS[e.type] && (BUILDINGS[e.type].trains || []).length > 0; }
   // a drop-off camp (lumber camp, mining camp, mill): a rally flag on it sends new villagers to work around it
-  _dropCamp(e) { const d = BUILDINGS[e.type]; return !!d && !!d.dropoff && !(d.trains || []).length; }
+  _dropCamp(e) { return isDropCamp(e.type); }
   ownBuildings() { return this.app.selection.filter(id => { const e = this.ent(id); return e && e.kind === 'building' && e.owner === this.me(); }); }
   sfx(name, kind) { try { if (name !== 'command') this.app.audio.ui(name);   // (owner 2026-12-11: no click on map orders, the unit's answer is enough)
     if (name === 'command') this.app.audio.voice?.(this.app.selection, kind); } catch (err) { /* ignore */ } }
@@ -492,7 +492,7 @@ export class Input {
         || e.target !== this.canvas || document.documentElement.classList.contains('touch');
       if (!busy) {
         const sel = { villagers: false, military: false };
-        for (const id of this.ownUnits()) { if (this.ent(id).type === 'villager') sel.villagers = true; else sel.military = true; }
+        for (const id of this.ownUnits()) { if (isWorker(this.ent(id).type)) sel.villagers = true; else sel.military = true; }
         if (sel.villagers || sel.military) {
           let t = this.ent(this.app.renderer.pick(e.clientX, e.clientY, { preferBehind: false, fallback: 'command' }));
           if (t && !this.game.isEntityVisible(t)) t = null;
@@ -679,6 +679,8 @@ export class Input {
       }
       if (target.kind === 'resource') {
         if (villagers.length) {
+          // (specialists only work their own resource: none of the selection can -> an error, not a false "ok")
+          if (!villagers.some(id => { const sp = specOf(this.ent(id)?.type); return !sp || !!SPEC_JOBS[sp].work[target.type]; }) && !units.some(id => !villagers.includes(id))) { this.sfx('error'); return; }
           game.cmdGather(villagers, target.id, queue);
           const rest = units.filter(id => !villagers.includes(id));
           if (rest.length) game.cmdMove(rest, target.x, target.z, queue);
@@ -688,12 +690,13 @@ export class Input {
       } else if (target.kind === 'building' && target.owner === this.me() && villagers.length) {
         const rad = (target.size || 0) * 0.71;   // (the ring goes round the footprint, not under the model)
         if (!target.done || target.hp < target.maxHp) {
+          if (!villagers.some(id => this.ent(id)?.type === 'villager')) { this.sfx('error'); return; }   // (woodcutters / miners never build)
           game.cmdBuild(villagers, target.id, queue);
           r.addMarker(target.x, target.z, C_BUILD, rad); this.flash(target.id, C_BUILD); this.sfx('command', 'build');
           return;
         }
         if (target.type === 'farm' || target.type === 'pasture') {
-          if (game.cmdGather(villagers, target.id, queue) !== false) {
+          if (villagers.some(id => this.ent(id)?.type === 'villager') && game.cmdGather(villagers, target.id, queue) !== false) {
             r.addMarker(target.x, target.z, C_GATHER, rad); this.flash(target.id, C_GATHER); this.sfx('command', target.type === 'farm' ? 'gather:food' : 'gather:wildfood');
           } else this.sfx('error');
           return;
@@ -988,7 +991,7 @@ export class Input {
   }
   // E (with nothing selected): every own villager on the map, busy or idle (2026-12-04 feedback f6ba4e6b)
   selectAllVillagers() {
-    const ids = this.game.unitsOf(this.me()).filter(u => u.type === 'villager' && !u.dead && !u.aboard && !u.garrisoned && !u.sheltered).map(u => u.id);
+    const ids = this.game.unitsOf(this.me()).filter(u => isWorker(u.type) && !u.dead && !u.aboard && !u.garrisoned && !u.sheltered).map(u => u.id);
     if (!ids.length) {
       this.game.events.emit('notify', { text: tr('Köylü yok.'), type: 'info' });
       return;
@@ -1035,7 +1038,7 @@ export class Input {
 
   // the next idle villager; all: every idle villager at once (Shift), the camera on the one nearest the middle of them
   nextIdleVillager(all = false) {
-    const idle = this.game.unitsOf(this.me()).filter(u => u.type === 'villager' && u.state === 'idle' && !u.dead && !u.aboard && !u.garrisoned && !u.sheltered).sort((a, b) => a.id - b.id);
+    const idle = this.game.unitsOf(this.me()).filter(u => isWorker(u.type) && u.state === 'idle' && !u.dead && !u.aboard && !u.garrisoned && !u.sheltered).sort((a, b) => a.id - b.id);
     if (!idle.length) {
       this.game.events.emit('notify', { text: tr('Boşta köylü yok.'), type: 'info' });
       return;

@@ -6,6 +6,7 @@
 import { fetchAsset } from './cdn.js';
 import { tr, LANG } from './i18n.js';
 import { VO_GROUPS, VO_COUNTS } from './voice-lines.js';
+import { isWorker } from './data.js';
 
 const BASE = 'sfx/';   // (under assets/: from jsDelivr on the live site, src/cdn.js)
 
@@ -550,7 +551,7 @@ export class AudioManager {
   }
   _voFor(u) {
     // (2026-12-13) Kam Ana, the shaman healer, answers with the women's voices, not a soldier's
-    let grp = u.type === 'villager' ? (u.id & 1 ? 'vf' : 'vm') : u.type === 'healer' ? 'vf' : u.naval ? 'sh' : 'sd';
+    let grp = isWorker(u.type) ? (u.id & 1 ? 'vf' : 'vm') : u.type === 'healer' ? 'vf' : u.naval ? 'sh' : 'sd';
     const list = VO_GROUPS[grp];
     if (!list || !list.length) return null;
     return list[((u.id >> 1) * 7919 >>> 0) % list.length];
@@ -571,7 +572,7 @@ export class AudioManager {
       if (!vid) return;
       const grp = vid.slice(0, 2), isV = grp === 'vm' || grp === 'vf';
       let k = kind || 'move';
-      const vil = isV && u.type === 'villager';   // (Kam Ana has the women's voices but never gathers or builds)
+      const vil = isV && isWorker(u.type);   // (Kam Ana has the women's voices but never gathers or builds)
       if (k.startsWith('gather:')) k = vil ? k.slice(7) : 'move';
       // berries, deer and fish: only "Yiyecek toplarım" (line 1); "Tarlaya gidiyorum" (line 2) is for farms (feedback f3853d30)
       let only = 0;
@@ -836,7 +837,7 @@ export class AudioManager {
           this._at(n, attacker);
         } else if (t === 'ram') {
           this._at('ram', target || attacker);
-        } else if (t === 'villager') {
+        } else if (isWorker(t)) {
           this._at('toolHit', target || attacker, 0.85);
         } else {
           // melee weapon contact: the sim applies the damage right after this event, so play it here (attacker type is known)

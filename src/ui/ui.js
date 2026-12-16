@@ -1,6 +1,6 @@
 // Aevum UI: main menu, HUD, minimap, tooltips, overlays. DOM only, no three.js.
 import { TEST_MODE } from '../testmode.js';
-import { AGES, UNITS, BUILDINGS, TECHS, PLAYER_COLORS } from '../data.js';
+import { AGES, UNITS, BUILDINGS, TECHS, PLAYER_COLORS, isWorker } from '../data.js';
 import { BUILD_TIME_MUL, QUEUE_TIME_MUL, TOWER_AGE_ATK, effectiveRange, FORMATIONS, MINE_CAP, TITAN_MAX, cargoCap, SHELTER_CAP, healerStats, healerRate, healerBolt, PROD_B, PASTURE_IDLE_RATE, NO_ROTATE, NO_MOVE, isOpenOrder, unitOrderKey } from '../sim/game.js';
 import { firstLaunch, menuProfile } from './profile-ui.js';
 import { levelOf } from '../rank.js';
@@ -20,6 +20,7 @@ import { isIdleMilitary } from '../input.js';
 import { withBusy, busyOn, showBusy, hideBusy, afterPaint, showLoading, hideLoading } from './busy.js';
 import { playerScore } from '../sim/history.js';
 import { LATEST } from '../changelog.js';
+import { ArmyPanels } from './army-panels.js';
 // main menu drafts (?menu2 / ?menu3; index.html sets window.AEVUM_MENU): their modules are imported only when the URL
 // asks for one, so the normal start never downloads them. main.js waits for menuDraftReady before the first menu.
 const MENU_DRAFT = (typeof window !== 'undefined' && window.AEVUM_MENU) || '';
@@ -279,6 +280,9 @@ export class UI {
       this.resEls[r] = d; this.resPanel.append(d);
     }
     blRow.append(mmWrap, this.resPanel);
+    // (owner 2026-12-16) unit counts and a + per type (Shift: 5) right of the resources, the production queue bottom-right
+    this.army = new ArmyPanels(this);
+    this.army.build(blRow, this.hudEl);
     this.blEl.append(this.objEl, blRow);
     this.hudEl.append(this.blEl);
     this._bindMinimap();
@@ -1065,6 +1069,7 @@ export class UI {
   // ------------------------------------------------------------------ game binding
   onNewGame(game) {
     this.sel = []; this.page = 'root'; this.cardSig = null; this.selSig = null; this.questSig = null;
+    if (this.army) { this.army.uSig = ''; this.army.pSig = ''; }
     this._ageCls = null;
     this.lastRes = {}; this.pings = []; this.questDoneAt = new Map(); this.gameOverShown = false;
     this.hintAt = {}; this.rateSamples = []; this.slowT = -99; this.orphanSince = new Map(); this.objSig = null;
@@ -1342,7 +1347,7 @@ export class UI {
     let idle = 0, idleMil = 0; const building = new Set();
     for (const u of units) {
       if (isIdleMilitary(u)) idleMil++;
-      if (u.dead || u.type !== 'villager') continue;
+      if (u.dead || !isWorker(u.type)) continue;
       if (u.state === 'idle' && !u.sheltered && !u.aboard && !u.garrisoned) idle++;
       if (u.order && u.order.type === 'build') building.add(u.order.targetId);
       if (u.state === 'build' && u.order && u.order.targetId != null) building.add(u.order.targetId);
@@ -1351,7 +1356,7 @@ export class UI {
     // (players 2026-11-22) how many workers gather each resource (villagers and fishing boats; one walking a load home counts too)
     const wk = { food: 0, wood: 0, stone: 0, gold: 0, bor: 0 };
     for (const u of units) {
-      if (u.dead || (u.type !== 'villager' && u.type !== 'fishboat')) continue;
+      if (u.dead || (!isWorker(u.type) && u.type !== 'fishboat')) continue;
       let o = u.order; if (o && o.type === 'return') o = o.resume;
       if (o && (o.type === 'gather' || o.type === 'fish') && wk[o.res] !== undefined) wk[o.res]++;
       else if (u.type === 'fishboat' && o && o.type === 'fish') wk.food++;
@@ -1645,6 +1650,7 @@ export class UI {
       safe(() => this._refreshSel());
       safe(() => this._refreshCard());
       safe(() => this._refreshGroups());
+      safe(() => this.army?.refresh());
       safe(() => this._tipKeep());
       if (this.tut) safe(() => this.tut.tick());
       if (this.techTiles && (this.techT = (this.techT || 0) + 1) % 2 === 0) safe(() => this._refreshTech());
@@ -2932,7 +2938,7 @@ export class UI {
     for (const u of this.game.units || []) {
       if (u.dead || u.train || !(u.owner >= 0)) continue;
       const d = UNITS[u.type]; if (!d) continue;
-      if (u.type === 'villager') vil[u.owner] = (vil[u.owner] || 0) + 1;
+      if (isWorker(u.type)) vil[u.owner] = (vil[u.owner] || 0) + 1;
       else if (d.cls !== 'civil' && d.atk > 0) army[u.owner] = (army[u.owner] || 0) + 1;
     }
     return { army, vil };

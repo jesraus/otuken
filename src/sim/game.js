@@ -1,5 +1,5 @@
 // Aevum — headless simulation core (pure JS, no DOM/three)
-import { AGES, RES, UNITS, BUILDINGS, TECHS, PLAYER_COLORS, FARM_SLOTS } from '../data.js';
+import { AGES, RES, UNITS, BUILDINGS, TECHS, PLAYER_COLORS, FARM_SLOTS, isWorker, specOf, isDropCamp, SPEC_JOBS, SPEC_RATE, SPEC_CARRY } from '../data.js';
 import { tr } from '../i18n.js';
 import { dsin, dcos, datan2, dhypot, sq } from './dmath.js';
 import { scriptNile, scriptLand } from './mapscript.js';
@@ -29,7 +29,7 @@ import { histTick } from './history.js';
 
 // the buildings that train units: as long as a player has one, the player is in the game (see _checkWin). The temple
 // (it trains only the healer) does not count: the owner's rule is about the worker / soldier buildings.
-export const PROD_B = new Set(Object.keys(BUILDINGS).filter((k) => (BUILDINGS[k].trains || []).length && !BUILDINGS[k].legacy && k !== 'temple'));
+export const PROD_B = new Set(Object.keys(BUILDINGS).filter((k) => (BUILDINGS[k].trains || []).length && !BUILDINGS[k].legacy && k !== 'temple' && !isDropCamp(k)));
 const DOCK_REPAIR_R = 9;   // tiles from a dock's centre where own ships get repaired
 const RES_OF = { tree: 'wood', stone: 'stone', gold: 'gold', bor: 'bor', berries: 'food', deer: 'food', fish: 'food', wolf: 'food', bear: 'food' };
 const RATE = { tree: 0.42, stone: 0.36, gold: 0.36, bor: 0.3, berries: 0.4, deer: 0.5, wolf: 0.5, bear: 0.5 };
@@ -377,6 +377,11 @@ export class Game {
   peaceRemaining() { const pt = this.cfg.peaceTime || 0; return pt > 0 ? Math.max(0, pt * 60 - this.time) : 0; }
   // the game speed multiplier (cfg.ecoSpeed, see ECO_SPEEDS); old saves have none: normal
   eco() { const e = this.cfg.ecoSpeed; return e > 0 ? e : 1; }
+  // queue progress (q.t) per game second of item q in building b; the HUD shows time left with it
+  queueRate(b, q) {
+    const p = this.players[b.owner];
+    return this.eco() * (this.cfg.sandbox && b.owner === 0 ? 2 : 1) / QUEUE_TIME_MUL * (q.kind === 'unit' ? 1 + p.mods.train + (b.type === 'factory' ? p.mods.factory : 0) : 1) * (this.cfg.tutorial && q.kind === 'age' && b.owner === 0 ? 4 : 1) * (this.devFast && b.owner === this.me ? 60 : 1);   // (tutorial: the age-up 4x faster; developer mode: 60x)
+  }
   isPeace() { const pt = this.cfg.peaceTime || 0; return pt > 0 && this.time < pt * 60; }
   _mpStarts(cp, N) {
     const np = cp.length, ring = np <= 4 ? RING4 : RING8, R = ring.length;
@@ -1269,7 +1274,7 @@ export class Game {
   }
   _bMaxHp(type, owner) { const d = BUILDINGS[type], p = this.players[owner]; let h = d.hp * (1 + 0.15 * p.age) * (1 + p.mods.bhp); if (type === 'wall' || type === 'gate') h *= 1 + p.mods.wallhp; return Math.round(h); }
   _rescaleBuildings(p) { for (const b of this.buildings) if (b.owner === p.id) { const n = this._bMaxHp(b.type, p.id); b.hp = n > b.maxHp ? Math.min(n, b.hp + (n - b.maxHp)) : Math.max(1, Math.round(b.hp * n / b.maxHp)); b.maxHp = n; b.ageLook = p.age; } }
-  _uMaxHp(type, owner) { const d = UNITS[type], m = this.players[owner].mods; return Math.round(d.hp * (1 + (m.hp[d.cls] || 0) + (type === 'villager' ? m.vhp : 0))); }
+  _uMaxHp(type, owner) { const d = UNITS[type], m = this.players[owner].mods; return Math.round(d.hp * (1 + (m.hp[d.cls] || 0) + (isWorker(type) ? m.vhp : 0))); }
   _rescaleUnits(p) { for (const u of this.units) if (u.owner === p.id && !u.dead) { const n = this._uMaxHp(u.type, p.id); if (n !== u.maxHp) { u.hp = n > u.maxHp ? u.hp + (n - u.maxHp) : Math.max(1, Math.min(n, u.hp)); u.maxHp = n; } } }
   // a final-form tech (TECHS[].upgrade): every living unit of the old line becomes the new type, keeping its health share
   _upgradeLine(p, up) {
@@ -2106,7 +2111,9 @@ export class Game {
   cmdGather(ids, targetId, queue = false) {
     const t = this.entities.get(targetId); if (!t || t.dead) return false;
     if (t.type === 'fish') return this._navCmdFish(ids, t);
-    const us = this._live(ids).filter(u => u.type === 'villager'); if (!us.length) return false;
+    let us = this._live(ids).filter(u => isWorker(u.type)); if (!us.length) return false;
+    // (specialists: only their own job - no farm, no pasture, no other resource)
+    us = us.filter(u => { const sp = specOf(u.type); return !sp || (t.kind === 'resource' && !!SPEC_JOBS[sp].work[t.type]); }); if (!us.length) return false;
     if (t.kind === 'building') {
       if (t.type === 'pasture') return this._pasCmd(us, t, queue);
       if (t.type !== 'farm') return false;
@@ -2318,7 +2325,7 @@ export class Game {
       const planned = new Map();
       for (const b of shelters) planned.set(b.id, b.garrison ? b.garrison.length : 0);
       for (const u of this.units) {
-        if (u.dead || u.aboard || u.garrisoned || u.owner !== owner || u.type !== 'villager') continue;
+        if (u.dead || u.aboard || u.garrisoned || u.owner !== owner || !isWorker(u.type)) continue;
         const prev = u.order && !u.order.bell ? { order: this._cloneOrder(u.order), queue: (u.queue || []).map(q => this._cloneOrder(q)).filter(Boolean) } : null;
         const b = this._nearestShelter(u, true, planned) || this._nearestShelter(u, false);
         if (!b) continue;
@@ -2335,7 +2342,7 @@ export class Game {
       if (b.owner === owner && !b.dead && b.garrison && b.garrison.length) this._ungarrison(b, true);
     }
     for (const u of this.units) {
-      if (u.dead || u.aboard || u.garrisoned || u.owner !== owner || u.type !== 'villager' || !u.sheltered) continue;
+      if (u.dead || u.aboard || u.garrisoned || u.owner !== owner || !isWorker(u.type) || !u.sheltered) continue;
       const still = !u.order || !!u.order.bell;
       if (still) this._resumeBellTask(u);
       else { u.sheltered = 0; delete u.bellTask; }
@@ -2629,7 +2636,7 @@ export class Game {
   _resWorkers(id, owner) {
     let n = 0;
     for (const u of this.units) {
-      if (u.dead || u.owner !== owner || u.type !== 'villager') continue;
+      if (u.dead || u.owner !== owner || !isWorker(u.type)) continue;
       let o = u.order; if (o && o.type === 'return') o = o.resume;
       if (o && o.type === 'gather' && o.targetId === id) n++;
     }
@@ -2643,7 +2650,7 @@ export class Game {
       if (mineFull && mineFull.has(dep)) return mineFull.get(dep);
       let n = 0;
       for (const u of this.units) {
-        if (u.dead || u.owner !== owner || u.type !== 'villager') continue;
+        if (u.dead || u.owner !== owner || !isWorker(u.type)) continue;
         let o = u.order; if (o && o.type === 'return') o = o.resume;
         if (!o || o.type !== 'gather') continue;
         if (o.dadm === dep) { n++; continue; }
@@ -2692,7 +2699,7 @@ export class Game {
         return best;
       }
       // flag on a drop-off camp (lumber camp, mining camp, mill): work the nearest matching free explored resource around it
-      const bd0 = BUILDINGS[t.type], drop = bd0 && t.owner === b.owner && !(bd0.trains || []).length ? bd0.dropoff : null; if (!drop) return null;
+      const bd0 = BUILDINGS[t.type], drop = bd0 && t.owner === b.owner && isDropCamp(t.type) ? bd0.dropoff : null; if (!drop) return null;
       const mf = new Map();
       let best = null, bd = REDIRECT_R;
       for (const e of this.entities.values()) {
@@ -3224,7 +3231,7 @@ export class Game {
     if (!this._pass(bx, bz, owner)) return false;
     return ax === bx || az === bz || this._pass(bx, az, owner) || this._pass(ax, bz, owner);
   }
-  _baseSpeed(u) { const d = UNITS[u.type], m = this.players[u.owner].mods; let s = d.speed * (1 + (m.speed[d.cls] || 0)); if (u.type === 'villager') s *= 1 + m.vspeed; return s; }
+  _baseSpeed(u) { const d = UNITS[u.type], m = this.players[u.owner].mods; let s = d.speed * (1 + (m.speed[d.cls] || 0)); if (isWorker(u.type)) s *= 1 + m.vspeed; return s; }
   // the Baksı's drum (UNITS[].drum { r, k }): foes within r move k times as fast; the drummers are listed once per tick
   _drumsNow() { if (this._drumT !== this.time) { this._drumT = this.time; this._drums = this.units.filter(e => !e.dead && !e.aboard && !e.garrisoned && UNITS[e.type] && UNITS[e.type].drum); } return this._drums; }
   _speed(u) { let s = this._baseSpeed(u);
@@ -3369,7 +3376,7 @@ export class Game {
     if (killer && !killer.dead && killer.id && killer.owner >= 0 && target.owner >= 0 && !(this.time < (target.helpT || 0))) { target.helpT = this.time + 1; this._callHelp(target, killer); }
     this.events.emit('hit', { target, x: target.x, y: this.map.heightAt(target.x, target.z) + 0.8, z: target.z, dmg, proj: proj || null });
     // Wildlife has its own location warning. It must not silence an enemy alarm.
-    if (target.owner === this.me && target.type === 'villager' && dmg > 0 && killer?.live && PRED[killer.type] &&
+    if (target.owner === this.me && isWorker(target.type) && dmg > 0 && killer?.live && PRED[killer.type] &&
         this.time >= (this._predWarnAt || 0)) {
       this._predWarnAt = this.time + 15;
       this.events.emit('notify', { text: tr('Yırtıcı hayvan köylüne saldırıyor!'), type: 'warn', x: target.x, z: target.z });
@@ -3384,7 +3391,7 @@ export class Game {
     }
     if (target.hp <= 0 && target.live) { target.live = false; target.hp = target.maxHp = 1; target.tid = 0; target.anim = 'die'; target.deathTime = this.time; target.wx = target.x; target.wz = target.z; target.hunted = true; this.events.emit('death', { e: target, killer: killer || null }); return; }
     if (target.hp <= 0) { this._kill(target, killer); return; }
-    if (target.kind === 'unit' && target.type === 'villager' && killer && !killer.dead && killer.kind === 'unit' && target.order && (target.order.type === 'gather' || target.order.type === 'return')) {
+    if (target.kind === 'unit' && isWorker(target.type) && killer && !killer.dead && killer.kind === 'unit' && target.order && (target.order.type === 'gather' || target.order.type === 'return')) {
       // gathering villager under attack with no friendly military nearby: run to the town center, resume afterwards
       let guard = false;
       this._near(target.x, target.z, 7, e => { if (!guard && !e.dead && e.owner === target.owner && !e.naval && UNITS[e.type].cls !== 'civil' && UNITS[e.type].atk > 0) guard = true; });
@@ -3984,7 +3991,7 @@ export class Game {
   }
   _credit(p, res, n) { p.res[res] = (p.res[res] || 0) + n; p.stats.gathered[res] = (p.stats.gathered[res] || 0) + n; }   // (|| 0: saves from before bor)
   _uGather(u, o, dt) {
-    const p = this.players[u.owner], cap = 10 + p.mods.carry;
+    const p = this.players[u.owner], sp = specOf(u.type), cap = 10 + p.mods.carry + (sp ? SPEC_CARRY : 0);
     let t = this.entities.get(o.targetId);
     if (MINE_T[o.rt] && t && !t.dead && t.kind === 'resource') { const dep = this._depOf(t); if (o.dadm !== dep && !this._admitMine(u, o, t, dep)) return; }
     if (o.rt === 'pasture') return this._pasGather(u, o, dt, t, p);
@@ -4061,7 +4068,8 @@ export class Game {
     } else if (!this._approach(u, t, dt, 1.0)) return;
     if (PREY[t.type]) t.hunted = true;
     u.state = 'gather'; u.anim = ANIM_OF[t.type]; u.rot = datan2(t.x - u.x, t.z - u.z);
-    o.acc += RATE[t.type] * p.mods.gather[o.res] * dt * this.eco();
+    o.acc += RATE[t.type] * p.mods.gather[o.res] * dt * this.eco() * (sp ? SPEC_RATE : 1);
+    if (sp && o.acc >= 1) u.specGot = 1;
     while (o.acc >= 1 && t.amount > 0) { o.acc -= 1; if (t.type !== 'stone' && t.type !== 'gold') t.amount--; /* stone / gold never run out (bor does) */ if (!u.carry) u.carry = { type: o.res, amount: 0 }; u.carry.amount++; }
     o.tick += dt; if (o.tick >= 1) { o.tick = 0; this.events.emit('gatherTick', { unit: u, res: o.res }); }
     if (t.amount <= 0) this._kill(t, u);
@@ -4115,7 +4123,7 @@ export class Game {
   mineLoad(dep, owner) {
     let n = 0;
     for (const u of this.units) {
-      if (u.dead || u.owner !== owner || u.type !== 'villager') continue;
+      if (u.dead || u.owner !== owner || !isWorker(u.type)) continue;
       let o = u.order; if (o && o.type === 'return') o = o.resume;
       if (o && o.type === 'gather' && o.dadm === dep) n++;
     }
@@ -4327,7 +4335,7 @@ export class Game {
         if (n > 0) this._near(b.x, b.z, TEMPLE_HEAL_R, e => { if (e.dead || e.owner !== b.owner || e.hp >= e.maxHp || e.state === 'attack' || this.time - (e.hitT || -99) < 5 || dhypot(e.x - b.x, e.z - b.z) > TEMPLE_HEAL_R) return; e.hp = Math.min(e.maxHp, e.hp + n); }); }
     }
     const q = b.queue[0]; if (!q) return;
-    const sp = this.eco() * (this.cfg.sandbox && b.owner === 0 ? 2 : 1) / QUEUE_TIME_MUL * (q.kind === 'unit' ? 1 + p.mods.train + (b.type === 'factory' ? p.mods.factory : 0) : 1) * (this.cfg.tutorial && q.kind === 'age' && b.owner === 0 ? 4 : 1) * (this.devFast && b.owner === this.me ? 60 : 1);   // (tutorial: the age-up 4x faster; developer mode: 60x)
+    const sp = this.queueRate(b, q);
     if (q.t < q.total) q.t = Math.min(q.total, q.t + dt * sp);
     if (q.kind === 'age') p.ageProgress = q.t / q.total;
     if (q.t < q.total) return;
@@ -4352,8 +4360,11 @@ export class Game {
         } else if (f.rx !== f.x || f.rz !== f.z) this.cmdMove([u.id], f.rx, f.rz);
       } else if (b.rally) {
         const r = this._rallyWork(b);
-        if (r && u.type === 'villager') this.cmdGather([u.id], r.id); else if (u.type !== 'tradecart') { const sl = this._slotNear(b.rally.x, b.rally.z, u); this.cmdMove([u.id], sl.x, sl.z); }
-      } else if (u.type !== 'villager' && u.type !== 'tradecart') { const sl = this._slotNear(b.x, b.z + b.size / 2 + 2.2, u); this._setOrder(u, { type: 'move', x: sl.x, z: sl.z }, false); }
+        const sp = specOf(u.type);
+        if (sp) { if (!(r && r.kind === 'resource' && SPEC_JOBS[sp].work[r.type] && this.cmdGather([u.id], r.id))) this._specSeek(u); }   // (a specialist: the flag only when it is its own job)
+        else if (r && u.type === 'villager') this.cmdGather([u.id], r.id); else if (u.type !== 'tradecart') { const sl = this._slotNear(b.rally.x, b.rally.z, u); this.cmdMove([u.id], sl.x, sl.z); }
+      } else if (specOf(u.type)) this._specSeek(u);
+      else if (u.type !== 'villager' && u.type !== 'tradecart') { const sl = this._slotNear(b.x, b.z + b.size / 2 + 2.2, u); this._setOrder(u, { type: 'move', x: sl.x, z: sl.z }, false); }
     } else if (q.kind === 'tech') {
       b.queue.shift(); p.techs.add(q.id); const i = p.pending.indexOf(q.id); if (i >= 0) p.pending.splice(i, 1);
       p.stats.techs++; this._mods(p); this._rescaleBuildings(p); if (TECHS[q.id].upgrade) this._upgradeLine(p, TECHS[q.id].upgrade); this._rescaleUnits(p);
@@ -4399,7 +4410,7 @@ export class Game {
       if (cell.length === 0) dirty.push(ci);
       cell.push(u);
     }
-    for (let i = 0; i < units.length; i++) { const u = units[i]; if (u.dead || u.aboard || u.garrisoned) continue; if (u.naval || (u.order && u.order.type === 'board')) this._navUpdateUnit(u, dt); else { this._updateUnit(u, dt); if (u.type === 'villager') this._idleVillager(u, dt); } }
+    for (let i = 0; i < units.length; i++) { const u = units[i]; if (u.dead || u.aboard || u.garrisoned) continue; if (u.naval || (u.order && u.order.type === 'board')) this._navUpdateUnit(u, dt); else { this._updateUnit(u, dt); if (u.type === 'villager') this._idleVillager(u, dt); else if (UNITS[u.type].spec) this._idleSpec(u, dt); } }
     // fine separation grid (1x1 cells, counting sort over the occupied cells only): land units, in unit order per cell
     const sepN = this.map.size;
     if (!this._sepS || this._sepS.length !== sepN * sepN) { this._sepS = new Int32Array(sepN * sepN); this._sepE = new Int32Array(sepN * sepN); this._sepC = new Int32Array(sepN * sepN); this._sepD = []; }
@@ -5178,7 +5189,7 @@ export class Game {
     }
     const drop = BUILDINGS[b.type] && BUILDINGS[b.type].dropoff;
     if (!b.done || !drop || !drop.length) return false;
-    const us = this._live(ids).filter(u => u.type === 'villager' && u.owner === b.owner && u.carry && u.carry.amount > 0 && drop.includes(u.carry.type));
+    const us = this._live(ids).filter(u => isWorker(u.type) && u.owner === b.owner && u.carry && u.carry.amount > 0 && drop.includes(u.carry.type));
     if (!us.length) return false;
     for (const u of us) {
       let resume = null;
@@ -5194,6 +5205,75 @@ export class Game {
   // (friends' notes 2026-12-14: a building left half done was never taken up again) a villager of a human player
   // that has stood idle for IDLE_BUILD_S goes to the nearest unfinished own foundation within IDLE_BUILD_R tiles,
   // the ones nobody is building first. AI players manage their builders themselves (ai.js).
+  // ---------- specialist workers (owner 2026-12-16) ----------
+  // an idle specialist (no order, not sheltering from the town bell) looks for work by itself every few seconds: a
+  // finished patch, a loaded save, the end of an alarm all end here
+  _idleSpec(u, dt) {
+    if (u.dead || u.order || u.queue.length || u.aboard || u.garrisoned || u.sheltered || u.explore) { u.specT = 0; return; }
+    // the patch it was sent to is still there but it never got a load from it: unreachable (across water, walled off) -
+    // skip it from now on (the last few such patches are remembered with the unit, so a save keeps them too)
+    if (u.specLast) {
+      const t = this.entities.get(u.specLast);
+      if (t && !t.dead && t.amount > 0 && !u.specGot) { (u.specBad || (u.specBad = [])).push(t.id); if (u.specBad.length > 6) u.specBad.shift(); }
+      u.specLast = 0;
+    }
+    u.specT = (u.specT || 0) - dt; if (u.specT > 0) return;
+    if (this._specSeek(u)) { u.specT = 0; return; }
+    u.specT = 6;   // (nothing found: look again later, not every tick; the skipped patches get another chance then)
+    if (u.specBad) u.specBad.length = 0;
+  }
+  // send specialist u to the nearest patch of its job to its owner's town center (the one nearest to u; u itself when
+  // there is none): explored tiles anywhere on the map; a mine whose deposit already holds MINE_CAP of the owner's
+  // workers is skipped, so the next nearest one is taken. Same answer on every peer: entity order, no random.
+  _specSeek(u) {
+    const sp = specOf(u.type); if (!sp) return false;
+    const SPEC_R = this.map.size * 2;   // (owner 2026-12-16 "madenciler boş ocağı otomatik bulmuyor": the whole explored map, nearest first, not only around the town center)
+    let ax = u.x, az = u.z, tc = null, td = 1e18;
+    for (const b of this.buildings) { if (b.dead || !b.done || b.owner !== u.owner || b.type !== 'towncenter') continue; const d = sq(b.x - u.x) + sq(b.z - u.z); if (d < td) { td = d; tc = b; } }
+    if (tc) { ax = tc.x; az = tc.z; }
+    const want = SPEC_JOBS[sp].auto, mine = sp === 'mine', bad = u.specBad;
+    // (speed, 2026-12-16: 200 specialists seeking in one tick scanned every entity each time, ~78 ms. The wanted resources
+    // and their distance to the anchor are now gathered once per tick and shared; a mine deposit's "full" is cached
+    // for the tick too and dropped when a seek sends someone there. Same pick: nearest, first in entity order on a tie.)
+    const C = this._specC && this._specC.tick === this.tick ? this._specC : (this._specC = { tick: this.tick, lists: new Map(), full: new Map() });
+    const key = sp + '|' + u.owner + '|' + ax + '|' + az;
+    let list = C.lists.get(key);
+    if (!list) {
+      list = [];
+      for (const e of this.entities.values()) if (e.kind === 'resource' && !e.dead && e.amount > 0 && want.includes(e.type)) list.push([e, sq(e.x - ax) + sq(e.z - az)]);
+      C.lists.set(key, list);
+    } else if (!list.sorted) { list.sort((a, b) => a[1] - b[1]); list.sorted = true; }   // (used again this tick: nearest first, so a seek stops at its first fit; the sort keeps entity order on ties)
+    let best = null, bd = SPEC_R * SPEC_R;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i][0], d = list[i][1];
+      if (d >= bd) { if (list.sorted) break; continue; }
+      if (e.dead || !(e.amount > 0) || (bad && bad.includes(e.id))) continue;
+      if (!this._isExplored(u.owner, e.x, e.z)) continue;
+      if (mine) { const k = this._depOf(e), fk = u.owner + '|' + k; let f = C.full.get(fk); if (f === undefined) { f = this.mineLoad(k, u.owner) + this._mineWalkers(k, u.owner) >= MINE_CAP; C.full.set(fk, f); } if (f) continue; }
+      bd = d; best = e;
+    }
+    if (!best) {
+      if (u.owner === this.me && this.time - (this._specMsgT || -99) > 30) {
+        this._specMsgT = this.time;
+        this.events.emit('notify', { text: tr(sp === 'wood' ? 'Oduncular yakında orman bulamıyor: çevreyi keşfet.' : 'Madenciler yakında boş maden bulamıyor: çevreyi keşfet.'), type: 'info', x: u.x, z: u.z });
+      }
+      return false;
+    }
+    if (this.cmdGather([u.id], best.id) === false) return false;
+    if (mine) C.full.delete(u.owner + '|' + this._depOf(best));   // (one more walker there: count again next time)
+    u.specLast = best.id; u.specGot = 0;
+    return true;
+  }
+  // owner's workers sent to deposit dep that have not taken their place there yet (mineLoad counts those that have)
+  _mineWalkers(dep, owner) {
+    let n = 0;
+    for (const w of this.units) {
+      if (w.dead || w.owner !== owner || !isWorker(w.type)) continue;
+      const o = w.order; if (!o || o.type !== 'gather' || o.dadm || !MINE_T[o.rt]) continue;
+      const t = this.entities.get(o.targetId); if (t && !t.dead && this._depOf(t) === dep) n++;
+    }
+    return n;
+  }
   _idleVillager(u, dt) {
     if (u.dead || u.order || u.queue.length || u.aboard || u.garrisoned || u.explore) { if (u.idleBuildT) u.idleBuildT = 0; return; }
     const p = this.players[u.owner];
@@ -5442,6 +5522,7 @@ export class Game {
     const blocked = s.map.blockedR ? rleDecode(s.map.blockedR, N * N) : Uint8Array.from(s.map.blocked);
     this.map = makeMap(N, heights, tiles, blocked);
     this._bAt = new Array(N * N).fill(null); this._bFogVer++;
+    this._specC = null;   // (the specialists' per-tick search list belongs to the old state)
     this.time = s.time; this.tick = s.tick | 0; this.nextId = s.nextId; this.rs = s.rs; this.over = s.over || null;
     this.history = Array.isArray(s.hist) ? s.hist : []; this._histEnd = !!this.over;
     this.fog = s.fogR ? rleDecode(s.fogR, N * N) : Uint8Array.from(s.fog); this._fogSeed = this.fog.slice();

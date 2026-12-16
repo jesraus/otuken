@@ -56,6 +56,8 @@ export const IMG_ICONS = new Set([
   'u-bozkurt', 'u-atliokcu', 'u-tepegoz', 'u-sahmaran', 'u-evren', 'b-kazik', 'b-otuken',
   // (2026-12-14) the three Yeniçeri, the temple shamans; pictures rendered from the new unit models
   'u-yeniceri', 'u-atliyeniceri', 'u-karakam', 'u-baksi',
+  // (2026-12-16) Oduncu / Madenci Köylü, rendered from their models
+  'u-oduncu', 'u-madenci',
   'b-towncenter', 'b-house', 'b-farm', 'b-barracks', 'b-archery', 'b-stable', 'b-blacksmith', 'b-market', 'b-storage',
   'b-tower', 'b-wall', 'b-gate', 'b-university', 'b-castle', 'b-siege', 'b-factory', 'b-mill', 'b-lumbercamp',
   'b-minecamp', 'b-temple', 'b-academy', 'b-dock', 'b-bank', 'b-pasture', 'b-station', 'b-rail',

@@ -20,12 +20,17 @@ import { privacyLink } from './privacy-ui.js';
 import { assetUrls, cdnFailed } from '../cdn.js';
 import { ITEM_ARTS, SVG_CHEV, SVG_PLANE } from './menu3-art.js';
 import { GAME_NAME, GAME_RUNES } from './theme3.js';
+import { ICONS as OTK_ICONS, STEPPE_ARTS } from './menu3-otuken.js';
+// (owner 2026-12-16: "ana menüyü ... ötükene özgü bir şekilde düzenleyelim ... genel hissiyatı ve kullanışlılığı bozma")
+// Ötüken's own icons and steppe scenes on the play list and tiles; ?menu=eski: the old painted icons and castle scenes
+const OTK_MENU = typeof location === 'undefined' || !/[?&]menu=eski\b/.test(location.search);
 
 export { MENU3 };
 
 // (owner 2026-12-04: "süper durdu") the menu's buttons and tiles carry painted low-poly pictures in the style of the in-game
 // icons, assets/icons/ui/menu/<key>.webp (128 px); the CDN first, the host if that fails (see the error listener in menu3Main)
 const menuPic = (key) => {
+  if (OTK_MENU && OTK_ICONS[key]) return OTK_ICONS[key];
   const u = assetUrls('icons/ui/menu/' + key + '.webp');
   return `<img class="m3-pic" src="${u[0]}"${u.length > 1 ? ` data-host="${u[1]}"` : ''} alt="" draggable="false" decoding="async">`;
 };
@@ -52,7 +57,7 @@ export function menu3Main(ui, note) {
 
   const cloud = ui.app.cloud;
   const prof = safe(() => ui.app.getProfile(), null);
-  const root = h('div', 'm3-root');
+  const root = h('div', 'm3-root' + (OTK_MENU ? ' m3-otk m3-otk-lay' : ''));
   root.addEventListener('error', (ev) => {
     const t = ev.target;
     if (!t || t.tagName !== 'IMG' || !t.dataset || !t.dataset.host) return;
@@ -229,10 +234,11 @@ export function menu3Main(ui, note) {
   // 3) the play list, "Yeni Oyun" first (owner 2026-12-04: "diğerleriyle aynı olsun, ikon da onlarla aynı boyutta" - no big gold
   //    button any more, the same row as the others)
   const listEl = h('div', 'm3-list');
-  const addItem = (iconHtml, title, sub, fn, cls = '') => {
-    const b = h('button', 'm3-item' + (cls ? ' ' + cls : ''));
+  const addItem = (iconHtml, title, sub, fn, cls = '', art = '') => {
+    const b = h('button', 'm3-item' + (cls ? ' ' + cls : '') + (art ? ' m3-it-' + art : ''));
     b.type = 'button';
-    b.innerHTML = `<span class="m3-item-art" aria-hidden="true">${ITEM_ARTS[listEl.childElementCount % ITEM_ARTS.length]}</span><span class="m3-item-ico">${iconHtml}</span><span class="m3-item-txt"><b class="m3-item-title"></b><small class="m3-item-sub"></small></span><span class="m3-chev">${SVG_CHEV}</span>`;
+    const artSvg = OTK_MENU ? (STEPPE_ARTS[art] || '') : ITEM_ARTS[listEl.childElementCount % ITEM_ARTS.length];
+    b.innerHTML = `<span class="m3-item-art" aria-hidden="true">${artSvg}</span><span class="m3-item-ico">${iconHtml}</span><span class="m3-item-txt"><b class="m3-item-title"></b><small class="m3-item-sub"></small></span><span class="m3-chev">${SVG_CHEV}</span>`;
     b.querySelector('.m3-item-title').textContent = title;
     b.querySelector('.m3-item-sub').textContent = sub || '';
     b.onclick = click(fn);
@@ -241,16 +247,16 @@ export function menu3Main(ui, note) {
   };
   addItem(menuPic('play'), tr('Yeni Oyun'), tr('Harita ve ayarlar'), () => ui._menuSetup(), 'm3-item-new');
   if (ui.game && !ui.game.over && !ui.app.demo && !ui.app.net) {
-    addItem(ico('x-speed'), tr('Oyuna Dön'), tr('kaldığın yer'), () => { ui.showHUD(); ui.app.setPaused?.(false); }, 'm3-item-resume');
+    addItem(ico('x-speed'), tr('Oyuna Dön'), tr('kaldığın yer'), () => { ui.showHUD(); ui.app.setPaused?.(false); }, 'm3-item-resume', 'resume');
   }
-  const multiCard = addItem(menuPic('multi'), tr('Çok Oyunculu'), tr('Davet et, birlikte oyna'), () => ui._menuMulti());
+  const multiCard = addItem(menuPic('multi'), tr('Çok Oyunculu'), tr('Davet et, birlikte oyna'), () => ui._menuMulti(), '', 'multi');
   safe(() => interruptedEntry(ui, listEl, multiCard));
-  addItem(menuPic('sandbox'), tr('Sandbox'), tr('Serbest kur'), () => ui._menuSetup(true));
+  addItem(menuPic('sandbox'), tr('Sandbox'), tr('Serbest kur'), () => ui._menuSetup(true), '', 'sandbox');
   // (opening the save freezes the page: the card shows its ring first, src/ui/busy.js)
   const contCard = addItem(menuPic('cont'), tr('Devam Et'), '…', () => withBusy(contCard, () => Promise.resolve(safe(() => ui.app.continueLast(), false)).then((ok) => {
     if (!ok && ui.app.lastLoadError && ui.mode === 'menu') ui._menuSaves(ui.app.lastLoadError);
-  }).catch(() => {}), { paint: true }));
-  const savesCard = addItem(menuPic('saves'), tr('Kayıtlı Oyunlar'), '', () => ui._menuSaves());
+  }).catch(() => {}), { paint: true }), '', 'cont');
+  const savesCard = addItem(menuPic('saves'), tr('Kayıtlı Oyunlar'), '', () => ui._menuSaves(), '', 'saves');
   contCard.disabled = true;
   // (this PC's saves at once, the cloud's when they arrive: last = the list is complete. Until then no saves here
   //  is not yet "Kayıt yok": the sign stays "…")
@@ -308,12 +314,38 @@ export function menu3Main(ui, note) {
     }
   });
 
-  body.append(leftCol, stage, chatCol);
+  if (OTK_MENU) otkLayout({ body, leftInner, listEl, tabs, stage, chatCol, foot });
+  else body.append(leftCol, stage, chatCol);
   root.append(topbar, body);
   ui.menuEl.append(root);
   ui._m3Top = topbar;   // (owner 2026-12-04: "üst bar kaybolmasın") UI._menuBox puts this same bar over every other menu screen
   ui._m3Redraw = () => { drawBanner(); drawPlayer(); };   // (UI._menuBox: the avatar / name may have changed meanwhile)
   warmMenuModules(ui);   // (once, in idle time: the modules behind the first clicks)
+}
+
+// (owner 2026-12-16: "genel yerleşimini de biraz değiştir aevumdan biraz uzaklaşalım") Ötüken's own arrangement of the
+// same pieces: the name as a great crest over the field (like the loading screen), the play list as a row of cards
+// along the bottom with Yeni Oyun in the middle, Arkadaşlar / Nasıl Oynanır under it, Genel Sohbet on the left,
+// Haftanın Oyuncuları and the tip on the right. Every button and panel is the same element with the same click.
+// The player card and the round buttons stay in the top bar (it rides on every other menu screen too).
+function otkLayout({ body, leftInner, listEl, tabs, stage, chatCol, foot }) {
+  const crest = h('div', 'm3-crest');
+  crest.innerHTML = '<span class="brand-emblem m3-crest-emb" aria-hidden="true"></span><span class="m3-crest-row"><span class="brand-horn" aria-hidden="true"></span>' +
+    '<span class="brand-name m3-crest-name"></span><span class="brand-horn brand-horn-r" aria-hidden="true"></span></span>' +
+    '<span class="brand-runes m3-crest-runes" aria-hidden="true"></span><span class="m3-crest-tag"></span>';
+  crest.querySelector('.m3-crest-name').textContent = GAME_NAME;
+  crest.querySelector('.m3-crest-runes').textContent = GAME_RUNES;
+  crest.querySelector('.m3-crest-tag').textContent = tr('Çağları aş · Uygarlığını kur');
+  const side = h('aside', 'm3-side-col');
+  const wcard = chatCol.querySelector('.m3-wcard'); if (wcard) side.append(wcard);
+  const tip = stage.querySelector('.m3-tip'); if (tip) side.append(tip);
+  side.append(foot);
+  const notes = [...leftInner.children].filter((el) => el !== listEl && el !== tabs);   // (the session note / expired sign-in)
+  const play = h('div', 'm3-playrow');
+  play.append(...notes, listEl, tabs);
+  stage.textContent = '';
+  stage.append(crest, play);
+  body.append(chatCol, stage, side);
 }
 
 export default { MENU3, menu3Main };
