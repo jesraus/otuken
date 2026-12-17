@@ -138,7 +138,7 @@ console.log('Town bell');
   const tc2B = B2b.entities.get(tc2.id);
   const tr2 = A2b.resourceNear(tc2.x, tc2.z, 30, 'tree');
   const vs2 = A2b.unitsOf(0).filter(u => u.type === 'villager');
-  // add 3 extra villagers (>20 TC capacity) on both clients to verify overflow waits near shelter
+  // add 3 extra villagers (past the old 20; owner 2026-12-17: the Town Center now shelters every worker)
   for (let i = 0; i < 3; i++) {
     const fA = A2b._freeNear(tc2.x + tc2.size / 2 + 1.5 + i * 0.5, tc2.z, 0);
     const fB = B2b._freeNear(tc2B.x + tc2B.size / 2 + 1.5 + i * 0.5, tc2B.z, 0);
@@ -148,11 +148,11 @@ console.log('Town bell');
   const allV2 = A2b.unitsOf(0).filter(u => u.type === 'villager');
   both2b(0, 'cmdGather', [allV2.map(u => u.id), tr2.id]);
   run(A2b, 2); run(B2b, 2);
-  ok(both2b(0, 'cmdTownBell', [0]) === true, 'ring bell with 23 villagers and 1 TC (cap 20)');
+  ok(both2b(0, 'cmdTownBell', [0]) === true, 'ring bell with 23 villagers and 1 TC');
   run(A2b, 25); run(B2b, 25);
-  ok((tc2.garrison || []).length === 20, `TC fills to capacity 20 (got ${(tc2.garrison || []).length})`);
-  ok(allV2.filter(u => !u.garrisoned).length === 3, '3 overflow villagers stay outside near the full TC');
-  ok(A2b.hash() === B2b.hash(), 'both clients stay in sync on full shelter overflow');
+  ok((tc2.garrison || []).length === 23, `all 23 villagers fit in the TC (got ${(tc2.garrison || []).length})`);
+  ok(allV2.every(u => u.garrisoned), 'nobody is left outside');
+  ok(A2b.hash() === B2b.hash(), 'both clients stay in sync with a crowded shelter');
   // destroy the TC while villagers are inside -> they exit safely and resume gathering
   A2b._kill(tc2, null); B2b._kill(tc2B, null);
   ok(allV2.every(u => !u.dead && !u.garrisoned), 'destroying TC releases all garrisoned villagers alive');

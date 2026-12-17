@@ -142,7 +142,9 @@ export const TOWER_CANNON_AGE = 99;   // (2026-12-13, Turkish myth: no gunpowder
 // a building queues as many units as the player can pay for (paid when queued); this only stops runaway queues
 export const TRAIN_QUEUE_MAX = 100;
 // garrison shelter capacity for the Town Bell (villagers hide inside and are safe from attacks)
-export const SHELTER_CAP = { towncenter: 20, castle: 15, tower: 5 };
+// (owner 2026-12-17 "oduncu köylü ve madenci köylü zili çalınca şehir merkezine sığınmıyor": the Town Center held 20, the
+// first 20 workers filled it and the rest waited at the door; it now takes every worker. Castle and tower keep theirs.)
+export const SHELTER_CAP = { towncenter: Infinity, castle: 15, tower: 5 };
 // wood in one tree (owner 2026-12-12: a pine 300, the round tree 200; was 800 for every tree since 2026-11-12)
 export const TREE_WOOD = 200, PINE_WOOD = 300;
 // pine or round tree for a tree on tile (tx, tz): pines mostly up high, round trees mostly low, a slow seeded noise

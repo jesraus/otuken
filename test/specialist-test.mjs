@@ -148,6 +148,23 @@ ok(['oduncu', 'madenci'].every((t) => (UNITS[t].cost.food || 0) + (UNITS[t].cost
   ok(far === MINE_CAP, `the last ${MINE_CAP} went to deposits farther than 48 tiles (${far})`);
 }
 
+// --- (owner 2026-12-17: "oduncu köylü ve madenci köylü zili çalınca şehir merkezine sığınmıyor") the bell shelters every
+// worker in the Town Center, also past the 20 the plain villagers used to fill
+{
+  const g = mk(), tc = tcOf(g), sp = [];
+  for (let k = 0; k < 20; k++) g._addUnit('villager', 0, tc.x + 6, tc.z + 6);
+  for (let k = 0; k < 40; k++) sp.push(g._addUnit(k % 2 ? 'oduncu' : 'madenci', 0, tc.x + 8 + (k % 6), tc.z + 8 + ((k / 6) | 0)));
+  for (let i = 0; i < 30 * 5; i++) g.update(1 / 30);
+  ok(g.cmdTownBell(0) !== false, 'the bell rings');
+  for (let i = 0; i < 30 * 40; i++) g.update(1 / 30);
+  const inside = sp.filter((u) => u.garrisoned === tc.id).length;
+  ok(inside === sp.length, `all ${sp.length} woodcutters and miners are inside the town center (${inside})`);
+  g.cmdTownBell(0);
+  for (let i = 0; i < 30 * 20; i++) g.update(1 / 30);
+  const back = sp.filter((u) => !u.garrisoned && u.order && (u.order.type === 'gather' || u.order.type === 'return')).length;
+  ok(back === sp.length, `second ring: they come out and go back to work (${back})`);
+}
+
 // --- determinism with specialists: two identical games stay identical
 {
   const sig = () => {

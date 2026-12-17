@@ -18,6 +18,19 @@ const ORDER = (() => {
   return w.concat(Object.keys(UNITS).filter((k) => !w.includes(k)));
 })();
 const RANK = new Map(ORDER.map((k, i) => [k, i]));
+// (owner 2026-12-17 "birlikler kısmını kendi içinde üçe böl. ordular, gemiler, köylüler"): the list in three groups, in
+// that order; a group's title selects all of it (Shift: adds), a row still selects its own type. Caravans and the
+// train are listed with the villagers (civil units) but the title selects the workers only.
+export const GROUPS = [
+  { key: 'army', name: 'Ordular', tip: 'Tıkla: bütün ordularını seç (Shift: seçime ekle).', has: (t) => grpOf(t) === 'army' },
+  { key: 'naval', name: 'Gemiler', tip: 'Tıkla: bütün gemilerini seç (Shift: seçime ekle).', has: (t) => grpOf(t) === 'naval' },
+  { key: 'worker', name: 'Köylüler', tip: 'Tıkla: bütün köylülerini seç (Shift: seçime ekle).', has: (t) => isWorker(t) },
+];
+export function grpOf(t) {
+  const u = UNITS[t]; if (!u) return null;
+  if (u.naval) return 'naval';
+  return u.cls === 'civil' || u.cls === 'train' ? 'worker' : 'army';
+}
 export const fmtTime = (s) => { s = Math.max(0, Math.ceil(s)); const m = (s / 60) | 0, r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; };
 
 export class ArmyPanels {
@@ -115,12 +128,23 @@ export class ArmyPanels {
       if (!st.show && !n && !qn) continue;
       list.push({ uid, n, qn, can: st.show, why: st.why || '' });
     }
-    list.sort((a, b) => RANK.get(a.uid) - RANK.get(b.uid));
+    const gi = new Map(GROUPS.map((gr, i) => [gr.key, i]));
+    list.sort((a, b) => gi.get(grpOf(a.uid)) - gi.get(grpOf(b.uid)) || RANK.get(a.uid) - RANK.get(b.uid));
     const sig = list.map((r) => r.uid + (r.can ? '+' : '-')).join(',');
     if (sig !== this.uSig) {   // the set of rows changed: rebuild (rare); otherwise only the numbers change below
-      this.uSig = sig; this.listEl.textContent = ''; this.rows.clear();
-      for (const r of list) this.listEl.append(this._unitRow(r.uid, r.can));
+      this.uSig = sig; this.listEl.textContent = ''; this.rows.clear(); this.grows = new Map();
+      let last = null;
+      for (const r of list) {
+        const k = grpOf(r.uid);
+        if (k !== last) { last = k; this.listEl.append(this._groupRow(GROUPS[gi.get(k)])); }
+        this.listEl.append(this._unitRow(r.uid, r.can));
+      }
       if (!list.length) this.listEl.append(el('div', 'up-empty', tr('Birim yok')));
+    }
+    for (const gr of GROUPS) {   // each title's count: what its click would select
+      const h = this.grows && this.grows.get(gr.key); if (!h) continue;
+      let c = 0; for (const [t, n] of have) if (gr.has(t)) c += n;
+      const ct = String(c); if (h._n.textContent !== ct) h._n.textContent = ct;
     }
     for (const r of list) {
       const row = this.rows.get(r.uid); if (!row) continue;
@@ -129,6 +153,23 @@ export class ArmyPanels {
       if (row._btn) { const dis = !!r.why; if (row._btn.disabled !== dis) row._btn.disabled = dis; row._why = r.why; }
       row.classList.toggle('none', !r.n);
     }
+  }
+  // own units the title of group gr selects (not aboard a ship, not sheltering)
+  _groupIds(gr) {
+    return this.game.units.filter((e) => !e.dead && e.owner === this.me() && gr.has(e.type) && !e.aboard && !e.garrisoned).map((e) => e.id);
+  }
+  _groupRow(gr) {
+    const h = el('button', 'up-grp up-grp-' + gr.key, `<span class="up-gname">${tr(gr.name)}</span>`); h.type = 'button';
+    h._n = el('b', 'up-gn', '0'); h.append(h._n);
+    h.onclick = (ev) => {
+      this.ui._click?.();
+      const ids = this._groupIds(gr);
+      if (ids.length) safe(() => (ev.shiftKey ? this.ui.app.select([...new Set([...(this.ui.app.selection || []), ...ids])]) : this.ui.app.select(ids)));
+      else this.ui.app?.sfx?.('error');
+    };
+    this.ui._tip?.(h, () => ({ name: tr(gr.name), desc: tr(gr.tip) }));
+    this.grows.set(gr.key, h);
+    return h;
   }
   _unitRow(uid, can) {
     const u = UNITS[uid];

@@ -1803,7 +1803,7 @@ export class UI {
         s.push(`<span>${ico('x-atk')} <b>${atk}</b></span>`, `<span>${ico('x-range')} <b>${effectiveRange('building', e.type, op)}</b></span>`);
       }
       if (d.popCap) s.push(`<span>${ico('x-pop')} <b>+${d.popCap}</b></span>`);
-      if (e.done && SHELTER_CAP[e.type]) s.push(`<span>${ico('u-villager')} <b>${(e.garrison || []).length}/${SHELTER_CAP[e.type]}</b></span>`);
+      if (e.done && SHELTER_CAP[e.type]) s.push(`<span>${ico('u-villager')} <b>${(e.garrison || []).length}${SHELTER_CAP[e.type] === Infinity ? '' : '/' + SHELTER_CAP[e.type]}</b></span>`);
       if (e.type === 'farm' && e.farm && Array.isArray(e.farm.plots)) s.push(`<span>Ekili parsel: <b>${e.farm.plots.filter((q) => q.s > 0).length}/8</b></span>`, `<span>Olgun: <b>${e.farm.plots.filter((q) => q.s === 5).length}</b></span>`);
       else if (e.type === 'farm' && e.farm) s.push(`<span>${tr('Tarla:')} <b>${[tr('Boş'), tr('Sürülü'), tr('Ekili'), tr('Büyüyor'), tr('Olgun'), tr('Hasat')][e.farm.stage] || '-'}</b></span>`);
       if (e.done) s.push(...safe(() => this._extraStats(e), []));
@@ -3946,7 +3946,9 @@ export class UI {
   }
   _refreshScore() {
     const g = this.game;
-    if (!this.app.net || !g?.mp) { if (this.scoreEl && !this.scoreEl.classList.contains('hidden')) { this.scoreEl.classList.add('hidden'); this._chatPosDirty = true; } return; }
+    // (owner 2026-12-17 "sol üstte rakiplerimi, hangi çağda olduklarını ... takım arkadaşlarımın ... o da geri gelsin": shown
+    // against the computer too, not only in multiplayer; hidden only when there is nobody else in the game)
+    if (!g || (g.players || []).filter((p) => p && !p.spectator).length < 2) { if (this.scoreEl && !this.scoreEl.classList.contains('hidden')) { this.scoreEl.classList.add('hidden'); this._chatPosDirty = true; } return; }
     if (!this.scoreEl) {
       this.scoreEl = el('div', 'scoreboard panel');
       this.scoreEl.onclick = (ev) => {

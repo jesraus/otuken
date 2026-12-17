@@ -1136,6 +1136,18 @@
           const file = path.join(dir, 'bildirimler.md');
           if (!fs.existsSync(file)) fs.writeFileSync(file, '# Ötüken geri bildirimleri\n\nOyundaki @claude mesajları ve menüdeki öneri kutusu buraya düşer (en yenisi en altta).\n\n');
           fs.appendFileSync(file, '- ' + t + ' · **' + name + '** · [' + room + '] ' + text + (shot ? ' · ![ekran](' + shot + ')' : '') + '\n');
+          // (owner 2026-12-17 "@claude çalışmıyor": on the live site the file above is on the host's own disk, wiped on
+          // every restart, so nothing reached the owner's PC.) With a service account (AEVUM_SA) the line is also kept
+          // in Firestore, feedback/{id} (its screenshot feedbackshot/{id}), for every player, signed in or not;
+          // tools/pull-feedback.mjs brings it to the owner's PC. Best effort: the player's reply does not wait for it.
+          if (SA_STORE) {
+            const id = d.toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + crypto.randomBytes(4).toString('hex');
+            const S = (v) => ({ stringValue: v });
+            const big = m ? b.shot.length : 0;
+            SA_STORE.patch('feedback/' + id, { at: { timestampValue: d.toISOString() }, t: S(t), name: S(name), room: S(room), text: S(text), shot: { booleanValue: !!m && big < 1000000 } })
+              .then(() => (m && big < 1000000 ? SA_STORE.patch('feedbackshot/' + id, { img: S(b.shot) }) : null))
+              .catch((e) => logErr('feedback-store', e));
+          }
           console.log('[geri-bildirim] ' + name + ': ' + text.slice(0, 120));
           reply(res, 200, J, '{"ok":true}');
         } catch (e) { logErr('feedback', e); reply(res, 500, J, '{"error":"write"}'); }
