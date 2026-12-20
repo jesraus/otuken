@@ -1,4 +1,4 @@
-// Aevum - account UI: the sign-in window (Google is the only way in, and signing in is required to play), the
+// Ötüken - account UI: the sign-in window (Google is the only way in, and signing in is required to play), the
 // account card of the main menu, avatars, the account part of the Profil screen, save badges and the delete-save
 // question. All user-controlled text (e-mail, names, server messages) goes in via textContent only; avatar markup
 // is constant SVG from src/avatars.js.

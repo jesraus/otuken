@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 rem Otuken - ARKADAS TESTI: Google girisi olmadan arkadaslarinla internetten oynamak icin.
-rem Sunucuyu giris kontrolu KAPALI baslatir (AEVUM_NO_AUTH) ve gecici bir internet adresi acar.
+rem Sunucuyu giris kontrolu KAPALI baslatir (OTUKEN_NO_AUTH) ve gecici bir internet adresi acar.
 rem Adresi sadece guvendigin arkadaslarinla paylas. Bu pencereyi kapatinca adres de kapanir.
 cd /d "%~dp0"
 where node >nul 2>nul
@@ -11,7 +11,7 @@ if errorlevel 1 (
   exit /b 1
 )
 set PORT=5180
-set AEVUM_NO_AUTH=1
+set OTUKEN_NO_AUTH=1
 start "Otuken arkadas sunucusu" /min cmd /c "for /l %%i in (1,1,9999) do (node server.js & timeout /t 1 /nobreak >nul)"
 timeout /t 3 /nobreak >nul
 

@@ -1,8 +1,8 @@
-// Aevum - the stats store: one Firestore document per day (stats/{YYYY-MM-DD}), written by the server itself.
+// Ötüken - the stats store: one Firestore document per day (stats/{YYYY-MM-DD}), written by the server itself.
 // The server signs in as a Google service account (OAuth JWT bearer, RS256 with node's crypto), so the documents need
 // no client rules: players can neither read nor write them. Pure node, no npm deps.
 //
-// The key comes from the AEVUM_SA environment variable (the service account JSON, or that JSON in base64).
+// The key comes from the OTUKEN_SA environment variable (the service account JSON, or that JSON in base64).
 // It is a secret: it is set in the host's dashboard and never committed.
 import crypto from 'node:crypto';
 
@@ -10,9 +10,9 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const SCOPE = 'https://www.googleapis.com/auth/datastore';
 const b64u = (buf) => Buffer.from(buf).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 
-// AEVUM_SA -> {client_email, private_key, project_id} | null
+// OTUKEN_SA -> {client_email, private_key, project_id} | null
 export function serviceAccountFromEnv(env = process.env) {
-  const raw = String(env.AEVUM_SA || '').trim();
+  const raw = String(env.OTUKEN_SA || '').trim();
   if (!raw) return null;
   let j = null;
   try { j = JSON.parse(raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8')); } catch { return null; }

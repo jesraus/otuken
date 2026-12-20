@@ -1,5 +1,5 @@
 import { tr } from '../i18n.js';
-// Aevum - save payload codec for the cloud: JSON -> UTF-8 -> gzip (CompressionStream, when available) -> base64,
+// Ötüken - save payload codec for the cloud: JSON -> UTF-8 -> gzip (CompressionStream, when available) -> base64,
 // split into chunks; SHA-256 of the JSON text for the integrity check. Runs in browsers and node 20+.
 // crypto.subtle only exists in secure contexts (https / localhost): a LAN game over plain http falls back to the
 // small pure-JS SHA-256 below.

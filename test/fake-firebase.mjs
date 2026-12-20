@@ -1,4 +1,4 @@
-// Aevum - in-memory fake of the Firebase REST endpoints the cloud client uses (test/cloud-test.mjs):
+// Ötüken - in-memory fake of the Firebase REST endpoints the cloud client uses (test/cloud-test.mjs):
 // Identity Toolkit (delete), Secure Token (refresh), a Google sign-in (ff.googleSignIn: what the SDK popup returns) and
 // Firestore v1 (GET doc, :commit with exists-precondition / REQUEST_TIME transforms / deletes, :runQuery with
 // orderBy + startAt cursor + where + limit, :batchGet). Enforces the project's deployed security rules:

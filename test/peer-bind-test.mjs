@@ -1,4 +1,4 @@
-// Aevum - a relay peer id stays bound to its account while the room lives (server.js peerTaken): when the host's
+// Ötüken - a relay peer id stays bound to its account while the room lives (server.js peerTaken): when the host's
 // connection drops, another account cannot take the host's peer id, kick the guests and lock the real host out.
 // Run: node test/peer-bind-test.mjs
 import { spawn } from 'node:child_process';
@@ -11,7 +11,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function startServer(port, env) {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), AEVUM_NO_AUTH: '', AEVUM_SECRET: '' }, env), stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), OTUKEN_NO_AUTH: '', OTUKEN_SECRET: '' }, env), stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start: ' + out)), 8000);
     p.stdout.on('data', (d) => { out += d; if (out.includes('calisiyor')) { clearTimeout(to); resolve(p); } });
@@ -20,7 +20,7 @@ function startServer(port, env) {
 }
 const port = 6600 + Math.floor(Math.random() * 300);
 const base = 'http://127.0.0.1:' + port;
-const srv = await startServer(port, { AEVUM_NO_AUTH: '1', AEVUM_SA: '' });
+const srv = await startServer(port, { OTUKEN_NO_AUTH: '1', OTUKEN_SA: '' });
 const ctls = [];
 try {
   const auth = async (fb, uid, name) => (await (await fetch(base + '/mp/auth', { method: 'POST', body: JSON.stringify({ dev: { fb, uid, name } }) })).json()).ticket;
@@ -36,7 +36,7 @@ try {
     await wait(120);
     return { c, msgs, status: r.status };
   };
-  const send = (room, peer, tk, data) => fetch(base + '/mp/send?room=' + room + '&peer=' + peer, { method: 'POST', headers: { 'X-Aevum-Ticket': tk }, body: JSON.stringify({ topic: 'lobby', data }) });
+  const send = (room, peer, tk, data) => fetch(base + '/mp/send?room=' + room + '&peer=' + peer, { method: 'POST', headers: { 'X-Otuken-Ticket': tk }, body: JSON.stringify({ topic: 'lobby', data }) });
 
   const A = await auth('fbHost', 'a'.repeat(32), 'Host'), B = await auth('fbEvil', 'b'.repeat(32), 'Evil'), C = await auth('fbGuest', 'c'.repeat(32), 'Guest');
   const host = await join('BIND1', 'hostpeer', A);

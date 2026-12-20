@@ -1,4 +1,4 @@
-// Aevum - profile photo upload / serving / deletion / rate limit / ban hiding (server.js /mp/photo).
+// Ötüken - profile photo upload / serving / deletion / rate limit / ban hiding (server.js /mp/photo).
 // Run: node test/photo-test.mjs
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -15,7 +15,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function startServer(port, env) {
   return new Promise((resolve, reject) => {
     const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
-      env: Object.assign({}, process.env, { PORT: String(port), AEVUM_SECRET: '' }, env),
+      env: Object.assign({}, process.env, { PORT: String(port), OTUKEN_SECRET: '' }, env),
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let out = '';
@@ -34,7 +34,7 @@ function makeJpeg(len = 64, fill = 0x42) {
 }
 const toDataUrl = (buf, mime = 'image/jpeg') => `data:${mime};base64,${buf.toString('base64')}`;
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aevum-photo-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'otuken-photo-'));
 const seedFile = path.join(tmp, 'seed.json');
 fs.writeFileSync(seedFile, JSON.stringify({
   names: { banneduser: { uid: 'banneduser1', name: 'BannedUser' } },
@@ -44,7 +44,7 @@ fs.writeFileSync(seedFile, JSON.stringify({
 const port = 6700 + Math.floor(Math.random() * 300);
 const base = 'http://127.0.0.1:' + port;
 const srv = await startServer(port, {
-  AEVUM_NO_AUTH: '1', AEVUM_SA: '', AEVUM_OWNERS: 'devowner1', AEVUM_ADMIN_FAKE: seedFile,
+  OTUKEN_NO_AUTH: '1', OTUKEN_SA: '', OTUKEN_OWNERS: 'devowner1', OTUKEN_ADMIN_FAKE: seedFile,
 });
 
 try {
@@ -55,10 +55,10 @@ try {
   const auth = async (fb, uid, name, av = 'crown') => (await authFull(fb, uid, name, av)).ticket;
   const postPhoto = (tk, body, raw) => fetch(base + '/mp/photo', {
     method: 'POST',
-    headers: Object.assign({ 'Content-Type': 'application/json' }, tk ? { 'X-Aevum-Ticket': tk } : {}),
+    headers: Object.assign({ 'Content-Type': 'application/json' }, tk ? { 'X-Otuken-Ticket': tk } : {}),
     body: raw != null ? raw : JSON.stringify(body),
   });
-  const delPhoto = (tk, id) => fetch(base + '/mp/photo' + (id ? '?id=' + encodeURIComponent(id) : ''), { method: 'DELETE', headers: tk ? { 'X-Aevum-Ticket': tk } : {} });
+  const delPhoto = (tk, id) => fetch(base + '/mp/photo' + (id ? '?id=' + encodeURIComponent(id) : ''), { method: 'DELETE', headers: tk ? { 'X-Otuken-Ticket': tk } : {} });
   const getPhoto = (id) => fetch(base + '/mp/photo/' + id);
 
   const OWN = await auth('devowner1', 'a'.repeat(32), 'Owner');
@@ -124,7 +124,7 @@ try {
   ok(foreignAuth.ident && foreignAuth.ident.av === def2, 'foreign ph- avatar falls back to default preset in relay ticket');
   const gcForeign = await fetch(base + '/mp/gchat', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Aevum-Ticket': foreignAuth.ticket },
+    headers: { 'Content-Type': 'application/json', 'X-Otuken-Ticket': foreignAuth.ticket },
     body: JSON.stringify({ text: 'selam' }),
   });
   const gcLine = (await gcForeign.json()).m;
@@ -193,7 +193,7 @@ try {
   ok(rb.status === 200 && (await getPhoto(jb.id)).status === 200, 'photo accessible before ban');
   const banRes = await fetch(base + '/mp/admin/bans', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Aevum-Ticket': OWN },
+    headers: { 'Content-Type': 'application/json', 'X-Otuken-Ticket': OWN },
     body: JSON.stringify({ op: 'ban', fb: 'banneduser1', reason: 'test' }),
   });
   ok(banRes.status === 200, 'owner banned banneduser1 in memory admin store');
@@ -202,7 +202,7 @@ try {
   ok((await postPhoto(TB, { img: toDataUrl(makeJpeg(80, 0x34)) })).status === 401, 'banned account cannot upload new photo');
   const unbanRes = await fetch(base + '/mp/admin/bans', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Aevum-Ticket': OWN },
+    headers: { 'Content-Type': 'application/json', 'X-Otuken-Ticket': OWN },
     body: JSON.stringify({ op: 'unban', fb: 'banneduser1' }),
   });
   ok(unbanRes.status === 200 && (await getPhoto(jb.id)).status === 200, 'photo returns after unban');

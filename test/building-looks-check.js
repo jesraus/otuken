@@ -1,4 +1,4 @@
-// Aevum - the age looks of the buildings are only a look (owner 2026-12-14: "oynanışa etki etmesin, buga girmesin").
+// Ötüken - the age looks of the buildings are only a look (owner 2026-12-14: "oynanışa etki etmesin, buga girmesin").
 // Runs IN THE BROWSER (three.js is not in node): open http://localhost:5173/?test, paste this file into the console
 // (or run it through a browser tool) and read the result.
 // For every building type and age it builds the procedural model and checks:
@@ -16,7 +16,7 @@
   const { makeBuildingModel } = await import('/src/render/entities.js');
   const { BUILDINGS } = await import('/src/data.js');
   const THREE = await import('three');
-  const SKIP = new Set(['farm', 'pasture', 'wall', 'gate', 'rail', 'station', 'dock']);   // plots, joined pieces, sea
+  const SKIP = new Set(['farm', 'pasture', 'wall', 'gate', 'dock']);   // plots, joined pieces, sea
   const TOL = .12, HMIN = .8, HMAX = 1.15;
   const out = { fail: [], heights: {}, n: 0 };
   const box = new THREE.Box3(), v = new THREE.Vector3();

@@ -1,5 +1,5 @@
 @echo off
-rem Aevum - arkadasinla internet uzerinden oynamak icin.
+rem Otuken - arkadasinla internet uzerinden oynamak icin.
 rem Oyun sunucusunu baslatir ve localhost.run uzerinden gecici bir internet adresi acar.
 rem Bu pencere acik kaldigi surece adres calisir; kapatinca adres de kapanir.
 cd /d "%~dp0"

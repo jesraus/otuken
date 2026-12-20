@@ -1,4 +1,4 @@
-// Aevum - builds the map data of a setup-screen preview off the main thread (each map script run takes ~1 s at the
+// Ötüken - builds the map data of a setup-screen preview off the main thread (each map script run takes ~1 s at the
 // preview size; on the page it froze the setup screen). Returns only plain arrays; map-preview.js paints them.
 import { Game } from '../sim/game.js';
 

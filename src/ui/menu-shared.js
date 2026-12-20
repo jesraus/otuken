@@ -1,4 +1,4 @@
-// Aevum - Shared helpers for main menu v2 (?menu2) and v3 (?menu3) drafts.
+// Ötüken - Shared helpers for main menu v2 (?menu2) and v3 (?menu3) drafts.
 // Neither flag is active on the live menu; without them the existing menu runs unchanged.
 import { gchatPanel } from './gchat-ui.js';
 import { ask } from './ask.js';
@@ -12,7 +12,7 @@ function hasFlag(name) {
   } catch { return false; }
 }
 
-const KIND = (typeof window !== 'undefined' && window.AEVUM_MENU) || '';   // (index.html decides; menu3 by default since 2026-11-27)
+const KIND = (typeof window !== 'undefined' && window.OTUKEN_MENU) || '';   // (index.html decides; menu3 by default since 2026-11-27)
 export const MENU2 = KIND === 'menu2' || hasFlag('menu2');
 export const MENU3 = KIND === 'menu3';
 export const MENU_DRAFT = MENU2 || MENU3;

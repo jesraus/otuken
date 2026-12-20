@@ -1,4 +1,4 @@
-// Aevum - Firebase session over REST: persisted in localStorage ('aevum.auth': uid, e-mail, refresh token and the
+// Ötüken - Firebase session over REST: persisted in localStorage ('otuken.auth': uid, e-mail, refresh token and the
 // id token's expiry; never the id token), the id token is refreshed a few minutes before it expires (lazily on use,
 // plus a timer in the browser). Sign in happens with Google (google.js: the SDK popup hands its refresh token over
 // to adopt()); everything after that is plain REST. Storage, fetch and the clock are injected (test/cloud-test.mjs
@@ -6,7 +6,7 @@
 import { authApi, CloudError } from './rest.js';
 import { tr } from '../i18n.js';
 
-export const AUTH_KEY = 'aevum.auth';
+export const AUTH_KEY = 'otuken.auth';
 export const REFRESH_EARLY_MS = 5 * 60 * 1000;
 
 const MSG = {

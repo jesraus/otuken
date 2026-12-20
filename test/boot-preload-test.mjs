@@ -1,4 +1,4 @@
-// Aevum - the first load: index.html asks for every module of the game at once (modulepreload), so they download in
+// Ötüken - the first load: index.html asks for every module of the game at once (modulepreload), so they download in
 // parallel and not level by level. This checks that its list is the code's import graph (a module missing from the
 // list is found late again, one that is gone would be downloaded for nothing), that three.js is preloaded at exactly
 // the import map's addresses (another address would be a second download), and that nothing on the way to the menu
@@ -40,7 +40,7 @@ ok(html.indexOf('<script type="importmap">') < html.indexOf('<link rel="modulepr
 
 console.log('what the loader writes');
 const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
-function run({ sha = 'a'.repeat(40), host = 'aevum.example', search = '', lang = ['tr-TR'], stored = null } = {}) {
+function run({ sha = 'a'.repeat(40), host = 'otuken.example', search = '', lang = ['tr-TR'], stored = null } = {}) {
   const written = [];
   const document = {
     querySelector: () => ({ content: sha }), write: (s) => written.push(s), getElementById: () => null, documentElement: { classList: { add() {} } },
@@ -68,13 +68,13 @@ const topAwait = (rel) => /^(?:const|let|var)?[^\n]*\bawait\b/m.test(stripCommen
 const waits = [...p.main.keys()].filter((f) => f.startsWith('src/')).filter(topAwait);
 ok(waits.length === 1 && waits[0] === 'src/i18n.js', 'only src/i18n.js awaits at the top level (the English texts, for English only): ' + waits.join(' '));
 const icons = fs.readFileSync(path.join(ROOT, 'src/icons.js'), 'utf8');
-ok(/export const spriteReady = loadSprite\(\);/.test(icons) && /window\.AEVUM_SPRITE/.test(icons) && /window\.AEVUM_SPRITE = import\(/.test(html), 'the icon sprite: started by index.html, taken by icons.js without holding the modules');
+ok(/export const spriteReady = loadSprite\(\);/.test(icons) && /window\.OTUKEN_SPRITE/.test(icons) && /window\.OTUKEN_SPRITE = import\(/.test(html), 'the icon sprite: started by index.html, taken by icons.js without holding the modules');
 
 console.log('boot splash on errors');
 function runBody({ code = 'https://cdn.jsdelivr.net/gh/mrtdemissek/otuken@' + 'a'.repeat(40) + '/', fail = () => false, fire = null } = {}) {
   let removed = 0;
   const splash = { remove() { removed++; } }, listeners = {}, scripts = [];
-  const win = { AEVUM_CODE: code, addEventListener: (k, fn) => { (listeners[k] = listeners[k] || []).push(fn); } };
+  const win = { OTUKEN_CODE: code, addEventListener: (k, fn) => { (listeners[k] = listeners[k] || []).push(fn); } };
   const document = {
     getElementById: (id) => (id === 'boot-splash' && !removed ? splash : null),
     createElement: () => ({ type: '', src: '', onerror: null }),

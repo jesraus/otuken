@@ -1,4 +1,4 @@
-// Aevum - the working state of menu buttons (src/ui/busy.js): marked on the click, second click ignored, cleared when
+// Ötüken - the working state of menu buttons (src/ui/busy.js): marked on the click, second click ignored, cleared when
 // the work settles, heavy work after a paint.   node test/busy-test.mjs
 const mk = () => { const s = new Set(); const e = { children: [], attrs: {}, isConnected: true, classList: { add: (c) => s.add(c), remove: (c) => s.delete(c), contains: (c) => s.has(c) }, setAttribute(k, v) { e.attrs[k] = v; }, removeAttribute(k) { delete e.attrs[k]; }, append(c) { e.children.push(c); c.remove = () => { e.children.splice(e.children.indexOf(c), 1); }; } }; return e; };
 globalThis.document = { createElement: () => ({ className: '' }) };

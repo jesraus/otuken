@@ -1,9 +1,9 @@
-// Aevum - the owner's admin page data (server.js /admin, /mp/admin/*; owner 2026-11-23: "bu pcye ihtiyaç duymayacak
+// Ötüken - the owner's admin page data (server.js /admin, /mp/admin/*; owner 2026-11-23: "bu pcye ihtiyaç duymayacak
 // şekilde yap"): every chat line with @claude, read live from Firestore (users/*/chatlog, written by CloudSync.logChat),
 // merged with the owner's decision on it (adminFeedback/{id} {status, note, decidedAt}, written only by this server
 // and tools/read-admin.mjs with the service account; players can neither read nor write it).
 // The id of a line is 'f' + the first 16 hex chars of sha1(its document path): stable, the same one the old
-// claude.ai panel used (aevum-admin/sync.mjs), so imported decisions match.
+// claude.ai panel used, so imported decisions match.
 // The store: createSaStore (srv/firestore-sa.mjs) on the server, createMemoryAdminStore in the tests.
 import crypto from 'node:crypto';
 import { nameKey } from './identity.mjs';
@@ -26,7 +26,7 @@ export const lineId = (docName) => feedbackId(String(docName).replace(/\/claude\
 // a Firestore REST value -> plain
 export const val = (v) => (!v ? null : 'booleanValue' in v ? v.booleanValue : 'stringValue' in v ? v.stringValue : 'timestampValue' in v ? v.timestampValue : 'integerValue' in v ? +v.integerValue : 'doubleValue' in v ? v.doubleValue : null);
 
-// raw chatlog documents -> the @claude lines, newest first (exactly what aevum-admin/sync.mjs computed)
+// raw chatlog documents -> the @claude lines, newest first (exactly what the old panel computed)
 export function feedbackRows(docs) {
   return (docs || []).map((d) => {
     const f = d.fields || {};

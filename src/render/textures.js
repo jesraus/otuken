@@ -1,4 +1,4 @@
-// Aevum - painted detail textures for the procedural models (2026-12-14 trial, "kodla doku": felt, wood, hide, fur,
+// Ötüken - painted detail textures for the procedural models (2026-12-14 trial, "kodla doku": felt, wood, hide, fur,
 // kilim, earth). Each kind is a small tileable greyscale canvas painted once at start-up: R = fine detail, G = broad
 // mottling. A material gets it through texturize(): the detail is projected from the three world axes (triplanar,
 // since the procedural boxes / cylinders have no usable UVs) and MULTIPLIES the material's own colour (mean 0.5 ->

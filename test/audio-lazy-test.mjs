@@ -1,4 +1,4 @@
-// Aevum - sounds are not all loaded at boot any more (src/audio.js): at boot only the menu's own few, the rest in the
+// Ötüken - sounds are not all loaded at boot any more (src/audio.js): at boot only the menu's own few, the rest in the
 // background after the menu had a head start, at once when a match starts, and a sound asked for before its file is
 // there starts that download and is skipped that one time (never an error).
 // Run: node test/audio-lazy-test.mjs

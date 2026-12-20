@@ -1,6 +1,6 @@
-// Aevum - theme 3 (the look of main menu v3 on every screen), behind ?menu3.
+// Ötüken - theme 3 (the look of main menu v3 on every screen), behind ?menu3.
 // This module is imported only when a menu draft flag is in the URL (ui.js: menuDraftReady), never on a normal start.
-// index.html's first inline script does the early part: it sets window.AEVUM_MENU, adds class "theme3" to <html> and
+// index.html's first inline script does the early part: it sets window.OTUKEN_MENU, adds class "theme3" to <html> and
 // writes the <link> tags below with the parser, so the first paint is already themed. ensureTheme() repeats that for
 // a page that did not (an older cached index.html), and loadMenuDraft() fetches the menu draft's own module.
 //
@@ -28,9 +28,9 @@ function link(id, href) {
 export function ensureTheme() {
   if (typeof document === 'undefined') return;
   document.documentElement.classList.add('theme3');
-  link('aevum-menu3-font', FONTS);
-  link('aevum-t3', new URL('./theme3.css', import.meta.url).href);
-  link('aevum-menu3-css', new URL('./menu3.css', import.meta.url).href);
+  link('otuken-menu3-font', FONTS);
+  link('otuken-t3', new URL('./theme3.css', import.meta.url).href);
+  link('otuken-menu3-css', new URL('./menu3.css', import.meta.url).href);
   link('brand-css', new URL('./brand.css', import.meta.url).href);   // (the Ötüken look; last, so it wins)
 }
 

@@ -1,4 +1,4 @@
-// Aevum - map scripts (owner 2026-12-11: "çık şu fanustan", every map a real landscape). Modelled on how random-map
+// Ötüken - map scripts (owner 2026-12-11: "çık şu fanustan", every map a real landscape). Modelled on how random-map
 // scripts work in the classic RTS games (0 A.D. rmgen, AoE random map scripts): start from one base ground, then place
 // clumps - lumpy areas grown round a point - and paint each with layered ground types and a smooth height change,
 // keeping each kind of clump a set distance from others (tile classes + avoid constraints).

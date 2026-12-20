@@ -1,5 +1,5 @@
 import { tr } from '../i18n.js';
-// Aevum - transport over the node server using HTTP long-polling (GET /mp/poll down, POST /mp/send up).
+// Ötüken - transport over the node server using HTTP long-polling (GET /mp/poll down, POST /mp/send up).
 // Used when the page is reached through a tunnel/proxy that does not pass Server-Sent Events.
 // After the first successful connect it never gives up: when the relay goes away (restart, tunnel hiccup) it keeps
 // polling with backoff (0.4 s -> 3 s) under the SAME peer id, so the relay rebuilds the room and the match goes on.
@@ -16,7 +16,7 @@ export function identMixin(T) {
       try { this._ticket = (await this._ticketFn(!!fresh)) || ''; } catch (err) { console.warn('[net] ticket', err); }
       return this._ticket || '';
     },
-    _hdr(extra) { return Object.assign({}, extra || {}, this._ticket ? { 'X-Aevum-Ticket': this._ticket } : {}); },
+    _hdr(extra) { return Object.assign({}, extra || {}, this._ticket ? { 'X-Otuken-Ticket': this._ticket } : {}); },
     _noteIds(m) {
       if (m.ids && typeof m.ids === 'object') for (const [p, id] of Object.entries(m.ids)) if (id) this._ids.set(p, id);
       if (m.type === 'joined' && m.id) this._ids.set(m.peer, m.id);

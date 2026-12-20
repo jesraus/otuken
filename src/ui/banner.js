@@ -1,4 +1,4 @@
-// Aevum - the player's own banner (owner 2026-12-04: "sancak dursun", the player picks its colour, the card is
+// Ötüken - the player's own banner (owner 2026-12-04: "sancak dursun", the player picks its colour, the card is
 // dressed by rank; "biraz orası özel kart gibi hissettirsin"). The painted banner (assets/icons/ui/banner.webp) is recoloured
 // in a canvas: only its red cloth changes hue, the gold rods and ring stay. The ring always holds the player's avatar
 // ("sancak resmi ile avatar resmi aynı olsun"). The colour is kept per player in this browser.
@@ -17,7 +17,7 @@ export const BANNER_COLORS = [
   { id: 'fildisi', name: 'Fildişi', hue: 40, sat: .18, val: 1.45, rgb: '196, 184, 156' },
 ];
 const DEF = { c: 'bordo' };   // (owner 2026-12-04: the burgundy he picked is everyone's default)
-const KEY = 'aevum.banner';
+const KEY = 'otuken.banner';
 const colorById = (id) => BANNER_COLORS.find((c) => c.id === id) || BANNER_COLORS[0];
 
 // -> {c, e} for the player (uid) in this browser
@@ -36,7 +36,7 @@ export function setBanner(uid, b) {
     all[uid || '-'] = v;
     localStorage.setItem(KEY, JSON.stringify(all));
   } catch (e) { /* not kept: still shown this session */ }
-  try { window.dispatchEvent(new CustomEvent('aevum-banner', { detail: v })); } catch (e) { /* ignore */ }
+  try { window.dispatchEvent(new CustomEvent('otuken-banner', { detail: v })); } catch (e) { /* ignore */ }
   return v;
 }
 

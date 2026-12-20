@@ -1,4 +1,4 @@
-// Aevum - the live site loads everything under assets/ (models, sounds, icons, licences) from jsDelivr, pinned to one
+// Ötüken - the live site loads everything under assets/ (models, sounds, icons, licences) from jsDelivr, pinned to one
 // pushed commit of this repository (src/cdn.js ASSET_PIN). Before a release: every file under assets/ must be
 // byte-identical to that commit, else the pin has to move: push the commit that has them, then set ASSET_PIN to it.
 // Also checked: the pin is on a remote branch (jsDelivr reads GitHub) and no code loads assets/ around src/cdn.js.

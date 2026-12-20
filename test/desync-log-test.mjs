@@ -1,4 +1,4 @@
-// Aevum - desync diagnostics test: two clients, one of them is made to diverge; both must report the desync with
+// Ötüken - desync diagnostics test: two clients, one of them is made to diverge; both must report the desync with
 // the other player's hash and a state summary that shows the part that split (src/net/hashparts.js).
 // Run: node test/desync-log-test.mjs
 import { NetSession, STEP, TURN_TICKS } from '../src/net/session.js';

@@ -5,7 +5,7 @@
 //  - fire (the hearths, forge mouths, the cauldrons' fires): flames rising through it, red at the root, yellow at the
 //    tips, flickering
 //  - lava (Ergenekon's stream and pool): the CC0 lava texture flowing down the stream and drifting across the pool
-//  - water (troughs, the mill race): ripples sliding over it, the sun glinting on them
+//  - water (troughs): ripples sliding over it, the sun glinting on them
 // A look only: nothing in the game reads it. ?fx=0 draws the old still colours.
 import * as THREE from 'three';
 import { assetUrls } from '../cdn.js';

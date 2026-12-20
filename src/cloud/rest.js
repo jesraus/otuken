@@ -1,5 +1,5 @@
 import { tr } from '../i18n.js';
-// Aevum - minimal Firebase REST client (Identity Toolkit, Secure Token, Firestore v1).
+// Ötüken - minimal Firebase REST client (Identity Toolkit, Secure Token, Firestore v1).
 // Plain fetch only (no SDK, no build step); fetch is injected so the same code runs in node tests against a
 // fake server. Nothing here knows about the game.
 

@@ -1,4 +1,4 @@
-// Aevum - z-fighting detector (dev tool, runs in the browser console of a running game page).
+// Ötüken - z-fighting detector (dev tool, runs in the browser console of a running game page).
 //
 //   const z = await import('/tools/zfight-check.js');
 //   const r = await z.checkModels();        // every building type x era x mask/neighbour variant + every unit x age

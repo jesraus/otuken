@@ -1,4 +1,4 @@
-// Aevum - cloud accounts (src/cloud/*) against an in-memory fake Firebase that enforces the deployed rules.
+// Ötüken - cloud accounts (src/cloud/*) against an in-memory fake Firebase that enforces the deployed rules.
 // Run: node test/cloud-test.mjs
 import { createHash } from 'node:crypto';
 import * as P from '../src/profile.js';
@@ -152,7 +152,7 @@ ok(eq(ff.data('profiles/' + aFb), Object.assign({ name: 'Kerem', games: 3, wins:
 { const pb = JSON.parse(ff.data('profiles/' + aFb).pub || 'null'); ok(pb && pb.v === 1 && pb.s.games === 3 && pb.s.wins === 2 && pb.r.length === 3 && pb.r.every((r) => !('id' in r) && r.players.every((p) => !('uid' in p))), 'public card pub: totals + last matches, no record ids or player uids'); }
 ok(A.cloud.status === 'synced' && A.cloud.statusText === 'Senkronize', 'status Senkronize');
 const sess = JSON.parse(A.ls.getItem(AUTH_KEY));
-ok(sess.uid === aFb && sess.email === 'a@example.com' && sess.refreshToken && sess.exp > T && !('idToken' in sess), "session persisted in 'aevum.auth' (our REST session, no id token)");
+ok(sess.uid === aFb && sess.email === 'a@example.com' && sess.refreshToken && sess.exp > T && !('idToken' in sess), "session persisted in 'otuken.auth' (our REST session, no id token)");
 ok(JSON.parse(A.ls.getItem(ACCOUNT_UIDS_KEY)).includes(aUid), 'account uid remembered on this PC');
 
 const B = pc(ff, 'Zeynep');
@@ -227,10 +227,10 @@ console.log('Google: popup blocked -> redirect');
   const rr = await c.finishGoogleRedirect({ askName: async (q) => { names.push(q.suggest); return 'Rıza'; } });
   ok(rr && rr.ok && rr.newAccount && names[0] === 'Rıza' && c.user.email === 'r@example.com' && !R.ss.getItem(REDIRECT_KEY), 'after the redirect: the result is handed over, the name asked, the flag cleared');
   ok(SDK.auths.every((x) => x.currentUser == null), 'and the SDK signed out again');
-  R.ss.setItem('firebase:authUser:test-key:aevum-google', '{"x":1}');
+  R.ss.setItem('firebase:authUser:test-key:otuken-google', '{"x":1}');
   R.ss.setItem('other', '1');
   c.logout(); await settle();
-  ok(!c.loggedIn && R.ss.getItem('firebase:authUser:test-key:aevum-google') == null && R.ss.getItem('other') === '1' && R.ls.getItem(AUTH_KEY) == null, 'sign out clears the SDK session storage (and only that)');
+  ok(!c.loggedIn && R.ss.getItem('firebase:authUser:test-key:otuken-google') == null && R.ss.getItem('other') === '1' && R.ls.getItem(AUTH_KEY) == null, 'sign out clears the SDK session storage (and only that)');
   const so = SDK.signOuts;
   await gLogin(R, 'r@example.com', {}); c.logout(); await settle();
   ok(SDK.signOuts >= so + 2, 'sign out also signs the loaded SDK out');
@@ -812,7 +812,7 @@ console.log('Mandatory accounts: automatic user name, avatar, TP ledger, sign ou
         const p = X.profile.get();
         return json(await idm.auth({ dev: { fb: X.cloud.user.uid, uid: p.uid, name: p.name, av: p.avatar, ledger: X.cloud._st().tp || null } }));
       }
-      const me = idm.checkTicket(init.headers['X-Aevum-Ticket']);
+      const me = idm.checkTicket(init.headers['X-Otuken-Ticket']);
       if (!me) return json({ error: 'ticket' }, 401);
       if (url === '/mp/tp/start') return json(idm.matchStart(me, body));
       if (url === '/mp/tp/claim') return json(idm.matchClaim(me, body));

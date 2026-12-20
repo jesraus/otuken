@@ -1,4 +1,4 @@
-// Aevum - Main Menu v3 draft (?menu3), after the owner's mockup (2026-11-27): a top bar (logo left, a few tabs in a
+// Ötüken - Main Menu v3 draft (?menu3), after the owner's mockup (2026-11-27): a top bar (logo left, a few tabs in a
 // framed group, round icon buttons right), a left column (player card on a red banner, Duyurular, the big gold
 // "Yeni Oyun", the play list as framed cards), the live village in the middle ringed by a dark forest vignette, the
 // Genel Sohbet on the right and a slim tip bar at the bottom. Off without ?menu3; reuses newsBox / gchatPanel.
@@ -6,6 +6,7 @@ import { levelOf } from '../rank.js';
 import { avatarEl, tpText, loginScreen, googleBlock, rankBadge, placementBadge } from './cloud-ui.js';
 import { BANNER_COLORS, getBanner, paintBanner, ornamentOf, ORNAMENT_IDS } from './banner.js';
 import { interruptedEntry } from './notice-ui.js';
+import { lastSaveText } from './mp-resume.js';
 import { ico } from '../icons.js';
 import { tr } from '../i18n.js';
 import {
@@ -35,9 +36,9 @@ const menuPic = (key) => {
   return `<img class="m3-pic" src="${u[0]}"${u.length > 1 ? ` data-host="${u[1]}"` : ''} alt="" draggable="false" decoding="async">`;
 };
 
-const CSS_ID = 'aevum-menu3-css';
-const FONT_ID = 'aevum-menu3-font';
-const TIP_KEY = 'aevum.m3TipClosed';
+const CSS_ID = 'otuken-menu3-css';
+const FONT_ID = 'otuken-menu3-font';
+const TIP_KEY = 'otuken.m3TipClosed';
 
 const tipClosed = () => { try { return sessionStorage.getItem(TIP_KEY) === '1'; } catch { return false; } };
 const closeTip = () => { try { sessionStorage.setItem(TIP_KEY, '1'); } catch { /* ignore */ } };
@@ -93,7 +94,7 @@ export function menu3Main(ui, note) {
     return b;
   };
   const tabFriends = addTab(menuPic('friends'), tr('Arkadaşlar'), () => import('./friends-ui.js').then((m) => m.menuFriends(ui)));
-  // (owner 2026-12-14: the Güncellemeler tile with Aevum's old change history taken out)
+  // (owner 2026-12-14: the Güncellemeler tile with the old change history taken out)
   const tabHow = addTab(menuPic('howto'), tr('Nasıl Oynanır'), () => ui._menuHowto());
   tabs.append(tabFriends, tabHow);
   // (owner 2026-12-04: "bana özel istatistikler butonu olmasın, panel yaptık zaten") no owner-only Statistics tile: /admin has them
@@ -107,7 +108,7 @@ export function menu3Main(ui, note) {
     return b;
   };
   // private messages (owner 2026-12-04: "sağ üstteki ikonlara mesaj ikonu ekleyelim, oradan görebilsin mesajlarını"):
-  // the envelope opens the messages window (dm-ui.js); its gold dot follows the unread count (aevum:dm-unread)
+  // the envelope opens the messages window (dm-ui.js); its gold dot follows the unread count (otuken:dm-unread)
   const mailDot = h('span', 'm3-dot m3-rbtn-dot hidden');
   const mailBtn = roundBtn(SVG_MAIL, tr('Mesajlar'), () => import('./dm-ui.js').then((d) => d.openMessages(ui)).catch((e) => console.warn('[dm]', e)));
   mailBtn.append(mailDot);
@@ -117,11 +118,11 @@ export function menu3Main(ui, note) {
     mailDotNow = mailDot;
     if (!mailListening) {
       mailListening = true;
-      window.addEventListener('aevum:dm-unread', (e) => { if (mailDotNow && mailDotNow.isConnected) mailDotNow.classList.toggle('hidden', !((e && e.detail && e.detail.n) > 0)); });
+      window.addEventListener('otuken:dm-unread', (e) => { if (mailDotNow && mailDotNow.isConnected) mailDotNow.classList.toggle('hidden', !((e && e.detail && e.detail.n) > 0)); });
     }
     if (cloud && cloud.loggedIn) import('./dm-ui.js').then((d) => { mailDot.classList.toggle('hidden', !(d.dmUnread() > 0)); d.refreshDmUnread(ui); }).catch(() => {});
   }
-  // (owner 2026-12-14: "aevum olan yerleri kaldıralım ... duyurular kısmı benim için geçerli değil") no Aevum donation
+  // (owner 2026-12-14: "... duyurular kısmı benim için geçerli değil") no donation
   // link and no announcements bell in Ötüken's top bar
   const gearBtn = roundBtn(SVG_GEAR, tr('Ayarlar'), () => ui._menuSettings());
   topActs.append(mailBtn, gearBtn);   // (+ Profil before the gear and Çıkış after it, added with the player card below)
@@ -192,7 +193,7 @@ export function menu3Main(ui, note) {
   pCard.classList.add('m3-pcard');
   drawBanner();
   bannerDrawNow = () => { if (pCard.isConnected) drawBanner(); };
-  if (!bannerListening) { bannerListening = true; addEventListener('aevum-banner', () => { if (bannerDrawNow) bannerDrawNow(); }); }
+  if (!bannerListening) { bannerListening = true; addEventListener('otuken-banner', () => { if (bannerDrawNow) bannerDrawNow(); }); }
   // (owner 2026-12-04: "kullanıcı profil kısmından tıkladığında da gidebilsin profiline") the whole block - banner, name, rank, TP bar - opens the profile
   pCard.title = tr('Profil'); pCard.setAttribute('role', 'button'); pCard.tabIndex = 0; pCard.onclick = openProfile;
   pCard.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openProfile(); } };
@@ -263,15 +264,19 @@ export function menu3Main(ui, note) {
   const fillSaves = (l, last) => {
     if (!listEl.isConnected) return;
     const n = (l && l.length) | 0;
-    contCard.disabled = !n;
-    const cs = contCard.querySelector('.m3-item-sub'); if (cs) cs.textContent = n ? tr('Son kayıttan') : last ? tr('Kayıt yok') : '…';
     const ss = savesCard.querySelector('.m3-item-sub'); if (ss) ss.textContent = n ? n + tr(' kayıt') : last ? tr('Kayıt yok') : '';
   };
+  // (the newest save of both kinds: a multiplayer match opens its room)
+  if (ui.app.watchLast) safe(() => ui.app.watchLast((s, last) => {
+    if (!listEl.isConnected) return;
+    contCard.disabled = !s;
+    const cs = contCard.querySelector('.m3-item-sub'); if (cs) cs.textContent = s ? lastSaveText(s) : last ? tr('Kayıt yok') : '…';
+  }));
   if (ui.app.watchSaves) safe(() => ui.app.watchSaves(fillSaves));
   else Promise.resolve(safe(() => ui.app.listSaves(), [])).then((l) => fillSaves(l, true), () => fillSaves([], true));
   leftInner.append(listEl, tabs);
   leftCol.append(leftInner);
-  // the bottom-left corner: the privacy link only (Aevum's GitHub link taken out, owner 2026-12-14)
+  // the bottom-left corner: the privacy link only (the old GitHub link taken out, owner 2026-12-14)
   const links = h('div', 'm3-flinks');
   links.append(privacyLink(ui, 'm3-flink m3-priv'));
   const foot = h('div', 'm3-foot');
@@ -323,7 +328,7 @@ export function menu3Main(ui, note) {
   warmMenuModules(ui);   // (once, in idle time: the modules behind the first clicks)
 }
 
-// (owner 2026-12-16: "genel yerleşimini de biraz değiştir aevumdan biraz uzaklaşalım") Ötüken's own arrangement of the
+// (owner 2026-12-16: "genel yerleşimini de biraz değiştir eskisinden biraz uzaklaşalım") Ötüken's own arrangement of the
 // same pieces: the name as a great crest over the field (like the loading screen), the play list as a row of cards
 // along the bottom with Yeni Oyun in the middle, Arkadaşlar / Nasıl Oynanır under it, Genel Sohbet on the left,
 // Haftanın Oyuncuları and the tip on the right. Every button and panel is the same element with the same click.

@@ -1,4 +1,4 @@
-// Aevum - the graphs on the game-over and Stats screens (player request 2026-11-24): one line per player over the
+// Ötüken - the graphs on the game-over and Stats screens (player request 2026-11-24): one line per player over the
 // match, a tab per score type, the legend turns players on and off. Plain SVG, data from sim/history.js.
 import { tr } from '../i18n.js';
 import { PLAYER_COLORS } from '../data.js';

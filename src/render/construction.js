@@ -1,4 +1,4 @@
-// Aevum - layered construction sites for buildings (render only).
+// Ötüken - layered construction sites for buildings (render only).
 // Stages by progress: 0-.15 staked plot + foundation, .15-.35 scaffolding + material piles,
 // .35-.75 walls rise in courses (clipping plane), .75-.95 rafters then roof + details,
 // .95-1 scaffolding drops, banner hoisted, settle bounce + golden sparkle, then the rig is disposed.
@@ -52,8 +52,8 @@ const ERA = [
   { found: 'stone', a: 'brick', b: 'plaster', pole: M.timber },
   { found: 'concrete', a: 'brick', b: 'beam', pole: M.timber },
 ];
-// light sites keep their own simple look (entities.js): farm plot, wall/gate scaffold, rail bed, pasture stakes
-const SKIP = { wall: 1, gate: 1, rail: 1, farm: 1, pasture: 1 };
+// light sites keep their own simple look (entities.js): farm plot, wall/gate scaffold, pasture stakes
+const SKIP = { wall: 1, gate: 1, farm: 1, pasture: 1 };
 const _box = new THREE.Box3();
 const _up = new THREE.Vector3(0, -1, 0);
 

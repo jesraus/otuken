@@ -1,10 +1,10 @@
-// Aevum - fill the weekly top players board (srv/weekly.mjs, Firestore serverState/weekly) from the match history
+// Ötüken - fill the weekly top players board (srv/weekly.mjs, Firestore serverState/weekly) from the match history
 // players already have (users/{fb}/matches), so the board is not empty right after it shipped. One-off owner tool.
 //   node tools/weekly-backfill.mjs [--dry]
 // TP per match as the server grants it: won 3, lost 1, nothing for abandoned or matches under 5 minutes. Each Turkey
 // day is capped at the board's daily cap, and a player's week never exceeds the TP in their signed ledger.
 // The running server merges this document (per day, max) on its next save, so nothing it counted is lost.
-// Costs about one Firestore read per stored match plus two per player. Needs ~/.aevum/firebase-sa.json (never commit it).
+// Costs about one Firestore read per stored match plus two per player. Needs ~/.otuken/firebase-sa.json (never commit it).
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -12,7 +12,7 @@ import { createSaStore } from '../srv/firestore-sa.mjs';
 import { WEEKLY_DOC, MAX_PLAYERS, DAILY_CAP_TP, dayOf, windowDays } from '../srv/weekly.mjs';
 
 const DRY = process.argv.includes('--dry');
-const saPath = process.env.AEVUM_SA || path.join(os.homedir(), '.aevum', 'firebase-sa.json');
+const saPath = process.env.OTUKEN_SA || path.join(os.homedir(), '.otuken', 'firebase-sa.json');
 const st = createSaStore({ sa: JSON.parse(fs.readFileSync(saPath, 'utf8')) });
 const now = Date.now(), valid = windowDays(now);
 const TP_WIN = 3, TP_LOSS = 1, MIN_S = 300;

@@ -1,6 +1,6 @@
-// Aevum - the cloud account flow against the REAL Firebase project (src/cloud/config.js).
-// Runs only with AEVUM_LIVE=1 (otherwise it skips): AEVUM_LIVE=1 node test/cloud-live-test.mjs
-// Creates throwaway accounts aevum-test-<random>@example.com and ALWAYS deletes them and every document they wrote
+// Ötüken - the cloud account flow against the REAL Firebase project (src/cloud/config.js).
+// Runs only with OTUKEN_LIVE=1 (otherwise it skips): OTUKEN_LIVE=1 node test/cloud-live-test.mjs
+// Creates throwaway accounts otuken-test-<random>@example.com and ALWAYS deletes them and every document they wrote
 // (users/<uid>/..., names/<name>, profiles/<uid>) at the end. Never prints id / refresh tokens.
 // The game signs in with Google only, and a Google popup cannot run headless: the test accounts are created with a
 // raw REST accounts:signUp (needs the Email/Password provider enabled in the console; skipped otherwise) and then
@@ -13,7 +13,7 @@ import { GoogleSignIn } from '../src/cloud/google.js';
 import { firestoreApi, call, IDT } from '../src/cloud/rest.js';
 import { Game } from '../src/sim/game.js';
 
-if (process.env.AEVUM_LIVE !== '1') { console.log('cloud-live-test: skipped (set AEVUM_LIVE=1 to run against the real project)'); process.exit(0); }
+if (process.env.OTUKEN_LIVE !== '1') { console.log('cloud-live-test: skipped (set OTUKEN_LIVE=1 to run against the real project)'); process.exit(0); }
 
 let failed = 0;
 const ok = (c, msg) => { if (c) console.log('  ok   ' + msg); else { failed++; console.log('  FAIL ' + msg); } return !!c; };
@@ -54,10 +54,10 @@ function rec(uid, i) {
   };
 }
 
-const PASSWORD = 'Aevum-' + rnd();
+const PASSWORD = 'Ötüken-' + rnd();
 const created = [];   // {email}
 const tag = rnd();
-const emailA = `aevum-test-${tag}a@example.com`, emailB = `aevum-test-${tag}b@example.com`;
+const emailA = `otuken-test-${tag}a@example.com`, emailB = `otuken-test-${tag}b@example.com`;
 const nameA = 'Test' + tag.slice(0, 8), nameA2 = 'Tst2' + tag.slice(0, 8);
 
 // delete every document of one account, then the account itself

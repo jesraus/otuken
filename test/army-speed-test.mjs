@@ -52,14 +52,13 @@ let soloCavT = 0;
   ok(soloCavT > 0 && soloCavT < mixedCavT - 2.0, `cavalry alone is faster (${soloCavT.toFixed(2)}s vs ${mixedCavT.toFixed(2)}s mixed)`);
 }
 
-// 3) villagers, tradecarts and healers do not slow down cavalry; with mixed military they do not lower cap below slowest military
+// 3) villagers and healers do not slow down cavalry; with mixed military they do not lower cap below slowest military
 {
   const g = mk();
   const cav = unit(g, 'knight', A.x, A.z);
   const vil = unit(g, 'villager', A.x + 1, A.z);
   const hlr = unit(g, 'healer', A.x - 1, A.z);
-  const crt = unit(g, 'tradecart', A.x, A.z + 1);
-  g.cmdMove([cav.id, vil.id, hlr.id, crt.id], B.x, B.z);
+  g.cmdMove([cav.id, vil.id, hlr.id], B.x, B.z);
   ok(!cav.order.vmax && !vil.order.vmax && !hlr.order.vmax, 'civil/support units alone with cavalry do not cap army speed');
 
   const sp = unit(g, 'spearman', A.x + 2, A.z);

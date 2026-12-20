@@ -47,9 +47,9 @@ const cut = (from, to) => { const a = src.indexOf(from), b = src.indexOf(to, a);
 const el = (tag, cls, html) => { const e = new Node(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const ico = (k) => `<svg class="gi"><use href="#gi-${k}"/></svg>`;
 const NAMES = { spearman: 'Mızrakçı', archer: 'Okçu', knight: 'Şövalye', villager: 'Köylü', house: 'Ev' };
-const scope = { el, ico, tr: (s, ...a) => String(s).replace(/\{(\d)\}/g, (_, i) => a[i]), esc: (s) => s, safe: (f, d) => { try { return f(); } catch (e) { return d; } }, UNITS: {}, BUILDINGS: {}, TECHS: {}, CLS_TR: {}, pHex: () => '#fff', SEL_TILES: 200, HOTKEYS: 'QWERTASDFGZXCVB'.split(''), CARD_GUARD_MS: 250,
+const scope = { el, ico, tr: (s, ...a) => String(s).replace(/\{(\d)\}/g, (_, i) => a[i]), esc: (s) => s, safe: (f, d) => { try { return f(); } catch (e) { return d; } }, UNITS: {}, BUILDINGS: {}, TECHS: {}, CLS_TR: {}, pHex: () => '#fff', SEL_TILES: 200, loc: () => 'tr-TR', isWorker: (t) => t === 'villager', effectiveRange: () => 0, HOTKEYS: 'QWERTASDFGZXCVB'.split(''), CARD_GUARD_MS: 250,
   cmdHtml: new Function('return ' + cut('const cmdHtml = ', '\n').slice('const cmdHtml = '.length).replace(/;\s*$/, ''))() };
-const body = cut('  _buildSel(ents) {', '  // ------------------------------------------------------------------ command card') + cut('  _renderCard(ents) {', '  _press(b');
+const body = cut('  _unitNums(type, owner) {', '  _statsHtml(e) {') + cut('  _buildSel(ents) {', '  // ------------------------------------------------------------------ command card') + cut('  _renderCard(ents) {', '  _press(b');
 const Panel = new Function(...Object.keys(scope), 'return class {\n' + body + '\n}')(...Object.values(scope));
 function mk() {
   const u = new Panel();
@@ -94,7 +94,7 @@ console.log('Selection panel');
   u._buildSel(E); const m1 = made; u._pruneSel(E.filter((e) => e.id !== 77)); const pr = made - m1;
   const m2 = made; u._buildSel(E.filter((e) => e.id !== 77)); const rb = made - m2;
   console.log('   one death in a 150-unit selection: nodes created ' + rb + ' (rebuild) -> ' + pr + ' (in place)');
-  ok(pr <= 2 && rb > 500, 'one death creates no element, only the two changed count texts (a rebuild creates ' + rb + ' nodes)');
+  ok(pr <= 3 && rb > 500, 'one death creates no element, only the changed texts (two counts, the army total) (a rebuild creates ' + rb + ' nodes)');
   // not this case -> false, and nothing was touched
   const v = mk(); v._buildSel(E); const d0 = dump(v.selEl);
   ok(v._pruneSel(E) === false && v._pruneSel(E.slice(0, 1)) === false && v._pruneSel([]) === false, 'same list, one unit left, nothing left -> rebuild');

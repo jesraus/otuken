@@ -1,4 +1,4 @@
-// Aevum - how the page is served (README: How the live site is served): with RENDER_GIT_COMMIT the server fills the
+// Ötüken - how the page is served (README: How the live site is served): with RENDER_GIT_COMMIT the server fills the
 // commit into index.html and the page's loaders take style.css and src/main.js from jsDelivr at that commit, with this
 // host as the fallback; without it the page is the file on disk and everything comes from the host. Also: the CSP
 // hashes match the served inline scripts, ETag / 304 / gzip of the page, the favicons stay on the host, and the two
@@ -23,8 +23,8 @@ function freePort() { return new Promise((res, rej) => { const s = net.createSer
 
 async function startServer(extra) {
   const port = await freePort();
-  const env = Object.assign({}, process.env, { PORT: String(port), AEVUM_NO_AUTH: '1', AEVUM_SA: '' }, extra);
-  for (const k of ['RENDER_GIT_COMMIT', 'AEVUM_CDN_COMMIT']) if (!(k in extra)) delete env[k];
+  const env = Object.assign({}, process.env, { PORT: String(port), OTUKEN_NO_AUTH: '1', OTUKEN_SA: '' }, extra);
+  for (const k of ['RENDER_GIT_COMMIT', 'OTUKEN_CDN_COMMIT']) if (!(k in extra)) delete env[k];
   const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   p.stdout.on('data', () => {}); p.stderr.on('data', () => {});
   const base = 'http://127.0.0.1:' + port;
@@ -35,15 +35,15 @@ const inlineScripts = (html) => [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>(
 const hash = (t) => "'sha256-" + crypto.createHash('sha256').update(t.replace(/\r\n?/g, '\n'), 'utf8').digest('base64') + "'";
 
 // runs the page's two inline loaders (not the import map) in a fake document; returns what they would load
-function runLoaders(html, { host = 'aevum-8clf.onrender.com', search = '', failCdn = false } = {}) {
+function runLoaders(html, { host = 'otuken.onrender.com', search = '', failCdn = false } = {}) {
   const [, head, body] = inlineScripts(html);
-  const meta = /<meta name="aevum-cdn" content="([^"]*)">/.exec(html);
+  const meta = /<meta name="otuken-cdn" content="([^"]*)">/.exec(html);
   const written = [], scripts = [], warns = [];
   let cssEl = null;
   const document = {
-    querySelector: (q) => (q === 'meta[name="aevum-cdn"]' && meta ? { content: meta[1] } : null),
-    write: (s) => { written.push(s); const m = /id="aevum-css" href="([^"]+)"/.exec(s); if (m) cssEl = { href: m[1], onerror: null }; },
-    getElementById: (id) => (id === 'aevum-css' ? cssEl : null),
+    querySelector: (q) => (q === 'meta[name="otuken-cdn"]' && meta ? { content: meta[1] } : null),
+    write: (s) => { written.push(s); const m = /id="otuken-css" href="([^"]+)"/.exec(s); if (m) cssEl = { href: m[1], onerror: null }; },
+    getElementById: (id) => (id === 'otuken-css' ? cssEl : null),
     createElement: () => ({ type: '', src: '', onerror: null }),
     body: { appendChild: (s) => { scripts.push(s.src); if (failCdn && s.src.startsWith('https://') && s.onerror) s.onerror(); } },
   };
@@ -53,7 +53,7 @@ function runLoaders(html, { host = 'aevum-8clf.onrender.com', search = '', failC
   const cssFirst = cssEl && cssEl.href;
   if (failCdn && cssEl && cssEl.onerror) cssEl.onerror();
   vm.runInContext(body, ctx);
-  return { written, css: cssFirst, cssAfter: cssEl && cssEl.href, scripts, warns, code: window.AEVUM_CODE };
+  return { written, css: cssFirst, cssAfter: cssEl && cssEl.href, scripts, warns, code: window.OTUKEN_CODE };
 }
 
 const disk = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -63,8 +63,8 @@ try {
   console.log('with RENDER_GIT_COMMIT');
   const r = await fetch(live.base + '/', { headers: { 'accept-encoding': 'identity' } });
   const html = await r.text(), csp = r.headers.get('content-security-policy-report-only') || '', etag = r.headers.get('etag');
-  ok(r.status === 200 && html.includes('<meta name="aevum-cdn" content="' + SHA + '">'), 'the commit is filled into index.html');
-  ok(html === disk.replace('<meta name="aevum-cdn" content="">', '<meta name="aevum-cdn" content="' + SHA + '">'), 'nothing else of the page changes');
+  ok(r.status === 200 && html.includes('<meta name="otuken-cdn" content="' + SHA + '">'), 'the commit is filled into index.html');
+  ok(html === disk.replace('<meta name="otuken-cdn" content="">', '<meta name="otuken-cdn" content="' + SHA + '">'), 'nothing else of the page changes');
   ok(html.includes("'https://cdn.jsdelivr.net/gh/mrtdemissek/otuken@' + c + '/'") && html.includes("l.href = './style.css'") && html.includes("'./src/main.js'"), 'loaders: CDN base at the commit, host fallbacks for style.css and src/main.js');
   const hs = inlineScripts(html);
   ok(hs.length === 3 && hs.every((t) => csp.includes(hash(t))), 'CSP carries the hash of every inline script (import map + 2 loaders)');
@@ -102,7 +102,7 @@ try {
   const p2 = await fetch(plain.base + '/', { headers: { 'accept-encoding': 'identity' } });
   const html2 = await p2.text();
   ok(p2.status === 200 && html2 === disk, 'index.html is served as it is on disk');
-  ok(html2.includes('<meta name="aevum-cdn" content="">') && !html2.includes(SHA), 'no commit in the page');
+  ok(html2.includes('<meta name="otuken-cdn" content="">') && !html2.includes(SHA), 'no commit in the page');
   ok(p2.headers.get('etag') !== etag, 'a different ETag than the page with a commit');
   L = runLoaders(html2);
   ok(L.css === './style.css' && L.scripts.join(' ') === './src/main.js' && !L.written.some((w) => w.includes('modulepreload')), 'any host: style.css and src/main.js from the host');

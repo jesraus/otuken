@@ -6,7 +6,7 @@
 <title>Ötüken</title>
 <!-- the deployed commit: server.js fills it in on the live site (RENDER_GIT_COMMIT), then style.css and src/** come
      from jsDelivr at that commit instead of this host; empty = everything from this host (README: How the live site is served) -->
-<meta name="aevum-cdn" content="">
+<meta name="otuken-cdn" content="">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -41,50 +41,66 @@
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/meshopt_decoder.module.js">
 <script>
+/* (2026-12-20) the game was renamed: what this browser kept under the old name (language, settings, profile, sign-in)
+   moves to the new one, before anything reads it. A key that cannot be moved stays where it is. */
+(function () {
+  ['localStorage', 'sessionStorage'].forEach(function (n) {
+    try {
+      var s = window[n], old = [], i, k;
+      for (i = 0; i < s.length; i++) { k = s.key(i); if (k && k.indexOf('aevum.') === 0) old.push(k); }
+      old.forEach(function (k) {
+        var to = 'otuken.' + k.slice(6), v = s.getItem(k);
+        if (s.getItem(to) !== null) { s.removeItem(k); return; }
+        s.removeItem(k);   /* (first: a long chat log may not fit twice) */
+        try { s.setItem(to, v); } catch (e) { s.setItem(k, v); }
+      });
+    } catch (e) { /* no storage */ }
+  });
+})();
 /* where the code comes from: jsDelivr at the deployed commit, or this host (no commit, a local server, ?cdn=0);
    ?cdn=1 tries the CDN on a local server. The stylesheet is written by the parser, so it still holds back the first
    paint and the scripts below (it comes before the font stylesheet, which would hold this script back); if the CDN
    copy fails, this host's copy is loaded instead. */
 (function () {
-  var m = document.querySelector('meta[name="aevum-cdn"]'), c = m ? m.content : '', q = location.search, h = location.hostname;
+  var m = document.querySelector('meta[name="otuken-cdn"]'), c = m ? m.content : '', q = location.search, h = location.hostname;
   var local = h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || /\.localhost$/.test(h);
   var on = /^[0-9a-f]{40}$/.test(c) && !/[?&]cdn=0/.test(q) && (!local || /[?&]cdn=1/.test(q));
-  window.AEVUM_CODE = on ? 'https://cdn.jsdelivr.net/gh/mrtdemissek/otuken@' + c + '/' : './';
-  document.write('<link rel="stylesheet" id="aevum-css" href="' + window.AEVUM_CODE + 'style.css">');
-  var l = document.getElementById('aevum-css');
+  window.OTUKEN_CODE = on ? 'https://cdn.jsdelivr.net/gh/mrtdemissek/otuken@' + c + '/' : './';
+  document.write('<link rel="stylesheet" id="otuken-css" href="' + window.OTUKEN_CODE + 'style.css">');
+  var l = document.getElementById('otuken-css');
   if (on && l) l.onerror = function () { l.onerror = null; console.warn('[cdn] style.css from this host'); l.href = './style.css'; };
   /* the icon sprite (284 KB) starts to download now, next to the modules, not after all of them (src/icons.js takes this
      promise of its text). src/cdn.js knows where assets come from: the asset pin on jsDelivr, or this host */
-  if (typeof fetch === 'function') window.AEVUM_SPRITE = import(window.AEVUM_CODE + 'src/cdn.js').then(function (m) { return m.fetchAsset('icons/icons.svg', undefined, { cache: 'no-cache' }); }).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; });
+  if (typeof fetch === 'function') window.OTUKEN_SPRITE = import(window.OTUKEN_CODE + 'src/cdn.js').then(function (m) { return m.fetchAsset('icons/icons.svg', undefined, { cache: 'no-cache' }); }).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; });
   /* drafts, off unless the URL asks: ?menu2 / ?menu3 pick a main menu draft (its module is imported only then), and
      ?menu3 also turns on the new look for every screen (html.theme3): its fonts and stylesheets are written here, by
      the parser, so the first paint already has them. Without the flag none of this is requested. */
   var flag = function (n) { var m = new RegExp('[?&]' + n + '(?:=([^&]*))?(?:&|$)').exec(q); return !!m && m[1] !== '0'; };
-  var d = window.AEVUM_MENU = flag('menu2') ? 'menu2' : flag('eskimenu') ? '' : 'menu3';   /* (owner 2026-11-27: the new look for everyone; ?eskimenu shows the old one) */
+  var d = window.OTUKEN_MENU = flag('menu2') ? 'menu2' : flag('eskimenu') ? '' : 'menu3';   /* (owner 2026-11-27: the new look for everyone; ?eskimenu shows the old one) */
   if (d === 'menu3') {
     if (document.documentElement) document.documentElement.classList.add('theme3');
-    var t = window.AEVUM_CODE + 'src/ui/', css = function (id, href) { document.write('<link rel="stylesheet" id="' + id + '" href="' + href + '">'); };
-    css('aevum-menu3-font', 'https://fonts.googleapis.com/css2?family=Cormorant+SC:wght@500;600;700&family=Literata:wght@500;600;700;800&family=Mulish:wght@500;600;700;800&display=swap');
-    css('aevum-t3', t + 'theme3.css');
-    css('aevum-menu3-css', t + 'menu3.css');
+    var t = window.OTUKEN_CODE + 'src/ui/', css = function (id, href) { document.write('<link rel="stylesheet" id="' + id + '" href="' + href + '">'); };
+    css('otuken-menu3-font', 'https://fonts.googleapis.com/css2?family=Cormorant+SC:wght@500;600;700&family=Literata:wght@500;600;700;800&family=Mulish:wght@500;600;700;800&display=swap');
+    css('otuken-t3', t + 'theme3.css');
+    css('otuken-menu3-css', t + 'menu3.css');
   }
   /* every module of the game is asked for now, in parallel with the stylesheets. (Found level by level - main.js,
      what it imports, what those import, then the menu's own modules - they took 7 request waves one after the other.)
      PRE: the static imports of src/main.js; PRE_MENU3: the main menu's modules; PRE_EN: the English texts. */
   /* PRELOAD-BEGIN the three lists are written by: node tools/build-preload.mjs */
-  var PRE = 'main.js testmode.js sim/game.js demo-battle.js render/renderer.js ui/ui.js input.js audio.js storage.js profile.js cloud/sync.js chatlog.js net/hashparts.js changelog.js cloud/config.js cloud/auth.js cloud/google.js net/notice.js ui/notice-ui.js i18n.js icons.js render/glb-models.js data.js sim/dmath.js sim/mapscript.js sim/ai.js sim/quests.js sim/tutorial.js sim/history.js render/fx.js render/entities.js render/world-batches.js render/floaters.js render/orderlines.js render/textures.js ui/profile-ui.js rank.js ui/cloud-ui.js ui/mention.js ui/gchat-ui.js ui/map-preview.js ui/tutorial-ui.js ui/ask.js ui/graphs-ui.js ui/busy.js ui/army-panels.js cursor.js cdn.js voice-lines.js cloud/rest.js cloud/codec.js avatars.js render/construction.js render/models-sea.js render/static-batch.js render/wolf-head.js render/horse-sculpt.js render/fx-shaders.js ui/banner.js achievements.js ui/theme3.js ui/map-preview-data.js';
-  var PRE_MENU3 = 'ui/menu3.js ui/menu-shared.js ui/privacy-ui.js ui/menu3-art.js ui/menu3-otuken.js';
+  var PRE = 'main.js testmode.js sim/game.js demo-battle.js render/renderer.js ui/ui.js input.js audio.js storage.js profile.js cloud/sync.js chatlog.js net/hashparts.js version.js cloud/config.js cloud/auth.js cloud/google.js net/notice.js ui/notice-ui.js i18n.js icons.js render/glb-models.js data.js sim/dmath.js sim/mapscript.js sim/ai.js sim/quests.js sim/tutorial.js sim/history.js render/fx.js render/entities.js render/world-batches.js render/floaters.js render/feel.js render/orderlines.js render/textures.js ui/profile-ui.js rank.js ui/cloud-ui.js ui/mention.js ui/gchat-ui.js ui/map-preview.js ui/tutorial-ui.js ui/ask.js ui/graphs-ui.js ui/busy.js ui/army-panels.js cursor.js cdn.js voice-lines.js cloud/rest.js cloud/codec.js avatars.js render/construction.js render/models-sea.js render/static-batch.js render/wolf-head.js render/horse-sculpt.js render/fx-shaders.js ui/banner.js achievements.js ui/theme3.js ui/map-preview-data.js';
+  var PRE_MENU3 = 'ui/menu3.js ui/mp-resume.js ui/menu-shared.js ui/privacy-ui.js ui/menu3-art.js ui/menu3-otuken.js';
   var PRE_EN = 'i18n/en-ui.js i18n/en-data.js i18n/en-sim.js i18n/en-misc.js';
   /* PRELOAD-END */
   if (on) {
     var en = false;   /* (the language, as src/i18n.js picks it) */
     try {
       var s = null;
-      try { s = localStorage.getItem('aevum.lang'); } catch (e) { /* no storage */ }
+      try { s = localStorage.getItem('otuken.lang'); } catch (e) { /* no storage */ }
       if (s === 'tr' || s === 'en') en = s === 'en';
       else { var ls = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]; en = !ls.some(function (x) { return /^tr\b/i.test(String(x || '')); }); }
     } catch (e) { en = false; }
-    (PRE + (d === 'menu3' ? ' ' + PRE_MENU3 : '') + (en ? ' ' + PRE_EN : '')).split(' ').forEach(function (p) { if (p) document.write('<link rel="modulepreload" href="' + window.AEVUM_CODE + 'src/' + p + '">'); });
+    (PRE + (d === 'menu3' ? ' ' + PRE_MENU3 : '') + (en ? ' ' + PRE_EN : '')).split(' ').forEach(function (p) { if (p) document.write('<link rel="modulepreload" href="' + window.OTUKEN_CODE + 'src/' + p + '">'); });
   }
 })();
 </script>
@@ -105,9 +121,9 @@
 /* the game's entry module (its imports load from the same place); if it or any module it imports cannot be fetched
    from the CDN, nothing of it has run yet and the same files are loaded from this host */
 (function () {
-  var base = window.AEVUM_CODE || './';
+  var base = window.OTUKEN_CODE || './';
   function dropSplash() { var el = document.getElementById('boot-splash'); if (el && el.remove) el.remove(); }
-  function onBootFail() { if (!window.__aevumBooted) dropSplash(); }
+  function onBootFail() { if (!window.__otukenBooted) dropSplash(); }
   if (typeof window.addEventListener === 'function') {
     window.addEventListener('error', onBootFail);
     window.addEventListener('unhandledrejection', onBootFail);
@@ -116,7 +132,7 @@
     var s = document.createElement('script');
     s.type = 'module'; s.src = src;
     s.onerror = fallback
-      ? function () { console.warn('[cdn] code from this host'); window.AEVUM_CODE = './'; load(fallback, null); }
+      ? function () { console.warn('[cdn] code from this host'); window.OTUKEN_CODE = './'; load(fallback, null); }
       : dropSplash;
     document.body.appendChild(s);
   }

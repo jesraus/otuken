@@ -1,6 +1,6 @@
 // Turkish-myth / steppe sound set (2026-12-13): every sound here is synthesized from scratch by this script (no samples,
 // no downloads, no web service): seeded noise, Karplus-Strong plucked strings, additive voices and modal drums.
-// Original work for Aevum; same licence as the code.
+// Original work for the game; same licence as the code.
 //   assets/sfx/<name>.mp3     effects (44.1 kHz mono, 96 kb/s, like the recorded ones), names in SFX below
 //   assets/music/<name>.m4a   the menu track (kopuz + throat singing) and the battle track (kös / davul, 9/8)
 // Each effect is levelled to the peak / mean (ffmpeg volumedetect) of the sound it replaces, so the `vol` numbers in
@@ -472,7 +472,7 @@ function wav(chs) {
   return b;
 }
 function encode(chs, dest, aac) {
-  const tmp = path.join(os.tmpdir(), 'aevum-myth-' + process.pid + '.wav');
+  const tmp = path.join(os.tmpdir(), 'otuken-myth-' + process.pid + '.wav');
   fs.writeFileSync(tmp, wav(chs));
   if (WAVDIR) { fs.mkdirSync(WAVDIR, { recursive: true }); fs.copyFileSync(tmp, path.join(WAVDIR, path.basename(dest).replace(/\.\w+$/, '.wav'))); }
   const a = aac ? ['-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart'] : ['-c:a', 'libmp3lame', '-b:a', '96k', '-ac', '1'];

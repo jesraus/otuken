@@ -69,13 +69,6 @@ if (only('A')) {
     ok(g.getEntity(pid).done && !v.order && Math.hypot(v.x - a.x, v.z - a.z) < 2, 'pasture built, the builder with a queued move walks on');
     ok(w.order && w.order.type === 'gather' && w.order.rt === 'pasture', 'the other builder stays on as herder');
   }
-  { // trade carts loop for ever: a Shift move runs at once too
-    const g = mk(), p = g.players[0];
-    const c = g._addUnit('tradecart', 0, p.startX + 6, p.startZ + 6);
-    ok(c.order && c.order.type === 'trade', 'a new trade cart starts its trade run');
-    g.cmdMove([c.id], p.startX + 14, p.startZ + 14, true);
-    ok(c.order && c.order.type === 'move', 'Shift move onto a trade cart runs at once');
-  }
 }
 
 if (only('B')) {

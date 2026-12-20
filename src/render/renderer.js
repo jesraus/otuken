@@ -1,12 +1,13 @@
-// Aevum - world renderer: terrain, water, trees, decor, sky, lights, fog of war, camera
+// Ötüken - world renderer: terrain, water, trees, decor, sky, lights, fog of war, camera
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Fx } from './fx.js';
 import { EntityView } from './entities.js';
 import { WorldBatches, Scenery } from './world-batches.js';
 import { Floaters } from './floaters.js';
+import { Shake, DamageNumbers, TIER, fallTier } from './feel.js';
 import { OrderLines } from './orderlines.js';
-import { PLAYER_COLORS, BUILDINGS } from '../data.js';
+import { PLAYER_COLORS, BUILDINGS, UNITS } from '../data.js';
 import { loadTrees, treeVersion, treeGeo, glbWarm } from './glb-models.js';
 import { texturize } from './textures.js';
 
@@ -391,6 +392,7 @@ export class Renderer {
     this._ray = new THREE.Raycaster();
     this._v = new THREE.Vector3();
     this.floaters = new Floaters(this.camera); this._fv = new THREE.Vector3();
+    this.shake = new Shake(); this.dmgNums = new DamageNumbers(this.camera);
     this.orderLines = new OrderLines(this.scene); this._olH = (x, z) => this.groundY(x, z); this._olC = (pid) => PLAYER_COLORS[pid] ?? 0xffffff;
     this._v2 = new THREE.Vector2();
     this._dummy = new THREE.Object3D();
@@ -479,7 +481,7 @@ export class Renderer {
       sh.fragmentShader = 'uniform sampler2D uFow;\nuniform float uMapSize;\nuniform float uEdge;\nvarying vec2 vFowUv;\n' +
         sh.fragmentShader.replace('#include <dithering_fragment>', fowLine + '#include <dithering_fragment>');
     };
-    mat.customProgramCacheKey = () => 'aevum_' + sway.toFixed(4) + '_' + (hide ? 1 : 0) + (opt.outside ? '_out' : '') + (prevKey ? '_' + prevKey : '');
+    mat.customProgramCacheKey = () => 'otuken_' + sway.toFixed(4) + '_' + (hide ? 1 : 0) + (opt.outside ? '_out' : '') + (prevKey ? '_' + prevKey : '');
     return mat;
   }
 
@@ -569,6 +571,7 @@ export class Renderer {
     for (const f of this._flashes) { this.scene.remove(f.mesh); f.mesh.material.dispose(); }
     this._flashes = [];
     if (this.floaters) this.floaters.clear();
+    if (this.shake) { this.shake.clear(); this.dmgNums.clear(); }
     if (this.fowTex) { this.fowTex.dispose(); this.fowTex = null; }
     this._fowPrev = null; this._fowPrev32 = null; this._fowAct = null; this._fowInAct = null; this._fowActN = 0; this._fowFogRef = null; this._fowFog32 = null;
     if (this.depthTex) { this.depthTex.dispose(); this.depthTex = null; }
@@ -1629,10 +1632,17 @@ export class Renderer {
       ev.on(n, w); this._subs.push([n, w]);
     };
     const vis = (x, z) => this._fogAt(x, z) === 2;
-    on('hit', ({ target, x, y, z, proj }) => {
+    // the camera trembles for what falls or lands near where the player looks (never over the menu's village)
+    const jolt = (k, x, z) => { if (!this._night) this.shake.hit(k, Math.hypot(x - this._c.tx, z - this._c.tz), this._c.dist); };
+    on('attack', ({ attacker, target }) => { if (attacker && target && UNITS[attacker.type]?.titan && vis(target.x, target.z)) jolt(TIER.titanHit, target.x, target.z); });
+    on('hit', ({ target, x, y, z, proj, dmg }) => {
       const px = x != null ? x : target && target.x, pz = z != null ? z : target && target.z;
       if (px == null || !vis(px, pz)) return;
       const py = y != null ? y : this.groundY(px, pz) + 0.8;
+      if (proj === 'cannonball' || proj === 'stone') jolt(TIER.shot, px, pz);
+      // how much it took: the viewer's own (red) and the foes of the viewer (gold)
+      const me = g.me ?? 0;
+      if (dmg > 0 && target && target.owner >= 0 && !this._night && (target.owner === me || g.isEnemy(me, target.owner))) this.dmgNums.add(target.id, px, py + (target.kind === 'building' ? 1.2 : 0.7), pz, dmg, target.owner === me, this._c.dist, this._fv);
       if (proj === 'cannonball') { this.fx.burst('explosion', px, py, pz); this.fx.burst('flash', px, py, pz); this.fx.burst('debris', px, py - 0.4, pz); this.fx.burst('dust', px, py - 0.5, pz); return; }
       if (proj === 'stone') { this.fx.burst('dust', px, py, pz); this.fx.burst('debris', px, py - 0.4, pz); this.fx.burst('stone', px, py, pz); }
       if (target && target.kind === 'building') this.fx.burst(proj ? 'dust' : 'spark', px, py, pz);
@@ -1654,6 +1664,7 @@ export class Renderer {
     on('death', ({ e }) => {
       if (!e || !vis(e.x, e.z)) return;
       const y = this.groundY(e.x, e.z);
+      if (e.kind === 'building') jolt(fallTier(e.size || 2), e.x, e.z); else if (UNITS[e.type]?.titan) jolt(TIER.titanFall, e.x, e.z);
       if (e.kind === 'building') {
         const s = (e.size || 2) * 0.35;
         for (let i = 0; i < 4; i++) {
@@ -2139,11 +2150,12 @@ export class Renderer {
     this.fx.scale = (this._h * this.renderer.getPixelRatio() * 0.5) / Math.tan((this.camera.fov * Math.PI) / 360);
     this.fx.update(dt);
     this.floaters.update(dt, this._fv);
+    this.dmgNums.update(dt, this._fv); this.shake.update(dt);
     // (a resolution change clears the canvas: it happens right before drawing, so no frame is left black)
     this._adaptResolution();
     try { glbWarm(this.renderer); } catch (err) { /* warming is only a head start */ }
     try {
-      this.renderer.render(this.scene, this.camera);
+      this.shake.draw(this.camera, this._c.dist, () => this.renderer.render(this.scene, this.camera));
     } catch (err) {
       // Loss can occur inside the draw, before webglcontextlost is dispatched.
       // Three r160 passes a null createShader result straight to shaderSource.

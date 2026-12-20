@@ -1,4 +1,4 @@
-// Aevum - profile uid in the multiplayer lobby and in "continue a saved match" slot matching.
+// Ötüken - profile uid in the multiplayer lobby and in "continue a saved match" slot matching.
 // In-memory relay (small loss + latency), fake clock, real Game for the save data. Run: node test/net-uid-test.mjs
 //  - lobby hello/req carry the uid, slots / start message keep it, the Game cfg never contains it
 //  - continue: a joiner lands in his slot by uid first (renamed players too; swapped names do not swap slots),

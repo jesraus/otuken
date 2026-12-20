@@ -1,10 +1,10 @@
-// Transcribe assets/sfx/vo/*.mp3 in batches (Gemini) to catch lines read wrong. Key: ~/.aevum/gemini-key
+// Transcribe assets/sfx/vo/*.mp3 in batches (Gemini) to catch lines read wrong. Key: ~/.otuken/gemini-key
 // node tools/check-voices.mjs [--only sd1_,vf2_]  -> prints name | transcript
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const KEY = fs.readFileSync(path.join(os.homedir(), '.aevum', 'gemini-key'), 'utf8').trim();
+const KEY = fs.readFileSync(path.join(os.homedir(), '.otuken', 'gemini-key'), 'utf8').trim();
 const DIR = path.resolve('assets/sfx/vo');
 const MODEL = 'gemini-3-flash-preview';
 const args = process.argv.slice(2);

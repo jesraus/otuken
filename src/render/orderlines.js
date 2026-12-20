@@ -1,4 +1,4 @@
-// Aevum - order lines on the ground (view only, owner playtest 2026-11-14):
+// Ötüken - order lines on the ground (view only, owner playtest 2026-11-14):
 //  * rally line: a dashed, semi-transparent ribbon from a selected own building to its rally flag
 //  * waypoint line: for selected own units with shift-queued orders, a thin ribbon from the unit through every
 //    queued order's point (move spots, build sites, gather and attack targets), with a small marker at each point.

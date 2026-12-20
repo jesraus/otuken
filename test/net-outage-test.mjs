@@ -1,4 +1,4 @@
-// Aevum - relay outage + multiplayer save/continue over the lockstep (in-memory relay, fake clock, real Game sims).
+// Ötüken - relay outage + multiplayer save/continue over the lockstep (in-memory relay, fake clock, real Game sims).
 // Run: node test/net-outage-test.mjs
 //  1. 3 humans + 1 AI play; the relay disappears for 20 simulated seconds and comes back EMPTY (like a restarted
 //     node server): every session must stall ("Sunucuya yeniden bağlanılıyor…"), drop nobody, re-register with the

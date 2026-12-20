@@ -1,4 +1,4 @@
-// Aevum - deterministic math for the simulation.
+// Ötüken - deterministic math for the simulation.
 // Math.sin / cos / atan2 / hypot (and **) are "implementation-approximated" in JavaScript: V8 (Chrome, Edge) and
 // SpiderMonkey (Firefox) may return results one bit apart. In lockstep multiplayer such a bit grows into a split
 // game (2026-11-23: every logged desync had a Firefox client on one side, Chrome on the other). These versions use

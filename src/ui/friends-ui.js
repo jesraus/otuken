@@ -1,4 +1,4 @@
-// Aevum - friends: the "Arkadaşlar" screen (my friends with online status, registered players, search by name),
+// Ötüken - friends: the "Arkadaşlar" screen (my friends with online status, registered players, search by name),
 // the invite panel of the lobby and the incoming invite card. Room codes keep working as before; an invite only
 // sends the code to a friend, who joins with one click. All names go in via textContent.
 import { avatarEl, tpText } from './cloud-ui.js';
@@ -265,7 +265,7 @@ export function showInvite(ui, m) {
     safe(() => ui.app.audio?.play('invite'));
     const who = m.from.name || tr('Bir oyuncu');
     safe(() => blinkTitle('🔔 ' + tr('{0} seni davet ediyor', who)));
-    safe(() => { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') { const n = new Notification('Ötüken', { body: tr('{0} seni oyununa davet ediyor', who), tag: 'aevum-invite' }); n.onclick = () => { try { window.focus(); n.close(); } catch (e) { /* */ } }; } });
+    safe(() => { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') { const n = new Notification('Ötüken', { body: tr('{0} seni oyununa davet ediyor', who), tag: 'otuken-invite' }); n.onclick = () => { try { window.focus(); n.close(); } catch (e) { /* */ } }; } });
     const back = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', back); arm(); };
     document.addEventListener('visibilitychange', back);
   } else arm();

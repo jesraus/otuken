@@ -1,5 +1,5 @@
-// Aevum - ranked skill rating (srv/ranks.mjs): Elo math, placement, the anti-abuse rules, persistence, and the relay
-// endpoints that use them (server.js spawned with AEVUM_NO_AUTH=1: /mp/tp/start + /mp/tp/claim, /mp/rank/me,
+// Ötüken - ranked skill rating (srv/ranks.mjs): Elo math, placement, the anti-abuse rules, persistence, and the relay
+// endpoints that use them (server.js spawned with OTUKEN_NO_AUTH=1: /mp/tp/start + /mp/tp/claim, /mp/rank/me,
 // /mp/ranks, the general chat tier stamp, /mp/admin/rank-reset).
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -267,7 +267,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 }
 function startServer(port, env) {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), AEVUM_SECRET: '', AEVUM_SA: '' }, env), stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), OTUKEN_SECRET: '', OTUKEN_SA: '' }, env), stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start: ' + out)), 8000);
     p.stdout.on('data', (d) => { out += d; if (out.includes('calisiyor')) { clearTimeout(to); resolve(p); } });
@@ -275,11 +275,11 @@ function startServer(port, env) {
   });
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const LEAVE_MS = 1200, LEAVE_WAIT = 1600;   // the relay's leave time in this test (AEVUM_RANK_LEAVE_MS), and a bit more   // how long the test waits for the relay to settle a match after a player left
+const LEAVE_MS = 1200, LEAVE_WAIT = 1600;   // the relay's leave time in this test (OTUKEN_RANK_LEAVE_MS), and a bit more   // how long the test waits for the relay to settle a match after a player left
 {
   const port = 6200 + Math.floor(Math.random() * 300);
   const base = 'http://127.0.0.1:' + port;
-  const srv = await startServer(port, { AEVUM_NO_AUTH: '1', AEVUM_TP_MIN_MS: '0', AEVUM_RANK_MIN_MS: '0', AEVUM_MP_WAIT_MS: '400', AEVUM_RANK_LEAVE_MS: String(LEAVE_MS), AEVUM_OWNERS: 'fbA' });
+  const srv = await startServer(port, { OTUKEN_NO_AUTH: '1', OTUKEN_TP_MIN_MS: '0', OTUKEN_RANK_MIN_MS: '0', OTUKEN_MP_WAIT_MS: '400', OTUKEN_RANK_LEAVE_MS: String(LEAVE_MS), OTUKEN_OWNERS: 'fbA' });
   const open = [];
   try {
     const created = Date.now() - 5 * DAY;
@@ -297,11 +297,11 @@ const LEAVE_MS = 1200, LEAVE_WAIT = 1600;   // the relay's leave time in this te
       const c = { close: () => { try { ctl.abort(); } catch { /* ignore */ } }, p };
       open.push(c); return c;
     };
-    const post = (p, tk, body, ip = '10.0.0.250') => fetch(base + p, { method: 'POST', headers: Object.assign({ 'X-Forwarded-For': ip }, tk ? { 'X-Aevum-Ticket': tk } : {}), body: JSON.stringify(body) });
+    const post = (p, tk, body, ip = '10.0.0.250') => fetch(base + p, { method: 'POST', headers: Object.assign({ 'X-Forwarded-For': ip }, tk ? { 'X-Otuken-Ticket': tk } : {}), body: JSON.stringify(body) });
     const tp = async (p, who, body) => (await post(p, who.t.ticket, body, who.ip)).json();
     const P = (t, ip, peer) => ({ t, ip, peer });
     const pa = P(A, '10.0.0.1', 'pa'), pb = P(B, '10.0.0.2', 'pb'), pc = P(C, '10.0.0.9', 'pc'), pd = P(D, '10.0.0.9', 'pd');
-    const send = (room, peer, who, data) => fetch(base + '/mp/send?room=' + room + '&peer=' + peer, { method: 'POST', headers: { 'X-Aevum-Ticket': who.t.ticket, 'X-Forwarded-For': who.ip }, body: JSON.stringify({ topic: 'lobby', data }) });
+    const send = (room, peer, who, data) => fetch(base + '/mp/send?room=' + room + '&peer=' + peer, { method: 'POST', headers: { 'X-Otuken-Ticket': who.t.ticket, 'X-Forwarded-For': who.ip }, body: JSON.stringify({ topic: 'lobby', data }) });
     // the host (the first player) starts a match: its slots name the players and their teams (the relay rates only those)
     let seedN = 100;
     const startMatch = (room, players, extraSlots = []) => send(room, players[0][0].peer, players[0][0], { k: 'start', start: { seed: ++seedN, settings: {}, slots: players.map(([w, team]) => ({ kind: 'human', peer: w.peer, team })).concat(extraSlots) } });
@@ -314,7 +314,7 @@ const LEAVE_MS = 1200, LEAVE_WAIT = 1600;   // the relay's leave time in this te
       for (const [who, result] of results) out.set(who.t.ident.fb, await tp('/mp/tp/claim', who, { mt: mts.get(who), result, ledger: '' }));
       return out;
     };
-    const me = async (who) => (await fetch(base + '/mp/rank/me', { headers: { 'X-Aevum-Ticket': who.t.ticket } })).json();
+    const me = async (who) => (await fetch(base + '/mp/rank/me', { headers: { 'X-Otuken-Ticket': who.t.ticket } })).json();
     let jA = join('RK1', 'pa', A.ticket, pa.ip); await wait(150);
     let jB = join('RK1', 'pb', B.ticket, pb.ip);
     await wait(300);
@@ -369,7 +369,7 @@ const LEAVE_MS = 1200, LEAVE_WAIT = 1600;   // the relay's leave time in this te
     join('RK2', 'pc', C.ticket, pc.ip); await wait(150); join('RK2', 'pd', D.ticket, pd.ip); await wait(300);
     r = await play('RK2', [[pc, 0], [pd, 1]], [[pd, 'lost'], [pc, 'won']]);
     ok(r.get('fbC').rank && !r.get('fbC').rank.rated && !r.get('fbC').rank.placement && /Aynı ağ/.test(r.get('fbC').rank.reason) && (await me(pc)).mp === 0, 'relay: opponents on the same IP -> unranked, not even a placement match (' + (r.get('fbC').rank && r.get('fbC').rank.reason) + ')');
-    // same browser id (the beat's aevum.vid) for two opponents
+    // same browser id (the beat's otuken.vid) for two opponents
     const C2 = P(C, '10.0.0.30', 'pc3'), D2 = P(D, '10.0.0.31', 'pd3');
     join('RK3', 'pc3', C.ticket, C2.ip); await wait(150); join('RK3', 'pd3', D.ticket, D2.ip); await wait(300);
     await fetch(base + '/mp/beat?v=sharedVid01&s=game&tk=' + encodeURIComponent(C.ticket), { headers: { 'X-Forwarded-For': C2.ip } });
@@ -387,7 +387,7 @@ const LEAVE_MS = 1200, LEAVE_WAIT = 1600;   // the relay's leave time in this te
     ok(lbRes.status === 200 && lb.players.length === 2 && lb.players[0].name === 'Ali' && lb.players[1].name === 'Banu' && lb.players[0].tier === 'bronz', '/mp/ranks: the placed accounts by rating');
     ok(!/fb[A-D]/.test(lbTxt) && !/"fb"|"uid"/.test(lbTxt), '/mp/ranks: no account ids in the reply');
     // authenticated leaderboard: includes fb ids so players can click to open profiles
-    const lbAuthRes = await fetch(base + '/mp/ranks', { headers: { 'X-Aevum-Ticket': A.ticket } });
+    const lbAuthRes = await fetch(base + '/mp/ranks', { headers: { 'X-Otuken-Ticket': A.ticket } });
     const lbAuth = await lbAuthRes.json();
     ok(lbAuthRes.status === 200 && /private/.test(lbAuthRes.headers.get('cache-control') || '') && lbAuth.players[0].fb === 'fbA' && lbAuth.players[1].fb === 'fbB', '/mp/ranks with ticket includes fb ids with private cache');
     // the owner resets a rank (by name); others cannot

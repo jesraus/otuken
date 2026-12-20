@@ -91,24 +91,24 @@ const { createDm, MSGS_MAX, THREADS_MAX, DM_LEN, dmClean, BLOCKS_MAX, DOC_BYTES_
 // ---- the server ----
 function startServer(port, env) {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), AEVUM_SECRET: '' }, env), stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), OTUKEN_SECRET: '' }, env), stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start: ' + out)), 8000);
     p.stdout.on('data', (d) => { out += d; if (out.includes('calisiyor')) { clearTimeout(to); resolve(p); } });
     p.stderr.on('data', (d) => { out += d; });
   });
 }
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aevum-dm-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'otuken-dm-'));
 const dmFile = path.join(tmp, 'dm.json');
 const port = 7300 + Math.floor(Math.random() * 300);
 const base = 'http://127.0.0.1:' + port;
-const env = { AEVUM_NO_AUTH: '1', AEVUM_SA: '', AEVUM_OWNERS: 'devowner1', AEVUM_DRAIN_MS: '200', AEVUM_DM_FAKE: dmFile };
+const env = { OTUKEN_NO_AUTH: '1', OTUKEN_SA: '', OTUKEN_OWNERS: 'devowner1', OTUKEN_DRAIN_MS: '200', OTUKEN_DM_FAKE: dmFile };
 let srv = await startServer(port, env);
 try {
   const auth = async (fb, uid, name, av) => (await (await fetch(base + '/mp/auth', { method: 'POST', body: JSON.stringify({ dev: { fb, uid, name, av } }) })).json()).ticket;
   const ta = await auth('playeraaaa1', 'a'.repeat(32), 'Ayse', 'crown'), tb = await auth('playerbbbb1', 'b'.repeat(32), 'Burak', 'sword');
-  const post = (p, tk, body) => fetch(base + p, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, tk ? { 'X-Aevum-Ticket': tk } : {}), body: body == null ? 'null' : JSON.stringify(body) });
-  const get = (p, tk) => fetch(base + p, { headers: tk ? { 'X-Aevum-Ticket': tk } : {} });
+  const post = (p, tk, body) => fetch(base + p, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, tk ? { 'X-Otuken-Ticket': tk } : {}), body: body == null ? 'null' : JSON.stringify(body) });
+  const get = (p, tk) => fetch(base + p, { headers: tk ? { 'X-Otuken-Ticket': tk } : {} });
   ok((await post('/mp/dm', null, { to: 'playerbbbb1', text: 'x' })).status === 401, 'server: sending needs a ticket');
   ok((await get('/mp/dm', null)).status === 401, 'server: the list needs a ticket');
   ok((await post('/mp/dm', ta, null)).status === 400, 'server: a null body is refused');
@@ -149,7 +149,7 @@ try {
   ok(after.msgs.map((m) => m.text).join('|') === 'selam Burak|kalici mi', 'server: the conversation survives a restart');
   // the UI wiring exists
   const ui = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'menu3.js'), 'utf8');
-  ok(/aevum:dm-unread/.test(ui) && /openMessages/.test(ui), 'menu3: the envelope button listens for the unread count and opens the window');
+  ok(/otuken:dm-unread/.test(ui) && /openMessages/.test(ui), 'menu3: the envelope button listens for the unread count and opens the window');
   const main = fs.readFileSync(path.join(ROOT, 'src', 'main.js'), 'utf8');
   ok(/type === 'dm'/.test(main) && /dmIn/.test(main), 'main: a pushed message goes to dm-ui');
 } catch (e) { fails++; console.log('  FAIL threw: ' + (e && e.stack || e)); }

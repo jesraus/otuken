@@ -1,4 +1,4 @@
-// Aevum - tiny dependency-free static file server (works as CommonJS or ES module).
+// Ötüken - tiny dependency-free static file server (works as CommonJS or ES module).
 (async () => {
   const http = await import('node:http');
   const fs = await import('node:fs');
@@ -6,30 +6,32 @@
   const zlib = await import('node:zlib');
   const crypto = await import('node:crypto');
 
+  // (2026-12-20) the settings were renamed AEVUM_* -> OTUKEN_*: a host still set up with the old names keeps working
+  for (const k of Object.keys(process.env)) { const m = /^AEVUM_(\w+)$/.exec(k); if (m && process.env['OTUKEN_' + m[1]] === undefined) process.env['OTUKEN_' + m[1]] = process.env[k]; }
   const ROOT = path.dirname(path.resolve(process.argv[1]));
   const PORT = Number(process.env.PORT) || 5173;
   // verified player identity (srv/identity.mjs): Firebase ID token -> relay ticket; TP ledger.
-  // AEVUM_NO_AUTH=1 (local tests only): the relay also accepts peers without a ticket and dev identities.
+  // OTUKEN_NO_AUTH=1 (local tests only): the relay also accepts peers without a ticket and dev identities.
   const { pathToFileURL } = await import('node:url');
   const IDM = await import(pathToFileURL(path.join(ROOT, 'srv', 'identity.mjs')).href);
   const AVM = await import(pathToFileURL(path.join(ROOT, 'src', 'avatars.js')).href);
-  const NO_AUTH = /^(1|true|yes)$/i.test(process.env.AEVUM_NO_AUTH || '');
-  // AEVUM_TEST_ACCOUNTS=1 (local tests only): aevum-test-*@example.com password accounts are accepted as well
-  const TEST_ACCOUNTS = /^(1|true|yes)$/i.test(process.env.AEVUM_TEST_ACCOUNTS || '');
+  const NO_AUTH = /^(1|true|yes)$/i.test(process.env.OTUKEN_NO_AUTH || '');
+  // OTUKEN_TEST_ACCOUNTS=1 (local tests only): otuken-test-*@example.com password accounts are accepted as well
+  const TEST_ACCOUNTS = /^(1|true|yes)$/i.test(process.env.OTUKEN_TEST_ACCOUNTS || '');
   const KEYS = IDM.keysFromEnv(process.env);
-  // AEVUM_SA (a service account key, set in the host's dashboard) keeps the daily statistics and the owners of the
+  // OTUKEN_SA (a service account key, set in the host's dashboard) keeps the daily statistics and the owners of the
   // profile uids (srv/identity.mjs) in Firestore. (identity.mjs calls the store's claimUid, the method it has)
   const SAM = await import(pathToFileURL(path.join(ROOT, 'srv', 'firestore-sa.mjs')).href);
   const SA = SAM.serviceAccountFromEnv(process.env);
-  const SA_STORE = SA ? SAM.createSaStore({ sa: SA, projectId: process.env.AEVUM_FIREBASE_PROJECT || undefined }) : null;
-  const ID = IDM.createIdentity({ projectId: process.env.AEVUM_FIREBASE_PROJECT || undefined, keys: KEYS.keys, noAuth: NO_AUTH, testAccounts: TEST_ACCOUNTS, uidStore: SA_STORE, log: (t, e) => logErr(t, e), tpMinMs: process.env.AEVUM_TP_MIN_MS != null ? Number(process.env.AEVUM_TP_MIN_MS) : undefined, mpWaitMs: NO_AUTH && process.env.AEVUM_MP_WAIT_MS != null ? Number(process.env.AEVUM_MP_WAIT_MS) : undefined });
-  if (KEYS.source === 'ephemeral') console.warn('AEVUM_SECRET yok: TP kayitlari bu surec kapaninca gecersiz olur (yalnizca yerel test icin uygun).');
-  if (KEYS.source === 'service') console.warn('AEVUM_SECRET yok: imza anahtari RENDER_SERVICE_ID ile turetiliyor (gizli degil). AEVUM_SECRET ayarlayin.');
-  if (NO_AUTH) console.warn('AEVUM_NO_AUTH: kimlik dogrulamasi KAPALI (yalnizca yerel test).');
-  if (TEST_ACCOUNTS) console.warn('AEVUM_TEST_ACCOUNTS: test hesaplari kabul ediliyor (yalnizca yerel test).');
-  // player statistics (srv/stats.mjs), shown only to the accounts in AEVUM_OWNERS (comma separated Firebase uids).
+  const SA_STORE = SA ? SAM.createSaStore({ sa: SA, projectId: process.env.OTUKEN_FIREBASE_PROJECT || undefined }) : null;
+  const ID = IDM.createIdentity({ projectId: process.env.OTUKEN_FIREBASE_PROJECT || undefined, keys: KEYS.keys, noAuth: NO_AUTH, testAccounts: TEST_ACCOUNTS, uidStore: SA_STORE, log: (t, e) => logErr(t, e), tpMinMs: process.env.OTUKEN_TP_MIN_MS != null ? Number(process.env.OTUKEN_TP_MIN_MS) : undefined, mpWaitMs: NO_AUTH && process.env.OTUKEN_MP_WAIT_MS != null ? Number(process.env.OTUKEN_MP_WAIT_MS) : undefined });
+  if (KEYS.source === 'ephemeral') console.warn('OTUKEN_SECRET yok: TP kayitlari bu surec kapaninca gecersiz olur (yalnizca yerel test icin uygun).');
+  if (KEYS.source === 'service') console.warn('OTUKEN_SECRET yok: imza anahtari RENDER_SERVICE_ID ile turetiliyor (gizli degil). OTUKEN_SECRET ayarlayin.');
+  if (NO_AUTH) console.warn('OTUKEN_NO_AUTH: kimlik dogrulamasi KAPALI (yalnizca yerel test).');
+  if (TEST_ACCOUNTS) console.warn('OTUKEN_TEST_ACCOUNTS: test hesaplari kabul ediliyor (yalnizca yerel test).');
+  // player statistics (srv/stats.mjs), shown only to the accounts in OTUKEN_OWNERS (comma separated Firebase uids).
   const STM = await import(pathToFileURL(path.join(ROOT, 'srv', 'stats.mjs')).href);
-  const OWNERS = new Set(String(process.env.AEVUM_OWNERS || '').split(',').map(s => s.trim()).filter(Boolean));
+  const OWNERS = new Set(String(process.env.OTUKEN_OWNERS || '').split(',').map(s => s.trim()).filter(Boolean));
   const STATS = STM.createStats({
     store: SA_STORE,
     log: (t, e) => logErr(t, e),
@@ -37,8 +39,8 @@
   // weekly top players (srv/weekly.mjs): rolling 7-day TP gained (Turkey time), counted where the server grants TP
   const WKM = await import(pathToFileURL(path.join(ROOT, 'srv', 'weekly.mjs')).href);
   let weeklyStore = SA_STORE;
-  if (!weeklyStore && NO_AUTH && process.env.AEVUM_WEEKLY_FAKE) {
-    const wf = process.env.AEVUM_WEEKLY_FAKE;
+  if (!weeklyStore && NO_AUTH && process.env.OTUKEN_WEEKLY_FAKE) {
+    const wf = process.env.OTUKEN_WEEKLY_FAKE;
     weeklyStore = {
       async doc() { try { return JSON.parse(fs.readFileSync(wf, 'utf8')); } catch { return null; } },
       async patch(_p, fields) { fs.writeFileSync(wf, JSON.stringify({ fields }), 'utf8'); },
@@ -51,7 +53,7 @@
   WEEKLY.load(); setTimeout(() => WEEKLY.load(), 25000).unref();
   // skill rating / Elo ranks (srv/ranks.mjs): human-only multiplayer matches, persisted in Firestore ranks/{fb} via SA_STORE
   const RKM = await import(pathToFileURL(path.join(ROOT, 'srv', 'ranks.mjs')).href);
-  const rankMinEnv = process.env.AEVUM_RANK_MIN_MS != null ? Number(process.env.AEVUM_RANK_MIN_MS) : (process.env.AEVUM_TP_MIN_MS != null ? Number(process.env.AEVUM_TP_MIN_MS) : undefined);
+  const rankMinEnv = process.env.OTUKEN_RANK_MIN_MS != null ? Number(process.env.OTUKEN_RANK_MIN_MS) : (process.env.OTUKEN_TP_MIN_MS != null ? Number(process.env.OTUKEN_TP_MIN_MS) : undefined);
   const RANKS = RKM.createRanks({
     store: SA_STORE,
     log: (t, e) => logErr(t, e),
@@ -65,15 +67,15 @@
       if (!ok) setTimeout(() => loadRanks(Math.min(first * 2, 10 * 60000)), first).unref();
     });
   })(25000);
-  if (!SA) console.warn('AEVUM_SA yok: istatistikler yalnizca bellekte tutulur.');
+  if (!SA) console.warn('OTUKEN_SA yok: istatistikler yalnizca bellekte tutulur.');
   // the owner's admin page (/admin, /mp/admin/*, srv/admin.mjs): the @claude lines and the decisions on them, live
-  // from Firestore. Without a service account only local tests have one (AEVUM_NO_AUTH: an in-memory store, seeded
-  // from the JSON file AEVUM_ADMIN_FAKE names).
+  // from Firestore. Without a service account only local tests have one (OTUKEN_NO_AUTH: an in-memory store, seeded
+  // from the JSON file OTUKEN_ADMIN_FAKE names).
   const ADM = await import(pathToFileURL(path.join(ROOT, 'srv', 'admin.mjs')).href);
   let adminStore = SA_STORE;
   if (!adminStore && NO_AUTH) {
     let seed = {};
-    try { if (process.env.AEVUM_ADMIN_FAKE) seed = JSON.parse(fs.readFileSync(process.env.AEVUM_ADMIN_FAKE, 'utf8')); } catch (e) { console.warn('AEVUM_ADMIN_FAKE okunamadi: ' + e.message); }
+    try { if (process.env.OTUKEN_ADMIN_FAKE) seed = JSON.parse(fs.readFileSync(process.env.OTUKEN_ADMIN_FAKE, 'utf8')); } catch (e) { console.warn('OTUKEN_ADMIN_FAKE okunamadi: ' + e.message); }
     adminStore = ADM.createMemoryAdminStore(seed);
   }
   const ADMIN = adminStore ? ADM.createAdmin({ store: adminStore }) : null;
@@ -86,11 +88,11 @@
   };
   setInterval(() => { STATS.flush().catch(() => {}); WEEKLY.flush().catch(() => {}); }, 3 * 60 * 1000).unref();
   // private messages between players (srv/dm.mjs; owner 2026-12-04): Firestore dms/{fb} via SA_STORE, a JSON file with
-  // AEVUM_DM_FAKE in the NO_AUTH tests, memory only otherwise
+  // OTUKEN_DM_FAKE in the NO_AUTH tests, memory only otherwise
   const DMM = await import(pathToFileURL(path.join(ROOT, 'srv', 'dm.mjs')).href);
   let dmStore = SA_STORE;
-  if (!dmStore && NO_AUTH && process.env.AEVUM_DM_FAKE) {
-    const df = process.env.AEVUM_DM_FAKE;
+  if (!dmStore && NO_AUTH && process.env.OTUKEN_DM_FAKE) {
+    const df = process.env.OTUKEN_DM_FAKE;
     const all = () => { try { return JSON.parse(fs.readFileSync(df, 'utf8')); } catch { return {}; } };
     dmStore = {
       async doc(p) { const o = all(); return o[p] ? { fields: o[p] } : null; },
@@ -124,13 +126,13 @@
   // The notice lives in memory only (a restart forgets it; the new ver tells the tabs what happened).
   const BUILD_VER = buildVersion();
   let notice = null;   // {id, kind: 'update'|'restart', at: ms epoch, msg}
-  const drainEnv = Number(process.env.AEVUM_DRAIN_MS);
-  const DRAIN_MS = process.env.AEVUM_DRAIN_MS && drainEnv >= 0 ? Math.min(25000, drainEnv) : 8000;
+  const drainEnv = Number(process.env.OTUKEN_DRAIN_MS);
+  const DRAIN_MS = process.env.OTUKEN_DRAIN_MS && drainEnv >= 0 ? Math.min(25000, drainEnv) : 8000;
   function buildVersion() {
     // a short hash over what the browser runs (index.html, style.css, src/**), so a server-only change does not make
     // every tab reload; RENDER_GIT_COMMIT is only the fallback when the files cannot be read
     let latest = '0';
-    try { const m = /\bv:\s*'([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'src', 'changelog.js'), 'utf8')); if (m) latest = m[1]; } catch { /* ignore */ }
+    try { const m = /\bv:\s*'([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'src', 'version.js'), 'utf8')); if (m) latest = m[1]; } catch { /* ignore */ }
     try {
       const h = crypto.createHash('sha1');
       const files = ['index.html', 'style.css'];
@@ -152,8 +154,8 @@
     if (notice && notice.kind === 'update' && now > notice.at + 5 * 60000) notice = null;
     return JSON.stringify({ ver: BUILD_VER, notice: notice ? { id: notice.id, kind: notice.kind, at: notice.at, in: Math.max(0, notice.at - now), msg: notice.msg } : null });
   }
-  // POST /mp/announce is for the game's owner only: the same check as the statistics (a ticket whose account is in AEVUM_OWNERS;
-  // with AEVUM_NO_AUTH a dev ticket, e.g. fb 'devowner1' with AEVUM_OWNERS=devowner1)
+  // POST /mp/announce is for the game's owner only: the same check as the statistics (a ticket whose account is in OTUKEN_OWNERS;
+  // with OTUKEN_NO_AUTH a dev ticket, e.g. fb 'devowner1' with OTUKEN_OWNERS=devowner1)
   const ownerCheck = (me) => (!me ? 401 : OWNERS.has(me.fb) ? 0 : 403);
   // ...or a short token signed with the game's service account key (tools/announce.mjs on the publisher's machine,
   // owner 2026-11-20: "otomatik hale getir"): checked against Google's public certificates of that account
@@ -177,14 +179,14 @@
   // ---- the live site serves only index.html, the favicons and /mp/* (owner 2026-11-22: "render.com'u mümkün olduğunca
   // hafifletelim"): index.html names the deployed commit and the page loads style.css and src/** from jsDelivr at that
   // commit (assets/** at the asset pin, src/cdn.js); this host keeps a copy of everything as the fallback.
-  // RENDER_GIT_COMMIT is set by Render; AEVUM_CDN_COMMIT (a pushed commit) tries it locally, with ?cdn=1 in the URL.
-  const CODE_SHA = [process.env.AEVUM_CDN_COMMIT, process.env.RENDER_GIT_COMMIT].map((c) => String(c || '').trim().toLowerCase()).find((c) => /^[0-9a-f]{40}$/.test(c)) || '';
+  // RENDER_GIT_COMMIT is set by Render; OTUKEN_CDN_COMMIT (a pushed commit) tries it locally, with ?cdn=1 in the URL.
+  const CODE_SHA = [process.env.OTUKEN_CDN_COMMIT, process.env.RENDER_GIT_COMMIT].map((c) => String(c || '').trim().toLowerCase()).find((c) => /^[0-9a-f]{40}$/.test(c)) || '';
   if (CODE_SHA) console.log('Kod jsDelivr uzerinden: ' + CODE_SHA.slice(0, 7));
   const PAGE = path.join(ROOT, 'index.html');
   let pageCache = null;   // {mtime, size, buf, etag, hashes}: index.html as it is served
   function servedPage(st) {
     if (pageCache && pageCache.mtime === st.mtimeMs && pageCache.size === st.size) return pageCache;
-    const html = fs.readFileSync(PAGE, 'utf8').replace(/<meta name="aevum-cdn" content="[^"]*">/, '<meta name="aevum-cdn" content="' + CODE_SHA + '">');
+    const html = fs.readFileSync(PAGE, 'utf8').replace(/<meta name="otuken-cdn" content="[^"]*">/, '<meta name="otuken-cdn" content="' + CODE_SHA + '">');
     const buf = Buffer.from(html, 'utf8');
     pageCache = { mtime: st.mtimeMs, size: st.size, buf, etag: 'W/"p' + crypto.createHash('sha1').update(buf).digest('hex').slice(0, 16) + '"', hashes: scriptHashes(html) };
     return pageCache;
@@ -344,8 +346,8 @@
   // a time in ms, so lines from both servers sort right).
   const GCHAT_DOC = 'serverState/gchat';
   let gchatStore = SA_STORE;
-  if (!gchatStore && NO_AUTH && process.env.AEVUM_GCHAT_FAKE) {
-    const f = process.env.AEVUM_GCHAT_FAKE;
+  if (!gchatStore && NO_AUTH && process.env.OTUKEN_GCHAT_FAKE) {
+    const f = process.env.OTUKEN_GCHAT_FAKE;
     gchatStore = {
       async doc() { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } },
       async patch(_p, fields) { fs.writeFileSync(f, JSON.stringify({ fields }), 'utf8'); },
@@ -537,7 +539,7 @@
   // ranks: the accounts that count as still in a room at time t. A connection that just dropped (SSE reconnect,
   // reload, a network blip) is no leaver yet: an account is away only once it has been out of the room for
   // RANK_LEAVE_MS without coming back (the 'left' event every peer sees must not let a false win claim pass)
-  const RANK_LEAVE_MS = NO_AUTH && process.env.AEVUM_RANK_LEAVE_MS != null ? Number(process.env.AEVUM_RANK_LEAVE_MS) : 60000;
+  const RANK_LEAVE_MS = NO_AUTH && process.env.OTUKEN_RANK_LEAVE_MS != null ? Number(process.env.OTUKEN_RANK_LEAVE_MS) : 60000;
   const roomLeft = new Map();   // room -> Map(fb -> time it left that room)
   function rankPresent(room, t) {
     const out = new Set();
@@ -548,7 +550,7 @@
     return out;
   }
   setInterval(() => { const t = Date.now(); for (const [room, m] of roomLeft) { for (const [fb, at] of m) if (t - at > 3600000) m.delete(fb); if (!m.size) roomLeft.delete(room); } }, 60000).unref();
-  // in-memory only: browser id (aevum.vid from /mp/beat) seen for an account, used only to detect opponents on the same
+  // in-memory only: browser id (otuken.vid from /mp/beat) seen for an account, used only to detect opponents on the same
   // device during a match (never persisted, swept after 10 min)
   const VID_RE = /^[A-Za-z0-9_-]{4,64}$/;
   const VID_TTL = 10 * 60 * 1000;
@@ -646,9 +648,9 @@
     e.v.add(vid); return true;
   }
   setInterval(() => { const t = Date.now(); for (const [ip, e] of beatIps) if (t - e.t > 3600000) beatIps.delete(ip); }, 10 * 60000).unref();
-  // the identity of a request: ticket in the X-Aevum-Ticket header or the tk query parameter (EventSource cannot set headers)
+  // the identity of a request: ticket in the X-Otuken-Ticket header or the tk query parameter (EventSource cannot set headers)
   function identOf(req, url) {
-    const tk = req.headers['x-aevum-ticket'] || url.searchParams.get('tk') || '';
+    const tk = req.headers['x-otuken-ticket'] || req.headers['x-aevum-ticket'] || url.searchParams.get('tk') || '';
     const id = tk ? ID.checkTicket(String(tk)) : null;
     if (id && isBanned(id.fb, req)) { noteBannedIp(id.fb, req); return null; }   // (banned: as if it had no ticket)
     return id;
@@ -987,7 +989,7 @@
   // GET /mp/admin/feedback, POST /mp/admin/feedback {id, status?, note?}, GET /mp/admin/stats (see srv/admin.mjs)
   const adminWrites = new Map();   // fb -> times of its recent writes (at most 120 a minute)
   function handleAdmin(req, res, url) {
-    const tk = req.headers['x-aevum-ticket'];
+    const tk = req.headers['x-otuken-ticket'];
     const code = ownerCheck(tk ? ID.checkTicket(String(tk)) : null);
     if (code) { req.resume(); reply(res, code, J, code === 401 ? '{"error":"ticket"}' : '{"error":"owner"}'); return; }
     const me = ID.checkTicket(String(tk));
@@ -1002,14 +1004,14 @@
     }
     // one screenshot of a @claude line, only when the owner asks for it (one Firestore read)
     if (url.pathname === '/mp/admin/shot' && req.method === 'GET') {
-      if (!ADMIN) { reply(res, 503, J, '{"error":"Veri deposu yok (AEVUM_SA)."}'); return; }
+      if (!ADMIN) { reply(res, 503, J, '{"error":"Veri deposu yok (OTUKEN_SA)."}'); return; }
       ADMIN.shot(String(url.searchParams.get('id') || '')).then((img) => (img ? reply(res, 200, J, JSON.stringify({ img })) : reply(res, 404, J, '{"error":"Görüntü yok."}')), (e) => fail(e, 'shot'));
       return;
     }
     // Fikirler: GET /mp/admin/ideas (one list query), POST /mp/admin/ideas {op: add|update|delete, ...} (srv/admin.mjs)
     // Banlar: GET /mp/admin/bans, POST /mp/admin/bans {op: ban, name|fb, reason} | {op: unban, fb} (srv/admin.mjs)
     if (url.pathname === '/mp/admin/bans') {
-      if (!ADMIN) { req.resume(); reply(res, 503, J, '{"error":"Veri deposu yok (AEVUM_SA)."}'); return; }
+      if (!ADMIN) { req.resume(); reply(res, 503, J, '{"error":"Veri deposu yok (OTUKEN_SA)."}'); return; }
       if (req.method === 'GET') { ADMIN.bans().then((r) => { banApply(r.items); reply(res, 200, J, JSON.stringify(r)); }, (e) => fail(e, 'bans')); return; }
       if (req.method !== 'POST') { req.resume(); reply(res, 405, J, '{"error":"method"}'); return; }
       readBody(req, 4096, (err, buf) => {
@@ -1056,7 +1058,7 @@
       return;
     }
     if (url.pathname === '/mp/admin/ideas') {
-      if (!ADMIN) { req.resume(); reply(res, 503, J, '{"error":"Veri deposu yok (AEVUM_SA)."}'); return; }
+      if (!ADMIN) { req.resume(); reply(res, 503, J, '{"error":"Veri deposu yok (OTUKEN_SA)."}'); return; }
       if (req.method === 'GET') { ADMIN.ideas().then((r) => reply(res, 200, J, JSON.stringify(r)), (e) => fail(e, 'ideas')); return; }
       if (req.method !== 'POST') { req.resume(); reply(res, 405, J, '{"error":"method"}'); return; }
       readBody(req, 16384, (err, buf) => {
@@ -1072,7 +1074,7 @@
       return;
     }
     if (url.pathname !== '/mp/admin/feedback') { req.resume(); reply(res, 404, J, '{"error":"not found"}'); return; }
-    if (!ADMIN) { req.resume(); reply(res, 503, J, '{"error":"Veri deposu yok (AEVUM_SA)."}'); return; }
+    if (!ADMIN) { req.resume(); reply(res, 503, J, '{"error":"Veri deposu yok (OTUKEN_SA)."}'); return; }
     if (req.method === 'GET') { ADMIN.feedback({ fresh: url.searchParams.get('fresh') === '1' }).then((r) => reply(res, 200, J, JSON.stringify(r)), (e) => fail(e, 'feedback')); return; }
     if (req.method !== 'POST') { req.resume(); reply(res, 405, J, '{"error":"method"}'); return; }
     readBody(req, 4096, (err, buf) => {
@@ -1111,7 +1113,7 @@
 
   function handleMp(req, res, url) {
     const room = (url.searchParams.get('room') || '').toUpperCase(), peer = url.searchParams.get('peer') || '';
-    if (url.pathname === '/mp/ping') { reply(res, 200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }, 'aevum-mp'); return; }
+    if (url.pathname === '/mp/ping') { reply(res, 200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }, 'otuken-mp'); return; }
     // (2026-12-13, Turkish-myth copy) @claude feedback from the game (chat lines, the menu box): written to
     // ../geri-bildirim/ next to the game folder (outside the served folder: nobody can download it through a tunnel),
     // one Markdown line per message + its screenshot as a .jpg. Read by Claude in the owner's next session.
@@ -1137,7 +1139,7 @@
           if (!fs.existsSync(file)) fs.writeFileSync(file, '# Ötüken geri bildirimleri\n\nOyundaki @claude mesajları ve menüdeki öneri kutusu buraya düşer (en yenisi en altta).\n\n');
           fs.appendFileSync(file, '- ' + t + ' · **' + name + '** · [' + room + '] ' + text + (shot ? ' · ![ekran](' + shot + ')' : '') + '\n');
           // (owner 2026-12-17 "@claude çalışmıyor": on the live site the file above is on the host's own disk, wiped on
-          // every restart, so nothing reached the owner's PC.) With a service account (AEVUM_SA) the line is also kept
+          // every restart, so nothing reached the owner's PC.) With a service account (OTUKEN_SA) the line is also kept
           // in Firestore, feedback/{id} (its screenshot feedbackshot/{id}), for every player, signed in or not;
           // tools/pull-feedback.mjs brings it to the owner's PC. Best effort: the player's reply does not wait for it.
           if (SA_STORE) {
@@ -1336,7 +1338,7 @@
       }, (e) => { logErr('rank me', e); reply(res, 200, J, JSON.stringify(RANKS.summary(me.fb, me.cr))); });
       return;
     }
-    // ---- the owner's admin page data: owner only, the ticket in the X-Aevum-Ticket header only (never the query or a
+    // ---- the owner's admin page data: owner only, the ticket in the X-Otuken-Ticket header only (never the query or a
     // cookie, so another site cannot make a browser call these) ----
     if (url.pathname.startsWith('/mp/admin/')) { handleAdmin(req, res, url); return; }
     // ---- friends: online status + room invites (an inbox per verified account; memory only) ----
@@ -1849,7 +1851,7 @@
   server.requestTimeout = 0; server.headersTimeout = 60000; server.keepAliveTimeout = 30000;
   server.listen(PORT, '0.0.0.0', async () => {
     listening = true;
-    console.log(`Aevum calisiyor: http://localhost:${PORT}  (kapatmak icin Ctrl+C)`);
+    console.log(`Otuken calisiyor: http://localhost:${PORT}  (kapatmak icin Ctrl+C)`);
     try {
       const os = await import('node:os');
       const ips = [];

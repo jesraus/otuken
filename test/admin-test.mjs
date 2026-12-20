@@ -1,6 +1,6 @@
-// Aevum - the owner's admin page (srv/admin.mjs, server.js /admin and /mp/admin/*): the @claude lines from the chat
+// Ötüken - the owner's admin page (srv/admin.mjs, server.js /admin and /mp/admin/*): the @claude lines from the chat
 // logs merged with the decisions on them, owner only. Firestore is faked (a fake fetch for the REST store, an
-// in-memory store seeded from AEVUM_ADMIN_FAKE for the server); the real one is never called.
+// in-memory store seeded from OTUKEN_ADMIN_FAKE for the server); the real one is never called.
 // Run: node test/admin-test.mjs
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -64,7 +64,7 @@ const ID1 = feedbackId(CHAT[0].name), ID3 = feedbackId(CHAT[2].name);
 
 // ---- pure helpers ----
 {
-  ok(/^f[0-9a-f]{16}$/.test(ID1) && ID1 === 'f' + crypto.createHash('sha1').update(CHAT[0].name).digest('hex').slice(0, 16), 'id: f + 16 hex of sha1(document path), like aevum-admin/sync.mjs');
+  ok(/^f[0-9a-f]{16}$/.test(ID1) && ID1 === 'f' + crypto.createHash('sha1').update(CHAT[0].name).digest('hex').slice(0, 16), 'id: f + 16 hex of sha1(document path), like otuken-admin/sync.mjs');
   const rows = feedbackRows(CHAT);
   ok(rows.length === 2 && rows[0].id === ID3 && rows[1].id === ID1, 'rows: only @claude lines, newest first');
   ok(rows[0].text === 'more fps  please' && rows[1].text === 'add <b>boats</b>', 'rows: @claude removed from the text (any case)');
@@ -147,24 +147,24 @@ const ID1 = feedbackId(CHAT[0].name), ID3 = feedbackId(CHAT[2].name);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function startServer(port, env) {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), AEVUM_NO_AUTH: '', AEVUM_SECRET: '' }, env), stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), OTUKEN_NO_AUTH: '', OTUKEN_SECRET: '' }, env), stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start: ' + out)), 8000);
     p.stdout.on('data', (d) => { out += d; if (out.includes('calisiyor')) { clearTimeout(to); resolve(p); } });
     p.stderr.on('data', (d) => { out += d; });
   });
 }
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aevum-admin-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'otuken-admin-'));
 const seedFile = path.join(tmp, 'seed.json');
 fs.writeFileSync(seedFile, JSON.stringify({ chat: CHAT, decisions: [], accounts: 42, names: { apollon: 'bannedplayer1' } }));
 const port = 6600 + Math.floor(Math.random() * 300);
 const base = 'http://127.0.0.1:' + port;
-const srv = await startServer(port, { AEVUM_NO_AUTH: '1', AEVUM_SA: '', AEVUM_OWNERS: 'devowner1', AEVUM_ADMIN_FAKE: seedFile });
+const srv = await startServer(port, { OTUKEN_NO_AUTH: '1', OTUKEN_SA: '', OTUKEN_OWNERS: 'devowner1', OTUKEN_ADMIN_FAKE: seedFile });
 try {
   const auth = async (fb, uid, name) => (await (await fetch(base + '/mp/auth', { method: 'POST', body: JSON.stringify({ dev: { fb, uid, name, av: 'crown' } }) })).json());
   const OWN = (await auth('devowner1', 'a'.repeat(32), 'Owner')).ticket, PL = (await auth('player1', 'b'.repeat(32), 'Player')).ticket;
-  const get = (p, tk) => fetch(base + p, { headers: tk ? { 'X-Aevum-Ticket': tk } : {} });
-  const post = (p, tk, body, raw) => fetch(base + p, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, tk ? { 'X-Aevum-Ticket': tk } : {}), body: raw != null ? raw : JSON.stringify(body) });
+  const get = (p, tk) => fetch(base + p, { headers: tk ? { 'X-Otuken-Ticket': tk } : {} });
+  const post = (p, tk, body, raw) => fetch(base + p, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, tk ? { 'X-Otuken-Ticket': tk } : {}), body: raw != null ? raw : JSON.stringify(body) });
 
   // the page
   const pg = await fetch(base + '/admin');
@@ -172,7 +172,7 @@ try {
   const csp = pg.headers.get('content-security-policy') || '';
   ok(pg.status === 200 && /text\/html/.test(pg.headers.get('content-type')) && html.includes('YÖNETİM'), 'page: GET /admin serves the admin page');
   ok(/default-src 'none'/.test(csp) && /script-src 'sha256-/.test(csp) && /frame-ancestors 'none'/.test(csp) && pg.headers.get('x-frame-options') === 'DENY', 'page: an enforced strict CSP, no framing');
-  ok(!html.includes('__API_KEY__') && !/AEVUM_SA|private_key/.test(html), 'page: the public web key filled in, no secrets');
+  ok(!html.includes('__API_KEY__') && !/OTUKEN_SA|private_key/.test(html), 'page: the public web key filled in, no secrets');
   ok(!/innerHTML/.test(html), 'page: never sets innerHTML (player text only as textContent)');
   ok((await fetch(base + '/admin/')).status === 200 && (await fetch(base + '/admin', { headers: { 'If-None-Match': pg.headers.get('etag') } })).status === 304, 'page: /admin/ too, and a 304 with its ETag');
 
@@ -228,7 +228,7 @@ try {
   ok(il.length === 2 && il[0].title === 'boats', 'ideas: GET lists them, pinned first');
   ok((await (await post('/mp/admin/ideas', OWN, { op: 'update', id: il[1].id, status: 'done' })).json()).status === 'done', 'ideas: done over POST');
   ok((await post('/mp/admin/ideas', OWN, { op: 'delete', id: il[0].id })).status === 200 && (await (await get('/mp/admin/ideas', OWN)).json()).items.length === 1, 'ideas: delete over POST');
-  ok((await fetch(base + '/mp/admin/ideas', { method: 'PUT', headers: { 'X-Aevum-Ticket': OWN } })).status === 405, 'ideas: other methods -> 405');
+  ok((await fetch(base + '/mp/admin/ideas', { method: 'PUT', headers: { 'X-Otuken-Ticket': OWN } })).status === 405, 'ideas: other methods -> 405');
   ok(html.includes('Fikirler') && html.includes('Fikre al'), 'page: has the Fikirler block and the Fikre al button');
   // Banlar (last: a ban also bans the address, and every local test client shares 127.0.0.1)
   const BP = (await auth('bannedplayer1', 'c'.repeat(32), 'Apollon')).ticket;
@@ -263,7 +263,7 @@ try {
   ok((await fetch(base + '/mp/auth', { method: 'POST', body: JSON.stringify({ dev: { fb: 'bannedplayer1', uid: 'c'.repeat(32), name: 'Apollon', av: 'crown' } }) })).status === 200, 'bans: after the unban he (and his address) can play again');
   ok(html.includes('Banlar') && html.includes('banform') && !html.includes('🚫 Banla'), 'page: has the Banlar block, no ban button on feedback lines');
   ok((await get('/mp/admin/other', OWN)).status === 404, 'admin: unknown path -> 404');
-  ok((await fetch(base + '/mp/admin/feedback', { method: 'DELETE', headers: { 'X-Aevum-Ticket': OWN } })).status === 405, 'admin: other methods -> 405');
+  ok((await fetch(base + '/mp/admin/feedback', { method: 'DELETE', headers: { 'X-Otuken-Ticket': OWN } })).status === 405, 'admin: other methods -> 405');
 } finally {
   srv.kill();
   await wait(100);

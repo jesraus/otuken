@@ -1,8 +1,8 @@
-// Aevum - a plain log of every multiplayer chat line this browser sees (lobby and in-game, sent and received).
+// Ötüken - a plain log of every multiplayer chat line this browser sees (lobby and in-game, sent and received).
 // Owner 2026-11-15: revisions are agreed over chat with friends; the log is downloaded as a .txt and handed over so
 // the revisions can be picked out of the talk. Kept in localStorage (the free server's disk does not survive a
 // redeploy or its sleep), capped at MAX lines. Never part of the game state.
-const KEY = 'aevum.chatlog.v1', MAX = 20000;
+const KEY = 'otuken.chatlog.v1', MAX = 20000;
 let mem = null, sink = null;
 // (player request 2026-11-25) a feedback line to @claude may be up to FB_MAX characters; any other line CHAT_MAX
 export const CHAT_MAX = 200, FB_MAX = 1000;
@@ -45,10 +45,10 @@ export function downloadChatLog() {
   const n = load().length, txt = n ? chatLogText() + '\n' : '(henüz sohbet kaydı yok)\n';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
-  a.download = 'aevum-sohbet-' + stamp(new Date()).slice(0, 10) + '.txt';
+  a.download = 'otuken-sohbet-' + stamp(new Date()).slice(0, 10) + '.txt';
   document.body.append(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   return n;
 }
-// from the browser console too: aevumChatLog.download() / .text() / .count()
-if (typeof window !== 'undefined') window.aevumChatLog = { download: downloadChatLog, text: chatLogText, count: chatLogCount };
+// from the browser console too: otukenChatLog.download() / .text() / .count()
+if (typeof window !== 'undefined') window.otukenChatLog = { download: downloadChatLog, text: chatLogText, count: chatLogCount };

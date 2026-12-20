@@ -42,7 +42,7 @@ ok(['oduncu', 'madenci'].every((t) => (UNITS[t].cost.food || 0) + (UNITS[t].cost
   ok(!!lc && g.train(lc.id, 'madenci') === false && g.train(lc.id, 'villager') === false, 'lumber camp refuses others');
 }
 
-// --- woodcutter: trained at the camp, walks to the tree nearest the TOWN CENTER by itself, gathers faster, carries more
+// --- woodcutter: trained at the camp, walks to the tree nearest its CAMP by itself (owner 2026-12-18), gathers faster, carries more
 {
   const g = mk(), tc = tcOf(g), lc = camp(g, 'lumbercamp');
   ok(g.train(lc.id, 'oduncu') !== false, 'lumber camp trains a woodcutter');
@@ -53,9 +53,9 @@ ok(['oduncu', 'madenci'].every((t) => (UNITS[t].cost.food || 0) + (UNITS[t].cost
   ok(!!o && o.type === 'gather' && o.res === 'wood', 'woodcutter went to cut wood with no command');
   if (o) {
     const t = g.getEntity(o.targetId);
-    // nearest explored tree to the town center (as at the moment it chose)
-    let bd = 1e9; for (const e of g.entities.values()) if (e.kind === 'resource' && e.type === 'tree' && !e.dead && g._isExplored(0, e.x, e.z)) bd = Math.min(bd, (e.x - tc.x) ** 2 + (e.z - tc.z) ** 2);
-    ok(!!t && Math.abs(((t.x - tc.x) ** 2 + (t.z - tc.z) ** 2) - bd) < 1e-6, 'its tree is the one nearest the town center');
+    // nearest explored tree to the camp (as at the moment it chose)
+    let bd = 1e9; for (const e of g.entities.values()) if (e.kind === 'resource' && e.type === 'tree' && !e.dead && g._isExplored(0, e.x, e.z)) bd = Math.min(bd, (e.x - lc.x) ** 2 + (e.z - lc.z) ** 2);
+    ok(!!t && Math.abs(((t.x - lc.x) ** 2 + (t.z - lc.z) ** 2) - bd) < 1e-6, 'its tree is the one nearest its camp');
   }
   // carry: fills up to 10 + SPEC_CARRY before walking back
   let peak = 0; for (let i = 0; i < 90 * 30; i++) { g.update(1 / 30); if (u.carry) peak = Math.max(peak, u.carry.amount); }
@@ -86,6 +86,23 @@ ok(['oduncu', 'madenci'].every((t) => (UNITS[t].cost.food || 0) + (UNITS[t].cost
   }
   void w0; void sv; void sw;
   ok(gw > gv * 1.25, `woodcutter gathered ${gw}, villager ${gv} in 4 minutes`);
+}
+
+// --- (owner 2026-12-18) a camp far from the village: its workers stay there; no camp: the town center is the middle
+{
+  const near = (g, b, type, e) => { let bd = 1e9; for (const r of g.entities.values()) if (r.kind === 'resource' && (type === 'tree' ? r.type === 'tree' : ['stone', 'gold', 'bor'].includes(r.type)) && !r.dead && r.amount > 0 && g._isExplored(0, r.x, r.z)) bd = Math.min(bd, Math.hypot(r.x - b.x, r.z - b.z)); return Math.abs(Math.hypot(e.x - b.x, e.z - b.z) - bd) < 1e-6; };
+  const g = mk(), tc = tcOf(g); for (let i = 0; i < g.players[0].explored?.length; i++) g.players[0].explored[i] = 1;
+  if (g.explored) for (const a of Array.isArray(g.explored) ? g.explored : [g.explored]) a && a.fill && a.fill(1);
+  const ex = g._isExplored; g._isExplored = (o, x, z) => (o === 0 ? true : ex.call(g, o, x, z));
+  let far = null;
+  for (let r = 34; r < 60 && !far; r += 2) for (let a = 0; a < 24 && !far; a++) { const x = Math.round(tc.x + Math.cos(a * 0.262) * r), z = Math.round(tc.z + Math.sin(a * 0.262) * r); if (x > 4 && z > 4 && x < 120 && z < 120 && g.canPlace('lumbercamp', x, z, 0)) far = g._addBuilding('lumbercamp', 0, x, z, true); }
+  ok(!!far && Math.hypot(far.x - tc.x, far.z - tc.z) > 28, 'a lumber camp far from the village');
+  const a = g._addUnit('oduncu', 0, far.x, far.z + 3); g._specSeek(a);
+  const ta = g.getEntity(a.order.targetId); ok(near(g, far, 'tree', ta), 'a woodcutter at the far camp takes the tree nearest that camp');
+  const b = g._addUnit('oduncu', 0, tc.x, tc.z + 5); g._specSeek(b);
+  ok(near(g, tc, 'tree', g.getEntity(b.order.targetId)), 'a woodcutter next to the town center takes the tree nearest the town center');
+  const m = g._addUnit('madenci', 0, far.x, far.z + 3); g._specSeek(m);
+  ok(near(g, tc, 'mine', g.getEntity(m.order.targetId)), 'a miner does not count a lumber camp: the mine nearest the town center');
 }
 
 // --- miners: nearest mine to the town center; once MINE_CAP of them work that deposit the next goes to another one

@@ -481,7 +481,7 @@ export default {
   'Ziyaretçi': 'Visitors',
   'Zirve': 'Peak',
   'Ziyaretçi: oyunu açan tarayıcı. Oyuncu: Google ile giriş yapan hesap. Günler Türkiye saatine göre. Ekran dakikada bir yenilenir.': 'Visitor: a browser that opened the game. Player: an account signed in with Google. Days follow Turkey time. The screen refreshes every minute.',
-  '⚠ Kalıcı kayıt kapalı (sunucuda AEVUM_SA yok): sayılar sunucu yeniden başlayınca sıfırlanır.': '⚠ Persistent storage is off (no AEVUM_SA on the server): numbers reset when the server restarts.',
+  '⚠ Kalıcı kayıt kapalı (sunucuda OTUKEN_SA yok): sayılar sunucu yeniden başlayınca sıfırlanır.': '⚠ Persistent storage is off (no OTUKEN_SA on the server): numbers reset when the server restarts.',
   'İstatistikler alınamadı.': 'Could not load statistics.',
 
   // ui/tutorial-ui.js
@@ -558,7 +558,7 @@ export default {
   "Sunucu hatası.": "Server error.",
   "Sunucu zaten yeniden başlıyor.": "The server is already restarting.",
   "Veriler şu an okunamadı.": "Data could not be read right now.",
-  "Veri deposu yok (AEVUM_SA).": "No data store (AEVUM_SA).",
+  "Veri deposu yok (OTUKEN_SA).": "No data store (OTUKEN_SA).",
   "Bu sensin.": "That is you.",
   "Avatar kaydediliyor...": "Saving avatar...",
   "Ad kontrol ediliyor...": "Checking name...",
@@ -661,7 +661,7 @@ export default {
   '{0} oyuncu çevrimiçi': '{0} players online',
   '{0} oyuncu çevrimiçi, toplam {1} oyuncu': '{0} players online, {1} players in all',
   'Gizlilik': 'Privacy',
-  "Aevum'a Destek Ol": "Support Aevum",
+  "Ötüken'e Destek Ol": "Support Ötüken",
   'Sunucu ve geliştirme masraflarına katkı': 'Help with server and development costs',
   'Bağışlar ödeme sayfasında işlenir; oyunda bir avantaj vermez.': 'Donations are handled on the payment page; they give no advantage in the game.',
   'Gizlilik Politikası': 'Privacy Policy',

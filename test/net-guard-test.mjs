@@ -1,4 +1,4 @@
-// Aevum - what a client takes from the others: lobby state only from the host (and cleaned), turn packets bounded
+// Ötüken - what a client takes from the others: lobby state only from the host (and cleaned), turn packets bounded
 // and only from their owner (forwards only when asked), a peer withholding his lists is dropped, pause / save limits,
 // chat names from the seat / account, the continue check hook. In-memory relay, fake clock, stub games.
 // Run: node test/net-guard-test.mjs

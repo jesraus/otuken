@@ -1,4 +1,4 @@
-// Aevum - the main menu's background battle of titans (view only: it plays in the menu's own throwaway demo game).
+// Ötüken - the main menu's background battle of titans (view only: it plays in the menu's own throwaway demo game).
 import { UNITS } from './data.js';
 
 // (owner 2026-12-14: "titanlar ön planda olsun ... savaş ortamı türk mitolojisi tarzında") the menu's background is a

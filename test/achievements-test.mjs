@@ -1,4 +1,4 @@
-// Aevum - pure achievement & recent-form logic tests (src/achievements.js).
+// Ötüken - pure achievement & recent-form logic tests (src/achievements.js).
 // Run: node test/achievements-test.mjs
 import {
   TIER_IDS,

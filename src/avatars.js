@@ -1,4 +1,4 @@
-// Aevum - player avatars: original low-poly emblems (inline SVG, made for Aevum), gold on dark like the UI.
+// Ötüken - player avatars: original low-poly emblems (inline SVG, made for the game), gold on dark like the UI.
 // Data only (no DOM): the cloud profile stores the avatar id; src/ui/avatar-ui.js draws them.
 // Every account starts with defaultAvatar(uid) and can pick another one in Profil.
 

@@ -1,7 +1,7 @@
 import { logChat, clipChat } from '../chatlog.js';
 import { hashParts } from './hashparts.js';
 import { tr } from '../i18n.js';
-// Aevum - multiplayer session: lobby + deterministic lockstep over an abstract transport.
+// Ötüken - multiplayer session: lobby + deterministic lockstep over an abstract transport.
 // Transport: { id, async connect(room), send(topic, data), on(topic, fn(data, from, ident)), peers(), onPeers(fn), close() }
 // A transport with `verified` (the node relay with tickets) hands every message the sender's identity as the relay
 // verified it ({uid, name, av, tp}, see srv/identity.mjs): the lobby then takes uids and names ONLY from there, never
@@ -173,7 +173,7 @@ async function probeAuto() {
     const to = setTimeout(() => ctl && ctl.abort(), 3000);
     const r = await fetch('/mp/ping', { cache: 'no-store', signal: ctl && ctl.signal });
     clearTimeout(to);
-    ok = r.ok && (await r.text()).includes('aevum');
+    ok = r.ok && (await r.text()).includes('otuken');
   } catch { ok = false; }
   if (!ok) return null;
   // (2026-12-13, friends test) a tunnel (Cloudflare / localhost.run) holds a long-lived SSE stream back, while the

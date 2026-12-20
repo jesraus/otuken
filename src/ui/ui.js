@@ -1,4 +1,4 @@
-// Aevum UI: main menu, HUD, minimap, tooltips, overlays. DOM only, no three.js.
+// Ötüken UI: main menu, HUD, minimap, tooltips, overlays. DOM only, no three.js.
 import { TEST_MODE } from '../testmode.js';
 import { AGES, UNITS, BUILDINGS, TECHS, PLAYER_COLORS, isWorker } from '../data.js';
 import { BUILD_TIME_MUL, QUEUE_TIME_MUL, TOWER_AGE_ATK, effectiveRange, FORMATIONS, MINE_CAP, TITAN_MAX, cargoCap, SHELTER_CAP, healerStats, healerRate, healerBolt, PROD_B, PASTURE_IDLE_RATE, NO_ROTATE, NO_MOVE, isOpenOrder, unitOrderKey } from '../sim/game.js';
@@ -19,11 +19,11 @@ import { graphPanel } from './graphs-ui.js';
 import { isIdleMilitary } from '../input.js';
 import { withBusy, busyOn, showBusy, hideBusy, afterPaint, showLoading, hideLoading } from './busy.js';
 import { playerScore } from '../sim/history.js';
-import { LATEST } from '../changelog.js';
+import { LATEST } from '../version.js';
 import { ArmyPanels } from './army-panels.js';
-// main menu drafts (?menu2 / ?menu3; index.html sets window.AEVUM_MENU): their modules are imported only when the URL
+// main menu drafts (?menu2 / ?menu3; index.html sets window.OTUKEN_MENU): their modules are imported only when the URL
 // asks for one, so the normal start never downloads them. main.js waits for menuDraftReady before the first menu.
-const MENU_DRAFT = (typeof window !== 'undefined' && window.AEVUM_MENU) || '';
+const MENU_DRAFT = (typeof window !== 'undefined' && window.OTUKEN_MENU) || '';
 let draftMain = null;
 export const menuDraftReady = MENU_DRAFT
   ? import('./theme3.js').then(m => m.loadMenuDraft(MENU_DRAFT)).then(fn => { draftMain = fn; }).catch(err => console.warn('[menu]', err))
@@ -36,9 +36,9 @@ function devModeOffered() {
   try {
     const h = location.hostname;
     if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h.endsWith('.localhost')) return true;
-    if (/[?&]dev=1/.test(location.search)) { try { localStorage.setItem('aevum.dev', '1'); } catch { /* no storage */ } return true; }
-    if (/[?&]dev=0/.test(location.search)) { try { localStorage.removeItem('aevum.dev'); } catch { /* no storage */ } return false; }
-    return localStorage.getItem('aevum.dev') === '1';
+    if (/[?&]dev=1/.test(location.search)) { try { localStorage.setItem('otuken.dev', '1'); } catch { /* no storage */ } return true; }
+    if (/[?&]dev=0/.test(location.search)) { try { localStorage.removeItem('otuken.dev'); } catch { /* no storage */ } return false; }
+    return localStorage.getItem('otuken.dev') === '1';
   } catch { return false; }
 }
 applyIcons();
@@ -54,7 +54,7 @@ const STATE_TR = { idle: tr('Boşta'), move: tr('Yürüyor'), gather: tr('Topluy
 // Arayüz Boyutu (UI._applyUiScale): a slider in % of the automatic size (owner 2026-12-04: the 3 small steps did nothing visible)
 const UI_SCALE_MIN = 0.7, UI_SCALE_MAX = 1.4;
 const uiScaleOf = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(UI_SCALE_MIN, Math.min(UI_SCALE_MAX, Math.round(v * 20) / 20)) : 1);
-const CLS_TR = { civil: tr('Sivil'), infantry: tr('Piyade'), ranged: tr('Menzilli'), cavalry: tr('Süvari'), siege: tr('Kuşatma'), ship: tr('Gemi'), train: tr('Tren') };
+const CLS_TR = { civil: tr('Sivil'), infantry: tr('Piyade'), ranged: tr('Menzilli'), cavalry: tr('Süvari'), siege: tr('Kuşatma'), ship: tr('Gemi') };
 const NATURE = {
   tree: { name: tr('Ağaç'), icon: NATURE_ICONS.tree, res: 'wood' }, stone: { name: tr('Taş Ocağı'), icon: NATURE_ICONS.stone, res: 'stone' },
   gold: { name: tr('Altın Madeni'), icon: NATURE_ICONS.gold, res: 'gold' }, berries: { name: tr('Böğürtlen Çalısı'), icon: NATURE_ICONS.berries, res: 'food' },
@@ -216,7 +216,7 @@ export class UI {
     const mailB = tb('<svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1 2.4V17h16V7.4l-8 5.3zM5.6 7 12 11.2 18.4 7z"/></svg>', tr('Mesajlar'), tr('Özel mesajlar: arkadaşlarınla yazış, oyun durmaz.'), () => import('./dm-ui.js').then((m) => m.openMessages(this)).catch((e) => console.warn('[dm]', e)));
     // a gold dot while there are unread messages (the same signal as the main menu's envelope)
     { const dot = el('i', 'tb-dot hidden'); mailB.append(dot); mailB.style.position = 'relative';
-      window.addEventListener('aevum:dm-unread', (e) => dot.classList.toggle('hidden', !((e && e.detail && e.detail.n) > 0)));
+      window.addEventListener('otuken:dm-unread', (e) => dot.classList.toggle('hidden', !((e && e.detail && e.detail.n) > 0)));
       if (this._signedIn()) import('./dm-ui.js').then((d) => { dot.classList.toggle('hidden', !(d.dmUnread() > 0)); d.refreshDmUnread(this); }).catch(() => {}); }
     this.saveBtn = tb(ico('x-save'), tr('Kaydet'), tr('Oyunu kaydet.'), () => this._save());
     this.pauseBtn = tb(ico('x-pause'), tr('Menü / Duraklat'), tr('Oyun menüsünü aç (Esc). Tek oyunculuda oyun durur; çok oyunculuda menüden herkes için duraklatabilirsin (P).'), () => this.toggleGameMenu(true));
@@ -236,7 +236,7 @@ export class UI {
     // next age: objective steps (Stone Age only), cost, missing requirements and the age-up button on the right
     this.objEl = el('div', 'agepanel panel hidden', '<div class="ainfo"><div class="osteps"></div><div class="ahead"><span class="ot"></span><span class="acost"></span></div><div class="obar"><i></i></div><span class="om"></span></div>');
     this._objBarEl = this.objEl.querySelector('.obar i');
-    this._clearDirty = true; this._chatPosDirty = true; this._mmE = []; this._mmRails = new Map();
+    this._clearDirty = true; this._chatPosDirty = true; this._mmE = [];
     this.ageBtn = el('button', 'agebtn', ico('x-ageup'));
     this.ageBtn.onclick = () => { this._press({ spec: this._ageSpec() }); this.slowT = -99; };
     this._tip(this.ageBtn, () => this._ageSpec());
@@ -445,7 +445,7 @@ export class UI {
     const hasWater = safe(() => this.game.hasDockWater(p.id), true);
     const items = [];
     for (const [id, b] of Object.entries(BUILDINGS)) {
-      if (excl[id] || (b.legacy && !owned.has(id))) continue;
+      if (excl[id]) continue;
       if (id === 'dock' && !hasWater && !owned.has(id)) continue;
       if ((b.age | 0) > (p.age | 0) && !owned.has(id)) continue;
       items.push({ id, name: tr(b.name), has: owned.has(id), req: req.has(id) });
@@ -572,10 +572,13 @@ export class UI {
     cont.disabled = true;
     // (this PC's saves at once, the cloud's when they arrive: last = the list is complete)
     const fillSaves = (l, last) => {
-      const n = (l && l.length) | 0; cont.disabled = !n;
-      const c = cont.querySelector('.mm'); if (c) c.textContent = n ? tr('son kayıttan') : last ? tr('kayıt yok') : '';
+      const n = (l && l.length) | 0;
       const v = saves.querySelector('.mm'); if (v) v.textContent = n ? n + tr(' kayıt') : '';
     };
+    if (this.app.watchLast) safe(() => this.app.watchLast((s, last) => {
+      cont.disabled = !s;
+      const c = cont.querySelector('.mm'); if (c) c.textContent = s ? (s.mp ? tr('Çok oyunculu · {0}. dk', Math.floor((s.tick | 0) / 1800)) : tr('son kayıttan')) : last ? tr('kayıt yok') : '';
+    }));
     if (this.app.watchSaves) safe(() => this.app.watchSaves(fillSaves));
     else Promise.resolve(safe(() => this.app.listSaves(), [])).then((l) => fillSaves(l, true), () => fillSaves([], true));
     // three small ones in a row
@@ -964,6 +967,17 @@ export class UI {
       eseg.append(b);
     }
     erow.append(eseg); parent.append(erow);
+    // the weight of a hit (src/render/feel.js)
+    for (const [key, name, tip] of [['dmgNums', tr('Hasar sayıları'), tr('Açık: savaşta her vuruşun kaç can götürdüğü yazar (kırmızı: senin kaybın).')], ['shake', tr('Kamera sarsıntısı'), tr('Açık: bina yıkılınca ve titan vurunca kamera hafifçe sarsılır.')]]) {
+      const r = el('div', 'frow', `<label>${name}</label>`), sg = el('div', 'seg');
+      for (const [v, t] of [[false, tr('Kapalı')], [true, tr('Açık')]]) {
+        const b = el('button', (this.settings[key] !== false) === v ? 'on' : '', t);
+        b.title = tip;
+        b.onclick = () => { this._click(); this.settings[key] = v; sg.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); this._applyFeel(); this._saveSettings(); };
+        sg.append(b);
+      }
+      r.append(sg); parent.append(r);
+    }
     // rotating main-menu background camera (src/main.js frame loop)
     const mrow = el('div', 'frow', `<label>${tr('Menü kamerasını döndür')}</label>`);
     const mseg = el('div', 'seg');
@@ -1028,14 +1042,21 @@ export class UI {
   }
   _loadSettings() {
     const def = { vol: { master: 0.8, sfx: 0.8, voice: 0.8, ambient: 0.5, music: 0.7, ui: 0.6 }, quality: 'high', touchpad: false, edgePan: true, menuSpin: true, blockInvites: false, uiScale: 1 };
-    try { const o = JSON.parse(localStorage.getItem('aevum.settings')); if (o && o.vol) return { ...def, ...o, vol: { ...def.vol, ...o.vol } }; } catch (e) { /* ignore */ }
+    try { const o = JSON.parse(localStorage.getItem('otuken.settings')); if (o && o.vol) return { ...def, ...o, vol: { ...def.vol, ...o.vol } }; } catch (e) { /* ignore */ }
     return def;
   }
-  _saveSettings() { try { localStorage.setItem('aevum.settings', JSON.stringify(this.settings)); } catch (e) { /* ignore */ } }
+  _saveSettings() { try { localStorage.setItem('otuken.settings', JSON.stringify(this.settings)); } catch (e) { /* ignore */ } }
   _applySettings() {
     for (const k in this.settings.vol) safe(() => this.app.audio?.setVolume(k, this.settings.vol[k]));
     safe(() => this.app.renderer?.setQuality(this.settings.quality));
-    this._applyUiScale();
+    this._applyUiScale(); this._applyFeel();
+  }
+  // damage numbers and the camera's shake; a system set to reduced motion starts without the shake
+  _applyFeel() {
+    const r = this.app.renderer; if (!r || !r.shake) return;
+    if (this.settings.shake == null) this.settings.shake = !safe(() => matchMedia('(prefers-reduced-motion: reduce)').matches, false);
+    r.shake.on = this.settings.shake !== false; r.dmgNums.on = this.settings.dmgNums !== false;
+    if (!r.shake.on) r.shake.clear();
   }
   // Arayüz Boyutu: scales every screen (theme3.css --p and the zoom below) on top of the automatic size
   _applyUiScale() {
@@ -1082,13 +1103,8 @@ export class UI {
     this._applySettings();
     const ev = game?.events; if (!ev) return;
     const on = (n, fn) => safe(() => ev.on(n, (p) => { if (this.app.game === game) safe(() => fn(p || {})); }));
-    const railNm = () => BUILDINGS.rail?.name || 'Ray', isRailDone = (t) => t === railNm() + ' tamamlandı' || t === tr('{0} tamamlandı', railNm());
-    on('notify', (p) => { if (isRailDone(p.text) || p.text === ATTACK_TEXT || p.text === tr(ATTACK_TEXT)) return; this.toast(p.text, p.type || 'info', p.x, p.z); });
-    this._trainsSeen = new Set(); this._unloadT = -99;
-    on('trainArrive', (p) => {
-      const trn = p.e; if (!trn || trn.owner !== this._me() || this._trainsSeen.has(trn.id)) return;
-      this._trainsSeen.add(trn.id); this.toast(ico('u-train') + tr(' Demir yolu bağlandı!'), 'good', trn.x, trn.z); this.cardSig = null; this.selSig = null;
-    });
+    on('notify', (p) => { if (p.text === ATTACK_TEXT || p.text === tr(ATTACK_TEXT)) return; this.toast(p.text, p.type || 'info', p.x, p.z); });
+    this._unloadT = -99;
     on('board', (p) => {
       if (p.transport?.owner === this._me()) { this.cardSig = null; this.selSig = null; }
       const t = p.transport; if (!t || t.owner !== this._me() || (t.cargo || []).length < cargoCap(t)) return;   // (owner 2026-12-14: say when a ship is full)
@@ -1107,7 +1123,7 @@ export class UI {
     });
     on('trained', (p) => { if (p.e?.owner === this._me()) this.toast(`${UNITS[p.e.type]?.icon || ''} ${tr('{0} hazır', tr(UNITS[p.e.type]?.name) || p.e.type)}`, 'info', p.e.x, p.e.z); });
     on('researched', (p) => { if (p.owner === this._me()) { const t = typeof p.tech === 'string' ? TECHS[p.tech] : p.tech; this.toast(`${t?.icon || ico('x-tech')} ${tr('Araştırma tamamlandı: {0}', tr(t?.name) || p.tech)}`, 'good'); this.cardSig = null; } });
-    on('buildComplete', (p) => { if (p.e?.owner === this._me()) { this.cardSig = null; this.selSig = null; if (p.e.type !== 'rail') this.toast(`${BUILDINGS[p.e.type]?.icon || ico('b-house')} ${tr('{0} tamamlandı', tr(BUILDINGS[p.e.type]?.name) || p.e.type)}`, 'good', p.e.x, p.e.z); } });
+    on('buildComplete', (p) => { if (p.e?.owner === this._me()) { this.cardSig = null; this.selSig = null; this.toast(`${BUILDINGS[p.e.type]?.icon || ico('b-house')} ${tr('{0} tamamlandı', tr(BUILDINGS[p.e.type]?.name) || p.e.type)}`, 'good', p.e.x, p.e.z); } });
     on('questDone', (p) => {
       const q = p.quest || {}; this.questDoneAt.set(q.id, performance.now()); this.questSig = null;
       this.toast(`✔ ${tr('Görev tamamlandı: {0}', tr(q.title || ''))}${q.reward ? ' (' + this._rewardText(q.reward) + ')' : ''}`, 'good');
@@ -1253,7 +1269,7 @@ export class UI {
       return;
     }
     const b = BUILDINGS[type]; if (!b) return;
-    const turn = !NO_ROTATE.has(type) && !['wall', 'gate', 'rail'].includes(type);   // (R turns it, src/input.js)
+    const turn = !NO_ROTATE.has(type) && !['wall', 'gate'].includes(type);   // (R turns it, src/input.js)
     if (opts && opts.move) {
       this.placeEl.innerHTML = `<span>${b.icon || ico('x-fullscreen')} ${tr('<b>{0}</b> taşı', esc(tr(b.name)))}</span><span class="place-desc" style="color:var(--dim)">${type === 'dock' ? tr('Kıyıya taşı: bir kısmı suda olmalı · Sol tık: taşı') : tr('Sol tık: yeni konuma taşı')}${turn ? tr(' · R: döndür') : ''}${tr(' · Sağ tık / Esc: iptal')}</span><button type="button" class="mbtn small place-cancel">${tr('İptal')}</button>`;
     } else {
@@ -1571,7 +1587,7 @@ export class UI {
       const uSel = el('select', 'devunit'), oSel = el('select', 'devowner'), nSel = el('select', 'devcount');
       AGES.forEach((a, ai) => {
         const og = document.createElement('optgroup'); og.label = tr(a.name);
-        for (const k in UNITS) { const d = UNITS[k]; if (d.legacy || d.naval || (d.age | 0) !== ai) continue; const o = document.createElement('option'); o.value = k; o.textContent = tr(d.name) + (d.titan ? ' (titan)' : ''); og.append(o); }
+        for (const k in UNITS) { const d = UNITS[k]; if (d.naval || (d.age | 0) !== ai) continue; const o = document.createElement('option'); o.value = k; o.textContent = tr(d.name) + (d.titan ? ' (titan)' : ''); og.append(o); }
         if (og.children.length) uSel.append(og);
       });
       for (const n of [1, 5, 10]) { const o = document.createElement('option'); o.value = n; o.textContent = '×' + n; nSel.append(o); }
@@ -1770,6 +1786,7 @@ export class UI {
       if (qs) for (let i = 0; i < qs.length; i++) { const bar2 = qs[i], q = e.queue?.[i], w = (i === 0 && q ? this._qprog(q) * 100 : 0) + '%'; if (bar2._w !== w) { bar2._w = w; bar2.style.width = w; } }
     } else {
       const bars = this._selMu;
+      this._putArmy(ents);
       if (bars) for (let i = 0; i < bars.length; i++) { const b = bars[i], e = ents[i]; if (!e) continue; const trf = `scaleX(${Math.max(0, e.hp / (e.maxHp || 1))})`; if (b._tr !== trf) { b._tr = trf; b.style.transform = trf; } }
       const qb = this._selQb;
       if (qb) { // multi-building: progress of the nearest completion
@@ -1781,13 +1798,62 @@ export class UI {
       }
     }
   }
+  // what a unit really does for its owner: the sim's own formulas (Game._updateAttack, _dmg, _baseSpeed), so research
+  // and bonuses are in. base: the same without them, to show the difference
+  _unitNums(type, owner) {
+    const d = UNITS[type] || {}, p = this.game?.players?.[owner], m = p?.mods || {}, r1 = (v) => Math.round(v * 10) / 10;
+    let sp = (d.speed || 0) * (1 + (m.speed?.[d.cls] || 0)); if (isWorker(type)) sp *= 1 + (m.vspeed || 0);
+    const atk = ((d.atk || 0) + (m.atk?.[d.cls] || 0)) * (1 + (m.atkMul?.[d.cls] || 0)), fights = d.atk > 0;
+    return { hp: d.hp, atk: fights ? r1(atk) : 0, armor: r1((d.armor || 0) + (m.armor?.[d.cls] || 0)), speed: r1(sp), range: d.range > 0 ? r1(effectiveRange('unit', type, p)) : 0, rof: d.rof, dps: fights && d.rof > 0 ? atk / d.rof : 0,
+      up: { atk: fights ? r1(atk - d.atk) : 0, armor: r1(m.armor?.[d.cls] || 0), speed: r1(sp - (d.speed || 0)) } };
+  }
+  // named numbers (owner 2026-12-18 "ordu istatistikleri daha net olsun ... canları kaç, kaç hasar vuruyor, ne kadar hızlı
+  // gidiyor"): every value with its name, a green (+n) for what research added
+  _unitStatCells(type, owner, hpTxt) {
+    const n = this._unitNums(type, owner), d = UNITS[type] || {}, f = (v) => Number(v).toLocaleString(loc(), { maximumFractionDigits: 1 });
+    const cell = (icon, name, val, up, unit) => `<span class="sc">${ico(icon)}<small>${name}</small><b>${val}${unit ? `<i>${unit}</i>` : ''}${up > 0 ? `<em>+${f(up)}</em>` : ''}</b></span>`;
+    const out = [cell('x-hp', tr('Can'), hpTxt || f(n.hp))];
+    if (n.atk) out.push(cell('x-atk', tr('Hasar'), f(n.atk), n.up.atk), cell('x-atk', tr('Hasar/sn'), f(n.dps)));
+    out.push(cell('x-armor', tr('Zırh'), f(n.armor), n.up.armor), cell('x-speed', tr('Hız'), f(n.speed), n.up.speed, tr('kare/sn')));
+    if (n.atk) out.push(cell('x-range', tr('Menzil'), n.range ? f(n.range) : tr('yakın'), 0, n.range ? tr('kare') : ''));
+    return out.join('');
+  }
+  _bonusText(type) {
+    const b = (UNITS[type] || {}).bonus || {}, nm = (k) => CLS_TR[k] || (k === 'building' ? tr('Bina') : k === 'titan' ? tr('Titan') : k);
+    return Object.keys(b).filter((k) => b[k] > 1).map((k) => `${nm(k)} ×${Number(b[k]).toLocaleString(loc())}`).join(', ');
+  }
+  // a unit's numbers for a tooltip: goes in the tip's extraHtml (the tip's desc is plain text: markup there shows as code)
+  _unitTipHtml(type, owner, foot) {
+    const bt = (UNITS[type] || {}).atk > 0 ? this._bonusText(type) : '';
+    return `<div class="scs tip">${this._unitStatCells(type, owner)}</div>${bt ? `<div class="td">${tr('Güçlü olduğu')}: <b>${bt}</b></div>` : ''}${foot ? `<div class="td">${foot}</div>` : ''}`;
+  }
+  // an army selection in one line: its whole health, its damage each second, and its slowest member (it sets the pace)
+  _armyVals(ents) {
+    let hp = 0, mx = 0, dps = 0, slow = Infinity; const f = (v) => Number(v).toLocaleString(loc(), { maximumFractionDigits: 1 }), memo = new Map();
+    for (const e of ents) {
+      if (!e || e.dead || e.kind !== 'unit') continue;
+      const k = e.type + e.owner; let n = memo.get(k); if (!n) memo.set(k, n = this._unitNums(e.type, e.owner));
+      hp += e.hp; mx += e.maxHp; dps += n.dps; if (n.speed > 0) slow = Math.min(slow, n.speed);
+    }
+    const v = [['x-hp', tr('Toplam can'), f(Math.ceil(hp)) + ' / ' + f(Math.ceil(mx))]];
+    if (dps) v.push(['x-atk', tr('Saniyede hasar'), f(Math.round(dps))]);
+    if (slow < Infinity) v.push(['x-speed', tr('En yavaşı'), f(slow)]);
+    return v;
+  }
+  _armyHtml(ents) { return this._armyVals(ents).map(([i, n, t]) => `<span>${ico(i)} ${n} <b>${t}</b></span>`).join(''); }
+  // the totals of the army on the panel follow the fight: only a number that changed is written
+  _putArmy(ents) {
+    const el0 = this._selTot; if (!el0) return;
+    const v = this._armyVals(ents), bs = el0.querySelectorAll('b');
+    if (bs.length !== v.length) { el0.innerHTML = this._armyHtml(ents); return; }
+    for (let i = 0; i < v.length; i++) if (bs[i].textContent !== v[i][2]) bs[i].textContent = v[i][2];
+  }
   _statsHtml(e) {
     const d = this._def(e), s = [];
     if (e.kind === 'unit') {
-      s.push(`<span>${ico('x-atk')} <b>${d.atk ?? 0}</b></span>`, `<span>${ico('x-armor')} <b>${d.armor ?? 0}</b></span>`);
-      if (d.range) s.push(`<span>${ico('x-range')} <b>${effectiveRange('unit', e.type, this.game?.players?.[e.owner])}</b></span>`);
+      s.push(`<div class="scs">${this._unitStatCells(e.type, e.owner, e.maxHp < 1000 ? `${Math.ceil(e.hp)}<i>/ ${Math.ceil(e.maxHp)}</i>` : `${Math.ceil(e.hp)}`)}</div>`);
+      const bt = d.atk > 0 ? this._bonusText(e.type) : ''; if (bt) s.push(`<span>${tr('Güçlü olduğu')}: <b>${bt}</b></span>`);
       if (e.type === 'healer') { const hp = this.game?.players?.[e.owner], st = healerStats(hp ? hp.age : 0); s.push(`<span>${tr('İyileştirme: <b>{0} can/sn · {1}{2} kare</b>', healerRate(hp), st.one ? tr('tek birlik, ') : '', st.r)}</span>`); const hb = healerBolt(hp ? hp.age : 0); if (hb) s.push(`<span>${hb.spl ? tr('Büyü oku: <b>{0} hasar · {1} kare menzil · {2} kare alan</b>', hb.atk, hb.r, hb.spl) : tr('Büyü oku: <b>{0} hasar · {1} kare menzil</b>', hb.atk, hb.r)}</span>`); }
-      s.push(`<span>${ico('x-speed')} <b>${d.speed ?? '-'}</b></span>`);
       if (e.type === 'transport' || Array.isArray(e.cargo)) s.push(`<span>${ico('u-transport')} <b>${(e.cargo || []).length}/${cargoCap(e)}</b></span>`);
       if (e.carry && e.carry.amount > 0) s.push(`<span>${RES_ICON[e.carry.type] || ico('x-cargo')} <b>${Math.floor(e.carry.amount)}</b></span>`);
       s.push(`<span>${tr('Durum')}: <b>${STATE_TR[e.state] || e.state || '-'}</b></span>`);
@@ -1818,7 +1884,7 @@ export class UI {
     }
     return s.join('');
   }
-  // new-content lines for the selection panel (pasture, farm workers, station, dock)
+  // new-content lines for the selection panel (pasture, farm workers, dock)
   _extraStats(e) {
     const g = this.game, out = [];
     if (!g?.entities) return out;
@@ -1881,6 +1947,7 @@ export class UI {
     const prevScroll = p.querySelector('.multi')?.scrollTop || 0;
     const prevGrpScroll = p.querySelector('.mgrp')?.scrollTop || 0;
     p.innerHTML = '';
+    this._selTot = null;
     this._selBar = this._selHt = this._selStats = this._selQs = this._selMu = this._selQb = this._selQbT = null;
     this._selIds = this._selRow = this._selChips = this._selGrid = this._selTiles = null;
     p.classList.toggle('empty', !ents.length);
@@ -2008,7 +2075,7 @@ export class UI {
           const d = this._def({ kind: ents.find((x) => x.type === t).kind, type: t });
           const c = el('button', 'mg', `${d.icon || ico('x-unknown')}<b>×${n}</b>`);
           const chip = { t, n, node: c }; this._selChips.push(chip);   // (n changes when units of the type die: _pruneSel)
-          this._tip(c, () => ({ name: `${chip.n} × ${tr(d.name)}`, desc: tr('Tıkla: yalnızca bunları seç. Shift + tık: seçimden çıkar. Ctrl + tık: ekrandaki bütün {0} birimlerini seç.', tr(d.name)) }));
+          this._tip(c, () => ({ name: `${chip.n} × ${tr(d.name)}`, extraHtml: UNITS[t] ? this._unitTipHtml(t, ents.find((x) => x.type === t)?.owner ?? this._me()) : '', desc: tr('Tıkla: yalnızca bunları seç. Shift + tık: seçimden çıkar. Ctrl + tık: ekrandaki bütün {0} birimlerini seç.', tr(d.name)) }));
           c.onclick = (ev) => {
             this._click(); this._hideTip();
             const cur = this.app.selection || this.sel, typeOf = (id) => safe(() => this.game.getEntity(id)?.type, null);
@@ -2023,6 +2090,7 @@ export class UI {
           row.append(c);
         }
         host.append(row);
+        if (ents.every((x) => x.kind === 'unit')) { this._selTot = el('div', 'stats army', this._armyHtml(ents)); host.append(this._selTot); }
         p.append(host);
         if (prevGrpScroll) row.scrollTop = prevGrpScroll;
       }
@@ -2066,6 +2134,7 @@ export class UI {
     const order = [...by].sort((a, b) => b[1] - a[1]);
     for (const [t] of order) if (!chipOf.has(t)) return false;
     // ---- nothing was touched up to here ----
+    this._putArmy(ents);
     const head = row.firstChild, txt = `${ents.length} birim`;
     if (head.textContent !== txt) head.textContent = txt;
     const next = order.map(([t, n]) => { const c = chipOf.get(t); if (c.n !== n) { c.n = n; c.node.lastChild.textContent = '×' + n; } return c; });
@@ -2183,7 +2252,7 @@ export class UI {
       put({ icon: ico('x-stop'), name: tr('Dur'), desc: tr('Seçili birimler mevcut işini bırakır.'), run: () => safe(() => g.cmdStop(ids), false) !== false }, 10);
       put({ icon: ico('x-explore'), name: tr('Keşfet'), desc: tr('Seçili birimler haritada kendi kendine dolaşıp keşfedilmemiş bölgeleri açar. Başka bir emir verene kadar sürer.'), run: () => safe(() => g.cmdExplore(ids), false) !== false }, 11);
       const tp = ents.find((u) => u.type === 'transport');
-      const land = ents.filter((u) => u.kind === 'unit' && !u.naval && !u.train && u.owner === this._me());
+      const land = ents.filter((u) => u.kind === 'unit' && !u.naval && u.owner === this._me());
       if (!tp && land.length && g.units.some((s) => !s.dead && s.type === 'transport' && s.owner === this._me())) {
         const ship = () => { let best = null, bd = 1e9; const c = land[0]; for (const s of g.units) { if (s.dead || s.type !== 'transport' || s.owner !== this._me() || (s.cargo || []).length >= cargoCap(s)) continue; const d = (s.x - c.x) ** 2 + (s.z - c.z) ** 2; if (d < bd) { bd = d; best = s; } } return best; };
         put({
@@ -2267,7 +2336,7 @@ export class UI {
       if ((u.reqTech && !p.techs?.has(u.reqTech)) || (u.upgradedBy && p.techs?.has(u.upgradedBy))) { put(false); continue; }   // (final-form lines: the upgraded unit replaces the old one)
       put({
         icon: u.icon || ico('x-unknown'), name: tr(u.name), cost: u.cost, time: u.time * QUEUE_TIME_MUL / (sb * (1 + (p.mods?.train || 0) + (e.type === 'factory' ? (p.mods?.factory || 0) : 0))),
-        desc: (tr(u.desc) || '') + ` — ${ico('x-atk')}${u.atk} ${ico('x-armor')}${u.armor} ${ico('x-hp')}${u.hp}${u.range ? ' ' + ico('x-range') + effectiveRange('unit', uid, p) : ''} ${ico('x-pop')}${u.pop ?? 1}` + (pool.length > 1 ? tr(' · {0} binada aynı anda', pool.length) : '') + tr(' · Shift: 5 adet'),
+        desc: tr(u.desc) || '', extraHtml: this._unitTipHtml(uid, this._me(), `${ico('x-pop')}${u.pop ?? 1}` + (pool.length > 1 ? tr(' · {0} binada aynı anda', pool.length) : '') + tr(' · Shift: 5 adet')),
         check: () => {
           if (!safe(() => g.isUnlocked(this._me(), 'unit', uid), true)) return { ok: false, locked: true, reason: tr('Gerekli çağ: ') + (tr(AGES[u.age]?.name) || u.age) };
           if (!afford(u.cost)) return { ok: false, reason: tr('Yetersiz kaynak') };
@@ -2665,23 +2734,6 @@ export class UI {
     }
     if (g.fog) { ctx.imageSmoothingEnabled = true; ctx.drawImage(this.mmFog, 0, 0, MM, MM); }
     const me = this._me(), hasVis = typeof g.isEntityVisible === 'function';
-    // rail: thin dark lines between neighbouring rail tiles
-    const rails = this._mmRails || (this._mmRails = new Map()); rails.clear();
-    for (let i = 0; i < g.buildings.length; i++) {
-      const e = g.buildings[i];
-      if (!e.dead && e.kind === 'building' && e.type === 'rail' && (e.owner === me || !hasVis || g.isEntityVisible(e))) rails.set((e.z | 0) * N + (e.x | 0), e);
-    }
-    if (rails.size) {
-      ctx.strokeStyle = 'rgba(30,24,20,.95)'; ctx.lineWidth = 1.2; ctx.beginPath();
-      for (const e of rails.values()) {
-        const tx = e.x | 0, tz = e.z | 0, cx = (tx + 0.5) * k, cz = (tz + 0.5) * k;
-        let lone = true;
-        if (tx + 1 < N && rails.has(tz * N + tx + 1)) { ctx.moveTo(cx, cz); ctx.lineTo(cx + k, cz); lone = false; }
-        if (tz + 1 < N && rails.has((tz + 1) * N + tx)) { ctx.moveTo(cx, cz); ctx.lineTo(cx, cz + k); lone = false; }
-        if (lone && !(tx > 0 && rails.has(tz * N + tx - 1)) && !(tz > 0 && rails.has((tz - 1) * N + tx))) { ctx.moveTo(cx - 0.8, cz); ctx.lineTo(cx + 0.8, cz); }
-      }
-      ctx.stroke();
-    }
     // units and buildings in the same (id) order the entity map gives, without walking the map's trees
     const mmE = this._mmE || (this._mmE = []); mmE.length = 0;
     for (let i = 0; i < g.units.length; i++) mmE.push(g.units[i]);
@@ -2697,10 +2749,9 @@ export class UI {
     for (let i = 0; i < mmE.length; i++) {
       const e = mmE[i];
       if (e.known && e.owner !== me && !e.dead) known.m.set(e.id, e);
-      if (e.dead || e.kind === 'resource' || e.aboard != null || e.garrisoned || (e.kind === 'building' && e.type === 'rail')) continue;
+      if (e.dead || e.kind === 'resource' || e.aboard != null || e.garrisoned) continue;
       if (e.owner !== me && hasVis && !g.isEntityVisible(e)) continue;
       ctx.fillStyle = pHex(e.owner);
-      if (e.train) { ctx.fillStyle = '#fff6a8'; ctx.beginPath(); ctx.arc(e.x * k, e.z * k, 2.2, 0, Math.PI * 2); ctx.fill(); continue; }
       if (e.naval || UNITS[e.type]?.naval) { const r = 2.4; ctx.beginPath(); ctx.moveTo(e.x * k, e.z * k - r); ctx.lineTo(e.x * k + r, e.z * k); ctx.lineTo(e.x * k, e.z * k + r); ctx.lineTo(e.x * k - r, e.z * k); ctx.closePath(); ctx.fill(); continue; }
       if (e.kind === 'building') { const s = Math.max(3, (e.size || 1) * k); ctx.fillRect(e.x * k - s / 2, e.z * k - s / 2, s, s); if (g.mp && e.owner !== me && this._ally(me, e.owner)) { ctx.strokeStyle = 'rgba(140,200,255,.95)'; ctx.lineWidth = 1; ctx.strokeRect(e.x * k - s / 2 - 0.5, e.z * k - s / 2 - 0.5, s + 1, s + 1); } }
       else ctx.fillRect(e.x * k - 1.25, e.z * k - 1.25, 2.5, 2.5);
@@ -2936,7 +2987,7 @@ export class UI {
   _armyNow() {
     const army = {}, vil = {};
     for (const u of this.game.units || []) {
-      if (u.dead || u.train || !(u.owner >= 0)) continue;
+      if (u.dead || !(u.owner >= 0)) continue;
       const d = UNITS[u.type]; if (!d) continue;
       if (isWorker(u.type)) vil[u.owner] = (vil[u.owner] || 0) + 1;
       else if (d.cls !== 'civil' && d.atk > 0) army[u.owner] = (army[u.owner] || 0) + 1;
@@ -3099,7 +3150,7 @@ export class UI {
     this.modalEl.innerHTML = '';
     const owners = this._techBuildings();
     const m = el('div', 'modal panel techmodal', `<h2>${ico('x-tech')} ${tr('Teknoloji Ağacı')}</h2><div class="techhead"></div>`);
-    const ids = Object.keys(TECHS).filter((id) => !TECHS[id].legacy);   // (legacy: old saves only, e.g. Kervan)
+    const ids = Object.keys(TECHS);
     const cats = []; for (const id of ids) { const c = TECHS[id].cat || 'other'; if (!cats.includes(c)) cats.push(c); }
     cats.sort((a, b) => { const o = ['eco', 'mil', 'def']; const ia = o.indexOf(a), ib = o.indexOf(b); return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib); });
     const grid = el('div', 'techgrid');
@@ -3165,7 +3216,7 @@ export class UI {
     const a = AGES[age]; if (!a) return;
     this.ageUpEl?.remove();
     const offered = new Set(); for (const k of Object.keys(BUILD_CATS)) for (const id of BUILD_CATS[k].list) offered.add(id);
-    const pick = (defs, flt) => Object.keys(defs).filter((id) => !defs[id].legacy && (defs[id].age ?? 0) === age && (!flt || flt(id))).map((id) => defs[id]);
+    const pick = (defs, flt) => Object.keys(defs).filter((id) => (defs[id].age ?? 0) === age && (!flt || flt(id))).map((id) => defs[id]);
     const rows = [[tr('Yeni Binalar'), pick(BUILDINGS, (id) => offered.has(id))], [tr('Yeni Birlikler'), pick(UNITS)], [tr('Yeni Teknolojiler'), pick(TECHS)]].filter((r) => r[1].length);
     let body = '';
     if (rows.length) {
@@ -3201,8 +3252,8 @@ export class UI {
     if (wt != null) return wt === this._teamOf(this._me());
     return !!fallback;
   }
-  // the multiplayer name IS the profile name (src/profile.js keeps 'aevum.mpName' in sync)
-  _mpName() { return safe(() => this.app.getProfile()?.name, '') || safe(() => localStorage.getItem('aevum.mpName'), '') || ''; }
+  // the multiplayer name IS the profile name (src/profile.js keeps 'otuken.mpName' in sync)
+  _mpName() { return safe(() => this.app.getProfile()?.name, '') || safe(() => localStorage.getItem('otuken.mpName'), '') || ''; }
   _mpUid() { return safe(() => this.app.getProfile()?.uid, null) || null; }
   // -> the stored name, or null (invalid: toasts why and keeps the old one)
   _setMpName(v) {
@@ -3211,7 +3262,7 @@ export class UI {
     this.toast((r && r.error) || tr('Ad kaydedilemedi'), 'warn');
     return null;
   }
-  // the friends-test identity: this browser's profile, accepted only by a server started with AEVUM_NO_AUTH
+  // the friends-test identity: this browser's profile, accepted only by a server started with OTUKEN_NO_AUTH
   async _devTicket() {
     const p = this.app.getProfile();
     if (!p || !p.uid) throw new Error(tr('Profil yok.'));
@@ -3223,7 +3274,7 @@ export class UI {
   // a NetSession under this account's verified identity (the relay checks the Google session: srv/identity.mjs)
   async _mpSession() {
     const cloud = this.app.cloud;
-    // (2026-12-13, friends test) ?test on this PC's server (AEVUM_NO_AUTH): the relay takes a dev identity, no Google
+    // (2026-12-13, friends test) ?test on this PC's server (OTUKEN_NO_AUTH): the relay takes a dev identity, no Google
     const devT = TEST_MODE && !(cloud && cloud.loggedIn);
     if (!devT && (!cloud || !cloud.loggedIn)) throw new Error(tr('Çok oyunculu için Google ile giriş gerekli.'));
     let t;

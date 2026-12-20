@@ -1,4 +1,4 @@
-// Aevum — static game definitions (pure data, no DOM/three)
+// Ötüken — static game definitions (pure data, no DOM/three)
 export const RES = ['food', 'wood', 'stone', 'gold'];
 export const PLAYER_COLORS = [0x2e7bff, 0xe23b3b, 0xf2c230, 0x9b4de0, 0x2fbf71, 0xff8a1f, 0x23c9d6, 0xe85fb4];
 
@@ -28,8 +28,8 @@ export const UNITS = {
   // (owner 2026-12-16: "oduncu köylü, madenci köylü"; the hunter was dropped the same day) specialist workers: faster at their one job (SPEC_RATE),
   // carry more (SPEC_CARRY), cost more, do nothing else (no building, no other resource) and go to work by themselves
   // (nearest patch to the town center; a full mine sends them on to the next one). The AI keeps plain villagers.
-  oduncu: U('oduncu', 'Oduncu Köylü', 'civil', 0, { food: 60, wood: 20 }, 20, 25, 3, 0, 2.2, 0, 1.5, 6, 1, {}, null, '🪓', 'Yalnız odun keser; bu işte düz köylüden çok daha hızlıdır ve fazla taşır. Çıkar çıkmaz Kağan Otağı\'na en yakın ormana kendiliğinden gider. Bina kuramaz.'),
-  madenci: U('madenci', 'Madenci Köylü', 'civil', 0, { food: 60, wood: 20 }, 20, 25, 3, 0, 2.2, 0, 1.5, 6, 1, {}, null, '⛏️', 'Yalnız taş, altın ve bor kazar; bu işte düz köylüden çok daha hızlıdır ve fazla taşır. Çıkar çıkmaz Kağan Otağı\'na en yakın madene gider, maden doluysa bir sonrakine. Bina kuramaz.'),
+  oduncu: U('oduncu', 'Oduncu Köylü', 'civil', 0, { food: 60, wood: 20 }, 20, 25, 3, 0, 2.2, 0, 1.5, 6, 1, {}, null, '🪓', 'Yalnız odun keser; bu işte düz köylüden çok daha hızlıdır ve fazla taşır. Çıkar çıkmaz kendi yurduna en yakın ormana kendiliğinden gider. Bina kuramaz.'),
+  madenci: U('madenci', 'Madenci Köylü', 'civil', 0, { food: 60, wood: 20 }, 20, 25, 3, 0, 2.2, 0, 1.5, 6, 1, {}, null, '⛏️', 'Yalnız taş, altın ve bor kazar; bu işte düz köylüden çok daha hızlıdır ve fazla taşır. Çıkar çıkmaz kendi ocağına en yakın madene gider, maden doluysa bir sonrakine. Bina kuramaz.'),
   spearman: U('spearman', 'Kargıcı', 'infantry', 0, { food: 30, wood: 20 }, 18, 45, 4, 0, 2.3, 0, 1.4, 6, 1, { cavalry: 2.5 }, null, '🔱', 'Kargı (mızrak) taşıyan ucuz piyade. Süvariye karşı güçlü.'),
   swordsman: U('swordsman', 'Alp', 'infantry', 1, { food: 45, gold: 25 }, 22, 60, 7, 1, 2.2, 0, 1.4, 6, 1, { building: 1.5, siege: 1.5 }, null, '⚔️', 'Bozkırın yiğit kılıççısı. Dengeli yakın dövüş piyadesi.'),
   archer: U('archer', 'Kemankeş', 'ranged', 1, { wood: 40, gold: 25 }, 22, 35, 5, 0, 2.3, 5, 1.8, 7, 1, { infantry: 1.4 }, 'arrow', '🏹', 'Türk yayıyla ok atan menzilli birlik. Piyadeye karşı etkili.'),
@@ -39,7 +39,6 @@ export const UNITS = {
   knight: U('knight', 'Sipahi', 'cavalry', 2, { food: 70, gold: 85 }, 30, 130, 12, 3, 3.5, 0, 1.6, 7, 1, { ranged: 1.4, siege: 2.5 }, null, '🏇', 'Tımarlı, zırhlı ağır süvari.'),
   ram: U('ram', 'Koçbaşı', 'siege', 2, { wood: 160, gold: 60 }, 36, 200, 4, 2, 1.3, 0, 3, 5, 2, { building: 12 }, null, '🪵', 'Üstü ıslak keçeyle örtülü koçbaşı: demir başlıklı ağır kütük kapıları ve surları döver. Sadece binalara saldırır.'),
   catapult: U('catapult', 'Mancınık', 'siege', 2, { wood: 150, gold: 120, stone: 50 }, 40, 70, 30, 0, 1.3, 8, 5, 9, 3, { building: 3, tower: 13 }, 'stone', '☄️', 'Halatla çekilen kollu mancınık: adamlar halatlara asılıp taşı savurur. Uzaktan binaları ve kuleleri döver.'),
-  tradecart: U('tradecart', 'Ticaret Arabası', 'civil', 2, { wood: 100, gold: 50 }, 30, 60, 0, 0, 2.4, 0, 2, 5, 1, {}, null, '🛒', 'Pazar ile Kağan Otağı arasında gidip gelerek altın kazandırır.'),
   musketeer: U('musketeer', 'Okçu Yeniçeri', 'ranged', 3, { food: 45, gold: 65 }, 26, 85, 24, 2, 2.2, 7.5, 2.6, 9, 1, { cavalry: 1.2, infantry: 1.2 }, 'arrow', '🔫', 'Kapıkulu ocağının börklü okçu piyadesi: yay ve pala taşır. Süvariye ve piyadeye karşı dengeli.'),
   // (owner 2026-12-14) the melee and the mounted Yeniçeri, beside the archer one above
   yeniceri: U('yeniceri', 'Kılıçlı Yeniçeri', 'infantry', 3, { food: 55, gold: 60 }, 26, 110, 15, 3, 2.3, 0, 1.4, 7, 1, { building: 1.3, siege: 1.5 }, null, '⚔️', 'Kapıkulu ocağının börklü yaya askeri: yatağan ve kalkanla yakın dövüşür. Dayanıklı ve hızlı.'),
@@ -80,8 +79,6 @@ export const UNITS = {
   galley: Object.assign(U('galley', 'Kadırga', 'ship', 1, { wood: 110, gold: 40 }, 30, 150, 6, 1, 2.9, 8, 2, 9, 2, { ship: 1.2, building: 0.8 }, 'arrow', '🚣', 'Ok atan savaş gemisi. Gemilere ve kıyıdaki birliklere saldırır.'), { naval: true }),
   galleon: Object.assign(U('galleon', 'Baştarda', 'ship', 3, { wood: 220, gold: 120 }, 40, 320, 22, 3, 2.5, 12, 4, 13, 3, { ship: 1.6, building: 1.8 }, 'stone', '🚢', 'Büyük kürekli savaş gemisi: güvertesindeki mancınıklarla gemilere ve kıyı binalarına taş atar.'), { naval: true }),
   ironclad: Object.assign(U('ironclad', 'Ejder Gemisi', 'ship', 4, { wood: 200, gold: 220, stone: 80 }, 45, 520, 34, 6, 2.6, 13, 4, 14, 3, { ship: 1.6, building: 2 }, 'stone', '⚓', 'Ejder başlı, bronz kaplı amiral gemisi; ateşli taşlar atar. Denizlerin hâkimi.'), { naval: true }),
-  // railway train: spawned by the sim for each connected station pair, not trainable / not commandable
-  train: U('train', 'Tren', 'train', 4, {}, 0, 600, 0, 6, 4.5, 0, 1, 6, 0, {}, null, '🚂', 'Eski kayıtlardan kalan birim.'),
 };
 // (owner 2026-11-25: "askerlerin hızı çok yavaş") soldiers walk faster; villagers, carts and trains unchanged.
 // (owner 2026-11-25, naval rework) every ship (warships, fishing boats, transports, trade ships) sails 1.8x faster.
@@ -105,7 +102,7 @@ export const SPEC_RATE = 1.6, SPEC_CARRY = 10;   // gather speed x1.6 at their j
 export const SPEC_UNITS = ['oduncu', 'madenci'];
 export const isWorker = (type) => !!(UNITS[type] && UNITS[type].worker);
 export const specOf = (type) => (UNITS[type] && UNITS[type].spec) || null;
-// a drop-off camp (lumber camp, mining camp, mill, storage): a drop-off whose only units, if any, are specialists
+// a drop-off camp (lumber camp, mining camp, storage): a drop-off whose only units, if any, are specialists
 export const isDropCamp = (type) => { const d = BUILDINGS[type]; return !!d && !!d.dropoff && !(d.trains || []).some(u => !(UNITS[u] && UNITS[u].spec)); };
 
 export const BUILDINGS = {
@@ -129,7 +126,6 @@ export const BUILDINGS = {
   castle: B('castle', 'Ordu Kalesi', 2, { stone: 600, gold: 200 }, 120, 4000, 4, 10, [], ['garrisonart', 'casemate'], null, 12, 9, 11, '🏰', 'Güçlü savunma yapısı: her 2 saniyede 3 hedefe birden ok yağdırır, saldırısı her çağda artar. En az kuleler kadar uzağa vurur.'),
   siege: B('siege', 'Mancınık Ocağı', 2, { wood: 200, stone: 100 }, 40, 1200, 3, 0, ['ram', 'catapult', 'cannon'], ['siegecraft', 'guncarriage', 'steelcarriage'], null, 0, 0, 6, '🛠️', 'Kuşatma silahları üretir (Koçbaşı, Mancınık, Çark Yayı) ve kuşatma hızı ile dayanıklılık geliştirmeleri araştırır.'),
   factory: B('factory', 'Ergenekon Ocağı', 4, { wood: 300, stone: 200, gold: 200 }, 60, 2200, 4, 0, ['artillery', 'cannon'], ['assembly', 'steam', 'rifling', 'explosives'], null, 0, 0, 7, '🏭', 'Demir dağı eriten ocak: ağır kuşatma silahları üretir (Çark Yayı, Büyük Mancınık) ve üretim hızı, ekonomi ile silah geliştirmeleri araştırır.'),
-  mill: B('mill', 'Değirmen', 0, { wood: 100 }, 25, 800, 3, 0, [], [], ['food'], 0, 0, 5, '🌬️', 'Yiyecek teslim noktası (eski kayıtlar).'),
   lumbercamp: B('lumbercamp', 'Baltacı Yurdu', 0, { wood: 70 }, 18, 600, 2, 0, ['oduncu'], ['axe', 'saw', 'twomansaw', 'steamsaw'], ['wood'], 0, 0, 5, '🪵', 'Odun teslim noktası. Odun toplama hızı geliştirmeleri araştırılır.'),
   minecamp: B('minecamp', 'Maden Ocağı', 0, { wood: 70 }, 18, 600, 2, 0, ['madenci'], ['pickaxe', 'shaft', 'blasting', 'steampump'], ['stone', 'gold', 'bor'], 0, 0, 5, '⛏️', 'Taş, altın ve bor teslim noktası. Taş ve altın toplama hızı geliştirmeleri araştırılır.'),
   temple: B('temple', 'Tapınak', 0, { wood: 150, stone: 75 }, 35, 1100, 3, 0, ['healer', 'karakam', 'baksi'], ['herbs', 'townwatch', 'umay', 'yersu', 'kut', 'medicine', 'ulgen', 'hospital', 'tengri'], null, 0, 0, 7, '⛩️', 'Şamanları yetiştirir (Kam Ana, Kara Kam, Baksı); Umay Ana, Yer-Su, Kut, Ülgen ve Gök Tengri’nin kutsamalarıyla can, şifa ve dayanıklılık geliştirmeleri araştırır. 7 kare içindeki dost birlikleri savaş dışında yavaşça iyileştirir (1 can/sn).'),
@@ -137,31 +133,19 @@ export const BUILDINGS = {
   dock: B('dock', 'İskele', 0, { wood: 150 }, 35, 1200, 3, 0, ['fishboat', 'transport', 'galley', 'galleon', 'ironclad'], ['nets', 'trawl', 'shipwright', 'gunnery', 'careening', 'copper', 'turret'], null, 0, 0, 6, '⚓', 'Kıyıya kurulur (7x7 alanda en az 6 su, 7 kara karesi; ağaç, taş veya balık olmamalı). Gemi üretir, balıkçı teknelerinin teslim noktasıdır ve denizcilik geliştirmeleri araştırılır.'),
   bank: B('bank', 'Hazine', 3, { wood: 200, stone: 200, gold: 150 }, 50, 1400, 3, 0, [], ['banking', 'guilds', 'centralbank'], null, 0, 0, 6, '🏦', 'Her hazine 3 saniyede +1 altın kazandırır (en fazla 3 hazine sayılır). Hazine araştırmaları.'),
   pasture: B('pasture', 'Ağıl', 0, { wood: 130 }, 25, 500, 3, 0, [], ['breeding', 'clover', 'winterfold', 'fodder', 'dairy'], null, 0, 0, 3, '🐑', 'Koyun ağılı: koyunlar otlayıp yavaşça 8\'e çoğalır ve kimse çalışmasa da az ama düzenli yiyecek verir. En fazla 6 köylü içeride çalışıp çok daha fazlasını toplar.'),
-  station: B('station', 'İstasyon', 4, { wood: 250, stone: 150, gold: 100 }, 45, 1600, 3, 0, [], [], null, 0, 0, 6, '🚉', 'Eski kayıtlardan kalan yapı.'),
-  rail: B('rail', 'Ray', 4, { wood: 8, stone: 4 }, 4, 250, 1, 0, [], [], null, 0, 0, 1, '🛤️', 'Eski kayıtlardan kalan yapı.'),
 };
 // The pasture went 4 -> 6 on 2026-11-17 (owner: "it looks far too small next to everything").
 // Buildings in real proportion to the people (owner decision 2026-11-13): footprints grow ~1.7x, the models
 // keep their design and are drawn scaled by size / baseSize. Towers became 3x3 on 2026-11-14 (owner: walls and towers
-// looked tiny next to the bigger buildings). Walls, gates, rails and the dock keep their size (wall lines, the dock's
-// water footprint, the station's rail layout); walls and gates are drawn taller instead. A building in an old save keeps the size it was built with.
+// looked tiny next to the bigger buildings). Walls, gates and the dock keep their size (wall lines, the dock's
+// water footprint); walls and gates are drawn taller instead. A building in an old save keeps the size it was built with.
 // (owner 2026-11-20: the generated models stay as big as they were drawn on 2026-11-17 - 1.44x their footprint, the
 // stable 2.16x - and the footprints grow to them instead, so the foundation, the selection square, the click area and
 // the blocking all match the building: 6 -> 9, 5 -> 7, 3 -> 4, the stable 5 -> 9. The bank keeps 5 (the owner asked
 // for a smaller bank: its model now fills its 5x5), the tower 3 (wall lines), the farm 12.)
 export const BUILDING_SIZES = { towncenter: 9, castle: 9, factory: 9, house: 4, tower: 3, storage: 4, lumbercamp: 4, minecamp: 4, farm: 12, pasture: 9,
-  barracks: 7, archery: 7, stable: 9, blacksmith: 7, market: 7, university: 7, siege: 7, mill: 7, temple: 7, academy: 7, bank: 5, dock: 7 };   // (station: rails and trains are laid out around its 3x3)
+  barracks: 7, archery: 7, stable: 9, blacksmith: 7, market: 7, university: 7, siege: 7, temple: 7, academy: 7, bank: 5, dock: 7 };
 for (const [k, b] of Object.entries(BUILDINGS)) { b.baseSize = b.size; if (BUILDING_SIZES[k]) b.size = BUILDING_SIZES[k]; }
-// The mill (2026-11-14, owner meeting): its farm radius bonus is gone and its farming techs moved to the farm's granary.
-// Kept only so old saves load (a standing mill still takes food); it cannot be placed any more (legacy).
-BUILDINGS.mill.legacy = true;
-// (owner 2026-11-20) the trade cart is out for now: trading with your own town center had no sense to it and
-// endless carts were endless gold. Kept only so old saves load; the market trains none and its Kervan research is gone.
-UNITS.tradecart.legacy = true;
-// (owner 2026-12-03) railway (stations, rails, trains) removed from play for now: kept as legacy so old saves load.
-BUILDINGS.station.legacy = true;
-BUILDINGS.rail.legacy = true;
-UNITS.train.legacy = true;
 // the farm (2026-11-13): one 12x12 piece = 3x3 cells of 4 tiles, a granary in the middle and 8 plots around it,
 // one farmer per plot. Its model is drawn at its real size (not scaled).
 export const FARM_SLOTS = 8;
@@ -195,7 +179,6 @@ export const TECHS = {
   handcart: T('handcart', 'Yük Arabası', 'Köylü hızı +%10, taşıma +5', 2, { gold: 150, stone: 100 }, 40, 'eco', '🛻', { vspeed: 0.1, carry: 5 }),
   irrigation: T('irrigation', 'Sulama Kanalı', 'Tarla verimi +%25', 2, { wood: 150, stone: 100 }, 40, 'eco', '💧', { farm: 0.25 }),
   coinage: T('coinage', 'Sikke Basımı', 'Pazar takas oranı +%15', 2, { gold: 150, stone: 50 }, 35, 'eco', '🪙', { trade: 0.15 }),
-  caravan: T('caravan', 'Kervan', 'Ticaret arabası kazancı +%25', 2, { wood: 150, gold: 100 }, 40, 'eco', '🐫', { cart: 0.25 }),
   banking: T('banking', 'Hazine Defteri', 'Hazine geliri +%50', 3, { gold: 300, stone: 150 }, 50, 'eco', '💰', { bank: 0.5 }),
   guilds: T('guilds', 'Ahilik', 'Pazar takas oranı +%15', 3, { gold: 250, stone: 200 }, 50, 'eco', '🤝', { trade: 0.15 }),
   steam: T('steam', 'Kut Bereketi', 'Tüm kaynak toplama +%15', 4, { gold: 400, stone: 300 }, 60, 'eco', '🚂', { gather: { food: 0.15, wood: 0.15, stone: 0.15, gold: 0.15 } }),
@@ -227,9 +210,8 @@ export const TECHS = {
   shipwright: T('shipwright', 'Gemi Yapımcılığı', 'Gemi canı +%20', 1, { wood: 150, gold: 75 }, 35, 'mil', '🪚', { hp: { ship: 0.2 } }),
   gunnery: T('gunnery', 'Güverte Mancınığı', 'Gemi saldırısı +3, menzil +1', 2, { wood: 150, gold: 150 }, 45, 'mil', '💥', { atk: { ship: 3 }, range: { ship: 1 } }),
   careening: T('careening', 'Karina Bakımı', 'Gemi hızı +%15, zırhı +1', 1, { wood: 100, gold: 50 }, 30, 'mil', '⛵', { speed: { ship: 0.15 }, armor: { ship: 1 } }),
-  // --- pasture / railway ---
+  // --- pasture ---
   breeding: T('breeding', 'Seçici Islah', 'Çobanlı ağıl verimi +%50 (boş ağıl +%25)', 1, { food: 100, wood: 100 }, 35, 'eco', '🐏', { pasture: 0.5 }),
-  steelrails: T('steelrails', 'Çelik Raylar', 'Tren altın kazancı +%30', 4, { gold: 300, stone: 200 }, 55, 'eco', '🛤️', { rail: 0.3 }),
 };
 // --- later-age steps (owner 2026-11-20: the general tech tree runs to the last age, no building sits idle there).
 // Each one continues an existing line with a step of the same size; costs and times grow with the age. No tech needs
@@ -289,5 +271,3 @@ Object.assign(TECHS, {
   hospital: T('hospital', 'Darüşşifa', 'Tapınak ve Kam Ana iyileştirmesi +%100', 4, { gold: 350, stone: 200 }, 55, 'def', '🏥', { heal: 1 }),
 });
 for (const t of Object.values(TECHS)) if (t.upgrade) UNITS[t.upgrade.from].upgradedBy = t.id;
-TECHS.caravan.legacy = true;   // (owner 2026-11-20: no trade carts for now, see UNITS.tradecart.legacy)
-TECHS.steelrails.legacy = true;   // (owner 2026-12-03: railway out of play for now, see BUILDINGS.station.legacy)

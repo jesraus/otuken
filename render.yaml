@@ -12,5 +12,6 @@ services:
     autoDeploy: true
     envVars:
       # signs relay tickets and the TP ledger (srv/identity.mjs); generated once by Render, never in the repo
+      # (the old name on purpose: a renamed key would get a new value, and every player a new id. server.js reads both)
       - key: AEVUM_SECRET
         generateValue: true

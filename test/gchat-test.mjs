@@ -1,4 +1,4 @@
-// Aevum - the general chat of the menus (server.js /mp/gchat): history, send, rate limits, cleaning, push through the
+// Ötüken - the general chat of the menus (server.js /mp/gchat): history, send, rate limits, cleaning, push through the
 // inbox, refused without a ticket.   node test/gchat-test.mjs
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,25 +12,25 @@ const ok = (c, msg) => { if (c) { passes++; console.log('  ok   ' + msg); } else
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function startServer(port, env) {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), AEVUM_SECRET: '' }, env), stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), OTUKEN_SECRET: '' }, env), stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start: ' + out)), 8000);
     p.stdout.on('data', (d) => { out += d; if (out.includes('calisiyor')) { clearTimeout(to); resolve(p); } });
     p.stderr.on('data', (d) => { out += d; });
   });
 }
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aevum-gchat-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'otuken-gchat-'));
 const gchatFile = path.join(tmp, 'gchat.json');
 const port = 6900 + Math.floor(Math.random() * 300);
 const base = 'http://127.0.0.1:' + port;
-const env = { AEVUM_NO_AUTH: '1', AEVUM_SA: '', AEVUM_OWNERS: 'devowner1', AEVUM_DRAIN_MS: '200', AEVUM_GCHAT_FAKE: gchatFile };
+const env = { OTUKEN_NO_AUTH: '1', OTUKEN_SA: '', OTUKEN_OWNERS: 'devowner1', OTUKEN_DRAIN_MS: '200', OTUKEN_GCHAT_FAKE: gchatFile };
 let srv = await startServer(port, env);
 try {
   const auth = async (fb, uid, name) => (await (await fetch(base + '/mp/auth', { method: 'POST', body: JSON.stringify({ dev: { fb, uid, name, av: 'crown' } }) })).json()).ticket;
   const ta = await auth('playeraaaa1', 'a'.repeat(32), 'Ayse'), tb = await auth('playerbbbb1', 'b'.repeat(32), 'Burak'), to = await auth('devowner1', 'e'.repeat(32), 'Sahip');
   ok(ta && tb && to, 'dev tickets');
-  const send = (tk, text) => fetch(base + '/mp/gchat', { method: 'POST', headers: { 'X-Aevum-Ticket': tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
-  const lines = async (tk, after = 0) => (await (await fetch(base + '/mp/gchat?after=' + after, { headers: { 'X-Aevum-Ticket': tk } })).json()).lines;
+  const send = (tk, text) => fetch(base + '/mp/gchat', { method: 'POST', headers: { 'X-Otuken-Ticket': tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  const lines = async (tk, after = 0) => (await (await fetch(base + '/mp/gchat?after=' + after, { headers: { 'X-Otuken-Ticket': tk } })).json()).lines;
   ok((await fetch(base + '/mp/gchat')).status === 401, 'no ticket: refused');
   ok((await send('', 'x')).status === 401, 'send without a ticket: refused');
   // Burak waits on his inbox (he is in the menus): Ayse's line reaches him through it

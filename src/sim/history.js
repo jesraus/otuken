@@ -1,4 +1,4 @@
-// Aevum - end-of-game graphs (player request 2026-11-24): a small time series per player, one sample every
+// Ötüken - end-of-game graphs (player request 2026-11-24): a small time series per player, one sample every
 // HIST_STEP seconds of game time. Read-only over the sim state (never part of hash() or any decision), so every
 // multiplayer client records the same numbers; kept in saves so a continued match keeps its graph.
 import { UNITS } from '../data.js';
@@ -19,7 +19,7 @@ export function playerScore(p) {
 export function histSample(g) {
   const army = new Array(g.players.length).fill(0);
   for (const u of g.units || []) {
-    if (u.dead || u.train || !(u.owner >= 0) || u.owner >= army.length) continue;
+    if (u.dead || !(u.owner >= 0) || u.owner >= army.length) continue;
     const d = UNITS[u.type]; if (!d || d.cls === 'civil' || !(d.atk > 0)) continue;
     army[u.owner] += costSum(d.cost);
   }

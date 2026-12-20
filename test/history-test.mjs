@@ -1,4 +1,4 @@
-// Aevum - the end-of-game graph recorder (src/sim/history.js): samples every HIST_STEP s, the same on two runs of
+// Ötüken - the end-of-game graph recorder (src/sim/history.js): samples every HIST_STEP s, the same on two runs of
 // the same seed (multiplayer clients), not part of hash(), kept through a save.
 import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';

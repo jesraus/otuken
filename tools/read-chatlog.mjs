@@ -1,4 +1,4 @@
-// Aevum - read every player's multiplayer chat log from Firestore (users/{uid}/chatlog/*, written by
+// Ötüken - read every player's multiplayer chat log from Firestore (users/{uid}/chatlog/*, written by
 // CloudSync.logChat for each line a player sends) and print it in time order.
 //   node tools/read-chatlog.mjs --all [--since 2026-11-15] [--room ABCDE] [--out file.txt]
 //   node tools/read-chatlog.mjs --claude [--since 2026-11-15] [--out file.txt]
@@ -7,14 +7,14 @@
 // --all: every chat line. (2026-11-23) That costs one Firestore read per line ever written (thousands, from the
 // free plan's 50k a day), so it is refused without --all.
 // Needs a Firebase service-account key (Firebase console -> Project settings -> Service accounts -> Generate new
-// private key). Looked up in $AEVUM_SA, else ~/.aevum/firebase-sa.json. Never commit that file.
+// private key). Looked up in $OTUKEN_SA, else ~/.otuken/firebase-sa.json. Never commit that file.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
 
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
-const saPath = process.env.AEVUM_SA || path.join(os.homedir(), '.aevum', 'firebase-sa.json');
+const saPath = process.env.OTUKEN_SA || path.join(os.homedir(), '.otuken', 'firebase-sa.json');
 if (!fs.existsSync(saPath)) { console.error('Service-account key not found: ' + saPath); process.exit(2); }
 // (PR #5 by anupam-orbisai) refuse a key file other users can read. POSIX only: Windows keeps no such mode bits (it always reports 0o666).
 if (process.platform !== 'win32' && (fs.statSync(saPath).mode & 0o077)) { console.error('Refusing to use ' + saPath + ': key file is readable by group/other, chmod 600 it first.'); process.exit(2); }

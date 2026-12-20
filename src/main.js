@@ -1,4 +1,4 @@
-// Aevum - application bootstrap and main loop.
+// Ötüken - application bootstrap and main loop.
 import { TEST_MODE, TEST_PROFILE } from './testmode.js';
 import { Game, CMD_METHODS } from './sim/game.js';
 import { startDemoBattle, demoBattleTick } from './demo-battle.js';
@@ -11,7 +11,7 @@ import * as profile from './profile.js';
 import { CloudSync, mergeSaveLists } from './cloud/sync.js';
 import { setChatSink } from './chatlog.js';
 import { engineFamily } from './net/hashparts.js';
-import { LATEST } from './changelog.js';
+import { LATEST } from './version.js';
 import { FIREBASE } from './cloud/config.js';
 import { AUTH_KEY } from './cloud/auth.js';
 import { GoogleSignIn } from './cloud/google.js';
@@ -146,7 +146,8 @@ const app = {
     app._mpWarmAt = app._mpAutoAt - SAVE_WARM_TICKS;
     // the match cut by an update runs again: the main menu's "Kesilen maça devam et" is done
     if (full.resume) clearInterrupted(session.match || null);
-    game.events.on('gameOver', () => clearInterrupted(session.match || session.code || null));
+    mpOver(session.match || session.code, false);
+    game.events.on('gameOver', () => { clearInterrupted(session.match || session.code || null); mpOver(session.match || session.code, true); });
     const status = (type, text, extra) => { try { app.ui.netStatus?.(Object.assign({ type, text }, extra || {})); } catch (err) { console.warn(err); } };
     const notify = (text, type) => { try { game.events.emit('notify', { text, type }); } catch (err) { console.warn(err); } };
     const offs = [];
@@ -174,6 +175,7 @@ const app = {
     on('desync', ev => {
       logDesync('desync', ev);
       const names = (l) => (l || []).map(x => x.name).join(', ');
+      if (ev && ev.diverged) app._mpDiverged = game;
       if (ev && ev.diverged) status('desync', tr('⚠ Senin oyunun diğerlerinden ayrıldı (tik {0}): gördüğün, gerçek maç değil. Maçı kaydedin; {1} kaydı "Kayıtlı Maça Devam Et" ile açsın.', ev.tick, names(ev.good) || tr('diğer oyuncu')), Object.assign({}, ev, { sticky: true }));
       else if (ev && ev.odd && ev.odd.length) status('desync', tr('Senkron bozuldu (tik {0}): {1} oyunu ayrıldı, onun ekranı gerçek maçı göstermiyor. Maçı kaydedip senin kaydınla yeniden açabilirsiniz.', ev.tick, names(ev.odd)), ev);
       else status('desync', tr('Senkron bozuldu (tik {0}). Oyunlar farklılaştı; durum kayda geçti.', ev && ev.tick), ev);
@@ -332,14 +334,28 @@ const app = {
     }
   },
 
+  // the main menu's "Devam Et": the newest save, single player or multiplayer (owner 2026-12-18: "devam et dediğimde en
+  // son kalan çok oyunculu devam edemedim"). A multiplayer one opens its lobby, where the friends are invited.
   async continueLast() {
     app.lastLoadError = '';
-    const saves = await app.listSaves();
-    if (!saves.length) return false;
-    return app.loadGame(saves[0].key);
+    const [sp, mp] = await Promise.all([app.listSaves(), app.listMpSaves()]);
+    const last = newestSave(sp, mp);
+    if (!last) return false;
+    if (!last.mp) return app.loadGame(last.key);
+    const m = await import('./ui/mp-resume.js');
+    return m.openResume(app.ui, last.key);
+  },
+  // fn(save | null, last): what "Devam Et" would open; at once from this PC's saves, then with the cloud's (last = true)
+  watchLast(fn) {
+    const both = (o) => Promise.all([mergedSaves(false, o), mergedSaves(true, o)]).then(([a, b]) => newestSave(a, b));
+    let full = false;
+    const call = (s, last) => { try { fn(s, last); } catch (err) { console.warn('[saves]', err); } };
+    if (cloudOn()) both({ local: true }).then((s) => { if (!full) call(s, false); }).catch(() => {});
+    both().then((s) => { full = true; call(s, true); }, () => { full = true; call(null, true); });
   },
 
   toMenu() {
+    saveLeftMatch();
     if (app.net) { const s = app.net; app.net = null; try { s.close(); } catch (err) { console.warn(err); } }
     cloudSafe(c => c.startInbox());
     app.cancelPlacement();
@@ -411,6 +427,27 @@ function wrapNetCommands(game) {
       return app.net.issue(m, args);
     };
   }
+}
+
+// multiplayer matches that were played to the end (their codes, newest last): "Devam Et" does not offer them again
+function mpOverCodes() { try { const l = JSON.parse((LS && LS.getItem('otuken.mpOver')) || '[]'); return Array.isArray(l) ? l : []; } catch (err) { return []; } }
+function mpOver(code, over) {
+  if (!code) return;
+  const l = mpOverCodes().filter(c => c !== code); if (over) l.push(code);
+  try { if (LS) LS.setItem('otuken.mpOver', JSON.stringify(l.slice(-40))); } catch (err) { /* storage full or blocked */ }
+}
+function newestSave(sp, mp) {
+  const over = new Set(mpOverCodes());
+  let best = null;
+  for (const s of sp || []) if (!best || (s.time || 0) > (best.time || 0)) best = s;
+  for (const s of mp || []) if (!over.has(s.code) && (!best || (s.time || 0) > (best.time || 0))) best = s;
+  return best;
+}
+// leaving a running multiplayer match: this PC keeps the match as it is now (the host's own save can be 5 minutes old)
+function saveLeftMatch() {
+  const s = app.net, game = app.game, me = game && game.players && game.players[game.me];
+  if (!s || !game || !game.mp || s.phase !== 'game' || game.over || app._mpDiverged === game || !me || me.spectator || me.defeated || game.tick < 900) return;
+  saveMpRecord(s, game, { auto: true, hash: null, by: '', byPid: game.me });
 }
 
 // called synchronously from the lockstep (session 'save' event): the state is the same tick on every client
@@ -519,11 +556,11 @@ function ownerUid() { const p = app.getProfile(); return p ? p.uid : null; }
 // doing. Only a random id of this browser is sent (plus the relay ticket when one is at hand), nothing else.
 function startBeat() {
   let vid = null;
-  try { vid = LS && LS.getItem('aevum.vid'); } catch (err) { vid = null; }
+  try { vid = LS && LS.getItem('otuken.vid'); } catch (err) { vid = null; }
   if (!/^[A-Za-z0-9]{8,32}$/.test(vid || '')) {
     const a = new Uint8Array(12); crypto.getRandomValues(a);
     vid = Array.from(a, b => (b % 36).toString(36)).join('');
-    try { LS && LS.setItem('aevum.vid', vid); } catch (err) { /* private mode: a new id per visit */ }
+    try { LS && LS.setItem('otuken.vid', vid); } catch (err) { /* private mode: a new id per visit */ }
   }
   const beat = () => {
     try {
@@ -901,7 +938,7 @@ function fontsReady() {
 }
 let splashGoing = false;
 function hideSplash() {
-  if (typeof window !== 'undefined') window.__aevumBooted = true;
+  if (typeof window !== 'undefined') window.__otukenBooted = true;
   const el = document.getElementById('boot-splash');
   if (!el || el.classList.contains('out') || splashGoing) return;
   splashGoing = true;
@@ -919,7 +956,7 @@ function boot() {
   initCloud();   // before the menu: the main menu shows the account line
   app.ui = new UI(app);
   app.input = new Input(app);
-  // an older Aevum tab keeps the save database on the previous version: saves / history wait until it closes
+  // an older Ötüken tab keeps the save database on the previous version: saves / history wait until it closes
   storage.onBlocked((on) => {
     let n = document.getElementById('storage-blocked');
     if (!on) { if (n) n.remove(); return; }
@@ -982,8 +1019,8 @@ function boot() {
 
 // (players f522664864 + f0637f05ba, 2026-11-30: the mouse's back button left a one hour online match) during a real
 // match the page asks before it is left, and the mouse's back/forward buttons do nothing. The game's own reloads
-// (update notice, language) set window.__aevumLeaving first: they ask in their own way.
-const inMatch = () => !!(app.game && !app.demo && !app.game.over && !TEST_MODE && !window.__aevumLeaving);
+// (update notice, language) set window.__otukenLeaving first: they ask in their own way.
+const inMatch = () => !!(app.game && !app.demo && !app.game.over && !TEST_MODE && !window.__otukenLeaving);
 addEventListener('beforeunload', (e) => { if (inMatch()) { e.preventDefault(); e.returnValue = ''; } });
 for (const ev of ['mouseup', 'pointerup']) addEventListener(ev, (e) => { if ((e.button === 3 || e.button === 4) && inMatch()) e.preventDefault(); }, true);
 

@@ -1,4 +1,4 @@
-// Aevum - transport over the local node server (Server-Sent Events down, POST up).
+// Ötüken - transport over the local node server (Server-Sent Events down, POST up).
 // After the first successful connect it never gives up: EventSource reconnects by itself, and when the stream is
 // closed for good (server restarted, HTTP error) or goes silent (no heartbeat for 40 s) it is re-opened with backoff
 // (0.4 s -> 3 s) under the SAME peer id, so the relay rebuilds the room and the match goes on.

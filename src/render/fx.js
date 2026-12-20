@@ -1,4 +1,4 @@
-// Aevum - particle effects (pooled THREE.Points, soft round sprite)
+// Ötüken - particle effects (pooled THREE.Points, soft round sprite)
 import * as THREE from 'three';
 
 function makeSprite() {

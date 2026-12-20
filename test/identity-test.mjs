@@ -1,5 +1,5 @@
-// Aevum - server identity: Firebase ID token verification, relay tickets, TP ledger rules (srv/identity.mjs),
-// and the relay enforcing them (server.js spawned twice: with verification on, and with AEVUM_NO_AUTH=1).
+// Ötüken - server identity: Firebase ID token verification, relay tickets, TP ledger rules (srv/identity.mjs),
+// and the relay enforcing them (server.js spawned twice: with verification on, and with OTUKEN_NO_AUTH=1).
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -62,10 +62,10 @@ async function rejects(p, code, msg) { try { await p; ok(false, msg + ' (accepte
   await rejects(id.verifyIdToken(jwt(good({ iat: T() + 3600 }))), 'BAD_TIME', 'token from the future rejected');
   await rejects(id.verifyIdToken(jwt(good({ firebase: { sign_in_provider: 'password' }, email: 'a@b.com' }))), 'PROVIDER', 'password sign-in rejected');
   await rejects(id.verifyIdToken(jwt(good({ firebase: { sign_in_provider: 'anonymous' } }))), 'PROVIDER', 'anonymous rejected');
-  const t = await id.verifyIdToken(jwt(good({ firebase: { sign_in_provider: 'password' }, email: 'aevum-test-x1@example.com' })));
-  ok(t.provider === 'password', 'aevum-test-*@example.com password accounts allowed with testAccounts (AEVUM_TEST_ACCOUNTS=1)');
+  const t = await id.verifyIdToken(jwt(good({ firebase: { sign_in_provider: 'password' }, email: 'otuken-test-x1@example.com' })));
+  ok(t.provider === 'password', 'otuken-test-*@example.com password accounts allowed with testAccounts (OTUKEN_TEST_ACCOUNTS=1)');
   const prodId = createIdentity({ projectId: PROJECT, fetch: fakeFetch, now: () => clock, keys, certsUrl: 'CERTS' });
-  await rejects(prodId.verifyIdToken(jwt(good({ firebase: { sign_in_provider: 'password' }, email: 'aevum-test-x1@example.com' }))), 'PROVIDER', 'test accounts refused by default (production)');
+  await rejects(prodId.verifyIdToken(jwt(good({ firebase: { sign_in_provider: 'password' }, email: 'otuken-test-x1@example.com' }))), 'PROVIDER', 'test accounts refused by default (production)');
   await rejects(id.verifyIdToken(jwt(good(), { kid: 'nope' })), 'BAD_KID', 'unknown key id rejected');
   await rejects(id.verifyIdToken(jwt(good(), { alg: 'HS256' })), 'BAD_TOKEN', 'non-RS256 rejected');
   await rejects(id.verifyIdToken('a.b'), 'BAD_TOKEN', 'garbage rejected');
@@ -153,12 +153,12 @@ const UID = 'a'.repeat(32);
 {
   const k = keysFromEnv({ RENDER_SERVICE_ID: 'srv-abc' });
   ok(k.source === 'service' && keysFromEnv({ RENDER_SERVICE_ID: 'srv-abc' }).keys[0].equals(k.keys[0]), 'Render fallback key is stable');
-  const k2 = keysFromEnv({ AEVUM_SECRET: 'x'.repeat(32), RENDER_SERVICE_ID: 'srv-abc' });
-  ok(k2.source === 'env' && k2.keys.length === 1, 'with AEVUM_SECRET set, the key derived from RENDER_SERVICE_ID is not accepted');
+  const k2 = keysFromEnv({ OTUKEN_SECRET: 'x'.repeat(32), RENDER_SERVICE_ID: 'srv-abc' });
+  ok(k2.source === 'env' && k2.keys.length === 1, 'with OTUKEN_SECRET set, the key derived from RENDER_SERVICE_ID is not accepted');
   const svcId = createIdentity({ projectId: PROJECT, fetch: fakeFetch, now: () => clock, keys: k.keys, certsUrl: 'CERTS' });
   const envId = createIdentity({ projectId: PROJECT, fetch: fakeFetch, now: () => clock, keys: k2.keys, certsUrl: 'CERTS' });
   const forgedTk = svcId._sign({ k: 't', exp: clock + 3600000, fb: 'victim1', uid: 'c'.repeat(32), name: 'Kurban', av: '', tp: 0 });
-  ok(!!svcId.checkTicket(forgedTk) && envId.checkTicket(forgedTk) === null, 'a ticket made with the service-derived key is refused when AEVUM_SECRET is set');
+  ok(!!svcId.checkTicket(forgedTk) && envId.checkTicket(forgedTk) === null, 'a ticket made with the service-derived key is refused when OTUKEN_SECRET is set');
 }
 
 // ---------- the profile is the player's own document: name claims and profile uid owners ----------
@@ -307,7 +307,7 @@ const UID = 'a'.repeat(32);
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 function startServer(port, env) {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), AEVUM_NO_AUTH: '', AEVUM_SECRET: '' }, env), stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), OTUKEN_NO_AUTH: '', OTUKEN_SECRET: '' }, env), stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     const to = setTimeout(() => reject(new Error('server did not start: ' + out)), 8000);
     p.stdout.on('data', (d) => { out += d; if (out.includes('calisiyor')) { clearTimeout(to); resolve(p); } });
@@ -353,7 +353,7 @@ async function readSse(url, ms, until) {
 }
 {
   const port = 5900 + Math.floor(Math.random() * 300);
-  const srv = await startServer(port, { AEVUM_NO_AUTH: '1', AEVUM_TP_MIN_MS: '0', AEVUM_OWNERS: 'fbA', AEVUM_SA: '' });
+  const srv = await startServer(port, { OTUKEN_NO_AUTH: '1', OTUKEN_TP_MIN_MS: '0', OTUKEN_OWNERS: 'fbA', OTUKEN_SA: '' });
   try {
     const auth = async (fb, uid, name) => (await (await fetch(base(port) + '/mp/auth', { method: 'POST', body: JSON.stringify({ dev: { fb, uid, name, av: 'crown' } }) })).json());
     const A = await auth('fbA', 'a'.repeat(32), 'Ali');
@@ -364,9 +364,9 @@ async function readSse(url, ms, until) {
     const evB = readSse(base(port) + '/mp/events?room=ROOM1&peer=pb&tk=' + encodeURIComponent(B.ticket), 2500, (g) => g.some((m) => m.type === 'dup'));
     await new Promise((r) => setTimeout(r, 300));
     // B claims to be "Ali" in the payload: the stamped identity says Banu
-    await fetch(base(port) + '/mp/send?room=ROOM1&peer=pb', { method: 'POST', headers: { 'X-Aevum-Ticket': B.ticket }, body: JSON.stringify({ topic: 'lobby', data: { k: 'hello', name: 'Ali', uid: 'a'.repeat(32) } }) });
+    await fetch(base(port) + '/mp/send?room=ROOM1&peer=pb', { method: 'POST', headers: { 'X-Otuken-Ticket': B.ticket }, body: JSON.stringify({ topic: 'lobby', data: { k: 'hello', name: 'Ali', uid: 'a'.repeat(32) } }) });
     // A's ticket cannot post as peer pb
-    const imp = await fetch(base(port) + '/mp/send?room=ROOM1&peer=pb', { method: 'POST', headers: { 'X-Aevum-Ticket': A.ticket }, body: JSON.stringify({ topic: 'lobby', data: {} }) });
+    const imp = await fetch(base(port) + '/mp/send?room=ROOM1&peer=pb', { method: 'POST', headers: { 'X-Otuken-Ticket': A.ticket }, body: JSON.stringify({ topic: 'lobby', data: {} }) });
     ok(imp.status === 403, 'relay: another account cannot post under my peer id (' + imp.status + ')');
     const ga = await evA;
     const joined = ga.got.find((m) => m.type === 'joined');
@@ -384,13 +384,13 @@ async function readSse(url, ms, until) {
     ok(back.status === 409, 'relay: the replaced peer id cannot come back (' + back.status + ')');
     try { await back.body.cancel(); } catch { /* ignore */ }
     // TP through the relay
-    const st = await (await fetch(base(port) + '/mp/tp/start', { method: 'POST', headers: { 'X-Aevum-Ticket': A.ticket }, body: '{"mode":"sp"}' })).json();
-    const cl = await (await fetch(base(port) + '/mp/tp/claim', { method: 'POST', headers: { 'X-Aevum-Ticket': A.ticket }, body: JSON.stringify({ mt: st.mt, result: 'won', ledger: '' }) })).json();
+    const st = await (await fetch(base(port) + '/mp/tp/start', { method: 'POST', headers: { 'X-Otuken-Ticket': A.ticket }, body: '{"mode":"sp"}' })).json();
+    const cl = await (await fetch(base(port) + '/mp/tp/claim', { method: 'POST', headers: { 'X-Otuken-Ticket': A.ticket }, body: JSON.stringify({ mt: st.mt, result: 'won', ledger: '' }) })).json();
     ok(cl.ok && cl.tp === 3, 'relay: TP claim works (' + JSON.stringify(cl).slice(0, 80) + ')');
     const nt = await fetch(base(port) + '/mp/tp/claim', { method: 'POST', body: JSON.stringify({ mt: st.mt, result: 'won', ledger: '' }) });
     ok(nt.status === 401, 'relay: TP needs a ticket');
     // friends: online status + invites through the inbox
-    const post = (p, tk, body) => fetch(base(port) + p, { method: 'POST', headers: tk ? { 'X-Aevum-Ticket': tk } : {}, body: JSON.stringify(body) });
+    const post = (p, tk, body) => fetch(base(port) + p, { method: 'POST', headers: tk ? { 'X-Otuken-Ticket': tk } : {}, body: JSON.stringify(body) });
     let on = await (await post('/mp/online', A.ticket, { fbs: ['fbB'] })).json();
     ok(Array.isArray(on.online) && !on.online.includes('fbB'), 'friends: B offline before opening the inbox');
     const inboxB = fetch(base(port) + '/mp/inbox?tk=' + encodeURIComponent(B2.ticket)).then(r => r.json());
@@ -418,17 +418,17 @@ async function readSse(url, ms, until) {
     await wait(300);
     const evC = sse('ROOM2', 'pc', C.ticket, 1200);
     await wait(300);
-    const take = await fetch(base(port) + '/mp/send?room=ROOM2&peer=pa', { method: 'POST', headers: { 'X-Aevum-Ticket': C.ticket }, body: JSON.stringify({ topic: 'lobby', data: {} }) });
+    const take = await fetch(base(port) + '/mp/send?room=ROOM2&peer=pa', { method: 'POST', headers: { 'X-Otuken-Ticket': C.ticket }, body: JSON.stringify({ topic: 'lobby', data: {} }) });
     ok(take.status === 403, 'relay: the same profile uid on another account cannot post under my peer id (' + take.status + ')');
     // saved-match blobs: only a peer in the room uploads; one upload at a time per account
-    const blob = (peer, tk, body = 'save') => fetch(base(port) + '/mp/blob?room=ROOM2&peer=' + peer, { method: 'POST', headers: { 'X-Aevum-Ticket': tk }, body });
+    const blob = (peer, tk, body = 'save') => fetch(base(port) + '/mp/blob?room=ROOM2&peer=' + peer, { method: 'POST', headers: { 'X-Otuken-Ticket': tk }, body });
     ok((await blob('pa', A.ticket)).status === 200, 'blob: a peer in the room uploads');
     ok((await blob('pb', B.ticket)).status === 403, 'blob: someone outside the room cannot upload');
     ok((await blob('pa', B.ticket)).status === 403, 'blob: nor under a member\'s peer id');
     ok((await blob('pa', A.ticket, '')).status === 400, 'blob: an empty body -> 400');
     {
       const http = await import('node:http');
-      const slow = http.request(base(port) + '/mp/blob?room=ROOM2&peer=pa', { method: 'POST', headers: { 'X-Aevum-Ticket': A.ticket, 'Content-Length': '100000' } });
+      const slow = http.request(base(port) + '/mp/blob?room=ROOM2&peer=pa', { method: 'POST', headers: { 'X-Otuken-Ticket': A.ticket, 'Content-Length': '100000' } });
       slow.on('error', () => {});
       slow.write('x'.repeat(1000));
       await wait(200);
@@ -438,7 +438,7 @@ async function readSse(url, ms, until) {
       await wait(200);
       ok((await blob('pa', A.ticket)).status === 200, 'blob: once the first ended, uploads work again');
       const raw = (headers, body) => new Promise((resolve) => {
-        const q = http.request(base(port) + '/mp/blob?room=ROOM2&peer=pa', { method: 'POST', headers: Object.assign({ 'X-Aevum-Ticket': A.ticket }, headers) }, (rs) => { rs.resume(); resolve(rs.statusCode); });
+        const q = http.request(base(port) + '/mp/blob?room=ROOM2&peer=pa', { method: 'POST', headers: Object.assign({ 'X-Otuken-Ticket': A.ticket }, headers) }, (rs) => { rs.resume(); resolve(rs.statusCode); });
         q.on('error', () => resolve(0));
         if (body != null) q.write(body);
         q.end();
@@ -463,7 +463,7 @@ async function readSse(url, ms, until) {
     await wait(300);
     const evE = sse('ROOM5', 'pe', E.ticket, 7500);
     await wait(300);
-    const sendE = (i) => fetch(base(port) + '/mp/send?room=ROOM5&peer=pe', { method: 'POST', headers: { 'X-Aevum-Ticket': E.ticket }, body: JSON.stringify({ topic: 'turn', data: { i } }) }).then((r) => r.status);
+    const sendE = (i) => fetch(base(port) + '/mp/send?room=ROOM5&peer=pe', { method: 'POST', headers: { 'X-Otuken-Ticket': E.ticket }, body: JSON.stringify({ topic: 'turn', data: { i } }) }).then((r) => r.status);
     for (let i = 0; i < 30; i++) await sendE(i);
     let sent = 30;
     for (let k = 0; k < 9; k++) { await Promise.all(Array.from({ length: 150 }, (_, j) => sendE(1000 + k * 150 + j))); sent += 150; }
@@ -483,7 +483,7 @@ async function readSse(url, ms, until) {
     await evA7; await evB7;
     // statistics beats without an account: a few browser ids per address
     for (let i = 0; i < 40; i++) await fetch(base(port) + '/mp/beat?v=beatvid' + String(i).padStart(3, '0') + '&s=menu');
-    const stats = await (await fetch(base(port) + '/mp/stats', { headers: { 'X-Aevum-Ticket': A.ticket } })).json();
+    const stats = await (await fetch(base(port) + '/mp/stats', { headers: { 'X-Otuken-Ticket': A.ticket } })).json();
     ok(stats.online && stats.online.total === 30, 'beat: anonymous beats count for at most 30 browser ids per address (' + (stats.online && stats.online.total) + ')');
     // static files: NUL bytes, dotfiles, logs, Windows short names / streams / trailing dots
     ok((await fetch(base(port) + '/index.html%00')).status === 400, 'static: a NUL byte -> 400');

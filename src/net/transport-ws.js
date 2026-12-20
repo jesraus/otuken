@@ -1,4 +1,4 @@
-// Aevum - transport over the node server using one WebSocket (GET /mp/ws upgrade) both ways.
+// Ötüken - transport over the node server using one WebSocket (GET /mp/ws upgrade) both ways.
 // Lowest latency of the node transports: a turn packet is one hop to the relay and one hop on, with no POST per
 // message and no long-poll gap. After the first successful connect it never gives up: a closed or silent socket
 // (no heartbeat for 40 s) is re-opened with backoff (0.4 s -> 3 s) under the SAME peer id, so the relay rebuilds the

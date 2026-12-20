@@ -1,5 +1,5 @@
-// Aevum - update notices: the client poller (src/net/notice.js), the server's /mp/notice + /mp/announce + the restart
-// notice on SIGTERM (server.js spawned with AEVUM_NO_AUTH=1), and the lobby's build id check (src/net/session.js).
+// Ötüken - update notices: the client poller (src/net/notice.js), the server's /mp/notice + /mp/announce + the restart
+// notice on SIGTERM (server.js spawned with OTUKEN_NO_AUTH=1), and the lobby's build id check (src/net/session.js).
 // Run: node test/notice-test.mjs
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -148,14 +148,14 @@ function freePort() { return new Promise((res, rej) => { const s = net.createSer
 {
   let port = await freePort();
   if (port < 5320) port = 5320 + (port % 600);
-  const env = Object.assign({}, process.env, { PORT: String(port), AEVUM_NO_AUTH: '1', AEVUM_OWNERS: 'devowner1', AEVUM_DRAIN_MS: '2500', AEVUM_SA: '' });
+  const env = Object.assign({}, process.env, { PORT: String(port), OTUKEN_NO_AUTH: '1', OTUKEN_OWNERS: 'devowner1', OTUKEN_DRAIN_MS: '2500', OTUKEN_SA: '' });
   const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   let out = '', exited = null;
   p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
   p.on('exit', (c) => { exited = { code: c, t: Date.now() }; });
   const base = 'http://127.0.0.1:' + port;
   const get = async (u, o) => { const r = await fetch(base + u, o); let j = null; try { j = await r.json(); } catch { j = null; } return { status: r.status, j, headers: r.headers }; };
-  const post = (u, body, tk, method = 'POST') => get(u, { method, headers: Object.assign({ 'Content-Type': 'application/json' }, tk ? { 'X-Aevum-Ticket': tk } : {}), body: method === 'POST' ? JSON.stringify(body || {}) : undefined });
+  const post = (u, body, tk, method = 'POST') => get(u, { method, headers: Object.assign({ 'Content-Type': 'application/json' }, tk ? { 'X-Otuken-Ticket': tk } : {}), body: method === 'POST' ? JSON.stringify(body || {}) : undefined });
   try {
     let up = false;
     for (let i = 0; i < 60 && !up; i++) { try { up = (await fetch(base + '/mp/ping')).ok; } catch { await sleep(150); } }
@@ -167,7 +167,7 @@ function freePort() { return new Promise((res, rej) => { const s = net.createSer
     ok(len < 120, 'tiny answer (' + len + ' bytes)');
     const auth = async (fb) => (await post('/mp/auth', { dev: { fb, uid: (fb + '0'.repeat(32)).replace(/[^0-9a-f]/g, 'a').slice(0, 32), name: fb } })).j;
     const own = await auth('devowner1'), other = await auth('someone2');
-    ok(own && own.owner === true && other && !other.owner, 'dev tickets (owner flag only for AEVUM_OWNERS)');
+    ok(own && own.owner === true && other && !other.owner, 'dev tickets (owner flag only for OTUKEN_OWNERS)');
     ok((await post('/mp/announce', { inSec: 60 })).status === 401, 'announce without a ticket: 401');
     ok((await post('/mp/announce', { inSec: 60 }, other.ticket)).status === 403, 'announce as a non-owner: 403');
     ok((await get('/mp/notice')).j.notice === null, 'still no notice');

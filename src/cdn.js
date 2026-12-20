@@ -1,4 +1,4 @@
-// Aevum - where the browser gets the files under assets/ (models, sounds, the icon sprite).
+// Ötüken - where the browser gets the files under assets/ (models, sounds, the icon sprite).
 // (2026-11-20: the host's free monthly bandwidth ran out; 2026-11-22, owner: "render.com'u mümkün olduğunca hafifletelim")
 // On the live site they come from jsDelivr, which serves this public repository's files for free, from the edge, and
 // lets browsers keep them for a year. They are pinned to one commit, the ASSET PIN, and not to the deployed commit, so a

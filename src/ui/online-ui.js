@@ -1,4 +1,4 @@
-// Aevum - the "Çevrimiçi Oyuncular" panel on the right of the multiplayer screen and the lobby: everyone signed in
+// Ötüken - the "Çevrimiçi Oyuncular" panel on the right of the multiplayer screen and the lobby: everyone signed in
 // with the game open, each with "Davet Et" (no need to be friends), and "Herkesi Davet Et" for everyone in the menus.
 // An invite needs a room: without one, a room is opened first and its lobby shown. All names go in via textContent.
 import { avatarEl } from './cloud-ui.js';

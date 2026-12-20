@@ -68,7 +68,7 @@ function runGame(diffs, seed) {
       if (m >= s && snaps[0][s] == null) {
         for (const p of P) {
           const pl = g.players[p], us = g.unitsOf(p);
-          snaps[p][s] = { vil: us.filter(u => u.type === 'villager').length, mil: us.filter(isMil).length, bld: g.buildingsOf(p).filter(b => b.type !== 'wall' && b.type !== 'rail').length,
+          snaps[p][s] = { vil: us.filter(u => u.type === 'villager').length, mil: us.filter(isMil).length, bld: g.buildingsOf(p).filter(b => b.type !== 'wall').length,
             float: Math.round((pl.res.food || 0) + (pl.res.wood || 0) + (pl.res.stone || 0) + (pl.res.gold || 0)), res: { ...pl.res }, age: pl.age };
         }
       }

@@ -1,4 +1,4 @@
-// Aevum - the list of modules index.html asks for at once (<link rel="modulepreload">).
+// Ötüken - the list of modules index.html asks for at once (<link rel="modulepreload">).
 // Without it the browser finds the game's modules level by level: main.js, then what it imports, then what those
 // import ... and only after all of them the main menu's own modules: 7 request waves one after the other before the
 // first menu. With the list every module starts to download with the page, in parallel.

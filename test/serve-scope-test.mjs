@@ -1,4 +1,4 @@
-// Aevum - what the static server hands out (server.js servedPath): the game (page, icons, manifest, style.css, src/**,
+// Ötüken - what the static server hands out (server.js servedPath): the game (page, icons, manifest, style.css, src/**,
 // assets/**) and nothing else in its folder: not the server, tools, tests, nor local files the repo ignores (a
 // service-account key, drafts/), which a LAN address or a tunnel (baslat-online.bat) would put on the internet.
 // Run: node test/serve-scope-test.mjs
@@ -16,7 +16,7 @@ const base = 'http://127.0.0.1:' + port;
 const KEY = path.join(ROOT, 'serve-scope-test-firebase-sa.json');
 fs.writeFileSync(KEY, '{"private_key":"not a real key"}');
 const srv = await new Promise((resolve, reject) => {
-  const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), AEVUM_NO_AUTH: '1', AEVUM_SA: '', AEVUM_SECRET: '' }), stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), OTUKEN_NO_AUTH: '1', OTUKEN_SA: '', OTUKEN_SECRET: '' }), stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   const to = setTimeout(() => reject(new Error('server did not start: ' + out)), 8000);
   p.stdout.on('data', (d) => { out += d; if (out.includes('calisiyor')) { clearTimeout(to); resolve(p); } });

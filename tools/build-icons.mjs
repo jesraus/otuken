@@ -1,4 +1,4 @@
-// Aevum - builds assets/icons/icons.svg (one SVG sprite) from game-icons.net icons (CC BY 3.0).
+// Ötüken - builds assets/icons/icons.svg (one SVG sprite) from game-icons.net icons (CC BY 3.0).
 // The mapping key -> author/name is tools/icons-map.json; every icon is copied into the repo (no runtime
 // dependency) and its author is listed in assets/icons/LICENSE.md.
 // Run: node tools/build-icons.mjs

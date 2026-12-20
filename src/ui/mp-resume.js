@@ -1,4 +1,4 @@
-// Aevum - "Kayıtlı Maça Devam Et": pick a multiplayer save, open its lobby, continue the match.
+// Ötüken - "Kayıtlı Maça Devam Et": pick a multiplayer save, open its lobby, continue the match.
 // Kept out of ui.js on purpose; it reuses the lobby's CSS classes (lb-*) and the UI's menu helpers.
 import { PLAYER_COLORS } from '../data.js';
 import { saveBadge, saveBadgeTitle, confirmDeleteSave, confirmDeleteSaves } from './cloud-ui.js';
@@ -14,6 +14,20 @@ const DIFF = [['easy', tr('Kolay')], ['normal', tr('Normal')], ['hard', tr('Zor'
 const mins = (tick) => Math.floor((tick | 0) / 1800);
 
 function myName(ui) { return safe(() => ui._mpName(), '') || 'Komutan'; }
+
+// open one multiplayer save: its room opens at once (the main menu's "Devam Et"); a failure shows the list with the reason
+export async function openResume(ui, key) {
+  try {
+    const rec = await ui.app.getSave(key);
+    if (!rec || !rec.data) throw new Error(tr('Kayıt okunamadı.'));
+    const sess = await ui._mpSession();
+    await sess.hostResume(rec);
+    showResumeLobby(ui, sess);
+  } catch (e) { console.warn('[resume]', e); menuResume(ui, (e && e.message) || String(e)); }
+  return true;
+}
+// what "Devam Et" opens, in a few words
+export const lastSaveText = (s) => !s ? '' : s.mp ? tr('Çok oyunculu · {0}. dk', mins(s.tick)) : tr('Son kayıttan');
 
 // ---------- save picker (host) ----------
 export function menuResume(ui, errText) {

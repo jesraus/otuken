@@ -1,4 +1,4 @@
-// Aevum - player achievements and recent form (pure logic, no DOM, no i18n at import time).
+// Ötüken - player achievements and recent form (pure logic, no DOM, no i18n at import time).
 // Computed from pub.s (src/profile.js readPublic) and optional playerInfo extras ({ mp, rr, rt }).
 // UI passes all string names through tr().
 

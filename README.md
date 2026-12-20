@@ -1,8 +1,8 @@
 # Ötüken
 
-**Oyna:** https://aevum-8clf.onrender.com · **English:** see [CONTRIBUTING.md](CONTRIBUTING.md)
+**Oyna:** https://otuken.onrender.com · **English:** see [CONTRIBUTING.md](CONTRIBUTING.md)
 
-Tarayıcıda çalışan, özgün bir 3B gerçek zamanlı strateji oyunu. Taş Devri'nden Sanayi Çağı'na beş çağ boyunca köy kur, kaynak topla, ordu bas, rakibi yık.
+Tarayıcıda çalışan, Türk mitolojisi üstüne kurulu bir 3B gerçek zamanlı strateji oyunu. Yaratılış Çağı'ndan Gök Tengri Çağı'na beş çağ boyunca obanı kur, kaynak topla, ordu bas, titanları uyandır, rakibi yık.
 
 ## Çalıştırma
 
@@ -42,7 +42,7 @@ Bina yerleştirirken: sol tık yerleştirir, Shift basılıyken yerleştirmeye d
 
 ## Özellikler
 
-- 5 çağ, 22 birim (gemiler dahil), 26 bina, teknolojiler, pazar ticareti, görevler
+- 5 çağ, 36 birim (gemiler ve titanlar dahil), 25 yapı, teknolojiler, pazar ticareti, görevler
 - Çağlar Türk destanlarından: Yaratılış, Bozkurt, Ergenekon, Oğuz Kağan ve Gök Tengri Çağı; barut ve ateşli silah yok (okçular, mancınıklar, kürekli gemiler)
 - Türk tarihi ve mitolojisinden birlikler: Kargıcı, Alp, Kemankeş, Akıncı, Serdengeçti, Sipahi, Yeniçeri, Gökbörü Okçusu, Çakır Göz, Kam Ana, Bozkurt, Atlı Okçu, Arrade, Ejder Mancınığı, Baştarda, Ejder Gemisi
 - Üç titan (Ulu Kurgan binası): Tepegöz (yakın dövüş), Şahmaran (uzak dövüş, kırılgan), Evren (en güçlü, en pahalı). Bor ister, 15-40 nüfus tutar, her titandan aynı anda en çok 3 tane
@@ -64,7 +64,7 @@ Bina yerleştirirken: sol tık yerleştirir, Shift basılıyken yerleştirmeye d
 
 ## Geliştirmeye katıl
 
-Aevum açık kaynak; herkes geliştirebilir. Nasıl çalıştırılır, testler, PR kuralları: [CONTRIBUTING.md](CONTRIBUTING.md).
+Ötüken açık kaynak; herkes geliştirebilir. Nasıl çalıştırılır, testler, PR kuralları: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - Yerelde (`localhost`) yeni oyun ekranında **Geliştirici modu** çıkar: tüm harita açık, sınırsız kaynak, çağ değiştirme.
 - Çok oyunculu ve hesap özellikleri için kendi Firebase projeni bağlayabilirsin (CONTRIBUTING.md).
@@ -73,4 +73,5 @@ Aevum açık kaynak; herkes geliştirebilir. Nasıl çalıştırılır, testler,
 
 - **Kod:** [GNU AGPL v3](LICENSE) (veya sonraki sürüm). Kullan, değiştir, paylaş; ama değiştirdiğin kodu, sunucuda çalıştırıp başkalarına açsan bile, aynı lisansla açık paylaşmak zorundasın.
 - **3D modeller:** CC BY-NC-SA 4.0 (ticari kullanım yok). **İkonlar:** CC BY 3.0. **Sesler:** dosya dosya, bazıları açık değil. Ayrıntı: [assets/LICENSE.md](assets/LICENSE.md).
-- **"Aevum" adı ve logosu** hiçbir lisansa dahil değil; fork'lar başka bir ad kullanmalı.
+- **Ad ve logo** hiçbir lisansa dahil değil; fork'lar başka bir ad kullanmalı.
+- **Kaynak:** Ötüken, açık kaynak [Aevum](https://github.com/flickrz/aevum-rts) oyununun Aralık 2026'dan beri değiştirilen sürümüdür. Bu satır lisans gereği durur.

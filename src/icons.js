@@ -1,4 +1,4 @@
-// Aevum - one icon set for the whole UI: game-icons.net silhouettes (CC BY 3.0, see assets/icons/LICENSE.md),
+// Ötüken - one icon set for the whole UI: game-icons.net silhouettes (CC BY 3.0, see assets/icons/LICENSE.md),
 // built into one sprite (assets/icons/icons.svg) by tools/build-icons.mjs. They take the text colour.
 // Every unit / building / tech of data.js has an icon (keys u-<unit>, b-<building>, t-<tech>).
 // Units and buildings have painted, multi-colour pictures instead (2026-12-04, owner: "bu tarz bir şey istedim"):
@@ -22,7 +22,7 @@ export const ICON_ALIAS = {
 // (A reference into the external file made the browser re-resolve it - and, with the server's no-store, fetch
 // it again - every time a panel re-rendered: icons blinked.)
 // The 284 KB file no longer holds the modules back (it was a top-level await here: one more round trip, started only
-// after every module had arrived). index.html starts the download with the page (window.AEVUM_SPRITE: a promise of the
+// after every module had arrived). index.html starts the download with the page (window.OTUKEN_SPRITE: a promise of the
 // file's text), so it is normally in the page before the first menu is built. main.js waits for spriteReady a short
 // while before that menu; should the file be later still, the icons drawn meanwhile are empty and fill in by
 // themselves when it arrives (a <use> finds its symbol as soon as it is in the document).
@@ -30,7 +30,7 @@ async function loadSprite() {
   if (typeof document === 'undefined' || document.getElementById('gi-sprite')) return;
   try {
     let txt = '';
-    try { const early = typeof window !== 'undefined' && window.AEVUM_SPRITE; if (early) txt = await early; } catch (err) { txt = ''; }
+    try { const early = typeof window !== 'undefined' && window.OTUKEN_SPRITE; if (early) txt = await early; } catch (err) { txt = ''; }
     /* from the host: no-cache, revalidated with the ETag (a tiny 304) so a new icon shows at once despite /assets/ being
        cached a day; the CDN's copy at the pinned commit never changes */
     if (typeof txt !== 'string' || !txt.startsWith('<svg')) txt = await fetchAsset(SPRITE, undefined, { cache: 'no-cache' }).then(r => (r.ok ? r.text() : ''));
@@ -49,9 +49,9 @@ export const spriteReady = loadSprite();
 // the keys drawn as pictures (assets/icons/img/<key>.webp); every unit and building of data.js has one
 export const IMG_ICONS = new Set([
   'u-villager', 'u-spearman', 'u-swordsman', 'u-archer', 'u-lightcav', 'u-heavyinf', 'u-crossbow', 'u-knight', 'u-ram',
-  'u-catapult', 'u-tradecart', 'u-musketeer', 'u-cannon', 'u-cuirassier', 'u-rifleman', 'u-artillery', 'u-longbow',
+  'u-catapult', 'u-musketeer', 'u-cannon', 'u-cuirassier', 'u-rifleman', 'u-artillery', 'u-longbow',
   'u-sharpshooter', 'u-bayonet', 'u-guardsman', 'u-healer', 'u-fishboat', 'u-transport', 'u-galley', 'u-galleon',
-  'u-ironclad', 'u-train',
+  'u-ironclad',
   // Turkish myth / steppe units (2026-12-13): pictures rendered from their own 3D models
   'u-bozkurt', 'u-atliokcu', 'u-tepegoz', 'u-sahmaran', 'u-evren', 'b-kazik', 'b-otuken',
   // (2026-12-14) the three Yeniçeri, the temple shamans; pictures rendered from the new unit models
@@ -59,16 +59,16 @@ export const IMG_ICONS = new Set([
   // (2026-12-16) Oduncu / Madenci Köylü, rendered from their models
   'u-oduncu', 'u-madenci',
   'b-towncenter', 'b-house', 'b-farm', 'b-barracks', 'b-archery', 'b-stable', 'b-blacksmith', 'b-market', 'b-storage',
-  'b-tower', 'b-wall', 'b-gate', 'b-university', 'b-castle', 'b-siege', 'b-factory', 'b-mill', 'b-lumbercamp',
-  'b-minecamp', 'b-temple', 'b-academy', 'b-dock', 'b-bank', 'b-pasture', 'b-station', 'b-rail',
+  'b-tower', 'b-wall', 'b-gate', 'b-university', 'b-castle', 'b-siege', 'b-factory', 'b-lumbercamp',
+  'b-minecamp', 'b-temple', 'b-academy', 'b-dock', 'b-bank', 'b-pasture',
   // command card (owner 2026-12-04: "bu kısımdaki ikonlar da")
   'c-eco', 'c-mil', 'c-def', 'c-tra', 'x-stop', 'x-explore', 'x-delete', 'x-back', 'x-amove', 'x-patrol',
   'x-stance-aggr', 'x-stance-def', 'x-stance-hold', 'x-unload', 'x-trade', 'f-box', 'f-wedge', 'f-line',
   // building cards: age-up, town bell, rotate, move, the market's resources
   'c-ageup', 'c-bell', 'c-rotate', 'c-move', 'c-food', 'c-wood', 'c-stone',
 ]);
-// every tech that can still be researched (the legacy ones keep their silhouette)
-for (const [k, t] of Object.entries(TECHS)) if (!t.legacy) IMG_ICONS.add('t-' + k);
+// every tech has a picture
+for (const k of Object.keys(TECHS)) IMG_ICONS.add('t-' + k);
 // (the URL is taken when the markup is made: the CDN while it works, the host after a few CDN failures)
 const imgSrc = key => assetUrls('icons/img/' + key + '.webp')[0];
 
@@ -101,7 +101,7 @@ export function ico(key, cls = '') {
 // matches the markup ico() makes, after HTML escaping (used to keep icons inside escaped text)
 // (2026-12-04) an <img> icon is kept only with our own icon address (the pinned CDN or ./assets/icons/img/): text a
 // player writes (chat, DMs, names) must never make another browser load an outside picture
-export const ICO_ESCAPED_RE = /&lt;svg class=&quot;gi( [a-z0-9 -]+)?&quot; aria-hidden=&quot;true&quot;&gt;&lt;use href=&quot;#gi-[a-z0-9-]+&quot;&gt;&lt;\/use&gt;&lt;\/svg&gt;|&lt;img class=&quot;gi gi-img( [a-z0-9 -]+)?&quot; src=&quot;(?:https:\/\/cdn\.jsdelivr\.net\/gh\/flickrz\/aevum-rts@[0-9a-f]{7,40}\/|\.\/)assets\/icons\/img\/[a-z0-9-]+\.webp&quot; alt=&quot;&quot; aria-hidden=&quot;true&quot; draggable=&quot;false&quot;&gt;/g;
+export const ICO_ESCAPED_RE = /&lt;svg class=&quot;gi( [a-z0-9 -]+)?&quot; aria-hidden=&quot;true&quot;&gt;&lt;use href=&quot;#gi-[a-z0-9-]+&quot;&gt;&lt;\/use&gt;&lt;\/svg&gt;|&lt;img class=&quot;gi gi-img( [a-z0-9 -]+)?&quot; src=&quot;(?:https:\/\/cdn\.jsdelivr\.net\/gh\/flickrz\/otuken@[0-9a-f]{7,40}\/|\.\/)assets\/icons\/img\/[a-z0-9-]+\.webp&quot; alt=&quot;&quot; aria-hidden=&quot;true&quot; draggable=&quot;false&quot;&gt;/g;
 const unesc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
 // escaped text in which our icons stay icons
 export const keepIcons = escaped => String(escaped).replace(ICO_ESCAPED_RE, unesc);

@@ -8,7 +8,7 @@ import { pickCursor, cursorCss } from './cursor.js';
 export function isIdleMilitary(u) {
   if (u.dead || u.aboard || u.garrisoned || u.state !== 'idle' || u.order) return false;
   const d = UNITS[u.type];
-  return !!d && d.cls !== 'civil' && d.cls !== 'train' && u.type !== 'fishboat' && u.type !== 'transport';
+  return !!d && d.cls !== 'civil' && u.type !== 'fishboat' && u.type !== 'transport';
 }
 
 const DRAG_PX = 5;
@@ -117,7 +117,7 @@ export class Input {
   ownVillagers() { return this.app.selection.filter(id => { const e = this.ent(id); return e && e.kind === 'unit' && e.owner === this.me() && !e.dead && !e.aboard && !e.garrisoned && isWorker(e.type); }); }
   // a building that trains units (only those take a rally flag)
   _trains(id) { const e = this.ent(id); return !!e && !!BUILDINGS[e.type] && (BUILDINGS[e.type].trains || []).length > 0; }
-  // a drop-off camp (lumber camp, mining camp, mill): a rally flag on it sends new villagers to work around it
+  // a drop-off camp (lumber camp, mining camp): a rally flag on it sends new villagers to work around it
   _dropCamp(e) { return isDropCamp(e.type); }
   ownBuildings() { return this.app.selection.filter(id => { const e = this.ent(id); return e && e.kind === 'building' && e.owner === this.me(); }); }
   sfx(name, kind) { try { if (name !== 'command') this.app.audio.ui(name);   // (owner 2026-12-11: no click on map orders, the unit's answer is enough)
@@ -133,7 +133,7 @@ export class Input {
 
   // ---------- placement ----------
   startPlacement(type) {
-    if (!this.active || !BUILDINGS[type] || BUILDINGS[type].legacy) return;
+    if (!this.active || !BUILDINGS[type]) return;
     this.movingId = null;
     this.placing = type; this.wallStart = null; this.placeDown = false; this.shiftPlaced = false;
     this.placeRot = this.canTurn(type) ? (this.placeRot | 0) & 3 : 0;   // (the last turn is kept for the next building)
@@ -190,7 +190,6 @@ export class Input {
   ownLinkAt(tx, tz) {
     const b = this.game.buildingAt ? this.game.buildingAt(tx, tz) : null;
     if (!b || b.owner !== this.me()) return false;
-    if (this.placing === 'rail') return b.type === 'rail';
     return b.type === 'wall' || b.type === 'gate' || b.type === 'tower';
   }
   // the tiles the current line would place: [{tx,tz,valid}]
@@ -221,7 +220,7 @@ export class Input {
     l.style.color = ok ? '#bfffb0' : '#ff7a6a';
     l.style.left = (this.mouse.x + 16) + 'px'; l.style.top = (this.mouse.y + 18) + 'px'; l.style.display = 'block';
   }
-  // lazy (the per-frame call from update()): a wall / rail line whose tiles, drag start and game tick are the ones of
+  // lazy (the per-frame call from update()): a wall line whose tiles, drag start and game tick are the ones of
   // the last call is not planned again (up to 120 tiles, each a canPlace and a ghost update); only its label follows
   // the mouse. Every other caller (a click, a new tool, a turn) computes it.
   updateGhost(lazy = false) {
@@ -701,7 +700,7 @@ export class Input {
           } else this.sfx('error');
           return;
         }
-        // carrying villagers right-clicking a matching finished drop-off building (TC, storage, lumber/mine camp, mill): drop load there
+        // carrying villagers right-clicking a matching finished drop-off building (TC, storage, lumber/mine camp): drop load there
         const drop = BUILDINGS[target.type]?.dropoff;
         const carriers = drop ? villagers.filter(id => { const u = this.ent(id); return u && u.carry && u.carry.amount > 0 && drop.includes(u.carry.type); }) : [];
         if (carriers.length && game.cmdReturn?.(carriers, target.id, queue)) {
@@ -973,7 +972,7 @@ export class Input {
 
   // Ctrl+A: all own commandable units on the map
   selectAllUnits() {
-    const ids = this.game.unitsOf(this.me()).filter(u => !u.dead && !u.aboard && !u.garrisoned && u.type !== 'train').map(u => u.id);
+    const ids = this.game.unitsOf(this.me()).filter(u => !u.dead && !u.aboard && !u.garrisoned).map(u => u.id);
     if (ids.length) this.app.select(ids);
   }
   // Q (with nothing selected): all own military units (land soldiers, support, siege, and warships)
@@ -981,7 +980,7 @@ export class Input {
     const ids = this.game.unitsOf(this.me()).filter(u => {
       if (u.dead || u.aboard || u.garrisoned) return false;
       const d = UNITS[u.type];
-      return !!d && d.cls !== 'civil' && d.cls !== 'train' && u.type !== 'fishboat' && u.type !== 'transport';
+      return !!d && d.cls !== 'civil' && u.type !== 'fishboat' && u.type !== 'transport';
     }).map(u => u.id);
     if (!ids.length) {
       this.game.events.emit('notify', { text: tr('Askerî birlik yok.'), type: 'info' });
@@ -1001,7 +1000,7 @@ export class Input {
   // L: load selected land units into the nearest own living transport with free capacity (cargoCap: 50 since 2026-12-14)
   boardNearestTransport() {
     const game = this.game; if (!game) return false;
-    const land = this.ownUnits().filter(id => { const u = this.ent(id); return u && !u.naval && !UNITS[u.type]?.naval && !u.train; });
+    const land = this.ownUnits().filter(id => { const u = this.ent(id); return u && !u.naval && !UNITS[u.type]?.naval; });
     if (!land.length) return false;
     let cx = 0, cz = 0;
     for (const id of land) { const u = this.ent(id); cx += u.x; cz += u.z; }

@@ -1,4 +1,4 @@
-// Aevum - lockstep network test: in-memory lossy hub, 3 NetSessions (host + 2 joiners), real Game sims.
+// Ötüken - lockstep network test: in-memory lossy hub, 3 NetSessions (host + 2 joiners), real Game sims.
 // Run: node test/net-test.mjs
 import { NetSession, STEP, TURN_TICKS, DELAY, desyncVerdict } from '../src/net/session.js';
 import * as G from '../src/sim/game.js';

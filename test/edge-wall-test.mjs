@@ -1,4 +1,4 @@
-// Aevum - a wall from map edge to map edge must close the way (the outer tile ring is impassable for land units).
+// Ötüken - a wall from map edge to map edge must close the way (the outer tile ring is impassable for land units).
 // Run: node test/edge-wall-test.mjs
 import { Game } from '../src/sim/game.js';
 

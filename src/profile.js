@@ -1,11 +1,11 @@
 import { tr } from './i18n.js';
-// Aevum - local player profile + match history logic.
+// Ötüken - local player profile + match history logic.
 // Pure functions: storage (a localStorage-like {getItem,setItem,removeItem}), crypto and the clock are injected,
 // so everything here runs in node too (test/profile-test.mjs). Nothing in this file touches the simulation:
 // the uid is identity metadata for the UI, the lobby and save/history records only (never part of Game state/cfg).
 
-export const PROFILE_KEY = 'aevum.profile';
-export const MPNAME_KEY = 'aevum.mpName';     // legacy multiplayer name; kept in sync with the profile name
+export const PROFILE_KEY = 'otuken.profile';
+export const MPNAME_KEY = 'otuken.mpName';     // legacy multiplayer name; kept in sync with the profile name
 export const HISTORY_CAP = 500;
 export const RECENT_WIN_N = 300;
 export const RECENT_WIN_MS = 180 * 24 * 3600 * 1000;   // ~6 months
@@ -21,7 +21,8 @@ export const MAP_TYPES = ['river', 'continent', 'highlands', 'plains', 'inlandse
 export const FUTURE_MARGIN_MS = 24 * 3600 * 1000;   // imported endedAt may be at most this far in the future
 export const STAT_KEYS = ['unitsTrained', 'unitsLost', 'kills', 'buildingsBuilt', 'buildingsLost', 'razed', 'techs'];
 export const RES_KEYS = ['food', 'wood', 'stone', 'gold'];
-export const EXPORT_FORMAT = 'aevum-profile';
+export const EXPORT_FORMAT = 'otuken-profile';
+const OLD_FORMAT = 'aevum-profile';   // files exported before the game was renamed (2026-12-20) still import
 const MAX_IMPORT = 5000;
 const ID_RE = /^[A-Za-z0-9_-]{1,120}$/;
 
@@ -333,7 +334,7 @@ export function validateImport(obj, now) {
   const bad = (error) => ({ ok: false, error, profile: null, history: [] });
   if (typeof obj === 'string') { try { obj = JSON.parse(obj); } catch { return bad(tr('Dosya geçerli bir JSON değil.')); } }
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return bad(tr('Dosya biçimi tanınmadı.'));
-  if (obj.format !== EXPORT_FORMAT || obj.v !== 1) return bad(tr('Bu bir Ötüken profil dosyası değil.'));
+  if ((obj.format !== EXPORT_FORMAT && obj.format !== OLD_FORMAT) || obj.v !== 1) return bad(tr('Bu bir Ötüken profil dosyası değil.'));
   const p = obj.profile;
   if (!validProfile(p)) return bad(tr('Dosyadaki profil geçersiz.'));
   if (!Array.isArray(obj.history)) return bad(tr('Dosyadaki maç geçmişi geçersiz.'));

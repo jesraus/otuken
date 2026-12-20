@@ -1,4 +1,4 @@
-// Aevum audio manager. Web Audio API: recorded samples (see assets/sfx/LICENSES.md) and, for the Turkish-myth / steppe
+// Ötüken audio manager. Web Audio API: recorded samples (see assets/sfx/LICENSES.md) and, for the Turkish-myth / steppe
 // sounds (kös and davul, kopuz, tüngür, throat singing, Bozkurt, the titans) and both music tracks, files synthesized
 // from scratch by tools/gen-myth-audio.mjs (no samples).
 // Never throws: missing files / missing AudioContext simply result in silence.
@@ -102,7 +102,6 @@ const SOUNDS = {
   step:      { files: ['step1', 'step2', 'step3'], vol: 0.2, minGap: 0.12, range: 22 },
   // ships / railway (existing files only, quiet and rate limited)
   board:     { files: ['step1', 'step2', 'step3'], vol: 0.14, minGap: 0.35, range: 24 },
-  trainCoin: { files: ['coins2'], vol: 0.12, minGap: 5, range: 40 },
   // interface
   ui_click:  { files: ['click_a', 'click_b'], vol: 0.5, minGap: 0.04, range: 0, cat: 'ui', rotate: true, pitch: 0.02 },
   ui_select: { files: ['k_tick'], vol: 0.2, minGap: 0.15, range: 0, cat: 'ui' },
@@ -141,7 +140,7 @@ const BATTLE_TRACK = 'music/kos-cengi.m4a';
 const MUSIC_LEVEL = 0.32, MUSIC_IN = 2.0, MUSIC_OUT = 3.5, MUSIC_HOLD = 25;
 // main menu music (owner 2026-11-23): plays while the menu (its background battle) is up, fades out when a game starts
 const MENU_TRACK = 'music/bozkir-kopuz.m4a', MENU_LEVEL = 0.45;
-const LS_KEY = 'aevum.volume';
+const LS_KEY = 'otuken.volume';
 const MAX_VOICES = 14;
 const MAX_COMBAT = 6;   // simultaneous small combat voices (combat: 1); a big fight reads as a battle, not noise
 
@@ -150,7 +149,7 @@ const STONE_UNITS = { catapult: 1, artillery: 1, galleon: 1, ironclad: 1 };   //
 const CAV_UNITS = { lightcav: 1, knight: 1, cuirassier: 1, atliokcu: 1, atliyeniceri: 1 };
 const SIEGE_UNITS = { ram: 1, catapult: 1, cannon: 1, artillery: 1, train: 1 };
 // unarmoured / lightly armoured targets: melee on them sounds like a body hit, not steel on steel
-const SOFT_UNITS = { villager: 1, archer: 1, crossbow: 1, tradecart: 1, musketeer: 1, rifleman: 1, sharpshooter: 1, longbow: 1, healer: 1, karakam: 1, baksi: 1, bozkurt: 1, atliokcu: 1 };
+const SOFT_UNITS = { villager: 1, archer: 1, crossbow: 1, musketeer: 1, rifleman: 1, sharpshooter: 1, longbow: 1, healer: 1, karakam: 1, baksi: 1, bozkurt: 1, atliokcu: 1 };
 // creatures: their own calls instead of the soldiers' voice lines (voice()), when trained, and when they die
 const CREATURE = {
   bozkurt:  { vo: 'vo_wolf', voAtk: 'vo_wolfAtk', call: 'wolfHowl', death: 'wolfYelp' },
@@ -804,7 +803,6 @@ export class AudioManager {
       });
       on('board', ({ unit, transport }) => { this._at('board', unit || transport); });
       on('unload', ({ transport }) => { if (transport) this._at('board', transport, 0.9); });
-      on('trainArrive', ({ e, station }) => { if (this._isMine((e || station)?.owner)) this._at('trainCoin', station || e); });
       on('buildStart', ({ e }) => { this._at('hammer', e, 1.2); });
       on('buildTick', ({ unit }) => { this._at('hammer', unit); }); // every second per working builder (construction and repair)
       on('buildComplete', ({ e }) => { this._at('buildDone', e); });

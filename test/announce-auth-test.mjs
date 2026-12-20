@@ -1,4 +1,4 @@
-// Aevum - the signed update announcement (srv/announce-auth.mjs, tools/announce.mjs): a token signed with the service
+// Ötüken - the signed update announcement (srv/announce-auth.mjs, tools/announce.mjs): a token signed with the service
 // account's key is accepted, anything else is refused. Run: node test/announce-auth-test.mjs
 import crypto from 'node:crypto';
 import { signAnnounce, createAnnounceAuth } from '../srv/announce-auth.mjs';

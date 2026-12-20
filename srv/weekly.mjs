@@ -1,4 +1,4 @@
-// Aevum - weekly top players leaderboard (rolling last 7 days, Turkey time UTC+3).
+// Ötüken - weekly top players leaderboard (rolling last 7 days, Turkey time UTC+3).
 // Pure node (no npm deps); loaded by server.js, tested by test/weekly-test.mjs.
 //
 // Only the server calls add() when it grants/signs TP (POST /mp/tp/claim): client numbers are never trusted.

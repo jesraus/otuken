@@ -1,4 +1,4 @@
-// Aevum - the update notice poller. The server (server.js, see BUILD_VER) answers GET /mp/notice with
+// Ötüken - the update notice poller. The server (server.js, see BUILD_VER) answers GET /mp/notice with
 // {ver, notice: {id, kind 'update'|'restart', at, in (ms left), msg} | null} - about 100 bytes, asked every 20 s.
 //   - The first ver this tab sees is its baseline (the build it loaded). A different ver later: the new version is live.
 //   - An active notice: a countdown; ~15 s before its time onSaveDue fires once per notice (main.js saves the match).
@@ -8,7 +8,7 @@
 
 export const POLL_MS = 20000;            // never faster (bandwidth: every open tab asks)
 export const SAVE_BEFORE_MS = 15000;     // the match is saved this long before the update
-export const INT_KEY = 'aevum.interrupted';
+export const INT_KEY = 'otuken.interrupted';
 export const INT_TTL = 30 * 60 * 1000;   // the resume entry stays 30 minutes
 const LOADING_KEEP = 10 * 60 * 1000;     // after a notice, an unreachable server reads "loading" this long
 

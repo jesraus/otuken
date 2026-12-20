@@ -1,6 +1,6 @@
 import { tr } from '../i18n.js';
-// Aevum - the "İstatistikler" screen: who is playing right now and the last 30 days (visitors, signed-in players,
-// matches). Only the game's owner gets the button (the server checks it again: AEVUM_OWNERS in server.js).
+// Ötüken - the "İstatistikler" screen: who is playing right now and the last 30 days (visitors, signed-in players,
+// matches). Only the game's owner gets the button (the server checks it again: OTUKEN_OWNERS in server.js).
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; };
 const DAYS_TR = [tr('Paz'), tr('Pzt'), tr('Sal'), tr('Çar'), tr('Per'), tr('Cum'), tr('Cmt')];
 const dayLabel = (d) => { const [y, m, dd] = d.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, dd)); return dd + '.' + String(m).padStart(2, '0') + ' ' + DAYS_TR[t.getUTCDay()]; };
@@ -52,7 +52,7 @@ export function menuStats(ui) {
     body.append(tbl);
     body.append(h('div', 'lb-hint', r.persisted
       ? tr('Ziyaretçi: oyunu açan tarayıcı. Oyuncu: Google ile giriş yapan hesap. Günler Türkiye saatine göre. Ekran dakikada bir yenilenir.')
-      : tr('⚠ Kalıcı kayıt kapalı (sunucuda AEVUM_SA yok): sayılar sunucu yeniden başlayınca sıfırlanır.')));
+      : tr('⚠ Kalıcı kayıt kapalı (sunucuda OTUKEN_SA yok): sayılar sunucu yeniden başlayınca sıfırlanır.')));
   }).catch((e) => { if (box.isConnected) body.textContent = (e && e.message) || tr('İstatistikler alınamadı.'); });
   load();
   // (the server keeps the past days in memory: a refresh costs no Firestore read; a hidden tab does not ask)

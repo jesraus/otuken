@@ -1,13 +1,41 @@
 // IndexedDB save storage. All functions are promise based and never throw.
-const DB_NAME = 'aevum';
-const STORE = 'aevum-saves';
-const HISTORY = 'aevum-history';   // match history (separate store: never listed with the saves)
+const DB_NAME = 'otuken';
+const STORE = 'otuken-saves';
+const HISTORY = 'otuken-history';   // match history (separate store: never listed with the saves)
 const DB_VERSION = 2;
 export const HISTORY_CAP = 500;
 let dbPromise = null;
+
+// (2026-12-20) the game was renamed: saves and match history made under the old name are copied over once. The old
+// database goes only after every record has arrived; if anything fails it stays and the next visit tries again.
+const OLD = { db: 'aevum', stores: [['aevum-saves', STORE], ['aevum-history', HISTORY]] };
+const asked = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+async function moveOld(db) {
+  if (typeof indexedDB.databases === 'function' && !(await indexedDB.databases()).some(d => d.name === OLD.db)) return;
+  const req = indexedDB.open(OLD.db);
+  req.onupgradeneeded = () => { try { req.transaction.abort(); } catch (e) { /* ignore */ } };   // (there was none: do not make one)
+  let old;
+  try { old = await asked(req); } catch (e) { return; }
+  const stores = OLD.stores.filter(([a]) => old.objectStoreNames.contains(a));
+  if (!stores.length) { old.close(); return; }
+  try {
+    for (const [from, to] of stores) {
+      const keys = await asked(old.transaction(from, 'readonly').objectStore(from).getAllKeys());
+      for (const k of keys) {
+        const v = await asked(old.transaction(from, 'readonly').objectStore(from).get(k));
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(to, 'readwrite'), st = tx.objectStore(to), has = st.getKey(k);
+          has.onsuccess = () => { if (has.result === undefined) st.put(v, k); };   // (a newer record under the new name wins)
+          tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error);
+        });
+      }
+    }
+  } finally { old.close(); }
+  indexedDB.deleteDatabase(OLD.db);
+}
 let blockedHandler = null;
 let wasBlocked = false;
-// fn(true): the database upgrade waits for an older Aevum tab (the UI tells the player to close it); fn(false): done
+// fn(true): the database upgrade waits for an older Ötüken tab (the UI tells the player to close it); fn(false): done
 export function onBlocked(fn) { blockedHandler = typeof fn === 'function' ? fn : null; }
 
 function openDB() {
@@ -26,10 +54,10 @@ function openDB() {
         if (wasBlocked) { wasBlocked = false; try { if (blockedHandler) blockedHandler(false); } catch (e) { /* ignore */ } }
         // another tab opens a newer version: let it upgrade, reopen on the next call
         db.onversionchange = () => { try { db.close(); } catch (e) { /* ignore */ } dbPromise = null; };
-        resolve(db);
+        moveOld(db).catch(err => console.warn('[storage] old saves not moved yet', err)).then(() => resolve(db));
       };
       req.onblocked = () => {
-        console.warn('[storage] upgrade waits for another Aevum tab to close');
+        console.warn('[storage] upgrade waits for another Ötüken tab to close');
         wasBlocked = true;
         try { if (blockedHandler) blockedHandler(true); } catch (e) { /* ignore */ }
       };
@@ -109,7 +137,7 @@ export async function list() {
   } catch (err) { console.warn('[storage] list failed', err); return []; }
 }
 
-// ---------- match history (store 'aevum-history', key = record id) ----------
+// ---------- match history (store 'otuken-history', key = record id) ----------
 function getAllHistory() {
   return run('readonly', s => s.getAll(), HISTORY).then(v => (Array.isArray(v) ? v : []));
 }

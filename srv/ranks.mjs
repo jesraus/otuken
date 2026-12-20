@@ -1,4 +1,4 @@
-// Aevum - multiplayer skill rating (Elo) and ranked leaderboard.
+// Ötüken - multiplayer skill rating (Elo) and ranked leaderboard.
 // Pure node (no npm deps); loaded by server.js, unit- and integration-tested by test/rank-test.mjs.
 //
 // Rules:
@@ -9,7 +9,7 @@
 // - Deltas are rounded to integers; rating never drops below 0.
 // - Anti-abuse (all server-side; any failure makes the whole match unranked, nothing changes):
 //   * placement: an account gives and gets rank only after 10 finished human MP matches and >= 3 days since profile creation.
-//   * two opponents sharing the same browser id (aevum.vid) or IP during the match -> unranked (in memory only; never stored).
+//   * two opponents sharing the same browser id (otuken.vid) or IP during the match -> unranked (in memory only; never stored).
 //   * at most 2 rated matches per day (Turkey time UTC+3) between the same two accounts as opponents.
 //   * matches shorter than 5 minutes do not count; a player who left a match their side lost counts as a loss.
 // - Persisted in Firestore `ranks/{fb}` via SA_STORE.doc / patch / query / remove with an in-memory cache (memory-only without SA).

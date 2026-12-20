@@ -1,5 +1,5 @@
 // Unit voice lines (owner 2026-11-25): Gemini TTS -> assets/sfx/vo/*.mp3
-// Key: ~/.aevum/gemini-key (never in the repo). Run: node tools/gen-voices.mjs [--only <substring>] [--force]
+// Key: ~/.otuken/gemini-key (never in the repo). Run: node tools/gen-voices.mjs [--only <substring>] [--force]
 // Needs ffmpeg on PATH. Writes src/voice-lines.js (the file list the game reads).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,7 +8,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 
 const MODEL = 'gemini-3.8-flash-tts';
 const OUT = path.resolve('assets/sfx/vo');
-const KEY = fs.readFileSync(path.join(os.homedir(), '.aevum', 'gemini-key'), 'utf8').trim();
+const KEY = fs.readFileSync(path.join(os.homedir(), '.otuken', 'gemini-key'), 'utf8').trim();
 
 // voice id -> [Gemini voice, group]
 export const VOICES = {
@@ -92,7 +92,7 @@ async function ttsSet(gv, list) {
     const j = await res.json();
     const part = j?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
     if (!part) throw new Error(JSON.stringify(j).slice(0, 200));
-    const tmp = path.join(os.tmpdir(), 'aevum-vo-set.raw'), wav = path.join(os.tmpdir(), 'aevum-vo-set.wav');
+    const tmp = path.join(os.tmpdir(), 'otuken-vo-set.raw'), wav = path.join(os.tmpdir(), 'otuken-vo-set.wav');
     fs.writeFileSync(tmp, Buffer.from(part.inlineData.data, 'base64'));
     const pcm = !/wav/i.test(part.inlineData.mimeType || '');
     ff([...(pcm ? ['-f', 's16le', '-ar', '24000', '-ac', '1'] : []), '-i', tmp, '-ar', '24000', '-ac', '1', wav]);

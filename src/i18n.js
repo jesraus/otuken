@@ -1,16 +1,16 @@
-// Aevum - two languages (owner 2026-11-24: "tarayıcının diline göre olsun, ingilizce de olsun").
+// Ötüken - two languages (owner 2026-11-24: "tarayıcının diline göre olsun, ingilizce de olsun").
 // The game's texts stay written in Turkish in the code; tr('...') returns the English one when the language is
 // English. The English texts live in src/i18n/en-*.js, one file per area, each a plain map
 // { 'Türkçe metin': 'English text' }, merged here.
 // Texts with values in them: tr('{0} odun eksik', n) -> the key keeps {0}, {1}... placeholders in both languages.
-// The language: the player's choice (Settings, localStorage 'aevum.lang'), else the browser's language
+// The language: the player's choice (Settings, localStorage 'otuken.lang'), else the browser's language
 // (Turkish browsers get Turkish, every other one English). Changing it reloads the page.
 // The four English files (171 KB) are fetched only when the language is English: a Turkish player never downloads
 // them. This module waits for them (top-level await), so every module that imports tr() still starts with the texts
 // in place; index.html asks for the four files early for an English browser (its modulepreload list), so the wait is
 // not one more round trip. A file the CDN cannot give is taken from this host.
 
-const KEY = 'aevum.lang';
+const KEY = 'otuken.lang';
 function detect() {
   try { const s = localStorage.getItem(KEY); if (s === 'tr' || s === 'en') return s; } catch (e) { /* */ }
   try {
@@ -35,7 +35,7 @@ export function tr(s, ...a) {
 export function setLang(l) {
   if (l !== 'tr' && l !== 'en') return;
   try { localStorage.setItem(KEY, l); } catch (e) { /* */ }
-  if (l !== LANG && typeof location !== 'undefined') { if (typeof window !== 'undefined') window.__aevumLeaving = true; location.reload(); }
+  if (l !== LANG && typeof location !== 'undefined') { if (typeof window !== 'undefined') window.__otukenLeaving = true; location.reload(); }
 }
 if (typeof document !== 'undefined') { try { document.documentElement.lang = LANG; } catch (e) { /* */ } }
 

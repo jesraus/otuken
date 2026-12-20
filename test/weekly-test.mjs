@@ -1,4 +1,4 @@
-// Aevum - weekly top players leaderboard (srv/weekly.mjs + server.js GET /mp/weekly).
+// Ötüken - weekly top players leaderboard (srv/weekly.mjs + server.js GET /mp/weekly).
 // Run: node test/weekly-test.mjs
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -215,20 +215,20 @@ console.log('Server integration (server.js /mp/tp/claim -> /mp/weekly)');
 {
   function startServer(port, env) {
     return new Promise((resolve, reject) => {
-      const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), AEVUM_NO_AUTH: '', AEVUM_SECRET: '' }, env), stdio: ['ignore', 'pipe', 'pipe'] });
+      const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port), OTUKEN_NO_AUTH: '', OTUKEN_SECRET: '' }, env), stdio: ['ignore', 'pipe', 'pipe'] });
       let out = '';
       const to = setTimeout(() => reject(new Error('server did not start: ' + out)), 8000);
       p.stdout.on('data', (d) => { out += d; if (out.includes('calisiyor')) { clearTimeout(to); resolve(p); } });
       p.stderr.on('data', (d) => { out += d; });
     });
   }
-  const fakeFile = path.join(os.tmpdir(), 'aevum-weekly-test-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.json');
+  const fakeFile = path.join(os.tmpdir(), 'otuken-weekly-test-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.json');
   const port = 16400 + Math.floor(Math.random() * 3000);
   const base = 'http://127.0.0.1:' + port;
-  const env = { AEVUM_NO_AUTH: '1', AEVUM_SA: '', AEVUM_TP_MIN_MS: '0', AEVUM_DRAIN_MS: '100', AEVUM_WEEKLY_FAKE: fakeFile };
+  const env = { OTUKEN_NO_AUTH: '1', OTUKEN_SA: '', OTUKEN_TP_MIN_MS: '0', OTUKEN_DRAIN_MS: '100', OTUKEN_WEEKLY_FAKE: fakeFile };
   let srv = await startServer(port, env);
   try {
-    const post = (p, tk, body) => fetch(base + p, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, tk ? { 'X-Aevum-Ticket': tk } : {}), body: JSON.stringify(body || {}) });
+    const post = (p, tk, body) => fetch(base + p, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, tk ? { 'X-Otuken-Ticket': tk } : {}), body: JSON.stringify(body || {}) });
     const A = await (await post('/mp/auth', null, { dev: { fb: 'fbA', uid: 'a'.repeat(32), name: 'Ali', av: 'crown' } })).json();
     const B = await (await post('/mp/auth', null, { dev: { fb: 'fbB', uid: 'b'.repeat(32), name: 'Banu', av: 'helm' } })).json();
 
@@ -257,7 +257,7 @@ console.log('Server integration (server.js /mp/tp/claim -> /mp/weekly)');
     const w1 = await (await fetch(base + '/mp/weekly')).json();
     ok(w1.players.length === 2 && w1.players[0].name === 'Ali' && w1.players[0].tp === 3 && w1.players[0].avatar === 'crown' && w1.players[1].name === 'Banu' && w1.players[1].tp === 1, 'GET /mp/weekly reflects server-granted TP in desc order');
     ok(!('fb' in w1.players[0]) && !('uid' in w1.players[0]) && !('email' in w1.players[0]), 'GET /mp/weekly exposes no uids or emails');
-    const wAuthRes = await fetch(base + '/mp/weekly', { headers: { 'X-Aevum-Ticket': A.ticket } });
+    const wAuthRes = await fetch(base + '/mp/weekly', { headers: { 'X-Otuken-Ticket': A.ticket } });
     const wAuth = await wAuthRes.json();
     ok(wAuthRes.status === 200 && /private/.test(wAuthRes.headers.get('cache-control') || '') && wAuth.players[0].fb === 'fbA' && wAuth.players[1].fb === 'fbB', 'GET /mp/weekly with ticket includes fb ids with private cache');
 
@@ -272,7 +272,7 @@ console.log('Server integration (server.js /mp/tp/claim -> /mp/weekly)');
   const port2 = port + 1;
   const base2 = 'http://127.0.0.1:' + port2;
   const srv2 = await new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port2), AEVUM_NO_AUTH: '1', AEVUM_SA: '', AEVUM_TP_MIN_MS: '0', AEVUM_DRAIN_MS: '450', AEVUM_WEEKLY_FAKE: fakeFile }), stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    const p = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(port2), OTUKEN_NO_AUTH: '1', OTUKEN_SA: '', OTUKEN_TP_MIN_MS: '0', OTUKEN_DRAIN_MS: '450', OTUKEN_WEEKLY_FAKE: fakeFile }), stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     let out = '';
     const to = setTimeout(() => reject(new Error('server2 did not start: ' + out)), 8000);
     p.stdout.on('data', (d) => { out += d; if (out.includes('calisiyor')) { clearTimeout(to); resolve(p); } });
@@ -280,7 +280,7 @@ console.log('Server integration (server.js /mp/tp/claim -> /mp/weekly)');
   });
   let srv3 = null;
   try {
-    const post2 = (p, tk, body) => fetch(base2 + p, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, tk ? { 'X-Aevum-Ticket': tk } : {}), body: JSON.stringify(body || {}) });
+    const post2 = (p, tk, body) => fetch(base2 + p, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, tk ? { 'X-Otuken-Ticket': tk } : {}), body: JSON.stringify(body || {}) });
     const C = await (await post2('/mp/auth', null, { dev: { fb: 'fbC', uid: 'c'.repeat(32), name: 'Can', av: 'shield' } })).json();
     const D = await (await post2('/mp/auth', null, { dev: { fb: 'fbD', uid: 'd'.repeat(32), name: 'Deniz', av: 'laurel' } })).json();
     const mC = await (await post2('/mp/tp/start', C.ticket, { mode: 'sp' })).json();

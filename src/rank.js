@@ -1,4 +1,4 @@
-// Aevum - player level and rank from TP (points). Pure data, display only: TP itself is verified by the server.
+// Ötüken - player level and rank from TP (points). Pure data, display only: TP itself is verified by the server.
 // Level n needs 5 * n * (n - 1) TP in total: 2 -> 10, 3 -> 30, 4 -> 60, 5 -> 100, 10 -> 450, 20 -> 1900.
 import { tr } from './i18n.js';
 export const RANKS = ['Acemi', 'Er', 'Onbaşı', 'Çavuş', 'Teğmen', 'Yüzbaşı', 'Binbaşı', 'Albay', 'General', 'Mareşal', 'İmparator'].map((r) => tr(r));

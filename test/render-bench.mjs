@@ -18,7 +18,7 @@ const COUNTS = arg('counts', '100,300,500').split(',').map(Number).filter(n => n
 const FRAMES = +arg('frames', 60), SHOTS = arg('shots', ''), PORT = +arg('port', 5181);
 const RENDER_DIR = arg('render-dir', '');
 const PROFILE = process.argv.includes('--profile');   // print the top self-time JS functions of the measured frames   // serve src/render/* from another folder (A/B against an older copy)
-const PKG = process.env.THREE_PKG || '/tmp/claude-0/-home-user-aevum/55272746-57db-5b0e-86bf-fd7372152aa0/scratchpad/three-pkg/package/';
+const PKG = process.env.THREE_PKG || '/tmp/claude-0/-home-user-otuken/55272746-57db-5b0e-86bf-fd7372152aa0/scratchpad/three-pkg/package/';
 if (!fs.existsSync(path.join(PKG, 'build/three.module.js'))) { console.log('SKIP: no local three@0.160.0 (set THREE_PKG)'); process.exit(0); }
 let chromium;
 try { ({ chromium } = require('playwright')); } catch (err) { console.log('SKIP: playwright not installed'); process.exit(0); }
@@ -73,7 +73,7 @@ function setupScene(opt) {
     }
   } else {
     // parity scene: a labelled line-up of every land unit type over owners/ages + states
-    const T = ['villager', 'spearman', 'swordsman', 'archer', 'heavyinf', 'crossbow', 'musketeer', 'rifleman', 'lightcav', 'knight', 'cuirassier', 'ram', 'catapult', 'cannon', 'artillery', 'tradecart'];
+    const T = ['villager', 'spearman', 'swordsman', 'archer', 'heavyinf', 'crossbow', 'musketeer', 'rifleman', 'lightcav', 'knight', 'cuirassier', 'ram', 'catapult', 'cannon', 'artillery'];
     const ANIMS = ['walk', 'attack', 'idle', 'chop', 'die'];
     for (let r = 0; r < 5; r++) for (let i = 0; i < T.length; i++) {
       let anim = ANIMS[(i + r) % ANIMS.length];

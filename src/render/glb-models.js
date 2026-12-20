@@ -1,5 +1,5 @@
-// Aevum - generated 3D building models (2026-11-17). Buildings of every age drawn from GLB files (Seedream concept ->
-// Meshy 3D -> shrunk offline to ~7k triangles with a small 256px texture, see aevum-3d-deneme/kucult-doku.mjs)
+// Ötüken - generated 3D building models (2026-11-17). Buildings of every age drawn from GLB files (Seedream concept ->
+// Meshy 3D -> shrunk offline to ~7k triangles with a small 256px texture, kucult-doku.mjs)
 // instead of the procedural models. View only: nothing here touches the simulation.
 // An era's files load in the background the first time a building of that era is drawn; until a model is ready (or if
 // it fails) the procedural model is drawn, and EntityView rebuilds the building once it arrives (glbVersion()).
@@ -11,7 +11,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { assetUrls, cdnFailed } from '../cdn.js';
 
 // the types that have a model, per era (files: assets/models/<era>/<type>.glb). Each age's buildings evolve from the
-// previous age's model. Pasture (live sheep), farm, rails and the station stay procedural; ships and the dock: see loadSea.
+// previous age's model. Pasture (live sheep) and farm stay procedural; ships and the dock: see loadSea.
 const BASE = ['towncenter', 'house', 'barracks', 'storage', 'lumbercamp', 'minecamp'];
 const B1 = BASE.concat(['archery', 'stable', 'blacksmith', 'market', 'tower', 'temple']);
 const B2 = B1.concat(['university', 'castle', 'siege']);
@@ -451,15 +451,18 @@ export function glbPlanned(type, era) {
 
 // geometry + material for one model in one player's colour (cached per model and colour)
 const VC_GEO = new Map();
-function look(key, color) {
-  const base = GEO.get(key), k = key + '|' + color;
+// v (ships): {id, sail, wood} another sail colour than the player's (null: the player's) and a tint [r, g, b] on the rest
+function look(key, color, v = null) {
+  const base = GEO.get(key), k = key + '|' + color + (v ? '|' + v.id : '');
   if (base.img) {
     let m = MATS.get(k);
     if (!m) {
       let tex = base.map;
       if (base.blue) {
         const { width: w, height: h } = base.img, out = new ImageData(new Uint8ClampedArray(base.img.data), w, h), px = out.data;
-        const tc = new THREE.Color(color).convertLinearToSRGB(), bi = base.blue;
+        const tc = new THREE.Color(v && v.sail != null ? v.sail : color).convertLinearToSRGB(), bi = base.blue;
+        if (v && v.wood) for (let o = 0; o < px.length; o += 4) { px[o] = px[o] * v.wood[0]; px[o + 1] = px[o + 1] * v.wood[1]; px[o + 2] = px[o + 2] * v.wood[2]; }
+        if (v && v.wood) for (let idx = 0; idx < bi.length; idx++) { const o = bi[idx] << 2; px[o] = base.img.data[o]; px[o + 1] = base.img.data[o + 1]; px[o + 2] = base.img.data[o + 2]; }
         for (let idx = 0; idx < bi.length; idx++) {
           const o = bi[idx] << 2;
           const l = Math.max(.55, Math.min(1.3, (px[o] + px[o + 1] + px[o + 2]) / 3 / 140));   // keep the cloth's shading
@@ -649,12 +652,12 @@ export function loadSea() {
 export const dockFile = (era) => (era | 0) >= 2 ? 'dock2' : 'dock0';
 export function hasSea(name) { return GEO.has('s|' + name); }
 // the model with its long side (z) `len` long, base at y, turned by rotY; returns the mesh (null: not loaded)
-export function addSeaModel(parent, name, color, len, y = 0, rotY = 0) {
+export function addSeaModel(parent, name, color, len, y = 0, rotY = 0, v = null) {
   const key = 's|' + name;
   if (!GEO.has(key)) return null;
-  const L = look(key, color), m = new THREE.Mesh(L.geo, L.mat), b = L.geo.boundingBox;
+  const L = look(key, color, v), m = new THREE.Mesh(L.geo, L.mat), b = L.geo.boundingBox;
   const k = len / ((b.max.z - b.min.z) || 1);
-  m.scale.setScalar(k); m.position.y = y; m.rotation.y = rotY;
+  m.scale.set(k * ((v && v.wide) || 1), k * ((v && v.tall) || 1), k); m.position.y = y; m.rotation.y = rotY;
   m.castShadow = true; m.receiveShadow = true; m.userData.glb = true;
   parent.add(m);
   return m;

@@ -1,4 +1,4 @@
-// Aevum - what the update notice (src/net/notice.js) looks like: the banner with the countdown / "Yeni sürüm hazır",
+// Ötüken - what the update notice (src/net/notice.js) looks like: the banner with the countdown / "Yeni sürüm hazır",
 // the main menu's "Kesilen maça devam et". All text goes in via textContent.
 import { ask } from './ask.js';
 import { ico } from '../icons.js';
@@ -73,7 +73,7 @@ async function reloadNow(ui) {
       });
     } else if (!game.mp) { try { await app.saveGame('auto'); } catch (e) { /* reload anyway */ } }
   }
-  window.__aevumLeaving = true;   // (main.js) no second "leave page?" question
+  window.__otukenLeaving = true;   // (main.js) no second "leave page?" question
   location.reload();
 }
 

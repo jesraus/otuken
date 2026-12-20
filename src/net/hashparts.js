@@ -1,4 +1,4 @@
-// Aevum - desync diagnostics (owner 2026-11-20: "senkronları kaydedelim, neden olduğunu görelim").
+// Ötüken - desync diagnostics (owner 2026-11-20: "senkronları kaydedelim, neden olduğunu görelim").
 // A small per-section summary of the simulation state, taken at the same tick as the lockstep state hash. When the
 // hashes of the players differ, every client writes its own summary to the cloud (CloudSync.logDesync) and
 // tools/read-desync.mjs lines them up, so the section that split (one player's units, positions, hit points, orders,

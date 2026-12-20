@@ -1,6 +1,6 @@
 import { tr } from '../i18n.js';
 import { FB_MAX, chatMax } from '../chatlog.js';
-// Aevum - @claude in the chat inputs (lobby and in-game): typing "@" opens a small list with @claude (arrow keys +
+// Ötüken - @claude in the chat inputs (lobby and in-game): typing "@" opens a small list with @claude (arrow keys +
 // Enter/Tab, or a click), and while typing, @claude is highlighted inside the input itself (a mirror of the text
 // drawn over the input, whose own text is made transparent). A line with @claude is feedback for the developer.
 // Keeps input.maxLength at FB_MAX (1000) so long pastes and write-first-tag-@claude-later never lose text, while

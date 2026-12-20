@@ -114,15 +114,13 @@ console.log('-- 6 / 10: farms from the Bronze Age, the mill techs on the farm, n
   const fs = spot(g, 'farm', 12);
   ok(g.placeBuilding(0, 'farm', fs[0], fs[1], []) == null, 'a farm cannot be placed in age 0');
   ok(g.isUnlocked(0, 'building', 'pasture') && g.isUnlocked(0, 'building', 'lumbercamp'), 'pasture and camps stay in age 0');
-  const ms = spot(g, 'mill', 8);
-  ok(!g.isUnlocked(0, 'building', 'mill') && g.placeBuilding(0, 'mill', ms[0], ms[1], []) == null, 'the mill cannot be built any more');
   p.age = 1;
   const fid = g.placeBuilding(0, 'farm', fs[0], fs[1], []), farm = g.getEntity(fid);
   ok(!!farm, 'a farm can be placed in age 1');
   ok(!g.research(fid, 'plow'), 'an unfinished farm offers no research');
   g._complete(farm);
   // (2026-11-20) the pasture has its own line (Seçici Islah, Yonca Otlağı, Kış Ağılı, Yem Ambarı, Mandıra); the farm keeps the tillage techs
-  ok(['plow', 'crop', 'irrigation'].every(t => BUILDINGS.farm.researches.includes(t)) && !BUILDINGS.farm.researches.includes('breeding') && BUILDINGS.pasture.researches.includes('breeding') && !BUILDINGS.mill.researches.length, 'plow / crop / irrigation moved to the farm, breeding at the pasture');
+  ok(['plow', 'crop', 'irrigation'].every(t => BUILDINGS.farm.researches.includes(t)) && !BUILDINGS.farm.researches.includes('breeding') && BUILDINGS.pasture.researches.includes('breeding'), 'plow / crop / irrigation moved to the farm, breeding at the pasture');
   ok(g.research(fid, 'plow') && farm.queue.length === 1, 'a finished farm researches Saban');
   step(g, 25 * QUEUE_TIME_MUL + 1);
   ok(p.techs.has('plow') && p.mods.farm === 0.5, 'Saban done at the farm (+50 %)');
@@ -173,7 +171,7 @@ console.log('-- 12 / 17 / 18: production speed, start villagers, sight');
   ok([0, 1, 2].every(p => cnt(m, p) === START_VILLAGERS), 'multiplayer: ' + START_VILLAGERS + ' villagers each (humans and AI)');
   let mr = 0; for (const u of Object.values(UNITS)) if (u.atk > 0) mr = Math.max(mr, u.range);
   ok(MAX_WEAPON_RANGE >= mr && COMBAT_LOS >= MAX_WEAPON_RANGE * 1.2, `combat sight ${COMBAT_LOS} >= 1.2 x the longest weapon range ${MAX_WEAPON_RANGE}`);
-  ok(['spearman', 'archer', 'knight', 'ram', 'galley', 'artillery'].every(t => unitLos(t) >= COMBAT_LOS) && unitLos('villager') === UNITS.villager.los && unitLos('tradecart') === UNITS.tradecart.los, 'soldiers and warships see that far, villagers and carts keep their sight');
+  ok(['spearman', 'archer', 'knight', 'ram', 'galley', 'artillery'].every(t => unitLos(t) >= COMBAT_LOS) && unitLos('villager') === UNITS.villager.los, 'soldiers and warships see that far, villagers keep their sight');
   // an enemy artillery piece at its full range from a spearman is in the spearman's team's sight
   const team = g.players[0].team, p = g.players[0];
   const sp = g._addUnit('spearman', 0, p.startX + 30, p.startZ), N = g.map.size;
@@ -217,7 +215,7 @@ console.log('-- 1 / 2 / 10: the AI (pastures before farms, few camps, no rebuild
   for (let i = 0; i < 30 * 60 * 10; i++) { g.update(1 / 30); if (i % 300 === 0) for (const pl of g.players) { const bl = g.buildingsOf(pl.id); maxL = Math.max(maxL, bl.filter(b => b.type === 'lumbercamp').length); maxM = Math.max(maxM, bl.filter(b => b.type === 'minecamp').length); } }
   const ps = g.players;
   ok(ps.every(p => p.age >= 1) && !farmsAge0, `both AIs reach the Bronze Age by minute 10 (ages ${ps.map(p => p.age)}) with no farm before it`);
-  ok(ps.every(p => g.buildingsOf(p.id).some(b => b.type === 'pasture')) && !g.buildings.some(b => b.type === 'mill'), 'they build pastures and no mill');
+  ok(ps.every(p => g.buildingsOf(p.id).some(b => b.type === 'pasture')), 'they build pastures');
   ok(maxL <= 3 && maxM <= 3, `camps capped (max lumber ${maxL}, mine ${maxM})`);
 }
 { // a building the enemy razed: the AI puts no foundation within 8 tiles of it for 75 s, nor while it sees enemy soldiers there

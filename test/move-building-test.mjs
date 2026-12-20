@@ -170,7 +170,7 @@ ok(CMD_METHODS.includes('cmdMoveBuilding') && METHODS.includes('cmdMoveBuilding'
   const freeH = spot(g, 'house', 25);
   ok(!g.canMoveBuilding(0, fndId) && g.cmdMoveBuilding(0, fndId, freeH[0], freeH[1]) === false, 'cannot move unfinished foundation');
 
-  for (const t of ['wall', 'gate', 'rail', 'tower', 'castle']) {
+  for (const t of ['wall', 'gate', 'tower', 'castle']) {
     ok(NO_MOVE.has(t), 'NO_MOVE excludes ' + t);
     const b = g._addBuilding(t, 0, ...spot(g, t), true);
     const to = spot(g, t, 15);

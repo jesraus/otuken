@@ -44,7 +44,6 @@ const DEFS = [
     check: (g, s) => s.techs >= 1 || (g.players[0].techs && g.players[0].techs.size >= 1), prog: (g, s) => frac(s.techs, 1) },
   { id: 'farms4', title: tr('Bereketli Topraklar'), desc: tr('4 tarla işlet.'), reward: { wood: 200 },
     check: (g) => cntB(g, 'farm') >= 4, prog: (g) => frac(cntB(g, 'farm'), 4) },
-  // (the mill is gone, 2026-11-14: its techs are researched at a farm's granary now)
   { id: 'plow1', title: tr('Saban Demiri'), desc: tr('Bir tarlanın ambarında Saban araştır.'), reward: { food: 150, wood: 100 },
     check: (g) => !!(g.players[0].techs && g.players[0].techs.has('plow')), prog: (g) => frac(g.players[0].techs && g.players[0].techs.has('plow') ? 1 : 0, 1) },
   { id: 'camps1', title: tr('İş Kampları'), desc: tr('Bir baltacı yurdu ve bir maden ocağı kur.'), reward: { wood: 150, stone: 100 },

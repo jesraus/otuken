@@ -1,5 +1,5 @@
 import { tr } from '../i18n.js';
-// Aevum - transport over the Claude artifact runtime "room" capability.
+// Ötüken - transport over the Claude artifact runtime "room" capability.
 // Our own peer id travels inside every message ({f, d}), so we never depend on the runtime's id format.
 function rid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
 
@@ -24,7 +24,7 @@ export class RoomTransport {
 
   async connect(roomCode) {
     if (!this._room && !(await this.available())) throw new Error(tr('Oda servisi kullanılamıyor.'));
-    this.r = await this._room.join('aevum-' + String(roomCode).toLowerCase());
+    this.r = await this._room.join('otuken-' + String(roomCode).toLowerCase());
     this.r.onPeers(change => {
       const left = [];
       for (const p of (change && change.left) || []) {

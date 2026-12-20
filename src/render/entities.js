@@ -1,10 +1,10 @@
-// Aevum - entity rendering: procedural buildings, units, resources, projectiles, selection.
+// Ötüken - entity rendering: procedural buildings, units, resources, projectiles, selection.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BUILDINGS } from '../data.js';
 import { TEX_ON, YENI2, texturize } from './textures.js';
 import { updateConstruction, disposeConstruction, updateRepair } from './construction.js';
-import { SEA_BUILD, SEA_UNITS, makeSeaUnit, seaAnimUnit, seaAnimBuilding, makeFish, seaAnimFish, seaMask, pastureSheepK, dockY, SEA_K } from './models-sea.js';
+import { SEA_BUILD, SEA_UNITS, makeSeaUnit, seaAnimUnit, seaAnimBuilding, makeFish, seaAnimFish, seaMask, pastureSheepK, dockY, SEA_K, shipModelReady } from './models-sea.js';
 import { StaticBatches } from './static-batch.js';
 import { wolfHeadGeo, WOLF_EYES } from './wolf-head.js';
 import { makeHorseSculpt } from './horse-sculpt.js';
@@ -48,6 +48,66 @@ const G = {
   robe: new THREE.CylinderGeometry(.3, .5, 1, 10).translate(0, .5, 0),   // a long skirt: narrow at the waist, wide at the hem
 };
 
+// ---------- one world (2026-12-20) ----------
+// (owner: "ötüken için yaptığımız her şey oyundaki diğer şeylere göre daha da sırıtıyor. renklerin tonu da ... iskeleye
+// tarlaya ağıla ağaçlara ve çimenlere bakarak anlayabilirsin") measured on screen, the dock is warm browns and straw (hue
+// ~30, saturation ~.55, value ~.5), 2 % vivid, 0 % pale and 14 % near black pixels; the camps were up to 43 % vivid, 49 %
+// pale and 36 % black, with smooth shiny domes on a square plate. Three things follow the dock and the trees now:
+//  - earth dyes: every steppe colour is a muted, warm one (SM, ROLE); only the player's own colour stays bright
+//  - facets: roofs, walls and tents are built of overlapping flat pieces, each its own tone, with uneven lower edges (the
+//    way the dock's shingles and the pines are), not smooth lathes
+//  - the plate under a camp is a low patch of trodden earth with an uneven rim, flush with the grass
+// A look only: same footprint, same height. ?ton=0 draws the former look for an A/B.
+const TON = (() => { try { return !/[?&]ton=0\b/.test(location.search); } catch (e) { return true; } })();
+const tn = (now, before) => TON ? now : before;
+let _tk = 0; const trnd = () => { const x = Math.sin(++_tk * 91.345 + 7.13) * 24634.6345; return x - Math.floor(x); };
+// flat-faced geometry from quads; each quad's own tone (+ darker) goes in uv.x (no texture reads the uv: they are
+// projected), shadeGeo adds it to the painted-in shade (userData.tone). userData.hard: its faces keep their own light
+function panelGeo(quads, extra) {
+  const pos = [], uv = [];
+  const tri = (a, b, c, t) => { pos.push(...a, ...b, ...c); uv.push(t, 0, t, 0, t, 0); };
+  for (const [a, b, c, d, t] of quads) { tri(a, b, c, t); tri(a, c, d, t); }
+  for (const [a, b, c, t] of extra || []) tri(a, b, c, t);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals(); g.userData.hard = g.userData.tone = true; return g;
+}
+// rows of overlapping pieces round an axis, laid on a profile [[radius, y], ...] from its foot to its top; inside the old
+// smooth shape (a row's lower edge stands on it, its upper edge tucks under the next row)
+function rowsRound(P, n, o = {}) {
+  const q = [], tuck = o.tuck ?? .02, drop = o.drop ?? .07, tone = o.tone ?? .13;
+  for (let r = 0; r < P.length - 1; r++) {
+    const [r0, y0] = P[r], [r1, y1] = P[r + 1], off = (r % 2) * .5, N = Math.max(6, n - r);
+    for (let i = 0; i < N; i++) {
+      const a0 = (i + off) / N * Math.PI * 2, a1 = (i + 1 + off) / N * Math.PI * 2;
+      const j = r ? -drop * (.35 + .65 * trnd()) : 0, k = j / ((y1 - y0) || 1);   // (how far this piece hangs over the row below)
+      const R0 = r ? r0 + (r0 - r1) * -k * .55 + .006 : r0, R1 = Math.max(.02, r1 - tuck);
+      const p = (a, R, y) => [Math.cos(a) * R, y, Math.sin(a) * R];
+      q.push([p(a1, R0, y0 + j), p(a0, R0, y0 + j), p(a0, R1, y1), p(a1, R1, y1), (trnd() - .5) * 2 * tone]);
+    }
+  }
+  return panelGeo(q);
+}
+// a gable roof (unit box, its ridge along z) of overlapping rows on both slopes over a plain prism
+function rowsGable(rows, cols) {
+  const q = [], x = t => .5 * (1 - t);
+  for (const s of [-1, 1]) for (let r = 0; r < rows; r++) for (let i = 0; i < cols; i++) {
+    const off = (r % 2) * .5 / cols, z0 = Math.max(-.5, -.5 + i / cols - off), z1 = i === cols - 1 ? .5 : Math.min(.5, -.5 + (i + 1) / cols - off);
+    const t0 = r / rows - (r ? .03 + .06 * trnd() : 0), t1 = (r + 1) / rows, up = .03;
+    const A = [s * x(t0), t0, z0], B = [s * x(t0), t0, z1], C = [s * Math.max(0, x(t1) - up * .4), t1 - (r === rows - 1 ? 0 : up), z1], D = [s * Math.max(0, x(t1) - up * .4), t1 - (r === rows - 1 ? 0 : up), z0];
+    const t = (trnd() - .5) * .26;
+    q.push(s > 0 ? [B, A, D, C, t] : [A, B, C, D, t]);
+  }
+  const e = .485, h = .97;
+  return panelGeo([[[e, 0, e], [e, 0, -e], [0, h, -e], [0, h, e], .14], [[-e, 0, -e], [-e, 0, e], [0, h, e], [0, h, -e], .14]],
+    [[[-.5, 0, .5], [.5, 0, .5], [0, 1, .5], .06], [[.5, 0, -.5], [-.5, 0, -.5], [0, 1, -.5], .06]].concat(q.flatMap(([a, b, c, d, t]) => [[a, b, c, t], [a, c, d, t]])));
+}
+
+if (TON) {   // (the rocks keep their facets like the map's own rocks; a cloth pyramid has four flat sides, not one smooth shine)
+  G.rock.userData.hard = true;
+  G.pyr = G.pyr.toNonIndexed(); G.pyr.computeVertexNormals(); G.pyr.userData.hard = true;
+}
+
 // ---------- material cache ----------
 const MC = new Map();
 function mat(hex, rough = .85, metal = 0, emissive = 0) {
@@ -72,7 +132,7 @@ const MT = {
   plaster: mat(0xe6dcc3, .9), brick: mat(0x9a4c3a, .88), tile: mat(0xb5452e, .7),
   steel: mat(0xb4bac2, .35, .85), iron: mat(0x3a3d42, .45, .8), bronze: mat(0xb8873a, .4, .8),
   gold: mat(0xffc62e, .25, 1), skin: mat(0xe0b08a, .8), soil: mat(0x4a3423, 1), soil2: mat(0x5c4230, 1),
-  glass: mat(0x2a3440, .3, .2, 0x332200), glow: mat(0xff7a22, .6, 0, 0xff5a10), hay: mat(0xd9bf62, 1),
+  glass: mat(0x2a3440, .3, .2, 0x332200), glow: mat(0xff7a22, .6, 0, 0xff5a10), hay: mat(tn(0xc49f5c, 0xd9bf62), 1),
   green: mat(0x3f7a2c, .95), dgreen: mat(0x2f5f24, .95), berry: mat(0xc9203a, .5), white: mat(0xf2efe6, .8),
   red: mat(0xc0392b, .8), leather: mat(0x6b4a2e, .9), black: mat(0x1c1c1e, .6, .3), deer: mat(0xa5713f, .9),
   sprout: mat(0x58b03a, .9), wheat: mat(0xe0b93a, .85), stubble: mat(0xa88f55, 1), seed: mat(0xcbb58a, 1),
@@ -113,7 +173,7 @@ function flag(p, c, w, h, x0, y0, z) {
 // (owner 2026-12-16) moving fire, lava and water (fx-shaders.js); the lava of Ergenekon's cleft and pool is its own material
 fxFire(MT.glow); fxWater(XM.water);
 // (owner 2026-12-16) the hay bales' twine and rolled ends, the burial mound's grass; hay takes the straw texture
-const BALE = { twine: mat(0x6e5232, .95), end: mat(0xc4a556, 1), ring: mat(0x9c7f3a, 1),
+const BALE = { twine: mat(0x6e5232, .95), end: mat(tn(0xb08d52, 0xc4a556), 1), ring: mat(tn(0x8a6c3c, 0x9c7f3a), 1),
   // a round bale lying along x, length 1, thickness 1: a slight belly, its edges rolled round, flat-ish ends
   geo: (() => { const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12, y = -.5 + t; const e = Math.min(t, 1 - t) / .1; pts.push(new THREE.Vector2(i === 0 || i === 12 ? 0 : (e < 1 ? .4 + .1 * Math.sin(e * PI / 2) : .5 + .015 * Math.sin(t * PI)), y)); } pts.splice(1, 0, new THREE.Vector2(.36, -.5)); pts.splice(pts.length - 1, 0, new THREE.Vector2(.36, .5)); return new THREE.LatheGeometry(pts, 20).rotateZ(PI / 2); })(),
   ringGeo: new THREE.TorusGeometry(.5, .06, 4, 18).rotateY(PI / 2) };
@@ -329,14 +389,15 @@ function shadeGeo(g, sh, part) {
   // and darker at its foot, the way the generated models are painted
   let y0 = Infinity, y1 = -Infinity;
   for (let i = 1; i < p.length; i += 3) { if (p[i] < y0) y0 = p[i]; if (p[i] > y1) y1 = p[i]; }
-  const ph = y1 - y0, partK = ph > .08 ? Math.min(1, ph / .6) : 0;
+  const ph = y1 - y0, partK = (ph > .08 ? Math.min(1, ph / .6) : 0) * tn(.55, 1);   // (2026-12-20: the feet of the camps fell to black)
+  const tone = g.userData.tone && g.attributes.uv ? g.attributes.uv.array : null;
   for (let i = 0; i < n; i++) {
-    let s = part;
+    let s = part + (tone ? tone[i * 2] : 0);
     if (!sh.slab) {
       const y = p[i * 3 + 1], ny = nr ? nr[i * 3 + 1] : 0, h = Math.min(1, Math.max(0, y / H));
-      s += .16 * Math.pow(1 - h, 1.6);                                   // the lower part in the building's own shade
+      s += tn(.1, .16) * Math.pow(1 - h, 1.6);                                   // the lower part in the building's own shade
       if (partK) s += partK * (.38 * Math.pow(1 - (y - y0) / ph, 1.4) - .09);   // the part's own top-to-foot gradient
-      if (ny > -.6 && ny < .6) s += .2 * (1 - Math.min(1, Math.max(0, y / .3)));   // sides: darkest where they meet the ground
+      if (ny > -.6 && ny < .6) s += tn(.14, .2) * (1 - Math.min(1, Math.max(0, y / .3)));   // sides: darkest where they meet the ground
       if (ny < -.4) s += .4 * Math.min(1, (-ny - .4) / .4);          // undersides
       else if (ny > .6) s -= .07;                                     // turned to the sky
     }
@@ -346,7 +407,7 @@ function shadeGeo(g, sh, part) {
 }
 
 // ---------- hand-made look (2026-12-14) ----------
-// (owner: "her şey çok köşeli hissettiriyor. aevumda ağaçlar mesela sivri kenarlardan oluşuyor ama smooth hissettiriyor.
+// (owner: "her şey çok köşeli hissettiriyor. ağaçlar mesela sivri kenarlardan oluşuyor ama smooth hissettiriyor.
 // bu yapılar öyle hissettirmiyor. teknoloji tasarım ödevi gibi hissettiriyor") more sides did not help (?yeni, turned
 // down): the camps read as drafted because every part is a perfect box, every line ruler-straight and every face one
 // flat tone with a hard edge. bake() now gives the parts of a building (not its ground plate) three things, worked
@@ -450,16 +511,18 @@ function bake(group, sh) {
         mw = _lm.multiply(mw).clone();
       }
     }
+    const hard = !!o.geometry.userData.hard;   // (built of flat pieces: no softened light, each piece its own tone)
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     g.applyMatrix4(mw);
     if (org && g.attributes.normal) {
       g = tessellate(g, ORG.L, ORG.cap);
-      if (o.geometry.attributes.position.count < 400) {   // (not the sculpted heads: they are round already)
+      if (!hard && o.geometry.attributes.position.count < 400) {   // (not the sculpted heads: they are round already)
         if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
         softNormals(g, mw, o.geometry.boundingBox, ORG.soft);
       }
       wobble(g, amp, (sh.seed | 0) + 13, ((sh.size || 3) / 2));
     }
+    g.userData.tone = !!o.geometry.userData.tone;
     if (sh) shadeGeo(g, sh, (o.userData.sh || 0) + (sh.slab || o.material.userData.team ? 0 : (rnd() - .5) * .14));   // (team colour stays one tone)
     let a = by.get(o.material); if (!a) by.set(o.material, a = []);
     a.push(g);
@@ -486,7 +549,7 @@ function disposeBaked(root) {
 
 // ---------- building parts ----------
 function gable(c, w, h, d, x, y, z, alongX, m) {
-  const o = mk(G.prism, c.roof, m || c.P.roof, alongX ? d + .22 : w + .22, h, alongX ? w + .22 : d + .22, x, y, z);
+  const o = mk(G.groof || G.prism, c.roof, m || c.P.roof, alongX ? d + .22 : w + .22, h, alongX ? w + .22 : d + .22, x, y, z);
   if (alongX) o.rotation.y = PI / 2;
   return o;
 }
@@ -632,50 +695,60 @@ function posts(c, w, d, x, z, h) {
 // All in design units, base at y = 0, the door on +z. Materials are cached
 // (mat) and geometries shared, so the static batches still merge every building per material.
 const SM = {
-  felt: mat(0xebe3cf, .97), felt2: mat(0xd3c5a5, .97), feltR: mat(0xb9a68a, .97),
-  gilt: mat(0xd9a63a, .45, .45), red: mat(0x7a2a20, .9), blue: mat(0x2a4470, .8), sky: mat(0x8db8d8, .7), ochre: mat(0xc98a2e, .7, .2),
-  door: mat(0xb8562c, .8), hair: mat(0x1e1a17, .95), hairW: mat(0xe8e2d6, .95),
-  earth: mat(0xb08f62, 1), earth2: mat(0x93744e, 1), earthL: mat(0xc9b089, 1),
-  rug: mat(0x8e2a25, .95), birch: mat(0xeae6dc, .85), clay: mat(0xa8603a, .9), horse: mat(0x7a4a2a, .9), horse2: mat(0xd8cbb4, .9),
+  felt: mat(tn(0xc6a979, 0xebe3cf), .97), felt2: mat(tn(0xb49567, 0xd3c5a5), .97), feltR: mat(tn(0xa5875b, 0xb9a68a), .97),
+  gilt: mat(tn(0xb48a48, 0xd9a63a), tn(.65, .45), tn(.12, .45)), red: mat(tn(0x85503a, 0x7a2a20), .9), blue: mat(tn(0x566770, 0x2a4470), .8), sky: mat(tn(0x8d9f9f, 0x8db8d8), .7), ochre: mat(tn(0xb08649, 0xc98a2e), tn(.85, .7), tn(0, .2)),
+  door: mat(tn(0x7a5232, 0xb8562c), .8), hair: mat(tn(0x33281f, 0x1e1a17), .95), hairW: mat(tn(0xcdbb97, 0xe8e2d6), .95),
+  earth: mat(tn(0xa5875d, 0xb08f62), 1), earth2: mat(tn(0x8c7050, 0x93744e), 1), earthL: mat(tn(0xb49a70, 0xc9b089), 1),
+  rug: mat(tn(0x87503c, 0x8e2a25), .95), birch: mat(tn(0xcbbf9f, 0xeae6dc), .85), clay: mat(tn(0x9a6641, 0xa8603a), .9),
+  tip: tn(mat(0xb98e48, .6, .15), MT.gold), cloth: tn(mat(0xc9b48c, .95), MT.white), dot: tn(mat(0x8f4f39, .9), MT.red),   // (finials, pale cloth and the targets' red)
+  yard: mat(0x83714c, 1), ironL: mat(0x8f8778, .7, .15), horse: mat(0x7a4a2a, .9), horse2: mat(0xd8cbb4, .9),
   // (2026-12-14, the ages apart) the Bozkurt Age's bare lattice wall; the Creation Age's smoke-dark hide and its
   // tent poles
   lattice: mat(0xb08a5c, .9), hideD: mat(0x6e5236, .97), pole: mat(0x5a3f26, .9),
   // the Bozkurt Age's boz (grey) felt and the dark hair ropes over its roofs
-  boz: mat(0x8f887c, .97), boz2: mat(0xa59c8c, .97), rope: mat(0x2e2620, .95),
+  boz: mat(tn(0x9c8259, 0x8f887c), .97), boz2: mat(tn(0xae9468, 0xa59c8c), .97), rope: mat(tn(0x4b3824, 0x2e2620), .95),
   // Ergenekon's iron hoops and stone footings and flagged yards; the Gök Tengri Age's turquoise çini domes and cut
   // stone walls and its pale paving
-  hoop: mat(0x2b2d31, .5, .6), plinth: mat(0x6d6a64, .95), pave: mat(0x8d8579, 1), paveL: mat(0xb9b0a0, 1),
-  cini: mat(0x2aa3a8, .55, .05),   // (2026-12-14: .35 / .1: the glaze glared from afar)
-  ashlar: mat(0xd9cdb4, .9),
+  hoop: mat(tn(0x64533f, 0x2b2d31), tn(.8, .5), tn(.1, .6)), plinth: mat(tn(0x75695a, 0x6d6a64), .95), pave: mat(tn(0x84745a, 0x8d8579), 1), paveL: mat(tn(0x948365, 0xb9b0a0), 1),
+  cini: mat(tn(0x5d8a82, 0x2aa3a8), tn(.85, .55), tn(0, .05)),   // (2026-12-14: .35 / .1: the glaze glared from afar)
+  ashlar: mat(tn(0xb7a07a, 0xd9cdb4), .9),
 };
 // painted detail on the steppe camps' materials (textures.js; on unless ?doku=0)
 if (TEX_ON) {
   texturize(SM.lattice, 'lattice', { scale: 2.6, str: .9, mot: .1, bump: .5, far: .6 });
   texturize(SM.hideD, 'hide', { scale: 1.3, str: .55, bump: .5 });
   // (owner 2026-12-14: "çizdiğin modele doku ekle") felt, wood and earth read from the game camera: big sheets / planks / patches, stronger, with a dirt tint
-  const FELT_T = { scale: .75, str: .75, mot: .45, bump: .35, tint: [1.0, .9, .74] };
+  const FELT_T = TON ? { scale: .75, str: .35, mot: .2, bump: .15, tint: [1.0, .94, .84] } : { scale: .75, str: .75, mot: .45, bump: .35, tint: [1.0, .9, .74] };   // (the pieces carry the tone now; the strong grain read as concrete)
   for (const m of [SM.boz, SM.boz2]) texturize(m, 'felt', { ...FELT_T, tint: [.96, .92, .84] });
   for (const m of [SM.pave, SM.paveL]) texturize(m, 'flag', { scale: .7, str: .6, mot: .3, bump: .25, far: .4 });
-  for (const m of [MT.stone, MT.dstone]) texturize(m, 'rock', { scale: 1.1, str: .35, mot: .3, bump: .12 });
+  for (const m of [MT.stone, MT.dstone]) texturize(m, 'rock', { scale: 1.1, str: tn(.18, .35), mot: tn(.15, .3), bump: tn(.05, .12) });
   texturize(SM.plinth, 'ashlar', { scale: 2.2, str: .6, mot: .2, bump: .5, far: .7 });
   texturize(SM.ashlar, 'ashlar', { scale: 2.0, str: .55, mot: .25, bump: .5, far: .7 });
-  texturize(SM.cini, 'tile', { scale: 1.4, str: .45, mot: .2, bump: .3, far: .75 });   // (3.2: tiles too small, the domes glittered)
+  texturize(SM.cini, 'tile', { scale: 1.4, str: tn(.2, .45), mot: .2, bump: tn(.1, .3), far: .75 });   // (3.2: tiles too small, the domes glittered)
   texturize(SM.hoop, 'hide', { scale: 3, str: .3, mot: .2, bump: .3 });
   if (YENI2) texturize(SM.feltR, 'thatch', { ...FELT_T, tint: [1, .95, .85] });   // (the new pack: the shelter roofs are thatch; ?yeni2=0: felt)
   for (const m of [SM.felt, SM.felt2, SM.feltR, MT.canvas, XM.linen]) texturize(m, 'felt', FELT_T);
-  for (const m of [MT.wood, MT.dwood, MT.lwood, SM.door, SM.birch]) texturize(m, 'wood', { scale: 1.3, str: .65, mot: .35, bump: .35, tint: [1.04, .9, .72] });   // (bump .6 speckled thin poles up close)
+  for (const m of [MT.wood, MT.dwood, MT.lwood, SM.door, SM.birch]) texturize(m, 'wood', { scale: 1.3, str: tn(.5, .65), mot: tn(.25, .35), bump: .35, tint: [1.04, .9, .72] });   // (bump .6 speckled thin poles up close)
   for (const m of [XM.hide, MT.leather, SM.horse, SM.horse2]) texturize(m, 'hide', { scale: 1.5, str: .5, bump: .6 });
   texturize(XM.fur, 'fur', { scale: 2.2, str: .55, bump: .6 });
   texturize(SM.rug, 'rug', { scale: 2.4, str: .5, mot: .15, bump: .4, far: .6 });
-  for (const m of [FM.yard, FM.path, SM.earth, SM.earth2, SM.earthL]) texturize(m, 'earth', { scale: .55, str: .65, mot: .45, bump: .12, tint: [1.02, .9, .76] });
+  for (const m of [FM.yard, FM.path, SM.earth, SM.earth2, SM.earthL, SM.yard]) texturize(m, 'earth', { scale: .55, str: .65, mot: .45, bump: .12, tint: [1.02, .9, .76] });
 }
 G.yw = new THREE.CylinderGeometry(.5, .5, 1, 16).translate(0, .5, 0);   // yurt wall (and its bands)
 // the yurt roof: a low dome of poles under felt, open at the top for the tündük (radius .1 there)
 G.yroof = new THREE.LatheGeometry([[.5, 0], [.46, .3], [.37, .6], [.24, .85], [.1, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 16);
 // (2026-12-14, the ages apart) open hoops and roof bands laid on that roof: G.hoop an open ring (an iron hoop of the
 // Ergenekon Age), G.kband the open band of the roof between its 2nd and 3rd profile points (the Oğuz kilim)
+if (TON) {
+  G.yroof = rowsRound([[.5, 0], [.46, .3], [.37, .6], [.24, .85], [.1, 1]], 15);
+  G.ywall = rowsRound([[.5, 0], [.5, 1]], 14, { tuck: 0, tone: .09 });                     // a wall of felt lengths / boards
+  G.tentc = rowsRound([[.5, 0], [.36, .28], [.22, .56], [.02, .96]], 10, { drop: .1 });     // hides laid over the poles
+  G.fdome = rowsRound([[.5, 0], [.43, .5], [.25, .86], [.03, 1]], 9, { drop: 0, tuck: 0, tone: .06 }).scale(1, .5, 1);   // (G.dome's size: .5 high)
+  G.groof = rowsGable(4, 6);
+}
 G.hoop = new THREE.CylinderGeometry(.5, .5, 1, 16, 1, true).translate(0, .5, 0);
 G.kband = new THREE.CylinderGeometry(.5 * .37 / .46, .5, 1, 16, 1, true).translate(0, .5, 0);
+if (TON) for (const g of [G.hoop, G.kband, G.yw]) g.userData.hard = true;   // (a band lies flat on the roof: rounding its light blackened its lower half)
 // the look of an age: 0 hide and fur, 1 grey felt with red bands, 2 white felt with blue bands and iron, 3 the white
 // felt of the Oğuz with red and gold, 4 Gök Tengri: white felt, blue bands, sky-blue crowns, gold
 // (2026-12-14, owner: "çağlar arasında daha keskin bir geçiş"; the first three ages looked alike) the ages now differ in
@@ -685,19 +758,59 @@ G.kband = new THREE.CylinderGeometry(.5 * .37 / .46, .5, 1, 16, 1, true).transla
 // 3 kroof: a broad kilim band round every roof under a gold crown; 4: permanent work, cut stone walls under turquoise
 // çini domes with gold, pale paving. (From the game's camera the roofs are what shows.) A look only (the
 // sim never reads a model); test/building-looks-check.js keeps every model inside its old footprint and height.
+// (owner 2026-12-18 "her şey birbirine çok benziyor"): the age still shapes a camp, but the roof's colour now tells what it
+// is, from the Bozkurt Age on; the turquoise dome is left to the khan's tent and the castle alone. Muted dyes: the
+// player's bright colour stays on the bands, cords and flags.
+const ROLE = TON ? {   // (2026-12-20: the same hues as earth dyes, see TON; the props tell the camps apart as well)
+  house: 0xc2a677, barracks: 0x8c5b46, archery: 0x7d7b4a, stable: 0x835f3c, blacksmith: 0x5d5347, market: 0xb88d4c, storage: 0xa98f62,
+  university: 0x5b6d74, siege: 0x705539, academy: 0x7a4f4b, bank: 0xb6955c, lumbercamp: 0x74633b, minecamp: 0x82766a, factory: 0x5d5347, temple: 0x94a096,
+} : {
+  house: 0xe6dac0, barracks: 0x96302a, archery: 0x5f7f3c, stable: 0x84512e, blacksmith: 0x45474d, market: 0xd18f30, storage: 0xbf9f62,
+  university: 0x2e4c8c, siege: 0x6a4a30, academy: 0x74345c, bank: 0xd9a63a, lumbercamp: 0x6f5a2c, minecamp: 0x77746e, factory: 0x45474d, temple: 0x9cc4de,
+};
+const ROLE_M = new Map();
+function roleRoof(type, era) {
+  const hex = ROLE[type]; if (hex == null || era < 1) return null;
+  const k = type + (era >= 4 ? 't' : 'f'); let m = ROLE_M.get(k);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color: hex, roughness: TON ? .92 : era >= 4 ? .6 : .95, metalness: TON ? 0 : type === 'bank' ? .35 : .02 });   // (its own material: mat() shares one per colour)
+    if (TEX_ON) { if (TON) texturize(m, 'felt', { scale: .75, str: .35, mot: .2, bump: .15, tint: [1, .95, .86] }); else if (era >= 4) texturize(m, 'tile', { scale: 1.4, str: .45, mot: .2, bump: .3, far: .75 }); else texturize(m, 'felt', { scale: .75, str: .6, mot: .35, bump: .35, tint: [1, .95, .86] }); }
+    ROLE_M.set(k, m);
+  }
+  return m;
+}
 function stp(c) {
+  const S = stpAge(c), r = roleRoof(c.type, c.era);
+  if (r) { S.roof = r; S.role = r; S.awn = r; }
+  return S;
+}
+function stpAge(c) {
   switch (c.era) {
     case 0: return { wall: SM.hideD, roof: XM.hide, band: null, ring: MT.dwood, cap: null, tip: XM.bone, awn: XM.hide, tent: true };
-    case 1: return { wall: SM.boz2, roof: SM.boz, band: SM.red, ring: MT.dwood, cap: null, tip: MT.bronze, awn: SM.boz2, lattice: true, wolf: true };
-    case 2: return { wall: SM.felt, roof: SM.felt2, band: SM.blue, ring: MT.dwood, cap: MT.iron, tip: MT.steel, awn: SM.felt2, hoops: true, plinth: true, yard: SM.pave };
-    case 3: return { wall: SM.felt, roof: SM.felt, band: SM.red, ring: SM.gilt, cap: SM.gilt, tip: MT.gold, awn: SM.felt, kroof: true, plinth: true, yard: SM.pave };
-    default: return { wall: SM.ashlar, roof: SM.cini, band: SM.gilt, ring: SM.gilt, cap: SM.gilt, tip: MT.gold, awn: SM.felt, plinth: true, yard: SM.paveL };
+    case 1: return { wall: SM.boz2, roof: SM.boz, band: SM.red, ring: MT.dwood, cap: null, tip: tn(SM.tip, MT.bronze), awn: SM.boz2, lattice: true, wolf: true };
+    case 2: return { wall: SM.felt, roof: SM.felt2, band: SM.blue, ring: MT.dwood, cap: tn(SM.hoop, MT.iron), tip: tn(SM.ironL, MT.steel), awn: SM.felt2, hoops: true, plinth: true, yard: SM.pave };
+    case 3: return { wall: SM.felt, roof: SM.felt, band: SM.red, ring: SM.gilt, cap: SM.gilt, tip: SM.tip, awn: SM.felt, kroof: true, plinth: true, yard: SM.pave };
+    default: return { wall: SM.ashlar, roof: SM.cini, band: SM.gilt, ring: SM.gilt, cap: SM.gilt, tip: SM.tip, awn: SM.felt, plinth: true, yard: SM.paveL };
   }
 }
+// trodden earth round a camp: a low patch (top .05, the kilims lie on it), its rim uneven and running down into the grass,
+// a skirt below for a slope. Unit size, inside the plot's square.
+if (TON) G.patch = [0, 1, 2].map(() => {
+  const N = 28, rim = [], q = [], e = [];
+  for (let i = 0; i < N; i++) { const a = i / N * PI * 2, ca = Math.cos(a), sa = Math.sin(a), sq = Math.pow(Math.pow(Math.abs(ca), 9) + Math.pow(Math.abs(sa), 9), -1 / 9), r = .5 * sq * (.92 + .08 * trnd()); rim.push([ca * r, sa * r]); }
+  const at = (i, k, y) => { const [x, z] = rim[(i + N) % N]; return [Math.max(-.5, Math.min(.5, x * k)), y, Math.max(-.5, Math.min(.5, z * k))]; };
+  for (let i = 0; i < N; i++) {
+    e.push([[0, .05, 0], at(i + 1, .9, .05), at(i, .9, .05), 0]);
+    q.push([at(i, .9, .05), at(i + 1, .9, .05), at(i + 1, 1, .005), at(i, 1, .005), .04]);
+    q.push([at(i, 1, .005), at(i + 1, 1, .005), at(i + 1, 1, -.6), at(i, 1, -.6), .1]);
+  }
+  return panelGeo(q, e);
+});
 // trodden steppe earth instead of the stone plate under the building
 function ground(c) {
   if (!c.slab) return;
   c.slab.clear();
+  if (TON) { mk(G.patch[(c.seed >>> 0) % G.patch.length], c.slab, stp(c).yard || SM.yard, c.s * .98, 1, c.s * .98, 0, 0, 0).rotation.y = ((c.seed >> 2) & 3) * PI / 2; return; }
   bx(c.slab, stp(c).yard || FM.yard, c.s * .94, .7, c.s * .94, 0, -.64, 0);   // (flagstones from the Ergenekon Age on)
 }
 // a felt yurt at (x, z): radius r, wall height h, roof rise rh. o: the age's look (stp) plus dw / dh (door size),
@@ -707,14 +820,14 @@ function yurt(c, x, z, r, h, rh, o) {
   if (o.tent) return tent(c, x, z, r, h + rh, o);
   const wm = o.wall || SM.felt, rm = o.roof || wm;
   if (o.plinth) mk(G.yw, c.body, SM.plinth, r * 2.12, .1, r * 2.12, x, 0, z);   // a stone footing (it keeps under the eaves)
-  mk(G.yw, c.body, wm, r * 2, h, r * 2, x, 0, z);
+  mk(G.ywall || G.yw, c.body, wm, r * 2, h, r * 2, x, 0, z);
   if (o.lattice) mk(G.yw, c.body, SM.lattice, r * 2 + .012, h * .4, r * 2 + .012, x, 0, z);   // the bare kerege below the rolled-up felt
   mk(G.yw, c.body, c.cm, r * 2 + .03, Math.max(.07, h * .16), r * 2 + .03, x, h * .46, z);
   mk(G.yroof, c.roof, rm, r * 2.14, rh, r * 2.14, x, h - .02, z);
   if (o.band) mk(G.yw, c.roof, o.band, r * 2.18, .07, r * 2.18, x, h - .09, z);   // kilim at the eaves
   const tr = r * .214 + .02;   // tündük ring (the lathe's top radius .1 of its 2.14 r)
   cy(c.roof, o.ring || MT.dwood, tr, .06, x, h + rh - .05, z);
-  if (o.cap) mk(G.dome, c.roof, o.cap, tr * 2, tr * 1.3, tr * 2, x, h + rh, z);
+  if (o.cap) mk(G.fdome || G.dome, c.roof, o.cap, tr * 2, tr * 1.3, tr * 2, x, h + rh, z);
   if (o.door !== false) {
     const a = o.a || 0, s = Math.sin(a), co = Math.cos(a), dz = r - .02, dw = o.dw || Math.min(.26, r * .45), dh = o.dh || Math.min(.42, h * .78);
     const d = bx(c.body, SM.door, dw, dh, .09, x + s * dz, 0, z + co * dz); d.rotation.y = a;
@@ -752,7 +865,7 @@ function yurt(c, x, z, r, h, rh, o) {
 // door flap. T: its height (the yurt's wall + roof). Returns its top.
 function tent(c, x, z, r, T, o) {
   const R = r * 1.04, H = T * .9;
-  cn(c.body, o.wall || SM.hideD, R, H, x, 0, z);
+  if (G.tentc) mk(G.tentc, c.body, o.wall || SM.hideD, R * 2, H, R * 2, x, 0, z); else cn(c.body, o.wall || SM.hideD, R, H, x, 0, z);
   cn(c.roof, XM.fur, R * .4, T * .32, x, T * .56, z);   // the fur collar round the smoke hole
   cy(c.body, c.cm, R * .93, .07, x, T * .06, z);   // the owner's cord round the hem
   for (let i = 0; i < 6; i++) {   // poles out of the smoke hole, leaning outward
@@ -773,7 +886,7 @@ function tent(c, x, z, r, T, o) {
 function crown(c, S, x, y, z, r) {
   cy(c.roof, S.wall, r, r * .9, x, y, z);
   if (S.band) cy(c.roof, S.band, r + .015, .06, x, y + r * .55, z);
-  mk(G.dome, c.roof, S.cap || S.roof, r * 2.25, r * 1.5, r * 2.25, x, y + r * .9, z);
+  mk(G.fdome || G.dome, c.roof, S.cap || S.roof, r * 2.25, r * 1.5, r * 2.25, x, y + r * .9, z);
   return y + r * 1.65;
 }
 // an awning on two poles before a tent door (fz: the door's face), its front hem in the owner's colour
@@ -788,9 +901,9 @@ function tug(c, x, y, z, h, o) {
   o = o || {};
   cy(c.roof, MT.dwood, .028, h, x, y, z);
   const t = y + h;
-  cy(c.roof, o.tip || MT.gold, .055, .05, x, t - .04, z);
-  if (o.wolf) wolfHead(c, x, t, z, 1.3, o.tip && o.tip !== XM.bone ? o.tip : MT.gold);
-  else cn(c.roof, o.tip || MT.gold, .045, .2, x, t, z);
+  cy(c.roof, o.tip || SM.tip, .055, .05, x, t - .04, z);
+  if (o.wolf) wolfHead(c, x, t, z, 1.3, o.tip && o.tip !== XM.bone ? o.tip : SM.tip);
+  else cn(c.roof, o.tip || SM.tip, .045, .2, x, t, z);
   cn(c.roof, o.hair || SM.hair, .1, .44, x, t - .03, z).rotation.x = PI;   // the horsetail, hanging down
   if (o.flag !== false) flag(c.roof, c, .3, .19, x + .02, t - .66, z);
   return t + .2;
@@ -935,7 +1048,7 @@ function poles(c, w, d, x, z, h) {
 function kayin(c, x, z) {
   cy(c.body, SM.birch, .07, 1.15, x, 0, z);
   for (const [dx, dy, dz, s] of [[0, 1.25, 0, .75], [.22, 1.0, .12, .5], [-.2, 1.05, -.1, .5], [.05, 1.5, -.05, .45]]) mk(G.rock, c.body, dy > 1.3 ? MT.green : MT.dgreen, s, s * .85, s, x + dx, dy, z + dz);
-  for (let i = 0; i < 6; i++) { const a = i * 1.05 + .3; bx(c.body, i % 3 === 0 ? SM.red : i % 3 === 1 ? SM.blue : MT.white, .05, .2, .015, x + Math.cos(a) * .3, .72 + (i % 2) * .08, z + Math.sin(a) * .3).rotation.y = -a; }
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + .3; bx(c.body, i % 3 === 0 ? SM.red : i % 3 === 1 ? SM.blue : SM.cloth, .05, .2, .015, x + Math.cos(a) * .3, .72 + (i % 2) * .08, z + Math.sin(a) * .3).rotation.y = -a; }
   for (const y of [.3, .55, .8]) bx(c.body, MT.black, .1, .025, .145, x, y, z);   // birch bark marks
 }
 // a sun disc (and with moon: a silver moon below it) on a tall pole facing +z: returns its top
@@ -1213,7 +1326,7 @@ const BUILD = {
     yurt(c, 0, z0, R, H, RH, Object.assign({}, S, { dw: .42, dh: .72, smoke: e < 2 }));
     if (e >= 2) {
       const top = crown(c, S, 0, H + RH - .05, z0, .36);
-      if (e >= 3) wolfHead(c, 0, top - .02, z0, 1.6, MT.gold, 1.5); else cn(c.roof, MT.iron, .05, .3, 0, top - .02, z0);
+      if (e >= 3) wolfHead(c, 0, top - .02, z0, 1.6, SM.tip, 1.5); else cn(c.roof, MT.iron, .05, .3, 0, top - .02, z0);
     }
     awning(c, S, 0, fz, 1.16, .96);
     tug(c, -1.45, 0, 1.2, 2.7, Object.assign({}, S, { wolf: e >= 1 }));
@@ -1260,7 +1373,7 @@ const BUILD = {
     const S = stp(c), e = c.era, tx = .78, tz = -.45, td = 1.5;
     ground(c);
     yurt(c, -.52, -.45, .8, .75, .72, Object.assign({}, S, { smoke: true }));
-    mk(G.prism, c.roof, e ? S.roof : XM.hide, .92, 1.0, td, tx, 0, tz);
+    mk(G.groof || G.prism, c.roof, e ? S.roof : XM.hide, .92, 1.0, td, tx, 0, tz);
     bx(c.roof, c.cm, .07, .06, td + .04, tx, .95, tz);   // owner-colour ridge cord
     bx(c.body, MT.black, .24, .5, .02, tx, 0, tz + td / 2 + .006);   // the door flap, open
     if (S.band) for (const s of [-1, 1]) bx(c.roof, S.band, .05, .05, td + .02, tx + s * .42, .08, tz);
@@ -1270,6 +1383,10 @@ const BUILD = {
     if (e >= 1) for (const x of [-.7, -.3]) { mk(G.wheel, c.body, c.cm, .04, .3, .3, x, .3, 1.08).rotation.y = PI / 2; mk(G.wheel, c.body, MT.bronze, .05, .07, .07, x, .3, 1.1).rotation.y = PI / 2; }
     cy(c.body, MT.wood, .04, .6, .7, 0, 1.0); bx(c.body, MT.hay, .2, .26, .14, .7, .32, 1.0); bx(c.body, MT.wood, .5, .05, .05, .7, .46, 1.0);
     sp(c.body, MT.hay, .09, .7, .68, 1.0);
+    if (e >= 1) {   // two great crossed swords over the war yurt's door: known from far away (owner 2026-12-18)
+      for (const s of [-1, 1]) { const g = piv(c.body, -.52 + s * .02, .95, .46 + s * .02); g.rotation.z = s * .78; bx(g, e >= 2 ? tn(XM.mail, XM.linen) : MT.bronze, .13, 1.1, .04, 0, -.42, 0); bx(g, SM.tip, .32, .07, .07, 0, -.46, 0); bx(g, MT.dwood, .07, .22, .06, 0, -.66, 0); }
+      mk(G.wheel, c.body, c.cm, .06, .34, .34, -.52, .93, .5).rotation.y = PI / 2;
+    }
     tug(c, -1.25, 0, .5, 1.7, S); tug(c, 1.3, 0, .55, 1.7, S);
     if (e >= 2) cit(c, -1.38, -1.38, 1.38, -1.38, .5);
   },
@@ -1287,8 +1404,12 @@ const BUILD = {
       const x = -1 + i * .9;
       cy(c.body, MT.dwood, .03, .5, x, 0, 1.15);
       mk(G.wheel, c.body, MT.hay, .08, .44, .44, x, .5, 1.15).rotation.y = PI / 2;
-      mk(G.wheel, c.body, MT.white, .09, .3, .3, x, .5, 1.16).rotation.y = PI / 2;
-      mk(G.wheel, c.body, MT.red, .1, .13, .13, x, .5, 1.17).rotation.y = PI / 2;
+      mk(G.wheel, c.body, SM.cloth, .09, .3, .3, x, .5, 1.16).rotation.y = PI / 2;
+      mk(G.wheel, c.body, SM.dot, .1, .13, .13, x, .5, 1.17).rotation.y = PI / 2;
+    }
+    if (e >= 1) {   // one great target leaning against the shade, turned to the sky: what the place is, seen from above (owner 2026-12-18)
+      const g = piv(c.roof, ax, 1.02, az + .42); g.rotation.x = -.62;
+      for (const [m, d, t] of [[MT.hay, .84, .05], [SM.cloth, .68, .06], [SM.dot, .46, .07], [SM.cloth, .28, .08], [SM.dot, .13, .09]]) mk(G.wheel, g, m, t, d, d, 0, 0, 0).rotation.y = PI / 2;
     }
     // quivers on a rack under the shade
     bx(c.body, MT.dwood, .9, .04, .04, ax, .5, az - .3);
@@ -1306,7 +1427,7 @@ const BUILD = {
     for (let i = 0; i < 4; i++) cy(c.body, MT.dwood, .045, .78, -1.2 + i * .8, 0, sz + .43);
     bx(c.body, MT.wood, 2.42, .76, .08, 0, 0, sz - .4);
     for (let i = 0; i < 3; i++) bx(c.body, MT.dwood, .04, .45, .8, -.8 + i * .8, 0, sz);
-    gable(c, 2.45, .48, .9, 0, .76, sz, true, e ? SM.feltR : XM.hide);
+    gable(c, 2.45, .48, .9, 0, .76, sz, true, S.role || XM.hide);
     if (S.band) bx(c.roof, S.band, 2.71, .06, .1, 0, 1.2, sz);
     if (S.band) for (const s of [-1, 1]) bx(c.roof, S.band, 2.69, .07, .03, 0, .72, sz + s * .565);
     bx(c.roof, c.cm, 2.69, .05, .035, 0, .67, sz + .57);
@@ -1393,7 +1514,7 @@ const BUILD = {
     if (FX_ON) { bx(c.body, WM.field, .55, .3, .42, .3, 0, .3); bx(c.body, SM.pave, .64, .06, .5, .3, .3, .3); fire(c, .3, .36, .3, .85, false); }   // (the altar: stacked stones, a slab, the fire on it)
     else { bx(c.body, MT.dstone, .55, .3, .42, .3, 0, .3); bx(c.body, MT.stone, .64, .06, .5, .3, .3, .3); bx(c.body, MT.glow, .2, .1, .16, .3, .36, .3); c.chim.push(.3, .65, .3); }
     for (let i = 0; i < 5; i++) balbal(c, -1.2 + i * .34, 1.2, .38 + (i % 2) * .08, (i - 2) * .08);
-    if (e >= 2) { yurt(c, .9, -.85, .48, .45, .45, Object.assign({}, S, { a: -.5, roof: e >= 3 ? SM.sky : S.roof })); bitig(c, -1.1, .35, .75, .35); }
+    if (e >= 2) { yurt(c, .9, -.85, .48, .45, .45, Object.assign({}, S, { a: -.5 })); bitig(c, -1.1, .35, .75, .35); }
     else tug(c, .95, 0, -.8, 1.5, S);
     sunPole(c, 1.15, .45, e >= 3 ? 2.2 : 1.7, e >= 4);
     flag(c.roof, c, .3, .19, 1.17, e >= 3 ? 1.75 : 1.25, .45);   // the owner's pennant on the sun pole
@@ -1403,7 +1524,7 @@ const BUILD = {
     const S = stp(c), e = c.era;
     ground(c);
     poles(c, 1.2, .85, -.25, -.4, .8);
-    bx(c.roof, e ? SM.feltR : XM.hide, 1.45, .06, 1.15, -.25, .74, -.4).rotation.x = .3;
+    bx(c.roof, S.role || XM.hide, 1.45, .06, 1.15, -.25, .74, -.4).rotation.x = .3;
     if (S.band) bx(c.roof, S.band, 1.47, .07, .03, -.25, .5, .18);
     if (e >= 2) for (let i = 0; i < 4; i++) { const l = cy(c.body, i % 2 ? MT.wood : MT.dwood, .09, 1.2, 0, 0, 0); l.rotation.z = PI / 2; l.position.set(-.25, .09 + i * .17, -.86); }
     for (let i = 0; i < 6; i++) { const row = i < 3 ? 0 : i < 5 ? 1 : 2, k = i - (row === 0 ? 0 : row === 1 ? 3 : 5); const l = cy(c.body, i % 2 ? MT.wood : MT.dwood, .09, 1.0, 0, 0, 0); l.rotation.z = PI / 2; l.position.set(.2, .09 + row * .16, .45 + k * .19 + row * .095); }
@@ -1476,7 +1597,7 @@ const BUILD = {
     for (const s of [-1, 1]) bx(c.body, c.cm, .4, .62, .03, s * .9, .3, W + T / 2 + .016);
     yurt(c, 0, -.35, .85, .9, .85, Object.assign({}, S, { door: true }));
     const top = crown(c, S, 0, .9 + .85 - .05, -.35, .3);
-    if (e >= 3) wolfHead(c, 0, top - .02, -.35, 1.4, MT.gold, 1.5); else cn(c.roof, S.tip, .05, .28, 0, top - .02, -.35);
+    if (e >= 3) wolfHead(c, 0, top - .02, -.35, 1.4, SM.tip, 1.5); else cn(c.roof, S.tip, .05, .28, 0, top - .02, -.35);
     yurt(c, -.85, .7, .32, .34, .3, Object.assign({}, S, { cap: null, a: .6 })); yurt(c, .85, .7, .32, .34, .3, Object.assign({}, S, { cap: null, a: -.6 }));
   },
   // Mancınık Ocağı: an open timber shed under felt, beams and wheels for the engines, a half-built mancınık
@@ -1528,7 +1649,7 @@ const BUILD = {
     ground(c);
     yurt(c, 0, z0, R, .85, .8, Object.assign({}, S, { dw: .38, dh: .6 }));
     const top = crown(c, S, 0, .85 + .8 - .05, z0, .3);
-    wolfHead(c, 0, top - .02, z0, 1.3, MT.gold, 1.5);
+    wolfHead(c, 0, top - .02, z0, 1.3, SM.tip, 1.5);
     awning(c, S, 0, z0 + R, 1.1, .9);
     for (let i = 0; i < 7; i++) {
       const a = PI * (.08 + .84 * i / 6);
@@ -1555,10 +1676,10 @@ const BUILD = {
 // neighbour directions, bit i of a link mask: 1=-z 2=+x 4=+z 8=-x
 const WDIR = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const LINKS = { wall: 1, gate: 1, tower: 1, castle: 1 };
-const MASKED = { wall: 1, gate: 1, tower: 1, rail: 1, dock: 1 };
+const MASKED = { wall: 1, gate: 1, tower: 1, dock: 1 };
 // a building's own quarter turn (b.rot 0..3, players turn them: view only, footprints are square); pieces whose
 // model follows their links / the water / the field layout keep theirs
-const NO_TURN = { wall: 1, gate: 1, tower: 1, rail: 1, dock: 1, farm: 1 };
+const NO_TURN = { wall: 1, gate: 1, tower: 1, dock: 1, farm: 1 };
 const bYaw = (type, rot) => NO_TURN[type] ? 0 : ((rot | 0) & 3) * PI / 2;
 // box from distance a0 to a1 (0 = tile centre, .5 = tile edge) along direction d, width w across it, offset off across it
 function wArmBase(p, m, d, a0, a1, w, h, y, off) {
@@ -1593,9 +1714,9 @@ function wallStyle(c) {
 // (measured in game: wall 3.42, gate 5.4, tower 11.47 and 7.83 in the Bozkurt Age), so the click target and the health
 // bar stay where they were. KW walls (and the towers' wall stubs), KG gates, KT towers; KTW widens the towers a little
 const KW = .818, KG = .96, KT = [1.17, 1.71, 1.71, 1.71, 1.31], KTW = 1.3;
-const WM = { log: mat(0x74512f, .9), lstone: mat(0xaba699, .95), mstone: mat(0x858076, .95), plaster2: mat(0xd6c8a8, .9),
-  field: mat(0x8f877a, .97), field2: mat(0x9d968a, .95), cut: mat(0xcfc3a8, .92) };   // (stone walls: the stacked-stone texture, see textures.js HAND.ashlar)
-if (TEX_ON) { texturize(WM.field, 'ashlar', { scale: 1.6, str: .7, mot: .3, bump: .3, far: .5 }); texturize(WM.field2, 'ashlar', { scale: 1.8, str: .6, mot: .25, bump: .3, far: .5 }); texturize(WM.cut, 'ashlar', { scale: 2.0, str: .5, mot: .2, bump: .3, far: .6 }); for (const m of [WM.lstone, WM.mstone]) texturize(m, 'rock', { scale: 1.1, str: .35, mot: .3, bump: .12 }); texturize(WM.log, 'bark', { scale: 1.6, str: .55, bump: .4 }); }
+const WM = { log: mat(0x74512f, .9), lstone: mat(tn(0xa69a83, 0xaba699), .95), mstone: mat(tn(0x82786a, 0x858076), .95), plaster2: mat(0xd6c8a8, .9),
+  field: mat(tn(0x8c7f6b, 0x8f877a), .97), field2: mat(tn(0x978a74, 0x9d968a), .95), cut: mat(tn(0xb3a27f, 0xcfc3a8), .92) };   // (stone walls: the stacked-stone texture, see textures.js HAND.ashlar)
+if (TEX_ON) { texturize(WM.field, 'ashlar', { scale: 1.6, str: tn(.55, .7), mot: tn(.2, .3), bump: tn(.15, .3), far: .5 }); texturize(WM.field2, 'ashlar', { scale: 1.8, str: tn(.48, .6), mot: tn(.15, .25), bump: tn(.15, .3), far: .5 }); texturize(WM.cut, 'ashlar', { scale: 2.0, str: tn(.42, .5), mot: tn(.15, .2), bump: tn(.15, .3), far: .6 }); for (const m of [WM.lstone, WM.mstone]) texturize(m, 'rock', { scale: 1.1, str: tn(.18, .35), mot: tn(.15, .3), bump: tn(.05, .12) }); texturize(WM.log, 'bark', { scale: 1.6, str: .55, bump: .4 }); }
 // faceted wall pieces (flat normals, base at y=0): a sharpened 6-sided log, a prism with a battered (trapezoid)
 // cross-section along x, and a square frustum
 function flatGeo(tris) {
@@ -1852,7 +1973,7 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
   const t = era <= 1 ? 0 : era - 1;
   const body = new THREE.Group(), roof = new THREE.Group(), slab = new THREE.Group(), scaf = new THREE.Group();
   root.add(slab, body, roof, scaf);
-  const c = { body, roof, slab, P: PAL[era], t, era, s: size, cm: ((m) => (m.userData.team = true, m))(mat(color, .8, 0)), chim: [], spin: null, mask: mask | 0, seed: seed | 0 };
+  const c = { type, body, roof, slab, P: PAL[era], t, era, s: size, cm: ((m) => (m.userData.team = true, m))(mat(color, .8, 0)), chim: [], spin: null, mask: mask | 0, seed: seed | 0 };
   const U = root.userData;
   if (type === 'farm' && size >= 9) {
     // the big farm: 3x3 cells, a granary in the middle, 8 plots around it (ring order = sim FARM_CELLS)
@@ -1964,7 +2085,6 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
     }
     const hs = size * .46;
     if (type === 'wall') { wallScaf(c, scaf); U.wallScaf = true; }
-    else if (type === 'rail') { /* light site: the gravel bed and sleepers just rise, no scaffold poles */ }
     else if (type === 'pasture') { // light site: low corner stakes and a marking string, no tall scaffold
       for (let i = 0; i < 4; i++) cy(scaf, MT.lwood, .03, .35, (i & 1 ? 1 : -1) * hs, 0, (i & 2 ? 1 : -1) * hs);
       for (const sg of [-1, 1]) { bx(scaf, MT.lwood, size * .92, .015, .015, 0, .28, sg * hs); bx(scaf, MT.lwood, .015, .015, size * .92, sg * hs, .28, 0); }
@@ -2015,7 +2135,7 @@ const MINE_GOLD = (() => {
     sh.fragmentShader = 'uniform float uMineT;\nvarying vec3 vMineW;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\nfloat gl1 = pow(max(sin(uMineT * 1.7 + dot(floor(vMineW * 6.0), vec3(1.31, 2.17, 0.73))), 0.0), 40.0);\ntotalEmissiveRadiance += vec3(1.0, 0.86, 0.45) * gl1 * 1.6;');
   };
-  m.customProgramCacheKey = () => 'aevum_mine_gold';
+  m.customProgramCacheKey = () => 'otuken_mine_gold';
   return m;
 })();
 // bor (2026-12-13): white-blue crystals that glow faintly
@@ -2714,19 +2834,6 @@ function makeUnitRaw(type, color, age) {
     const wh = mk(G.wheel, P.arm, MT.dwood, .05, .34, .34, 0, 0, 0);
     bx(P.arm, MT.wood, .05, .46, .05, 0, -.23, 0); const sk = bx(P.arm, MT.wood, .05, .05, .46, 0, -.025, 0);
     P.arm.rotation.x = -.4;
-  } else if (type === 'tradecart') {
-    rig = 'cart'; h = .9; pw = .6; pd = 1.4;
-    makeHorse(inner, 0x9a7a55, P, .8);
-    P.hbody.position.z = .45;
-    const cg = piv(inner, 0, 0, -.5);
-    makeWheels(cg, P, .2, .3, 0, null, A);
-    bx(cg, MT.wood, .5, .25, .7, 0, .22, 0);
-    if (A >= 3) { bx(cg, MT.iron, .53, .04, .72, 0, .22, 0); }
-    if (A === 0) { bx(cg, XM.hide, .52, .1, .6, 0, .47, 0); }
-    mk(G.wheel, cg, MT.canvas, .52, .5, .7, 0, .5, 0);
-    bx(cg, cloth, .53, .08, .3, 0, .52, 0);
-    bx(cg, MT.dwood, .04, .04, .6, .14, .3, .6); bx(cg, MT.dwood, .04, .04, .6, -.14, .3, .6);
-    inner.scale.setScalar(.8);
   } else if (SEA_UNITS[type]) {
     const r = makeSeaUnit(type, color, A, root, inner, P); rig = r.rig; h = r.h; pw = r.pw; pd = r.pd;
   } else if (type === 'deer') {
@@ -3287,7 +3394,7 @@ export class EntityView {
       if (ev && typeof ev.on === 'function') {
         this._hasEv = true;
         const on = (n, f) => { ev.on(n, f); this._subs.push([n, f]); };
-        const isLinkB = (e) => !!(e && e.kind === 'building' && (LINKS[e.type] || e.type === 'rail' || e.type === 'station'));
+        const isLinkB = (e) => !!(e && e.kind === 'building' && LINKS[e.type]);
         on('ageUp', (d) => { try { this._onAgeUp(d); } catch (err) { /* visual only */ } });
         on('spawn', (d) => {
           const e = d && d.e; if (!e) return;
@@ -3965,7 +4072,7 @@ export class EntityView {
     if (e.kind === 'unit' && !e.dead) {
       const age = this._vage(v, e);
       if (age !== v.age || v.utype !== e.type) { this._buildUnitMesh(v, e, age); v.pop = .5; }
-      else if (v.rig === 'ship' && !v.P.glb && hasSea(e.type)) this._buildUnitMesh(v, e, age);   // (its generated model arrived)   // (type: a final-form upgrade)
+      else if (v.rig === 'ship' && !v.P.glb && SEA_UNITS[e.type] && shipModelReady(e.type)) this._buildUnitMesh(v, e, age);   // (its generated model arrived)   // (type: a final-form upgrade)
     }
     if (v.pop > 0) this._pop(v, dt);
     const map = this.game.map, k = 1 - Math.exp(-32 * dt);
@@ -3982,7 +4089,7 @@ export class EntityView {
     const y = map.heightAt(v.x, v.z);
     const root = v.root, inner = v.inner, P = v.P, t = time + v.phase;
     root.position.set(v.x, y, v.z); root.rotation.y = v.rot;
-    if (v.rig === 'ship' || v.rig === 'train') { try { return seaAnimUnit(this, v, e, dt, t, gt, y); } catch (err) { return y; } }
+    if (v.rig === 'ship') { try { return seaAnimUnit(this, v, e, dt, t, gt, y); } catch (err) { return y; } }
     if (e.kind === 'resource' && e.alive === false && !e.dead) { inner.rotation.z = PI / 2; inner.position.y = .12; return y; }   // a hunted animal's carcass lies on its side
     if (e.dead || e.anim === 'die') {
       const d = Math.max(0, gt - (e.deathTime == null ? gt : e.deathTime)), p = Math.min(1, d / .5);
@@ -4257,8 +4364,8 @@ export class EntityView {
     } else if (v.rig) {
       if (!vis && !e.dead) { v.x = e.x; v.z = e.z; v.rot = e.rot || 0; return; }
       // off-screen (with a margin for shadows): no animation and no matrix updates; every pose is a function of
-      // time, so it snaps to the right one on the first frame back in view (trains keep their trail state)
-      if (fr && v.rig !== 'train') {
+      // time, so it snaps to the right one on the first frame back in view
+      if (fr) {
         const sp = v.rig === 'ship' ? _ss : _fs;
         sp.center.set(e.x, v.rig === 'ship' ? .5 : map.heightAt(e.x, e.z) + .5, e.z);
         if (!fr.intersectsSphere(sp)) {
@@ -4457,7 +4564,7 @@ export class EntityView {
     }
     _hits.length = 0;
     raycaster.intersectObjects(this.proxies, false, _hits);
-    // Walkable flat/pen plots (farm, pasture, rail) hold working villagers inside their proxy footprint: never let
+    // Walkable flat/pen plots (farm, pasture) hold working villagers inside their proxy footprint: never let
     // the plot's proxy box steal clicks from a unit hit along the same ray (unless a solid obstacle sits in front).
     // Enemy units behind an own/allied building (and own units behind thin fortifications) stay selectable only when
     // preferBehind is enabled and the unit's screen position is right under the cursor.
@@ -4481,7 +4588,7 @@ export class EntityView {
       if (v.kind === 'unit') {
         if (h.distance < unitD) { unitD = h.distance; unitId = v.id; unitView = v; }
         if (g && g.isEnemy && g.isEnemy(me, v.e.owner) && h.distance < enemyUnitD) { enemyUnitD = h.distance; enemyUnitId = v.id; enemyUnitView = v; }
-      } else if (v.kind === 'building' && (v.e.type === 'farm' || v.e.type === 'pasture' || v.e.type === 'rail')) {
+      } else if (v.kind === 'building' && (v.e.type === 'farm' || v.e.type === 'pasture')) {
         if (h.distance < flatD) { flatD = h.distance; flatId = v.id; }
       } else if (h.distance < solidD) {
         solidD = h.distance; solidId = v.id; solidView = v;
@@ -4517,7 +4624,7 @@ export class EntityView {
   // which orthogonal neighbours of a 1-tile wall/gate/tower link to it (same owner); extra = tile set of the same owner (preview line)
   _maskOf(e, extra) {
     if (!MASKED[e.type]) return 0;
-    if (e.type === 'rail' || e.type === 'dock') return seaMask(this, e, extra);
+    if (e.type === 'dock') return seaMask(this, e);
     const es = e.size || (BUILDINGS[e.type] && BUILDINGS[e.type].size) || 1;
     if (es > 1) {   // a 3x3 tower: walls that meet the middle of a side (bit 16 = drawn at 3x, see tower())
       const N = this.game.map.size, L = this._links, h = es >> 1; let m = 16;
@@ -4582,7 +4689,7 @@ export class EntityView {
     if (this.ghosts) for (const g of this.ghosts) if (g && g.root.visible) g.root.rotation.y = bYaw(g.type, this._ghostRot);
   }
   // spec {type,tx,tz,valid[,size][,rot]} or an ARRAY of specs (wall line preview); null hides all
-  // (speed, 2026-12-01) A wall / rail line is one ghost model per tile, and a tile's model depends on which
+  // (speed, 2026-12-01) A wall line is one ghost model per tile, and a tile's model depends on which
   // neighbours it links to (mask). The ghosts were kept by their place in the line, so moving the cursor one tile
   // shifted the staircase and most of them were thrown away and built again (makeBuilding) in that one event. Now a
   // ghost is looked up by what it shows (type, age, mask): the ones already built are moved to where they are needed,
@@ -4599,7 +4706,7 @@ export class EntityView {
       const N = this.game.map.size; extra = new Set();
       for (const s of specs) if (s && MASKED[s.type]) extra.add(s.tz * N + s.tx);
     }
-    const cur = this._sizes || (this._sizes = { towncenter: 4, house: 2, farm: 3, barracks: 3, archery: 3, stable: 3, blacksmith: 3, market: 3, storage: 2, tower: 1, wall: 1, gate: 1, university: 3, castle: 4, siege: 3, factory: 4, mill: 3, lumbercamp: 2, minecamp: 2, temple: 3, academy: 3, bank: 3, dock: 7, pasture: 3, station: 3, rail: 1 });
+    const cur = this._sizes || (this._sizes = { towncenter: 4, house: 2, farm: 3, barracks: 3, archery: 3, stable: 3, blacksmith: 3, market: 3, storage: 2, tower: 1, wall: 1, gate: 1, university: 3, castle: 4, siege: 3, factory: 4, lumbercamp: 2, minecamp: 2, temple: 3, academy: 3, bank: 3, dock: 7, pasture: 3 });
     const meId = this._me(), age = this._age(meId);
     try { for (let i = 0; i < specs.length; i++) {
       const sp = specs[i]; if (!sp) continue;

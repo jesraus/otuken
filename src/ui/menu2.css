@@ -1,4 +1,4 @@
-/* Aevum - Main Menu v2 (?menu2): matte dark navy/charcoal panels with solid muted gold edges,
+/* Ötüken - Main Menu v2 (?menu2): matte dark navy/charcoal panels with solid muted gold edges,
    cozy framing around the live village demo. All classes prefixed m2-. */
 
 .menu:has(.m2-root) {
@@ -148,7 +148,7 @@
   white-space: nowrap;
 }
 
-/* Center: hanging AEVUM banner + torches */
+/* Center: hanging OTUKEN banner + torches */
 .m2-center-crest {
   position: relative;
   display: flex;

@@ -86,9 +86,9 @@ ok(['cmdAttackMove', 'cmdPatrol'].every(m => CMD_METHODS.includes(m) && METHODS.
   const c = unit(g, 'villager', A.x, A.z);
   ok(g.cmdPatrol([c.id], B.x, B.z) && !c.order.pat, 'villager given patrol gets a plain move');
   // (marks only: ships are not on water here)
-  const ts = ['tradecart', 'healer', 'fishboat', 'transport', 'galley'].map(t => unit(g, t, A.x + 4, A.z));
+  const ts = ['healer', 'fishboat', 'transport', 'galley'].map(t => unit(g, t, A.x + 4, A.z));
   g.cmdAttackMove(ts.map(u => u.id), B.x, B.z);
-  ok(ts.every(u => u.order && u.order.type === 'move' && !!u.order.am === (u.type === 'galley')), 'cart, healer, fishing boat and transport get a plain move, a warship attack-moves');
+  ok(ts.every(u => u.order && u.order.type === 'move' && !!u.order.am === (u.type === 'galley')), 'healer, fishing boat and transport get a plain move, a warship attack-moves');
   const mix = [unit(g, 'spearman', A.x - 3, A.z), unit(g, 'healer', A.x - 4, A.z), unit(g, 'villager', A.x - 5, A.z)];
   g.cmdAttackMove(mix.map(u => u.id), B.x, B.z);
   ok(mix[0].order.am === 1 && !mix[1].order.am && !mix[2].order.am && mix.every(u => u.order.type === 'move'), 'mixed selection: the soldier attack-moves, healer and villager walk with it');

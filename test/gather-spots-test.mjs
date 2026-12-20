@@ -46,7 +46,7 @@ const workers = vs => vs.filter(v => v.state === 'gather' && v.order && v.order.
 const isMain = process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop());
 if (isMain) {
   // ---- spreading
-  for (const [type, camp, ns] of [['stone', 'minecamp', [6, 10]], ['gold', 'minecamp', [6, 10]], ['tree', 'lumbercamp', [6, 10]], ['berries', 'mill', [6]]]) {
+  for (const [type, camp, ns] of [['stone', 'minecamp', [6, 10]], ['gold', 'minecamp', [6, 10]], ['tree', 'lumbercamp', [6, 10]], ['berries', 'storage', [6]]]) {
     for (const n of ns) {
       // (seed 43 since 2026-11-20: 10 workers on one deposit need a second one within reach - MINE_CAP 8 - and the
       // map seed 42 makes with the 9x9 town center has none by its start stone)
@@ -89,7 +89,7 @@ if (isMain) {
   // because a camp wedged far outside a dense forest measures the walk, not the gathering.
   const SEEDS = [11, 42, 7, 5, 99, 123, 3, 17, 31, 64, 8, 21];
   const MED = { stone: 243, gold: 243, berries: 270 };
-  for (const [type, camp] of [['stone', 'minecamp'], ['gold', 'minecamp'], ['berries', 'mill']]) {
+  for (const [type, camp] of [['stone', 'minecamp'], ['gold', 'minecamp'], ['berries', 'storage']]) {
     const v = [];
     for (const seed of SEEDS) { const sc = scenario(Game, { type, n: 3, seed, camp, mapSize: 256 }); if (!sc) continue; step(sc.g, 240); v.push(sc.g.players[0].stats.gathered[RES_OF_T[type]] + sc.vs.reduce((a, u) => a + (u.carry ? u.carry.amount : 0), 0)); }
     v.sort((a, b) => a - b); const med = v[v.length >> 1], dev = (med - MED[type]) / MED[type];

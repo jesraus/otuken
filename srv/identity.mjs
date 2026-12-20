@@ -1,8 +1,8 @@
-// Aevum - server-side identity for the multiplayer relay and the TP (points) ledger.
+// Ötüken - server-side identity for the multiplayer relay and the TP (points) ledger.
 // Pure node (crypto + an injected fetch), no npm deps; loaded by server.js and unit-tested by test/identity-test.mjs.
 //
 // 1. A Firebase ID token (RS256, Google's securetoken certs) is verified here: aud/iss = the project, exp/iat checked.
-//    Only Google sign-ins are accepted (plus aevum-test-*@example.com password accounts, only with AEVUM_TEST_ACCOUNTS=1).
+//    Only Google sign-ins are accepted (plus otuken-test-*@example.com password accounts, only with OTUKEN_TEST_ACCOUNTS=1).
 // 2. The server then reads the account's own profile (users/{fb}/meta/profile: the 32-hex profile uid, name, avatar)
 //    and its signed TP ledger (users/{fb}/meta/tp) from Firestore WITH THE USER'S TOKEN (owner-only rules allow it).
 //    The player writes that profile himself, so it is not trusted blindly: the name must be the account's own claim
@@ -37,7 +37,7 @@ const CREDITED_MIDS_MAX = 100000;
 const UID_RE = /^[0-9a-f]{32}$/;
 const FB_RE = /^[A-Za-z0-9]{1,128}$/;
 const AVATAR_RE = /^[a-z0-9-]{1,24}$/;
-const TEST_EMAIL_RE = /^aevum-test-[a-z0-9._+-]*@example\.com$/i;
+const TEST_EMAIL_RE = /^otuken-test-[a-z0-9._+-]*@example\.com$/i;
 
 const b64u = (buf) => Buffer.from(buf).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 const unb64u = (s) => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
@@ -55,11 +55,13 @@ export class IdentityError extends Error {
 }
 
 // keys: [primary, ...older] (an older key still verifies, everything new is signed with the primary)
+// (the 'aevum-' labels below and in srv/stats.mjs are part of the hashed input, from the game's first name: changing one
+// gives every player a new id. They are never shown; leave them.)
 export function keysFromEnv(env = process.env) {
   const keys = [], src = [];
-  if (env.AEVUM_SECRET && env.AEVUM_SECRET.length >= 16) { keys.push(Buffer.from(env.AEVUM_SECRET, 'utf8')); src.push('env'); }
+  if (env.OTUKEN_SECRET && env.OTUKEN_SECRET.length >= 16) { keys.push(Buffer.from(env.OTUKEN_SECRET, 'utf8')); src.push('env'); }
   // Render: stable across deploys, but not a secret (the service id is no password), so it is used ONLY while
-  // AEVUM_SECRET is not set; with AEVUM_SECRET set, nothing signed with it verifies any more
+  // OTUKEN_SECRET is not set; with OTUKEN_SECRET set, nothing signed with it verifies any more
   else if (env.RENDER_SERVICE_ID) { keys.push(crypto.createHash('sha256').update('aevum-tp|' + env.RENDER_SERVICE_ID).digest()); src.push('service'); }
   if (!keys.length) { keys.push(crypto.randomBytes(32)); src.push('ephemeral'); }
   return { keys, source: src[0] };

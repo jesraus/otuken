@@ -1,4 +1,4 @@
-// Aevum - bakes the "Yeni Oyun" map pictures (src/ui/map-preview.js) into assets/map-previews/<type>.json, so the
+// Ötüken - bakes the "Yeni Oyun" map pictures (src/ui/map-preview.js) into assets/map-previews/<type>.json, so the
 // setup screen paints them at once instead of running a whole map script per card (owner 2026-12-12: "minik ikon gibi
 // bir şey olacak bunlar"). Run again whenever the map generator changes:  node tools/bake-map-previews.mjs
 // Per type and enemy count (1..7): one byte per tile, deflated and base64'd, plus the mines and start spots.

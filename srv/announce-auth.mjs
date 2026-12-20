@@ -1,10 +1,10 @@
-// Aevum - who may announce an update without a browser: a short JWT signed with the game's Google service account key
-// (the same account the server uses for its statistics, AEVUM_SA). tools/announce.mjs signs it on the publisher's
-// machine with ~/.aevum/firebase-sa.json; the server checks the signature against Google's public certificates for
+// Ötüken - who may announce an update without a browser: a short JWT signed with the game's Google service account key
+// (the same account the server uses for its statistics, OTUKEN_SA). tools/announce.mjs signs it on the publisher's
+// machine with ~/.otuken/firebase-sa.json; the server checks the signature against Google's public certificates for
 // that account, so any key of the account works and no new secret is needed. Pure node, no npm deps.
 import crypto from 'node:crypto';
 
-const AUD = 'aevum-announce';
+const AUD = 'otuken-announce';
 const b64uJson = (s) => JSON.parse(Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
 const b64u = (buf) => Buffer.from(buf).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 

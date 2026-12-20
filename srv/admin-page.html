@@ -126,13 +126,29 @@ details.panel[open] > summary { margin-bottom: 12px; }
   </section>
 </div>
 <script>
+/* (2026-12-20) the game was renamed: what this browser kept under the old name (language, settings, profile, sign-in)
+   moves to the new one, before anything reads it. A key that cannot be moved stays where it is. */
+(function () {
+  ['localStorage', 'sessionStorage'].forEach(function (n) {
+    try {
+      var s = window[n], old = [], i, k;
+      for (i = 0; i < s.length; i++) { k = s.key(i); if (k && k.indexOf('aevum.') === 0) old.push(k); }
+      old.forEach(function (k) {
+        var to = 'otuken.' + k.slice(6), v = s.getItem(k);
+        if (s.getItem(to) !== null) { s.removeItem(k); return; }
+        s.removeItem(k);   /* (first: a long chat log may not fit twice) */
+        try { s.setItem(to, v); } catch (e) { s.setItem(k, v); }
+      });
+    } catch (e) { /* no storage */ }
+  });
+})();
 (function () {
   'use strict';
   var API_KEY = '__API_KEY__';
   var STATUS = { new: 'Yeni', approved: 'Onaylı', rejected: 'Reddedildi', done: 'Yapıldı' };
   var FILTERS = [['all', 'Hepsi'], ['new', 'Yeni'], ['approved', 'Onaylı'], ['rejected', 'Reddedildi'], ['done', 'Yapıldı']];
   var rows = [], filter = 'new', query = '', shown = 60, ticket = null;
-  try { filter = localStorage.getItem('aevum.admin.filter') || 'new'; } catch (e) { /* ignore */ }
+  try { filter = localStorage.getItem('otuken.admin.filter') || 'new'; } catch (e) { /* ignore */ }
   var $ = function (id) { return document.getElementById(id); };
   var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   var fmtNum = function (n) { return n == null ? '–' : Number(n).toLocaleString('tr-TR'); };
@@ -145,15 +161,15 @@ details.panel[open] > summary { margin-bottom: 12px; }
     var p = el('p'), a = el('a', '', 'Oyuna git ve giriş yap'); a.href = '/'; p.append(a); g.append(p);
     g.hidden = false; $('stats').hidden = true; $('fb').hidden = true; $('ideas').hidden = true; $('bans').hidden = true; $('sync').textContent = '';
   }
-  // the relay ticket: the game's stored Google session (localStorage 'aevum.auth', same origin) -> a fresh id token ->
+  // the relay ticket: the game's stored Google session (localStorage 'otuken.auth', same origin) -> a fresh id token ->
   // POST /mp/auth. (A local test may hand one over in the address: #tk=...; the part after # never reaches a server.)
   async function getTicket() {
     var h = /[#&]tk=([^&]+)/.exec(location.hash);
     if (h) return { ticket: decodeURIComponent(h[1]), owner: true };
-    var s = null; try { s = JSON.parse(localStorage.getItem('aevum.auth') || 'null'); } catch (e) { s = null; }
+    var s = null; try { s = JSON.parse(localStorage.getItem('otuken.auth') || 'null'); } catch (e) { s = null; }
     if (!s || typeof s.refreshToken !== 'string' || !s.refreshToken) return null;
     // the game's stored relay ticket of this account (src/cloud/sync.js TICKET_PREFIX): no /mp/auth (Firestore reads)
-    try { var k = JSON.parse(localStorage.getItem('aevum.cloud.tkt.' + s.uid) || 'null'); if (k && typeof k.ticket === 'string' && k.fb === s.uid && k.exp - Date.now() > 10 * 60 * 1000) return { ticket: k.ticket, owner: k.owner === true }; } catch (e) { /* ask the server */ }
+    try { var k = JSON.parse(localStorage.getItem('otuken.cloud.tkt.' + s.uid) || 'null'); if (k && typeof k.ticket === 'string' && k.fb === s.uid && k.exp - Date.now() > 10 * 60 * 1000) return { ticket: k.ticket, owner: k.owner === true }; } catch (e) { /* ask the server */ }
     var r = await fetch('https://securetoken.googleapis.com/v1/token?key=' + encodeURIComponent(API_KEY), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(s.refreshToken) });
     if (!r.ok) return null;
     var tok = (await r.json()).id_token;
@@ -162,7 +178,7 @@ details.panel[open] > summary { margin-bottom: 12px; }
     return a.json();
   }
   async function api(pathname, body) {
-    var init = { cache: 'no-store', headers: { 'X-Aevum-Ticket': ticket } };
+    var init = { cache: 'no-store', headers: { 'X-Otuken-Ticket': ticket } };
     if (body) { init.method = 'POST'; init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
     var r = await fetch(pathname, init);
     var j = null; try { j = await r.json(); } catch (e) { j = null; }
@@ -199,7 +215,7 @@ details.panel[open] > summary { margin-bottom: 12px; }
       var k = f[0], n = k === 'all' ? rows.length : rows.filter(function (r) { return r.status === k; }).length;
       var b = el('button', 'chip', f[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(filter === k));
       b.append(el('em', '', String(n)));
-      b.onclick = function () { filter = k; shown = 60; try { localStorage.setItem('aevum.admin.filter', k); } catch (e) { /* ignore */ } renderAll(); };
+      b.onclick = function () { filter = k; shown = 60; try { localStorage.setItem('otuken.admin.filter', k); } catch (e) { /* ignore */ } renderAll(); };
       box.append(b);
     });
   }
@@ -361,8 +377,8 @@ details.panel[open] > summary { margin-bottom: 12px; }
     if (!t.owner) { gate('Bu sayfa yalnızca oyunun sahibi içindir.'); return; }
     ticket = t.ticket;
     $('stats').hidden = false; $('fb').hidden = false; $('ideas').hidden = false; $('bans').hidden = false;
-    try { $('ideas').open = localStorage.getItem('aevum.admin.ideas') !== '0'; } catch (e) { $('ideas').open = true; }
-    $('ideas').addEventListener('toggle', function () { try { localStorage.setItem('aevum.admin.ideas', $('ideas').open ? '1' : '0'); } catch (e) { /* ignore */ } });
+    try { $('ideas').open = localStorage.getItem('otuken.admin.ideas') !== '0'; } catch (e) { $('ideas').open = true; }
+    $('ideas').addEventListener('toggle', function () { try { localStorage.setItem('otuken.admin.ideas', $('ideas').open ? '1' : '0'); } catch (e) { /* ignore */ } });
     loadIdeas();
     loadBans();
     loadAll();

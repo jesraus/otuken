@@ -1,4 +1,4 @@
-// Aevum - the "Profil" screen: the account (avatar, user name, TP, sync, sign out, delete), stats, head-to-head,
+// Ötüken - the "Profil" screen: the account (avatar, user name, TP, sync, sign out, delete), stats, head-to-head,
 // match history, export / import. Signing in with Google is required to play (cloud-ui.js loginScreen), so the
 // profile always belongs to an account; the local copy (localStorage + IndexedDB) is its cache.
 // Every user-controlled string (own / other players' names, imported files) goes in via textContent only.
@@ -313,7 +313,7 @@ export function menuProfile(ui, note, bad) {
       const a = document.createElement('a');
       const fname = (p.name.normalize('NFKD').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'oyuncu');
       a.href = URL.createObjectURL(blob);
-      a.download = 'aevum-profil-' + fname + '-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.download = 'otuken-profil-' + fname + '-' + new Date().toISOString().slice(0, 10) + '.json';
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
       say(tr('Profil dosyası indirildi ({0} maç).', history.length), true);

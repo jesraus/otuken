@@ -1,5 +1,5 @@
 import { tr } from '../i18n.js';
-// Aevum - "Google ile Giriş Yap": the official Firebase JS SDK is used ONLY for the Google popup / redirect (OAuth
+// Ötüken - "Google ile Giriş Yap": the official Firebase JS SDK is used ONLY for the Google popup / redirect (OAuth
 // needs the Firebase auth handler on authDomain as its redirect_uri, which plain REST cannot provide from our own
 // origin). It is lazy-loaded from gstatic on first use (never on page load, except to finish a pending redirect).
 // As soon as the SDK has signed the player in, the uid, e-mail and refresh token are handed to our REST session
@@ -8,9 +8,9 @@ import { tr } from '../i18n.js';
 
 export const SDK_VERSION = '10.14.1';
 export const SDK_BASE = `https://www.gstatic.com/firebasejs/${SDK_VERSION}/`;
-export const REDIRECT_KEY = 'aevum.googleRedirect';   // sessionStorage: a signInWithRedirect is on its way back
+export const REDIRECT_KEY = 'otuken.googleRedirect';   // sessionStorage: a signInWithRedirect is on its way back
 const REDIRECT_TTL = 15 * 60 * 1000;
-const APP_NAME = 'aevum-google';
+const APP_NAME = 'otuken-google';
 
 // -> {app: firebase-app module, auth: firebase-auth module}
 export async function loadFirebaseSdk() {

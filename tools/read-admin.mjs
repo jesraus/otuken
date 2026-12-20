@@ -1,4 +1,4 @@
-// Aevum - the owner's admin queue for Claude: the @claude feedback lines with the owner's decisions (the same data as
+// Ötüken - the owner's admin queue for Claude: the @claude feedback lines with the owner's decisions (the same data as
 // the /admin page, srv/admin.mjs), read straight from Firestore; can mark a line done.
 //   node tools/read-admin.mjs [--status approved|new|rejected|done|all] [--json]   (default: approved)
 //   node tools/read-admin.mjs --done <id> ["note"]
@@ -8,7 +8,7 @@
 //     reloads bans every 5 minutes; a ban from the /admin page applies at once)
 //   node tools/read-admin.mjs --ideas [--json]          (the owner's Fikirler list, pinned first)
 //   node tools/read-admin.mjs --idea "title" ["body"]   (adds a pinned idea)
-// Needs the Firebase service-account key: $AEVUM_SA (a file path), else ~/.aevum/firebase-sa.json. Never commit it.
+// Needs the Firebase service-account key: $OTUKEN_SA (a file path), else ~/.otuken/firebase-sa.json. Never commit it.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -17,7 +17,7 @@ import { createAdmin, cleanDecision, cleanIdea, cleanBan, STATUSES } from '../sr
 
 const argv = process.argv.slice(2);
 const arg = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
-const saPath = process.env.AEVUM_SA || path.join(os.homedir(), '.aevum', 'firebase-sa.json');
+const saPath = process.env.OTUKEN_SA || path.join(os.homedir(), '.otuken', 'firebase-sa.json');
 if (!fs.existsSync(saPath)) { console.error('Service-account key not found: ' + saPath); process.exit(2); }
 // (PR #5 by anupam-orbisai) refuse a key file other users can read. POSIX only: Windows keeps no such mode bits (it always reports 0o666).
 if (process.platform !== 'win32' && (fs.statSync(saPath).mode & 0o077)) { console.error('Refusing to use ' + saPath + ': key file is readable by group/other, chmod 600 it first.'); process.exit(2); }

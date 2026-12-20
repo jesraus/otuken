@@ -1,4 +1,4 @@
-// Aevum - Main Menu v3 (?menu3): the hand-drawn (inline SVG) art of the menu. Everything here is static markup built
+// Ötüken - Main Menu v3 (?menu3): the hand-drawn (inline SVG) art of the menu. Everything here is static markup built
 // once per menu open: the forest ring around the village, the castle scene at the foot of the left column, the misty
 // little landscapes on the play cards, the hanging red banner, the crossed swords and the laurels. No images, no
 // dependencies; a seeded random keeps the forest the same on every open.

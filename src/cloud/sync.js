@@ -1,4 +1,4 @@
-// Aevum - optional cloud account: account <-> local profile, match history sync, cloud saves.
+// Ötüken - optional cloud account: account <-> local profile, match history sync, cloud saves.
 // Everything is injected (Firestore client, auth session, localStorage, the local history / save stores, the
 // clock, timers), so test/cloud-test.mjs runs it in node against a fake Firebase.
 // Nothing here touches the simulation or the Game cfg: the cloud only stores what the UI already keeps locally
@@ -39,20 +39,20 @@ export const ATOMIC_CHARS = 8 * 1024 * 1024;         // a save up to this size g
 export const SAVE_LIST_TTL = 30 * 60 * 1000;
 export const SAVE_LIST_FRESH = 5 * 60 * 1000;
 export const PULL_EVERY = 20 * 60 * 1000;            // 'lazy' pulls (timer, tab focus, Profil, after a match): at most this often
-export const PULL_KEY = 'aevum.cloud.pullAt.';       // + firebase uid: the last successful pull (shared by tabs and reloads)
+export const PULL_KEY = 'otuken.cloud.pullAt.';       // + firebase uid: the last successful pull (shared by tabs and reloads)
 export const FULL_PULL_TRIES = 2;                     // full history re-pulls (local history shrank) per PC and day
-export const QUOTA_KEY = 'aevum.cloud.quotaUntil';  // a quota error: no Firestore call from any tab before this time
+export const QUOTA_KEY = 'otuken.cloud.quotaUntil';  // a quota error: no Firestore call from any tab before this time
 export const QUOTA_WAIT = 30 * 60 * 1000, QUOTA_JITTER = 10 * 60 * 1000;
-export const TICKET_PREFIX = 'aevum.cloud.tkt.';     // + firebase uid: the relay ticket (12 h), reused across reloads
+export const TICKET_PREFIX = 'otuken.cloud.tkt.';     // + firebase uid: the relay ticket (12 h), reused across reloads
 // the card fields a player list needs (profiles/{fb} also holds .pub, the public match summary: read only for one profile)
 const CARD_FIELDS = ['name', 'games', 'wins', 'avatar', 'updated'];
-export const PLAYERS_KEY = 'aevum.cloud.players';    // the registered players list (Arkadaşlar), cached
+export const PLAYERS_KEY = 'otuken.cloud.players';    // the registered players list (Arkadaşlar), cached
 export const PLAYERS_TTL = 6 * 3600 * 1000, PLAYERS_LIMIT = 50;
 const TKT_SLOW_MS = 5 * 60 * 1000;                   // a relay auth refused (409 / 403 / 503...): asked again after this
 const TKT_SLOW = [400, 403, 409, 429, 503];
-export const GUEST_KEY = 'aevum.guestProfile';       // the guest profile of this PC while an account is logged in
-export const ACCOUNT_UIDS_KEY = 'aevum.accountUids'; // profile uids of accounts used on this PC (hidden from the guest)
-export const STATE_PREFIX = 'aevum.cloud.';          // + firebase uid: {cursor, queue: {h, s}, up, card, name, release}
+export const GUEST_KEY = 'otuken.guestProfile';       // the guest profile of this PC while an account is logged in
+export const ACCOUNT_UIDS_KEY = 'otuken.accountUids'; // profile uids of accounts used on this PC (hidden from the guest)
+export const STATE_PREFIX = 'otuken.cloud.';          // + firebase uid: {cursor, queue: {h, s}, up, card, name, release}
 const RETRY_MIN = 15 * 1000, RETRY_MAX = 5 * 60 * 1000;
 const KEY_RE = /^[A-Za-z0-9_.-]{1,100}$/;
 const MATCH_RE = /^[0-9a-f]{16}$/;
@@ -442,7 +442,7 @@ export class CloudSync {
     else this.o.profile.create((p && p.name) || 'Komutan');
     this._emit();
   }
-  // another tab changed 'aevum.auth' (window 'storage' event): follow it. Signed out there -> forget the session here
+  // another tab changed 'otuken.auth' (window 'storage' event): follow it. Signed out there -> forget the session here
   // too (the other tab already switched the profile in localStorage); another account -> adopt its session.
   onAuthStorage() {
     const before = this.auth.user, now = this.auth.stored();
@@ -606,7 +606,7 @@ export class CloudSync {
   async _relay(pathname, body, ticket, method = 'POST') {
     const headers = {};
     if (method !== 'DELETE' && body !== null) headers['Content-Type'] = 'application/json';
-    if (ticket) headers['X-Aevum-Ticket'] = ticket;
+    if (ticket) headers['X-Otuken-Ticket'] = ticket;
     const init = { method, headers };
     if (method !== 'DELETE' && body !== null) init.body = JSON.stringify(body || {});
     let r;
@@ -679,7 +679,7 @@ export class CloudSync {
   }
   // the current relay ticket when one is at hand (never fetches one): the stats beat carries it when it can
   ticketNow() { const t = this.loggedIn ? this._tktHeld() : null; return t ? t.ticket : null; }
-  // the game's owner (AEVUM_OWNERS on the server) sees the player statistics
+  // the game's owner (OTUKEN_OWNERS on the server) sees the player statistics
   async isOwner() { try { return !!(await this.relayTicket()).owner; } catch (e) { return false; } }
   // the owner tells every open tab that an update comes: {inSec} (10..600, default 60) or {cancel: true} -> {ver, notice}
   async announce(body) {
@@ -689,7 +689,7 @@ export class CloudSync {
   async stats() {
     const t = await this.relayTicket();
     let r;
-    try { r = await this.relayFetch(this.relayBase + '/mp/stats', { cache: 'no-store', headers: { 'X-Aevum-Ticket': t.ticket } }); } catch (e) { throw new CloudError('network', 'NETWORK', tr('Oyun sunucusuna ulaşılamadı.')); }
+    try { r = await this.relayFetch(this.relayBase + '/mp/stats', { cache: 'no-store', headers: { 'X-Otuken-Ticket': t.ticket } }); } catch (e) { throw new CloudError('network', 'NETWORK', tr('Oyun sunucusuna ulaşılamadı.')); }
     if (r.status === 401) this._dropTicket();
     if (!r.ok) throw new CloudError('server', 'STATS_' + r.status, r.status === 403 ? tr('Bu ekran yalnızca oyunun sahibine açık.') : tr('İstatistikler alınamadı ({0}).', r.status), r.status);
     return r.json();
@@ -770,7 +770,7 @@ export class CloudSync {
     if (!this.loggedIn) return null;
     const r = await this._withTicket(async (t) => {
       let res;
-      try { res = await this.relayFetch(this.relayBase + '/mp/rank/me', { cache: 'no-store', headers: { 'X-Aevum-Ticket': t.ticket } }); } catch (e) { throw new CloudError('network', 'NETWORK', tr('Oyun sunucusuna ulaşılamadı.')); }
+      try { res = await this.relayFetch(this.relayBase + '/mp/rank/me', { cache: 'no-store', headers: { 'X-Otuken-Ticket': t.ticket } }); } catch (e) { throw new CloudError('network', 'NETWORK', tr('Oyun sunucusuna ulaşılamadı.')); }
       if (!res.ok) throw new CloudError(res.status === 401 ? 'auth' : 'server', 'RANK_' + res.status, tr('Sıralama alınamadı ({0}).', res.status), res.status);
       return res.json();
     });
@@ -898,7 +898,7 @@ export class CloudSync {
     if (!this.loggedIn) return { total: 0, players: [] };
     const t = await this.relayTicket();
     let r;
-    try { r = await this.relayFetch(this.relayBase + '/mp/players', { cache: 'no-store', headers: { 'X-Aevum-Ticket': t.ticket } }); } catch (e) { throw new CloudError('network', 'NETWORK', tr('Oyun sunucusuna ulaşılamadı.')); }
+    try { r = await this.relayFetch(this.relayBase + '/mp/players', { cache: 'no-store', headers: { 'X-Otuken-Ticket': t.ticket } }); } catch (e) { throw new CloudError('network', 'NETWORK', tr('Oyun sunucusuna ulaşılamadı.')); }
     if (r.status === 401) this._dropTicket();
     if (!r.ok) throw new CloudError('server', 'PLAYERS_' + r.status, tr('Oyuncu listesi alınamadı ({0}).', r.status), r.status);
     const j = await r.json();
@@ -909,7 +909,7 @@ export class CloudSync {
     if (!this.loggedIn) return { total: 0, rooms: [] };
     const t = await this.relayTicket();
     let r;
-    try { r = await this.relayFetch(this.relayBase + '/mp/rooms', { cache: 'no-store', headers: { 'X-Aevum-Ticket': t.ticket } }); } catch (e) { throw new CloudError('network', 'NETWORK', tr('Oyun sunucusuna ulaşılamadı.')); }
+    try { r = await this.relayFetch(this.relayBase + '/mp/rooms', { cache: 'no-store', headers: { 'X-Otuken-Ticket': t.ticket } }); } catch (e) { throw new CloudError('network', 'NETWORK', tr('Oyun sunucusuna ulaşılamadı.')); }
     if (r.status === 401) this._dropTicket();
     if (!r.ok) throw new CloudError('server', 'ROOMS_' + r.status, tr('Oda listesi alınamadı ({0}).', r.status), r.status);
     const j = await r.json();
@@ -926,7 +926,7 @@ export class CloudSync {
     if (!this.loggedIn) return [];
     const t = await this.relayTicket();
     let r;
-    try { r = await this.relayFetch(this.relayBase + '/mp/gchat?after=' + (after | 0), { cache: 'no-store', headers: { 'X-Aevum-Ticket': t.ticket } }); } catch (e) { throw new CloudError('network', 'NETWORK', tr('Oyun sunucusuna ulaşılamadı.')); }
+    try { r = await this.relayFetch(this.relayBase + '/mp/gchat?after=' + (after | 0), { cache: 'no-store', headers: { 'X-Otuken-Ticket': t.ticket } }); } catch (e) { throw new CloudError('network', 'NETWORK', tr('Oyun sunucusuna ulaşılamadı.')); }
     if (r.status === 401) this._dropTicket();
     if (!r.ok) throw new CloudError('server', 'GCHAT_' + r.status, tr('Sohbet alınamadı ({0}).', r.status), r.status);
     const j = await r.json();
@@ -972,7 +972,7 @@ export class CloudSync {
     const now = this.now(), auth = !!this.loggedIn;
     if (this._weekly && this._weekly.auth === auth && now - this._weekly.at >= 0 && now - this._weekly.at < 60000) return this._weekly.data;
     const t = auth ? await this.relayTicket().catch(() => null) : null;
-    const init = t && t.ticket ? { cache: 'no-store', headers: { 'X-Aevum-Ticket': t.ticket } } : undefined;
+    const init = t && t.ticket ? { cache: 'no-store', headers: { 'X-Otuken-Ticket': t.ticket } } : undefined;
     let r;
     try { r = await this.relayFetch(this.relayBase + '/mp/weekly', init); } catch (e) { throw new CloudError('network', 'NETWORK', tr('Oyun sunucusuna ulaşılamadı.')); }
     if (!r.ok) throw new CloudError('server', 'WEEKLY_' + r.status, tr('Sıralama alınamadı ({0}).', r.status), r.status);
@@ -986,7 +986,7 @@ export class CloudSync {
     const now = this.now(), auth = !!this.loggedIn;
     if (this._rankTop && this._rankTop.auth === auth && now - this._rankTop.at >= 0 && now - this._rankTop.at < 60000) return this._rankTop.data;
     const t = auth ? await this.relayTicket().catch(() => null) : null;
-    const init = t && t.ticket ? { cache: 'no-store', headers: { 'X-Aevum-Ticket': t.ticket } } : undefined;
+    const init = t && t.ticket ? { cache: 'no-store', headers: { 'X-Otuken-Ticket': t.ticket } } : undefined;
     let r;
     try { r = await this.relayFetch(this.relayBase + '/mp/ranks', init); } catch (e) { throw new CloudError('network', 'NETWORK', tr('Oyun sunucusuna ulaşılamadı.')); }
     if (!r.ok) throw new CloudError('server', 'RANKS_' + r.status, tr('Sıralama alınamadı ({0}).', r.status), r.status);

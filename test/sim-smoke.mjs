@@ -9,7 +9,7 @@ const warn = (c, m) => { if (!c) warns.push(m); };
 
 // ---- data checks
 ok(AGES.length === 5 && RES.length === 4 && PLAYER_COLORS.length >= 8, 'data arrays');
-for (const id of ['villager', 'spearman', 'swordsman', 'archer', 'lightcav', 'heavyinf', 'crossbow', 'knight', 'ram', 'catapult', 'tradecart', 'musketeer', 'cannon', 'cuirassier', 'rifleman', 'artillery']) ok(UNITS[id], 'unit ' + id);
+for (const id of ['villager', 'spearman', 'swordsman', 'archer', 'lightcav', 'heavyinf', 'crossbow', 'knight', 'ram', 'catapult', 'musketeer', 'cannon', 'cuirassier', 'rifleman', 'artillery']) ok(UNITS[id], 'unit ' + id);
 for (const id of ['towncenter', 'house', 'farm', 'barracks', 'archery', 'stable', 'blacksmith', 'market', 'storage', 'tower', 'wall', 'gate', 'university', 'castle', 'siege', 'factory']) ok(BUILDINGS[id], 'building ' + id);
 for (const b of Object.values(BUILDINGS)) { for (const u of b.trains || []) ok(UNITS[u], b.id + ' trains unknown ' + u); for (const t of b.researches || []) ok(TECHS[t], b.id + ' researches unknown ' + t); }
 

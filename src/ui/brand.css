@@ -272,7 +272,7 @@ html.theme3.gfx-low .m3-root .m3-frame::before, html.theme3 .gfx-low .m3-root .m
 #ui .m3-otk .m3-tile:hover::before { opacity: .8; }
 .gfx-low #ui .m3-otk .m3-item:not(.m3-item-new), .gfx-low #ui .m3-otk .m3-tile, html.gfx-low #ui .m3-otk .m3-item:not(.m3-item-new), html.gfx-low #ui .m3-otk .m3-tile { background: linear-gradient(180deg, #0f2036, #08111f); }
 
-/* ---------- main menu v3: Ötüken's own arrangement (owner 2026-12-16: "genel yerleşimini de biraz değiştir aevumdan
+/* ---------- main menu v3: Ötüken's own arrangement (owner 2026-12-16: "genel yerleşimini de biraz değiştir eskisinden
    biraz uzaklaşalım"; menu3.js otkLayout). Genel Sohbet | the field with the crest and the row of play cards |
    Haftanın Oyuncuları and the tip. ---------- */
 #ui .m3-otk-lay .m3-body {

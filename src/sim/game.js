@@ -1,4 +1,4 @@
-// Aevum — headless simulation core (pure JS, no DOM/three)
+// Ötüken — headless simulation core (pure JS, no DOM/three)
 import { AGES, RES, UNITS, BUILDINGS, TECHS, PLAYER_COLORS, FARM_SLOTS, isWorker, specOf, isDropCamp, SPEC_JOBS, SPEC_RATE, SPEC_CARRY } from '../data.js';
 import { tr } from '../i18n.js';
 import { dsin, dcos, datan2, dhypot, sq } from './dmath.js';
@@ -29,7 +29,7 @@ import { histTick } from './history.js';
 
 // the buildings that train units: as long as a player has one, the player is in the game (see _checkWin). The temple
 // (it trains only the healer) does not count: the owner's rule is about the worker / soldier buildings.
-export const PROD_B = new Set(Object.keys(BUILDINGS).filter((k) => (BUILDINGS[k].trains || []).length && !BUILDINGS[k].legacy && k !== 'temple' && !isDropCamp(k)));
+export const PROD_B = new Set(Object.keys(BUILDINGS).filter((k) => (BUILDINGS[k].trains || []).length && k !== 'temple' && !isDropCamp(k)));
 const DOCK_REPAIR_R = 9;   // tiles from a dock's centre where own ships get repaired
 const RES_OF = { tree: 'wood', stone: 'stone', gold: 'gold', bor: 'bor', berries: 'food', deer: 'food', fish: 'food', wolf: 'food', bear: 'food' };
 const RATE = { tree: 0.42, stone: 0.36, gold: 0.36, bor: 0.3, berries: 0.4, deer: 0.5, wolf: 0.5, bear: 0.5 };
@@ -100,7 +100,7 @@ export const MAX_WEAPON_RANGE = (() => {
   return m;
 })();
 export const COMBAT_LOS = Math.ceil(MAX_WEAPON_RANGE * 1.2 * 10) / 10;
-const LOS_U = {}; for (const [k, u] of Object.entries(UNITS)) LOS_U[k] = u.cls !== 'civil' && u.cls !== 'train' && u.atk > 0 ? Math.max(u.los, COMBAT_LOS) : u.los;
+const LOS_U = {}; for (const [k, u] of Object.entries(UNITS)) LOS_U[k] = u.cls !== 'civil' && u.atk > 0 ? Math.max(u.los, COMBAT_LOS) : u.los;
 // sight radius of a unit type (shared by the fog, the AI's vision and the view); ranged siege sees at least effectiveRange + 1
 export const unitLos = (type, p) => {
   const base = LOS_U[type] || 0, d = UNITS[type];
@@ -185,13 +185,13 @@ export function effectiveRange(kind, type, p) {
 export const CMD_METHODS = ['cmdMove', 'cmdAttack', 'cmdGather', 'cmdBuild', 'cmdRepair', 'cmdStop', 'cmdExplore', 'cmdBoard', 'cmdUnload', 'cmdReturn', 'placeBuilding', 'placeLine', 'train', 'research', 'ageUp', 'cancelQueue', 'cmdQueueFront', 'cmdUnitQueue', 'setRally', 'trade', 'deleteEntity', 'cmdOpenGate', 'cmdTribute', 'cmdGroup', 'cmdStance', 'cmdFormation', 'cmdAttackMove', 'cmdPatrol', 'cmdRotateBuilding', 'cmdMoveBuilding', 'cmdTownBell', 'cmdSurrender'];
 const CMD_SET = new Set(CMD_METHODS);
 // buildings turn in quarter turns (b.rot 0..3, view only: footprints are square), except these
-export const NO_ROTATE = new Set(['wall', 'gate', 'farm', 'rail', 'tower', 'dock']);   // (the renderer never turns a tower or a dock)
+export const NO_ROTATE = new Set(['wall', 'gate', 'farm', 'tower', 'dock']);   // (the renderer never turns a tower or a dock)
 // buildings that cannot be moved after construction (line / segment pieces and fortifications)
-export const NO_MOVE = new Set(['wall', 'gate', 'rail', 'tower', 'castle']);
+export const NO_MOVE = new Set(['wall', 'gate', 'tower', 'castle']);
 export const MOVE_RANGE = 36;
 export const LEFT_DEFEAT_S = 60;
 // open-ended orders never finish on their own, so they stay at the tail of a unit's shift queue
-export const isOpenOrder = (q) => !!q && (q.type === 'gather' || q.type === 'trade' || q.type === 'fish' || (q.type === 'move' && !!q.pat));
+export const isOpenOrder = (q) => !!q && (q.type === 'gather' || q.type === 'fish' || (q.type === 'move' && !!q.pat));
 export const unitOrderKey = (o) => !o ? '' : (o.type || '') + ':' + (o.targetId ?? '') + ':' + (o.x != null ? (o.x | 0) : '') + ',' + (o.z != null ? (o.z | 0) : '');
 const MOVE_ENEMY_GAP = 14, MOVE_UNIT_GAP = 10, MOVE_HIT_T = 10;
 // peace time choices in minutes (0 = none; owner approved 2026-11-29)
@@ -1269,7 +1269,7 @@ export class Game {
 
   // ---------- entity creation ----------
   _mods(p) {
-    const m = { gather: { food: 1, wood: 1, stone: 1, gold: 1, bor: 1 }, carry: 0, farm: 0, vspeed: 0, atk: {}, armor: {}, range: {}, speed: {}, atkMul: {}, bhp: 0, wallhp: 0, towerAtk: 0, towerRange: 0, vhp: 0, hp: {}, heal: 0, blos: 0, train: 0, factory: 0, trade: 0, cart: 0, bank: 0, pasture: 0, rail: 0 };
+    const m = { gather: { food: 1, wood: 1, stone: 1, gold: 1, bor: 1 }, carry: 0, farm: 0, vspeed: 0, atk: {}, armor: {}, range: {}, speed: {}, atkMul: {}, bhp: 0, wallhp: 0, towerAtk: 0, towerRange: 0, vhp: 0, hp: {}, heal: 0, blos: 0, train: 0, factory: 0, trade: 0, bank: 0, pasture: 0 };
     for (const id of p.techs) { const fx = TECHS[id] && TECHS[id].fx; if (!fx) continue;
       for (const k in fx) { const v = fx[k]; if (typeof v === 'number') m[k] = (m[k] || 0) + v; else for (const c in v) (m[k] || (m[k] = {}))[c] = (m[k][c] || (k === 'gather' ? 1 : 0)) + v[c]; } }
     p.mods = m;
@@ -1287,7 +1287,6 @@ export class Game {
     const d = UNITS[type], uh = this._uMaxHp(type, owner);
     const u = { id: this.nextId++, kind: 'unit', type, owner, x, z, rot: this.rand() * 6.283, hp: uh, maxHp: uh, dead: false, state: 'idle', anim: 'idle', carry: null, targetId: null, deathTime: 0, attackT: -99, order: null, queue: [], path: null, pi: 0, pk: null, rpT: 0, cd: 0, scanT: this.rand() * 0.5 };
     this.entities.set(u.id, u); this.units.push(u); this.players[owner].pop += d.pop;
-    if (type === 'tradecart') u.order = { type: 'trade', phase: 0 };
     if (d.naval) u.naval = true;
     this.events.emit('spawn', { e: u }); return u;
   }
@@ -1297,11 +1296,11 @@ export class Game {
     // (a big farm has 8 plots around its granary, each growing on its own; a farm of an older save keeps one field)
     if (type === 'farm') b.farm = b.size >= 9 ? { stage: 0, growth: 0, plots: Array.from({ length: FARM_SLOTS }, () => ({ g: 0, s: 0 })), w: new Array(FARM_SLOTS).fill(0) } : { stage: 0, growth: 0 };
     if (type === 'pasture') b.pasture = { sheep: 3, g: 0 };
-    // map.blocked: 1 solid, 3 open (farm, pasture, rail), 10 + owner a gate, 2 an unfinished foundation (owner meeting
+    // map.blocked: 1 solid, 3 open (farm, pasture), 10 + owner a gate, 2 an unfinished foundation (owner meeting
     // 2026-11-14: foundations block nobody until they are finished; placement still refuses every non-zero tile)
     const bv = done ? this._solidV(b) : (this._solidV(b) === 3 ? 3 : 2);
     if (type === 'dock') this._navBlockDock(b, bv, bv === 2); else this._block(b, bv, bv === 2);   // (2 on free ground changes nobody's way: no flow-field rebuild)
-    if (type !== 'dock' && type !== 'wall' && type !== 'gate' && type !== 'rail') this._flatten(b);   // a level foundation
+    if (type !== 'dock' && type !== 'wall' && type !== 'gate') this._flatten(b);   // a level foundation
     this.entities.set(b.id, b); this.buildings.push(b); this._bAtSet(b, b);
     if (b.done) this._bFogVer++;
     this.events.emit('spawn', { e: b }); return b;
@@ -1346,7 +1345,7 @@ export class Game {
     this.events.emit('terrain', { x0: x0 - R, z0: z0 - R, x1: x1 + R, z1: z1 + R });
   }
   // what a finished building writes into map.blocked
-  _solidV(b) { const t = b.type; return t === 'farm' || t === 'pasture' || t === 'rail' ? 3 : t === 'gate' ? (b.locked ? 1 : 10 + b.owner) : 1; }
+  _solidV(b) { const t = b.type; return t === 'farm' || t === 'pasture' ? 3 : t === 'gate' ? (b.locked ? 1 : 10 + b.owner) : 1; }
   _block(b, v, quiet) {
     const N = this.map.size;
     for (let j = 0; j < b.size; j++) for (let i = 0; i < b.size; i++) this.map.blocked[(b.tz + j) * N + b.tx + i] = v;
@@ -1489,7 +1488,7 @@ export class Game {
     return !enemyBlk;
   }
   _rescuePocket(u) {
-    if (!u || u.dead || u.naval || u.aboard || u.garrisoned || u.train) return false;
+    if (!u || u.dead || u.naval || u.aboard || u.garrisoned) return false;
     const ux = u.x | 0, uz = u.z | 0;
     if (!this._pocketTrapped(ux, uz, u.owner)) return false;
     // BFS outward through passable tiles and own/allied buildings only; enemy buildings, resources, and impassable terrain are hard walls
@@ -1535,7 +1534,7 @@ export class Game {
   isUnlocked(owner, kind, id) {
     const p = this.players[owner]; if (!p) return false;
     const d = kind === 'unit' ? UNITS[id] : kind === 'building' ? BUILDINGS[id] : TECHS[id];
-    if (!d || d.age > p.age || d.legacy) return false;   // (legacy: the mill, kept for old saves only)
+    if (!d || d.age > p.age) return false;
     if (kind === 'tech' && p.techs.has(id)) return false;
     if (kind === 'unit' && ((d.reqTech && !p.techs.has(d.reqTech)) || (d.upgradedBy && p.techs.has(d.upgradedBy)))) return false;   // (final-form lines, owner 2026-11-24)
     return true;
@@ -1718,7 +1717,7 @@ export class Game {
   _pushOut(b) {
     const s = b.size;
     for (const u of this.units) {
-      if (u.dead || u.naval || u.aboard || u.garrisoned || u.train) continue;
+      if (u.dead || u.naval || u.aboard || u.garrisoned) continue;
       const ux = u.x | 0, uz = u.z | 0;
       if (ux >= b.tx && ux < b.tx + s && uz >= b.tz && uz < b.tz + s && !this._pass(ux, uz, u.owner)) {
         const f = this._freeOpenNear(u.x, u.z, u.owner); u.x = f.x; u.z = f.z; u.path = null; u.pk = null;
@@ -1886,7 +1885,7 @@ export class Game {
     const v = this._solidV(b);
     if (b.type === 'dock') this._navBlockDock(b, v); else this._block(b, v);
     this._bAtSet(b, b);
-    if (b.type !== 'dock' && b.type !== 'wall' && b.type !== 'gate' && b.type !== 'rail') this._flatten(b);
+    if (b.type !== 'dock' && b.type !== 'wall' && b.type !== 'gate') this._flatten(b);
     if (b.garrison && b.garrison.length) {
       for (const uid of b.garrison) { const u = this.entities.get(uid); if (u && !u.dead) { u.x = b.x; u.z = b.z; } }
     }
@@ -1894,11 +1893,10 @@ export class Game {
     for (const u of this.units) if (!u.dead && u.targetId === b.id) { u.path = null; u.pk = null; }
     b.sv = 0; b.known = 0;   // (other teams have not seen it at its new place: it must not show through their fog)
     this._bFogVer++;
-    if (b.type === 'station') this._railDirty = true;
     this.events.emit('buildingMoved', { e: b, oldX, oldZ });
     return true;
   }
-  _live(ids) { const out = []; for (const id of ids || []) { const u = this.entities.get(id); if (u && u.kind === 'unit' && !u.dead && !u.aboard && !u.garrisoned && !u.train) out.push(u); } return out; }
+  _live(ids) { const out = []; for (const id of ids || []) { const u = this.entities.get(id); if (u && u.kind === 'unit' && !u.dead && !u.aboard && !u.garrisoned) out.push(u); } return out; }
   // Explore: units wander toward unexplored tiles until they get any other order.
   cmdExplore(ids) { let n = 0; for (const u of this._live(ids)) { if (this._exploreStep(u)) n++; } return n > 0; }
   _exploreStep(u) {
@@ -2545,7 +2543,7 @@ export class Game {
     const excl = { house: 1, wall: 1, gate: 1, towncenter: 1, dock: 1 };
     let avail = 0;
     for (const [id, b] of Object.entries(BUILDINGS)) {
-      if (excl[id] || b.legacy || (b.age | 0) > (p.age | 0)) continue;
+      if (excl[id] || (b.age | 0) > (p.age | 0)) continue;
       avail++;
     }
     const reqB = Math.min(a.reqBuildings, avail);
@@ -2917,7 +2915,7 @@ export class Game {
   // view-only route preview (zero sim state mutation: uses its own scratch buffers, never touches _pn/_stamp/_fpc)
   previewPath(unitId, gx, gz) {
     const u = this.entities.get(unitId);
-    if (!u || u.dead || u.kind !== 'unit' || u.aboard || u.garrisoned || u.train) return null;
+    if (!u || u.dead || u.kind !== 'unit' || u.aboard || u.garrisoned) return null;
     const N = this.map.size, cl = v => Math.min(N - 1, Math.max(0, v | 0));
     let sx = u.x, sz = u.z;
     const last = (u.queue && u.queue.length) ? u.queue[u.queue.length - 1] : u.order;
@@ -3240,7 +3238,7 @@ export class Game {
     const dr = this._drumsNow(); if (dr.length && !u.naval) for (const e of dr) { const D = UNITS[e.type].drum; if (this.isEnemy(e.owner, u.owner) && (e.x - u.x) * (e.x - u.x) + (e.z - u.z) * (e.z - u.z) <= D.r * D.r) { s *= D.k; break; } } if (u.order && u.order.type === 'move' && u.order.vmax > 0 && s > u.order.vmax) s = u.order.vmax; const t = this.map.tiles[(u.z | 0) * this.map.size + (u.x | 0)]; if (t === 3 && !u.naval) s *= 0.6; return s; }
   _step(u, dt) {
     if (!u.path || u.pi >= u.path.length) return true;
-    const land = !this._navMode && !u.naval && !u.train;
+    const land = !this._navMode && !u.naval;
     let d = this._speed(u) * dt;
     while (d > 0 && u.pi < u.path.length) {
       const px = u.path[u.pi], pz = u.path[u.pi + 1], dx = px - u.x, dz = pz - u.z, L = dhypot(dx, dz);
@@ -3271,7 +3269,7 @@ export class Game {
       return true;
     };
     for (const u of this.units) {
-      if (u.dead || u.naval || u.aboard || u.garrisoned || u.train || !u.path || u.pi >= u.path.length) continue;
+      if (u.dead || u.naval || u.aboard || u.garrisoned || !u.path || u.pi >= u.path.length) continue;
       let ax = u.x, az = u.z;
       for (let i = u.pi; i < u.path.length; i += 2) { if (hits(ax, az, u.path[i], u.path[i + 1])) { u.path = null; u.pk = null; break; } ax = u.path[i]; az = u.path[i + 1]; }
     }
@@ -3501,7 +3499,7 @@ export class Game {
       for (const q of e.queue) if (q.kind === 'tech') { const k = p.pending.indexOf(q.id); if (k >= 0) p.pending.splice(k, 1); }
       p.stats.buildingsLost++; if (kp) kp.stats.razed++;
       this.events.emit('death', { e, killer: killer || null });
-      this.entities.delete(e.id); this.events.emit('remove', { e }); this._popCap(p); if (e.type === 'rail' || e.type === 'station') this._railDirty = true;
+      this.entities.delete(e.id); this.events.emit('remove', { e }); this._popCap(p);
     } else {
       const N = this.map.size;
       if (PREY[e.type]) { const i = this.deer.indexOf(e); if (i >= 0) this.deer.splice(i, 1); }
@@ -3601,7 +3599,7 @@ export class Game {
       if (!this.isEnemy(src.owner, b.owner) || b.dead) continue;
       const bh = b.size / 2;
       if (Math.abs(b.x - src.x) > r + bh + 1 || Math.abs(b.z - src.z) > r + bh + 1) continue;
-      const isWall = b.type === 'wall' || b.type === 'gate' || b.type === 'rail';
+      const isWall = b.type === 'wall' || b.type === 'gate';
       if (isWall && skipWalls) continue;
       const d = this._edge(src, b);
       if (nk && this.time < (b[nk] || 0) && !(wr && d <= wr)) continue;
@@ -3673,7 +3671,7 @@ export class Game {
   _updateUnit(u, dt) {
     if (u.cd > 0) u.cd -= dt;
     // rescue any land unit stranded in deep water or mountain (tile 4 or 5) onto nearest open passable land
-    if (!u.naval && !u.train) {
+    if (!u.naval) {
       const N = this.map.size, ux = Math.min(N - 1, Math.max(0, u.x | 0)), uz = Math.min(N - 1, Math.max(0, u.z | 0));
       const mt = this.map.tiles[uz * N + ux];
       if (mt === 4 || mt === 5) {
@@ -3758,15 +3756,14 @@ export class Game {
       case 'return': this._uReturn(u, o, dt); break;
       case 'build': this._uBuild(u, o, dt); break;
       case 'repair': this._uRepair(u, o, dt); break;
-      case 'trade': this._uTrade(u, o, dt); break;
       case 'garrison': this._uGarrison(u, o, dt); break;
       default: this._next(u);
     }
   }
   // a wounded friendly living unit a healer may heal (not herself, no siege / ships / trains / buildings)
   _healable(h, e) {
-    if (e === h || e.dead || e.kind !== 'unit' || e.type === 'tradecart' || e.aboard || e.garrisoned || e.train || e.naval || !(e.hp < e.maxHp) || !this.isAlly(h.owner, e.owner)) return false;
-    const c = UNITS[e.type].cls; return c !== 'siege' && c !== 'ship' && c !== 'train';
+    if (e === h || e.dead || e.kind !== 'unit' || e.aboard || e.garrisoned || e.naval || !(e.hp < e.maxHp) || !this.isAlly(h.owner, e.owner)) return false;
+    const c = UNITS[e.type].cls; return c !== 'siege' && c !== 'ship';
   }
   // once a second for every healer in entity order: each wounded friend within HEALER_R gets the first healer's heal only
   _healTick() {
@@ -4260,26 +4257,9 @@ export class Game {
     const v = this._solidV(b);
     if (v !== 3) { if (b.type === 'dock') this._navBlockDock(b, v); else this._block(b, v); this._repathAround(b); this._pushOut(b); }
     p.stats.buildingsBuilt++; this._popCap(p);
-    if (b.type === 'rail' || b.type === 'station') this._railDirty = true;
     this.events.emit('buildComplete', { e: b });
     if (b.owner === this.me) this.events.emit('notify', { text: tr('{0} tamamlandı', tr(BUILDINGS[b.type].name)), type: 'good', x: b.x, z: b.z });
   }
-  _uTrade(u, o, dt) {
-    let m = this.entities.get(o.m), tc = this.entities.get(o.tc);
-    if (!m || m.dead) { m = this._nearestB(u, b => b.type === 'market'); o.m = m ? m.id : 0; }
-    if (!tc || tc.dead) { tc = this._nearestB(u, b => b.type === 'towncenter'); o.tc = tc ? tc.id : 0; }
-    if (!m || !tc) { u.state = 'idle'; u.anim = 'idle'; return; }
-    const t = o.phase ? tc : m;
-    if (this._approach(u, t, dt, 1.2)) {
-      // a leg takes at least 5 s: with a market right next to a town center the cart used to flip every
-      // frame and credit gold ~15x per second (an unlimited-gold exploit for any player)
-      if (this.time - (o.lt != null ? o.lt : -99) < 5) { u.state = 'idle'; u.anim = 'idle'; return; }
-      o.lt = this.time;
-      if (o.phase) { const g = Math.round((8 + dhypot(m.x - tc.x, m.z - tc.z) * 0.6) * (1 + this.players[u.owner].mods.cart) * this.eco()); this._credit(this.players[u.owner], 'gold', g); this.events.emit('deposit', { unit: u, owner: u.owner, res: 'gold', amount: g }); }
-      o.phase = o.phase ? 0 : 1; o.fail = 0;
-    }
-  }
-
   // ---------- building update ----------
   _updateBuilding(b, dt) {
     // (player report 2026-11-23: villagers sent to a pasture / farm and called back on the way still showed as its
@@ -4364,9 +4344,9 @@ export class Game {
         const r = this._rallyWork(b);
         const sp = specOf(u.type);
         if (sp) { if (!(r && r.kind === 'resource' && SPEC_JOBS[sp].work[r.type] && this.cmdGather([u.id], r.id))) this._specSeek(u); }   // (a specialist: the flag only when it is its own job)
-        else if (r && u.type === 'villager') this.cmdGather([u.id], r.id); else if (u.type !== 'tradecart') { const sl = this._slotNear(b.rally.x, b.rally.z, u); this.cmdMove([u.id], sl.x, sl.z); }
+        else if (r && u.type === 'villager') this.cmdGather([u.id], r.id); else { const sl = this._slotNear(b.rally.x, b.rally.z, u); this.cmdMove([u.id], sl.x, sl.z); }
       } else if (specOf(u.type)) this._specSeek(u);
-      else if (u.type !== 'villager' && u.type !== 'tradecart') { const sl = this._slotNear(b.x, b.z + b.size / 2 + 2.2, u); this._setOrder(u, { type: 'move', x: sl.x, z: sl.z }, false); }
+      else if (u.type !== 'villager') { const sl = this._slotNear(b.x, b.z + b.size / 2 + 2.2, u); this._setOrder(u, { type: 'move', x: sl.x, z: sl.z }, false); }
     } else if (q.kind === 'tech') {
       b.queue.shift(); p.techs.add(q.id); const i = p.pending.indexOf(q.id); if (i >= 0) p.pending.splice(i, 1);
       p.stats.techs++; this._mods(p); this._rescaleBuildings(p); if (TECHS[q.id].upgrade) this._upgradeLine(p, TECHS[q.id].upgrade); this._rescaleUnits(p);
@@ -4452,7 +4432,7 @@ export class Game {
     // are closer than the sum, so cannons and catapults no longer sit inside each other (2026-11-17 playtest: "the
     // cannons clump up and lock together"); siege engines are also spread while they fire (they stand still then).
     for (let i = 0; i < units.length; i++) {
-      const u = units[i]; if (u.dead || u.train || u.aboard || u.garrisoned) continue;
+      const u = units[i]; if (u.dead || u.aboard || u.garrisoned) continue;
       if (u.naval) {
         // ship separation on water matching 3x drawn hulls (SEA_K) so ships do not overlap while sailing, fighting, fishing or idle
         const ru = SHIP_SEP[u.type] || 1.7;
@@ -4570,7 +4550,6 @@ export class Game {
     if (this._bankT >= 3) { this._bankT -= 3; for (const p of this.players) { if (p.defeated) continue; let n = 0; for (const b of this.buildings) if (b.owner === p.id && b.type === 'bank' && b.done) n++; if (!n) continue; p.bankAcc = (p.bankAcc || 0) + Math.min(3, n) * (1 + p.mods.bank) * this.eco(); const gd = p.bankAcc | 0; if (gd > 0) { p.bankAcc -= gd; this._credit(p, 'gold', gd); } } }
     this._fogT -= dt; if (this._fogT <= 0) { this._fogT = 0.25; this._updateFog(); }
     for (const ai of this.ais) { if (this.players[ai.playerId !== undefined ? ai.playerId : -1] && this.players[ai.playerId].defeated) continue; try { ai.update(dt); } catch (err) { if (!this._aiErr) { this._aiErr = true; console.error('AI update', err); } } }
-    try { this._railUpdate(dt); } catch (err) { if (!this._railErr) { this._railErr = true; console.error('Rail update', err); } }
     try { this.quests.update(dt); } catch (err) { if (!this._qErr) { this._qErr = true; console.error('Quest update', err); } }
     this._winT -= dt; if (this._winT <= 0) { this._winT = 1; this._checkWin(); histTick(this); }
   }
@@ -4902,104 +4881,6 @@ export class Game {
     o.tick += dt; if (o.tick >= 1) { o.tick = 0; this.events.emit('gatherTick', { unit: u, res: 'food' }); }
   }
 
-  // ---------- railway (İstasyon + Ray + Tren) ----------
-  // (owner 2026-12-03) railway is out of play for now: no new trains spawn and trains give no gold.
-  // Standing stations/rails in old saves stay as plain buildings; any saved trains are removed cleanly.
-  railPairs() { return []; }
-  _railAdj(s) { const out = []; for (let i = 0; i < s.size; i++) { out.push([s.tx + i, s.tz - 1], [s.tx + i, s.tz + s.size]); out.push([s.tx - 1, s.tz + i], [s.tx + s.size, s.tz + i]); } return out; }
-  _railRecalc() {
-    this._railDirty = false; const N = this.map.size, pairs = [];
-    const owners = new Set(); for (const b of this.buildings) if (b.type === 'station' && b.done && !b.dead) owners.add(b.owner);
-    for (const ow of owners) {
-      const rails = new Map(); for (const b of this.buildings) if (b.type === 'rail' && b.done && !b.dead && b.owner === ow) rails.set(b.tz * N + b.tx, b);
-      const sts = this.buildings.filter(b => b.type === 'station' && b.done && !b.dead && b.owner === ow).sort((x, y) => x.id - y.id);
-      const used = new Set();
-      for (const s of sts) {
-        if (used.has(s.id)) continue;
-        // BFS over finished own rail tiles from the tiles adjacent to s
-        const par = new Map(), qu = [];
-        for (const [x, z] of this._railAdj(s)) { const k = z * N + x; if (rails.has(k) && !par.has(k)) { par.set(k, -1); qu.push(k); } }
-        const goal = new Map(); for (const o of sts) if (o !== s && !used.has(o.id)) for (const [x, z] of this._railAdj(o)) goal.set(z * N + x, o);
-        let hit = -1, hs = null;
-        for (let qi = 0; qi < qu.length; qi++) {
-          const k = qu[qi]; if (goal.has(k)) { hit = k; hs = goal.get(k); break; }
-          const x = k % N, z = (k / N) | 0;
-          for (const nk of [k - 1, k + 1, k - N, k + N]) { if ((nk === k - 1 && x === 0) || (nk === k + 1 && x === N - 1)) continue; if (rails.has(nk) && !par.has(nk)) { par.set(nk, k); qu.push(nk); } }
-        }
-        if (hit < 0) continue;
-        const path = []; for (let k = hit; k !== -1; k = par.get(k)) path.push([k % N, (k / N) | 0]);
-        path.reverse(); used.add(s.id); used.add(hs.id);
-        pairs.push({ a: s.id, b: hs.id, owner: ow, path });
-      }
-    }
-    const old = this._railP || []; this._railP = pairs;
-    // reconcile trains: keep (and re-path) trains of surviving pairs, remove the rest
-    const key = (a, b) => a + '-' + b, pk = new Map(pairs.map(q => [key(q.a, q.b), q]));
-    for (const q of pairs) { const o = old.find(x => x.a === q.a && x.b === q.b); if (o) { q.deadT = o.deadT; q.trainId = o.trainId; } }
-    for (const u of this.units.slice()) {
-      if (!u.train || u.dead) continue;
-      const q = pk.get(key(u.train.a, u.train.b));
-      if (!q) { this._railRemove(u); continue; }
-      const tr = u.train, samePath = tr.path.length === q.path.length && tr.path.every((t, i) => t[0] === q.path[i][0] && t[1] === q.path[i][1]);
-      if (!samePath) { tr.path = q.path; tr.s = Math.min(Math.max(0, tr.s || 0), q.path.length - 1); tr.i = Math.round(tr.s); }
-      q.trainId = u.id;
-    }
-  }
-  _railRemove(u) {
-    u.dead = true; u._rm = true; u.state = 'dead';
-    this.entities.delete(u.id); this.units = this.units.filter(x => x !== u);
-    this.events.emit('remove', { e: u });
-  }
-  _railSpawn(q) {
-    const [tx, tz] = q.path[0], u = this._addUnit('train', q.owner, tx + 0.5, tz + 0.5);
-    u.train = { a: q.a, b: q.b, path: q.path, i: 0, dir: 1, s: 0, wait: 2 };
-    if (q.path.length > 1) u.rot = datan2(q.path[1][0] - tx, q.path[1][1] - tz);
-    q.trainId = u.id; q.deadT = null; return u;
-  }
-  _railUpdate(dt) {
-    // (owner 2026-12-03) railway disabled for now: drop any trains from old saves, spawn none, credit no gold.
-    if (!this._railCleaned) {
-      this._railCleaned = true;
-      this._railP = [];
-      this._railDirty = false;
-      for (const u of this.units.slice()) if (u.train || u.type === 'train') this._railRemove(u);
-    }
-    return;
-    /* kept so railway can return later:
-    this._railT = (this._railT || 0) - dt;
-    if (this._railT <= 0) { this._railT = 5; this._railDirty = true; } // periodic safety recheck
-    if (this._railDirty !== false || !this._railP) this._railRecalc();
-    for (const q of this._railP) {
-      let u = q.trainId != null ? this.entities.get(q.trainId) : null;
-      if (!u || u.dead || !u.train) {
-        if (q.deadT == null) q.deadT = q.trainId != null ? this.time + 30 : this.time; // first spawn now, respawn 30 s after a kill
-        if (this.time < q.deadT) continue;
-        u = this._railSpawn(q);
-      }
-      const tr = u.train, P = tr.path, L = P.length - 1;
-      if (tr.s == null) tr.s = tr.i || 0;
-      if (tr.wait > 0) { tr.wait -= dt; u.state = 'idle'; u.anim = 'idle'; }
-      else if (L > 0) {
-        tr.s += tr.dir * 4.5 * dt; u.state = 'move'; u.anim = 'walk';
-        let arrive = null;
-        if (tr.s >= L) { tr.s = L; tr.dir = -1; tr.wait = 2; arrive = tr.b; }
-        else if (tr.s <= 0) { tr.s = 0; tr.dir = 1; tr.wait = 2; arrive = tr.a; }
-        if (arrive != null) {
-          const p = this.players[u.owner], amount = Math.round((25 + P.length * 1.2) * (1 + ((p.mods && p.mods.rail) || 0)) * this.eco());
-          this._credit(p, 'gold', amount);
-          const st = this.entities.get(arrive);
-          this.events.emit('deposit', { unit: u, owner: u.owner, res: 'gold', amount });
-          this.events.emit('trainArrive', { e: u, station: st || null, amount });
-        }
-      } else tr.wait = 2;
-      const i0 = Math.max(0, Math.min(L, Math.floor(tr.s))), i1 = Math.min(L, i0 + 1), f = tr.s - i0;
-      tr.i = Math.round(tr.s);
-      u.x = P[i0][0] + 0.5 + (P[i1][0] - P[i0][0]) * f; u.z = P[i0][1] + 0.5 + (P[i1][1] - P[i0][1]) * f;
-      if (L > 0) { const a = Math.min(L - 1, i0), dx = (P[a + 1][0] - P[a][0]) * tr.dir, dz = (P[a + 1][1] - P[a][1]) * tr.dir; if (dx || dz) u.rot = datan2(dx, dz); }
-    }
-    */
-  }
-
   // ---------- naval (ships live on water tiles 3/4; land units keep using fords) ----------
   _navPass(tx, tz) { const m = this.map, N = m.size; if (tx < 0 || tz < 0 || tx >= N || tz >= N) return false; const i = tz * N + tx; return this._navSailMask()[i] === 1 && m.blocked[i] === 0; }
   // sailable tiles: deep water always; shallow only next to deep water or inside a channel >= 2 wide (>= 5 water neighbours),
@@ -5156,7 +5037,7 @@ export class Game {
   cmdBoard(unitIds, transportId) {
     const t = this.entities.get(transportId); if (!t || t.dead || t.type !== 'transport') return false;
     if (!t.cargo) t.cargo = [];
-    const us = this._live(unitIds).filter(u => !u.naval && !u.train && u.owner === t.owner).slice(0, Math.max(0, cargoCap(t) - t.cargo.length));
+    const us = this._live(unitIds).filter(u => !u.naval && u.owner === t.owner).slice(0, Math.max(0, cargoCap(t) - t.cargo.length));
     if (!us.length) return false;
     const s = this._navShore(t.x, t.z, t.owner, 14, true); if (!s) return false;
     for (const u of us) this._setOrder(u, { type: 'board', targetId: t.id, x: s.lx, z: s.lz });
@@ -5224,14 +5105,15 @@ export class Game {
     u.specT = 6;   // (nothing found: look again later, not every tick; the skipped patches get another chance then)
     if (u.specBad) u.specBad.length = 0;
   }
-  // send specialist u to the nearest patch of its job to its owner's town center (the one nearest to u; u itself when
-  // there is none): explored tiles anywhere on the map; a mine whose deposit already holds MINE_CAP of the owner's
+  // send specialist u to the nearest patch of its job to the drop-off nearest to u: the town center or its own camp (u
+  // itself when there is none; owner 2026-12-18 "daha yakında bir oduncu veya madenci otağı kuruluysa en yakındaki ormana
+  // gitsin": one trained at a camp away from the village works there, not back home): explored tiles anywhere on the map; a mine whose deposit already holds MINE_CAP of the owner's
   // workers is skipped, so the next nearest one is taken. Same answer on every peer: entity order, no random.
   _specSeek(u) {
     const sp = specOf(u.type); if (!sp) return false;
     const SPEC_R = this.map.size * 2;   // (owner 2026-12-16 "madenciler boş ocağı otomatik bulmuyor": the whole explored map, nearest first, not only around the town center)
-    let ax = u.x, az = u.z, tc = null, td = 1e18;
-    for (const b of this.buildings) { if (b.dead || !b.done || b.owner !== u.owner || b.type !== 'towncenter') continue; const d = sq(b.x - u.x) + sq(b.z - u.z); if (d < td) { td = d; tc = b; } }
+    let ax = u.x, az = u.z, tc = null, td = 1e18; const home = (t) => t === 'towncenter' || (isDropCamp(t) && (BUILDINGS[t].trains || []).includes(u.type));
+    for (const b of this.buildings) { if (b.dead || !b.done || b.owner !== u.owner || !home(b.type)) continue; const d = sq(b.x - u.x) + sq(b.z - u.z); if (d < td) { td = d; tc = b; } }
     if (tc) { ax = tc.x; az = tc.z; }
     const want = SPEC_JOBS[sp].auto, mine = sp === 'mine', bad = u.specBad;
     // (speed, 2026-12-16: 200 specialists seeking in one tick scanned every entity each time, ~78 ms. The wanted resources
@@ -5472,7 +5354,7 @@ export class Game {
       map: { size: this.map.size, h16: packHeights(this.map.heights), tilesR: rleEncode(this.map.tiles), blockedR: rleEncode(this.map.blocked) },
       quests, ais, hist: this.history || [],
       // sim-side timers / state that is not on an entity (needed for an exact multiplayer continue)
-      sim: { blkV: this._blkV || 0, bRemV: this._bRemV || 0, bRemLog: this._bRemLog && this._bRemLog.length ? this._bRemLog.map(r => [r.v, r.x0, r.z0, r.x1, r.z1]) : null, navBlkV: this._navBlkV || 0, fogT: this._fogT, winT: this._winT, expT: this._expT, bankT: this._bankT, lineId: this._lineId, railT: this._railT, railDirty: this._railDirty, railP: this._railP || null, navT: this._navT, healT: this._healT },
+      sim: { blkV: this._blkV || 0, bRemV: this._bRemV || 0, bRemLog: this._bRemLog && this._bRemLog.length ? this._bRemLog.map(r => [r.v, r.x0, r.z0, r.x1, r.z1]) : null, navBlkV: this._navBlkV || 0, fogT: this._fogT, winT: this._winT, expT: this._expT, bankT: this._bankT, lineId: this._lineId, navT: this._navT, healT: this._healT },
       tv: this._tv ? [...this._tv].map(([team, g]) => [team, rleEncode(g)]) : null,
     };
   }
@@ -5529,7 +5411,13 @@ export class Game {
     this.history = Array.isArray(s.hist) ? s.hist : []; this._histEnd = !!this.over;
     this.fog = s.fogR ? rleDecode(s.fogR, N * N) : Uint8Array.from(s.fog); this._fogSeed = this.fog.slice();
     s.entities = s.entities.map(e => (Array.isArray(e) ? unpackTree(e) : e));
-    this.players = s.players.map(p => { const q = { ...p, techs: new Set(p.techs), pending: p.pending || [] }; this._mods(q); return q; });
+    // a save holding something the game no longer has (a mill, a trade cart, a railway): it loads without it,
+    // its tiles free again, its research and queue entries dropped
+    const gone = (e) => (e.kind === 'unit' && !UNITS[e.type]) || (e.kind === 'building' && !BUILDINGS[e.type]);
+    for (const e of s.entities) if (e.kind === 'building' && gone(e)) for (let j = 0; j < (e.size | 0); j++) for (let i = 0; i < (e.size | 0); i++) { const x = (e.tx | 0) + i, z = (e.tz | 0) + j; if (x >= 0 && z >= 0 && x < N && z < N) this.map.blocked[z * N + x] = 0; }
+    s.entities = s.entities.filter(e => !gone(e));
+    for (const e of s.entities) if (e.kind === 'building' && Array.isArray(e.queue)) e.queue = e.queue.filter(q => !q || (q.kind === 'unit' ? UNITS[q.id] : q.kind === 'tech' ? TECHS[q.id] : true));
+    this.players = s.players.map(p => { const q = { ...p, techs: new Set((p.techs || []).filter(t => TECHS[t])), pending: (p.pending || []).filter(t => TECHS[t]) }; this._mods(q); return q; });
     // group move orders shared by several units are one object again (see serialize: gid)
     const grps = new Map(), join = g => { if (!g || typeof g !== 'object' || !g.gid) return g; const k = g.gid; delete g.gid; if (!grps.has(k)) grps.set(k, g); return grps.get(k); };
     for (const e of s.entities) {
@@ -5546,7 +5434,7 @@ export class Game {
     // saves from before 2026-11-14: an unfinished foundation blocked its tiles like a finished building; now it is
     // passable (2) until it is finished (same on every client loading these bytes; no flow field exists yet)
     for (const b of this.buildings) {
-      if (b.done || b.dead || b.type === 'farm' || b.type === 'pasture' || b.type === 'rail') continue;
+      if (b.done || b.dead || b.type === 'farm' || b.type === 'pasture') continue;
       for (let j = 0; j < b.size; j++) for (let i = 0; i < b.size; i++) {
         const x = b.tx + i, z = b.tz + j; if (x < 0 || z < 0 || x >= N || z >= N) continue;
         const k = z * N + x, v = blocked[k]; if (v === 1 || v >= 10) blocked[k] = 2;
@@ -5558,8 +5446,7 @@ export class Game {
       const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
       if (num(sim.fogT) != null) this._fogT = sim.fogT;
       if (num(sim.winT) != null) this._winT = sim.winT;
-      this._blkV = num(sim.blkV) || 0; this._bRemV = num(sim.bRemV) || 0; this._bRemLog = Array.isArray(sim.bRemLog) ? sim.bRemLog.map(r => ({ v: r[0] | 0, x0: r[1] | 0, z0: r[2] | 0, x1: r[3] | 0, z1: r[4] | 0 })) : []; this._navBlkV = num(sim.navBlkV) || 0; this._expT = num(sim.expT); this._bankT = num(sim.bankT); this._lineId = num(sim.lineId); this._railT = num(sim.railT); this._navT = num(sim.navT); this._healT = num(sim.healT);
-      if (Array.isArray(sim.railP)) { this._railP = sim.railP; this._railDirty = sim.railDirty === false ? false : true; }
+      this._blkV = num(sim.blkV) || 0; this._bRemV = num(sim.bRemV) || 0; this._bRemLog = Array.isArray(sim.bRemLog) ? sim.bRemLog.map(r => ({ v: r[0] | 0, x0: r[1] | 0, z0: r[2] | 0, x1: r[3] | 0, z1: r[4] | 0 })) : []; this._navBlkV = num(sim.navBlkV) || 0; this._expT = num(sim.expT); this._bankT = num(sim.bankT); this._lineId = num(sim.lineId); this._navT = num(sim.navT); this._healT = num(sim.healT);
     }
     if (Array.isArray(s.tv)) {
       this._tv = new Map();

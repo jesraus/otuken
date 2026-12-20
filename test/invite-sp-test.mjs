@@ -1,4 +1,4 @@
-// Aevum - incoming multiplayer invite notice during single-player matches (src/ui/friends-ui.js).
+// Ötüken - incoming multiplayer invite notice during single-player matches (src/ui/friends-ui.js).
 // Run: node test/invite-sp-test.mjs
 let fails = 0, passes = 0;
 const ok = (c, msg) => { if (c) { passes++; console.log('  ok   ' + msg); } else { fails++; console.log('  FAIL ' + msg); } };
@@ -42,7 +42,7 @@ function makeEl(tag) {
 
 globalThis.document = {
   hidden: false,
-  title: 'Aevum',
+  title: 'Ötüken',
   body: makeEl('body'),
   createElement: makeEl,
   addEventListener() {},

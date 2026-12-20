@@ -1,15 +1,15 @@
-// Aevum - read the multiplayer desync records from Firestore (users/{uid}/desync/*, written by CloudSync.logDesync
+// Ötüken - read the multiplayer desync records from Firestore (users/{uid}/desync/*, written by CloudSync.logDesync
 // when the lockstep state hashes of the players differ, or a shared autosave came out different) and line up the
 // records of one match side by side, so the part of the game state that split shows.
 //   node tools/read-desync.mjs [--since 2026-11-20] [--room ABCDE] [--json]
-// Needs the same Firebase service-account key as tools/read-chatlog.mjs ($AEVUM_SA, else ~/.aevum/firebase-sa.json).
+// Needs the same Firebase service-account key as tools/read-chatlog.mjs ($OTUKEN_SA, else ~/.otuken/firebase-sa.json).
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
 
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
-const saPath = process.env.AEVUM_SA || path.join(os.homedir(), '.aevum', 'firebase-sa.json');
+const saPath = process.env.OTUKEN_SA || path.join(os.homedir(), '.otuken', 'firebase-sa.json');
 if (!fs.existsSync(saPath)) { console.error('Service-account key not found: ' + saPath); process.exit(2); }
 // (PR #5 by anupam-orbisai) refuse a key file other users can read. POSIX only: Windows keeps no such mode bits (it always reports 0o666).
 if (process.platform !== 'win32' && (fs.statSync(saPath).mode & 0o077)) { console.error('Refusing to use ' + saPath + ': key file is readable by group/other, chmod 600 it first.'); process.exit(2); }

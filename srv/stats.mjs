@@ -1,4 +1,4 @@
-// Aevum - player statistics for the game's owner: who is online now, and per day the visitors, signed-in players
+// Ötüken - player statistics for the game's owner: who is online now, and per day the visitors, signed-in players
 // and matches. Pure node (crypto + an injected store), no npm deps; loaded by server.js, tested by test/stats-test.mjs.
 //
 // Nothing personal is kept. A visitor is a random id that each browser makes for itself, and an account is kept only

@@ -1,4 +1,4 @@
-// Aevum - WebSocket transport + adaptive lockstep over the real node relay (server.js, AEVUM_NO_AUTH=1).
+// Ötüken - WebSocket transport + adaptive lockstep over the real node relay (server.js, OTUKEN_NO_AUTH=1).
 // Two NetSessions on real Game sims play 25 s of real time with ~200 ms (+-40 ms jitter) one-way latency added
 // on every outgoing message (like Turkey <-> a US relay), the joiner starting late as on the real site.
 // Checks: the WebSocket connects, pings measure the latency, the input delay adapts to it, play is smooth
@@ -18,7 +18,7 @@ if (typeof WebSocket === 'undefined') { console.log('SKIP: this node has no glob
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 5600 + Math.floor(Math.random() * 300);
-const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), AEVUM_NO_AUTH: '1' }), stdio: ['ignore', 'pipe', 'pipe'] });
+const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: Object.assign({}, process.env, { PORT: String(PORT), OTUKEN_NO_AUTH: '1' }), stdio: ['ignore', 'pipe', 'pipe'] });
 let srvOut = ''; srv.stdout.on('data', d => { srvOut += d; }); srv.stderr.on('data', d => { srvOut += d; });
 const BASE = 'http://127.0.0.1:' + PORT;
 for (let i = 0; i < 50 && !/calisiyor/.test(srvOut); i++) await sleep(100);

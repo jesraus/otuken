@@ -1,8 +1,9 @@
-// Aevum - Main Menu v2 draft (?menu2): matte cozy desktop layout around the live village demo.
+// Ötüken - Main Menu v2 draft (?menu2): matte cozy desktop layout around the live village demo.
 // Separate from the live menu code path; only entered from UI._menuMain when ?menu2 is in the URL.
 import { levelOf } from '../rank.js';
 import { avatarEl, tpText, loginScreen, googleBlock } from './cloud-ui.js';
 import { interruptedEntry } from './notice-ui.js';
+import { lastSaveText } from './mp-resume.js';
 import { ico } from '../icons.js';
 import { tr } from '../i18n.js';
 import {
@@ -14,7 +15,7 @@ import { GAME_NAME, GAME_RUNES } from './theme3.js';
 
 export { MENU2 };
 
-const CSS_ID = 'aevum-menu2-css';
+const CSS_ID = 'otuken-menu2-css';
 
 // v2-specific inline SVG ornaments (wall torches, hero landscape, nav bottom silhouette)
 const SVG_TORCH = `<svg class="m2-torch-svg" viewBox="0 0 28 46" aria-hidden="true">
@@ -253,11 +254,10 @@ export function menu2Main(ui, note) {
   const fillSaves = (l, last) => {
     if (!navList.isConnected) return;
     const n = (l && l.length) | 0;
-    contBtn.disabled = !n;
-    contBtn.title = n ? tr('son kayıttan') : last ? tr('kayıt yok') : '';
     const sm = savesBtn.querySelector('.m2-nav-meta');
     if (sm) sm.textContent = n ? String(n) : '';
   };
+  if (ui.app.watchLast) safe(() => ui.app.watchLast((s, last) => { if (!navList.isConnected) return; contBtn.disabled = !s; contBtn.title = s ? lastSaveText(s) : last ? tr('kayıt yok') : ''; }));
   if (ui.app.watchSaves) safe(() => ui.app.watchSaves(fillSaves));
   else Promise.resolve(safe(() => ui.app.listSaves(), [])).then((l) => fillSaves(l, true), () => fillSaves([], true));
 
@@ -303,7 +303,7 @@ export function menu2Main(ui, note) {
   hero.append(heroArt, heroBody);
   cardsCol.append(hero);
 
-  // (owner 2026-12-14: no Güncellemeler card, Aevum's old change history)
+  // (owner 2026-12-14: no Güncellemeler card, the old change history)
 
   const stage = h('div', 'm2-stage');
   stage.setAttribute('aria-hidden', 'true');

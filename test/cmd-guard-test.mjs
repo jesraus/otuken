@@ -1,4 +1,4 @@
-// Aevum - network command arguments Game.execCommand must refuse or clean (a hostile client's lockstep commands).
+// Ötüken - network command arguments Game.execCommand must refuse or clean (a hostile client's lockstep commands).
 // Run: node test/cmd-guard-test.mjs
 import { Game } from '../src/sim/game.js';
 

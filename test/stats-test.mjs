@@ -1,4 +1,4 @@
-// Aevum - unit test of srv/stats.mjs (player statistics) and the Firestore value mapping of srv/firestore-sa.mjs.
+// Ötüken - unit test of srv/stats.mjs (player statistics) and the Firestore value mapping of srv/firestore-sa.mjs.
 import assert from 'node:assert/strict';
 import { createStats, dayOf, ONLINE_MS, encodeDay, decodeDay } from '../srv/stats.mjs';
 import { createSaStore, serviceAccountFromEnv } from '../srv/firestore-sa.mjs';
@@ -70,8 +70,8 @@ assert.equal(back.v.size, 2); assert.equal(back.p.size, 1); assert.equal(back.pe
 // the service account store: signs a JWT, maps the values
 const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const sa = { client_email: 'x@p.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }), project_id: 'p' };
-assert.equal(serviceAccountFromEnv({ AEVUM_SA: Buffer.from(JSON.stringify(sa)).toString('base64') }).client_email, sa.client_email);
-assert.equal(serviceAccountFromEnv({ AEVUM_SA: 'nonsense' }), null);
+assert.equal(serviceAccountFromEnv({ OTUKEN_SA: Buffer.from(JSON.stringify(sa)).toString('base64') }).client_email, sa.client_email);
+assert.equal(serviceAccountFromEnv({ OTUKEN_SA: 'nonsense' }), null);
 const calls = [];
 const fake = async (url, init = {}) => {
   calls.push([url, init]);

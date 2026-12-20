@@ -1,5 +1,5 @@
-// Aevum AI opponent.
-// Plays by the same rules as a human: it only spends what its own villagers / carts / banks / trains
+// Ötüken AI opponent.
+// Plays by the same rules as a human: it only spends what its own villagers / banks
 // earned, pays the same costs and waits the same build / train / research times (all of that lives in
 // game.js and is identical for every player). It knows its own entities, and about enemy things only
 // what its own units and buildings have seen (an explored grid + a "seen" memory, see _vision()).
@@ -18,8 +18,8 @@ const DIFF = {
     ageVill: [14, 23, 31, 37], ageDelay: [135, 110, 230, 170], barracksAt: 12,
     raidFrom: 22, pushFrom: 32, raidGap: 420, raidSize: 2, firstPush: 5, pushBase: 6, pushGrow: 2, pushGap: 420,
     attackAge: 1, capArmy: true, vilFocus: false, pushAll: false,
-    counter: 0.25, moves: 1, builds: 1, prodQ: 1, tcQ: 1, prod: [1, 1, 2, 3, 3], tc2Age: 9, carts: 2,
-    towers: [0, 1, 1, 1, 2], castle: false, techPar: 1, rescout: 330, idleChance: 0.35, floatMul: 2.2, slack: 0, banks: 1, rails: 0,
+    counter: 0.25, moves: 1, builds: 1, prodQ: 1, tcQ: 1, prod: [1, 1, 2, 3, 3], tc2Age: 9,
+    towers: [0, 1, 1, 1, 2], castle: false, techPar: 1, rescout: 330, idleChance: 0.35, floatMul: 2.2, slack: 0, banks: 1,
     elastic: 0.4, tradeMul: 1.8, armyCap: [4, 12, 22, 32, 42], prodMax: [1, 2, 2, 4, 5], prodQmax: 2, towersX: 1,
     tcs: [1, 1, 2, 2, 2], fwd: 0.2, wallFrom: 18, wallSides: 1, wallTowers: 0, wallRmax: 20, wallChunk: 12, wallKeep: 120, wallBuilders: 1, wallGates2: false,
   },
@@ -28,8 +28,8 @@ const DIFF = {
     think: 1.9, vill: [14, 28, 40, 50, 56], army: [0.2, 0.42, 0.52, 0.6, 0.65], minArmy: [2, 4, 6, 8, 10],
     ageVill: [12, 21, 28, 34], ageDelay: [80, 95, 110, 140], barracksAt: 12,
     raidFrom: 14, pushFrom: 24, raidGap: 270, raidSize: 2, firstPush: 6, pushBase: 8, pushGrow: 3, pushGap: 270,
-    counter: 0.45, moves: 2, builds: 2, prodQ: 1, tcQ: 1, prod: [1, 3, 4, 6, 7], tc2Age: 2, carts: 4,
-    towers: [0, 1, 1, 2, 3], castle: true, techPar: 2, rescout: 240, idleChance: 0.15, floatMul: 1.7, slack: 2, banks: 2, rails: 0,
+    counter: 0.45, moves: 2, builds: 2, prodQ: 1, tcQ: 1, prod: [1, 3, 4, 6, 7], tc2Age: 2,
+    towers: [0, 1, 1, 2, 3], castle: true, techPar: 2, rescout: 240, idleChance: 0.15, floatMul: 1.7, slack: 2, banks: 2,
     elastic: 0.8, tradeMul: 1.3, armyCap: [6, 20, 38, 56, 74], prodMax: [1, 4, 6, 9, 12], prodQmax: 3, towersX: 1,
     tcs: [1, 2, 3, 3, 3], fwd: 0.35, wallFrom: 14, wallSides: 4, wallTowers: 1, wallRmax: 24, wallChunk: 16, wallKeep: 60, wallBuilders: 1, wallGates2: true,
   },
@@ -37,8 +37,8 @@ const DIFF = {
     think: 1.0, vill: [17, 33, 46, 60, 72], army: [0.25, 0.5, 0.6, 0.7, 0.8], minArmy: [2, 5, 8, 10, 12],
     ageVill: [10, 18, 24, 30], ageDelay: [0, 0, 0, 0], barracksAt: 12,
     raidFrom: 7, pushFrom: 12, raidGap: 130, raidSize: 4, firstPush: 8, pushBase: 12, pushGrow: 5, pushGap: 120,
-    counter: 1, moves: 3, builds: 3, prodQ: 2, tcQ: 2, prod: [1, 4, 6, 9, 11], tc2Age: 1, carts: 7,
-    towers: [0, 1, 2, 4, 5], castle: true, techPar: 3, rescout: 180, idleChance: 0, floatMul: 1.5, slack: 3, banks: 3, rails: 0,
+    counter: 1, moves: 3, builds: 3, prodQ: 2, tcQ: 2, prod: [1, 4, 6, 9, 11], tc2Age: 1,
+    towers: [0, 1, 2, 4, 5], castle: true, techPar: 3, rescout: 180, idleChance: 0, floatMul: 1.5, slack: 3, banks: 3,
     elastic: 1, tradeMul: 1.1, armyCap: [12, 34, 62, 100, 140], prodMax: [1, 5, 8, 12, 16], prodQmax: 4, towersX: 2,
     tcs: [1, 2, 3, 4, 4], fwd: 0.55, wallFrom: 12, wallSides: 4, wallTowers: 2, wallRmax: 26, wallChunk: 16, wallKeep: 40, wallBuilders: 1, wallGates2: true,
   },
@@ -59,7 +59,7 @@ const ROLE_W = [
 ];
 const MIL_B = ['barracks', 'archery', 'stable', 'siege', 'factory'];
 const SPREAD_B = MIL_B.concat(['blacksmith', 'temple', 'university', 'academy', 'bank', 'storage']);
-const ECO_TECHS = ['basket', 'axe', 'plow', 'wheelbarrow', 'pickaxe', 'crop', 'loom', 'breeding', 'caravan', 'saw', 'shaft', 'irrigation', 'handcart', 'banking', 'steam', 'guilds', 'nets', 'assembly', 'coinage',
+const ECO_TECHS = ['basket', 'axe', 'plow', 'wheelbarrow', 'pickaxe', 'crop', 'loom', 'breeding', 'saw', 'shaft', 'irrigation', 'handcart', 'banking', 'steam', 'guilds', 'nets', 'assembly', 'coinage',
   // (2026-11-20) the pasture's own line and the later-age eco steps; town-center ones go through _tcTech
   'clover', 'winterfold', 'trawl', 'fertilizer', 'twomansaw', 'blasting', 'weighbridge', 'fodder',
   'thresher', 'steamsaw', 'steampump', 'freightwagon', 'centralbank', 'dairy', 'copper', 'turret'];
@@ -114,6 +114,8 @@ function pacedDiff(d, game) {
   if (!(e > 0) || e === 1) return d;
   return Object.assign({}, d, { ageDelay: d.ageDelay.map(x => x / e), raidFrom: d.raidFrom / e, pushFrom: d.pushFrom / e, wallFrom: d.wallFrom / e, raidGap: d.raidGap / e, pushGap: d.pushGap / e });
 }
+const NAV_DOCK_R = 60;   // how far from home an island AI looks for a coast (its own for the dock, the enemy's for the landing)
+const NAV_LAND_MAX = 30;   // soldiers in one landing when the sea is the only way (a transport takes 50)
 export class AIController {
   constructor(game, playerId, difficulty) {
     this.game = game;
@@ -211,7 +213,7 @@ export class AIController {
   seenEnt(id) { const e = this.alive(id); if (!e || !this.foe(e.owner)) return e; if (e.kind === 'building') return this.mem.has(id) ? e : null; return this.visible(e.x, e.z) ? e : null; }
   safe(fn) { try { return fn(); } catch (e) { return null; } }
   unlocked(kind, id) { return !!this.safe(() => this.game.isUnlocked(this.pid, kind, id)); }
-  isMil(u) { const d = UNITS[u.type]; return !!d && d.cls !== 'civil' && d.cls !== 'train' && u.type !== 'healer' && !d.naval && !u.aboard && !u.train; }   // (healers: see _healers)
+  isMil(u) { const d = UNITS[u.type]; return !!d && d.cls !== 'civil' && u.type !== 'healer' && !d.naval && !u.aboard; }   // (healers: see _healers)
   countB(c, type, onlyDone) { let n = 0; for (const b of c.blds) if (b.type === type && (!onlyDone || b.done)) n++; return n; }
   minutes() { return this.game.time / MIN; }
   enemyPlayers() { return this.game.players.filter(p => this.foe(p.id) && !p.defeated); }
@@ -224,7 +226,7 @@ export class AIController {
     if (!me || me.defeated || g.over) return;
     const t0 = nowMs();
     const c = this._ctx();
-    const steps = ['_vision', '_income', '_plan', '_economy', '_spend', '_walls', 'camps', 'market', '_navAI', '_ferryAI', '_railAI', '_scout', '_defend', '_groupsUpdate', '_raidPlanner', '_pushPlanner', '_poolTidy', '_healers'];
+    const steps = ['_vision', '_income', '_plan', '_economy', '_spend', '_walls', 'camps', 'market', '_navAI', '_ferryAI', '_scout', '_defend', '_groupsUpdate', '_raidPlanner', '_pushPlanner', '_poolTidy', '_healers'];
     for (const s of steps) { try { this[s](c); } catch (e) { this._err(s, e); } }
     if (this.debug) { try { this._dbg(c); } catch (e) { this._err('dbg', e); } }
     this.stats.thinks++; this.stats.ms += nowMs() - t0;
@@ -284,7 +286,7 @@ export class AIController {
     }
     for (let i = 0, sp = vb.sp; i < sp.length; i += 2) span(sp[i], sp[i + 1]);
     for (const u of g.units) {
-      if (u.dead || !this.foe(u.owner) || u.aboard || u.garrisoned || u.train) continue;
+      if (u.dead || !this.foe(u.owner) || u.aboard || u.garrisoned) continue;
       if (vis[this.tile(u.x, u.z)] === st) this._see(u);
     }
     for (const b of g.buildings) {
@@ -330,10 +332,10 @@ export class AIController {
           const dd = d2(m.x, m.z, hx, hz);
           if (dd < s.tcD) { s.tcD = dd; s.tc = m; }
         }
-        if (m.type !== 'wall' && m.type !== 'rail') { s.bx += m.x; s.bz += m.z; s.bn++; }
+        if (m.type !== 'wall') { s.bx += m.x; s.bz += m.z; s.bn++; }
         if (m.type === 'tower') s.strength += 6;
         else if (m.type === 'castle') s.strength += 16;
-        else if (m.type !== 'wall' && m.type !== 'rail' && m.type !== 'house') s.strength += 1.5;
+        else if (m.type !== 'wall' && m.type !== 'house') s.strength += 1.5;
       } else if (m.kind === 'unit' && m.mil && !m.gone && now - m.t < 180) {
         s.strength += 3;
       }
@@ -373,9 +375,9 @@ export class AIController {
     }
     if (best) return { x: best.x, z: best.z, tc: best };
     let n = 0, sx = 0, sz = 0;
-    for (const m of this.mem.values()) if (m.kind === 'building' && m.type !== 'wall' && m.type !== 'rail' && (wt == null || m.owner === wt)) { n++; sx += m.x; sz += m.z; }
+    for (const m of this.mem.values()) if (m.kind === 'building' && m.type !== 'wall' && (wt == null || m.owner === wt)) { n++; sx += m.x; sz += m.z; }
     if (n) return { x: sx / n, z: sz / n, tc: null };
-    for (const m of this.mem.values()) if (m.kind === 'building' && m.type !== 'wall' && m.type !== 'rail') { n++; sx += m.x; sz += m.z; }
+    for (const m of this.mem.values()) if (m.kind === 'building' && m.type !== 'wall') { n++; sx += m.x; sz += m.z; }
     return n ? { x: sx / n, z: sz / n, tc: null } : null;
   }
   enemyArmySeen(window = 150, near = null, r = 0) {
@@ -808,7 +810,7 @@ export class AIController {
     c.blockedBy = [];
     const block = (cost, why) => { addCost(R, cost); if (why) c.blockedBy.push(why); };
     c.can = can; c.block = block;
-    const pending = c.blds.filter(b => !b.done && b.type !== 'farm' && b.type !== 'pasture' && b.type !== 'rail' && b.type !== 'wall').length;
+    const pending = c.blds.filter(b => !b.done && b.type !== 'farm' && b.type !== 'pasture' && b.type !== 'wall').length;
     c.pendingB = pending;
     // 1) lost the town center: rebuild
     if (!c.tcs.length && c.vills.length) {
@@ -881,7 +883,7 @@ export class AIController {
     if (c.mil.length < c.armyTarget) this._trainMilitary(c, false);
     // 11) military techs
     this._milTechs(c);
-    // 12) floating resources: towers / castle with stone, carts / banks / techs with gold, more buildings with wood
+    // 12) floating resources: towers / castle with stone, banks / techs with gold, more buildings with wood
     this._extras(c);
   }
 
@@ -978,7 +980,6 @@ export class AIController {
     }
     else if (type === 'tower') ok = this.tryBuild(c, type, 8, 13, H, 1, ed);
     else if (type === 'lumbercamp' || type === 'minecamp') { const at = this._campSite(c, type, null); ok = !!at && this.tryBuild(c, type, 0, 6, at, 1); }
-    else if (type === 'mill') ok = false;   // (legacy: old saves only)
     else {
       // the base grows outward: production and tech buildings go round each town center in turn and towards the
       // front (part of the way to the enemy: on hard past the middle of the map), not all packed round the first one
@@ -1047,13 +1048,10 @@ export class AIController {
       if (t === 'trawl' && units.filter(u => u.type === 'fishboat').length < 3) continue;
       if ((t === 'copper' || t === 'turret') && units.filter(u => u.type === 'galley' || u.type === 'galleon' || u.type === 'ironclad').length < 3) continue;
       if (t === 'centralbank' && cnt('bank') < 1) continue;
-      if (t === 'caravan' && units.filter(u => u.type === 'tradecart').length < 2) continue;
-      if (t === 'guilds' && units.filter(u => u.type === 'tradecart').length < 3) continue;
       if (t === 'nets' && units.filter(u => u.type === 'fishboat').length < 2) continue;
       if (t === 'coinage' && this.trades < 6) continue;
       if (t === 'banking' && cnt('bank') < 1) continue;
       if (t === 'assembly' && units.filter(u => u.type === 'artillery' || u.type === 'cannon').length < 2) continue;
-      if (t === 'steelrails' && !(this.safe(() => this.game.railPairs()) || []).some(p => p.owner === this.pid)) continue;
       if ((t === 'plow' || t === 'crop' || t === 'irrigation' || t === 'fertilizer' || t === 'thresher') && cnt('farm') < 1) continue;
       if ((t === 'pickaxe' || t === 'shaft' || t === 'blasting' || t === 'steampump') && c.work && c.work.cnt.gold + c.work.cnt.stone < 3) continue;
       const b = c.blds.find(x => x.done && BUILDINGS[x.type].researches.includes(t) && !(x.queue || []).length);
@@ -1147,12 +1145,6 @@ export class AIController {
     if (d.ecoOnly) return;
     const free = k => (me.res[k] || 0) - (R[k] || 0);
     const floatOf = k => free(k) - (s[k] || 0) * d.floatMul - 100;
-    // trade carts: gold for the whole game (age 2+)
-    const market = c.blds.find(b => b.type === 'market' && b.done);
-    if (market && age >= 2 && this.unlocked('unit', 'tradecart')) {
-      const carts = c.units.filter(u => u.type === 'tradecart').length + (market.queue || []).filter(q => q.id === 'tradecart').length;
-      if (carts < d.carts + (age >= 3 ? 1 : 0) && !(market.queue || []).length && c.can(UNITS.tradecart.cost)) g.train(market.id, 'tradecart');
-    }
     // stone: towers near the town center / exposed camps (only from surplus stone after the next age-up, never while ready/saving)
     if (age >= 1 && !c.ready && c.phase !== 'save' && floatOf('stone') > 0 && c.pendingB < d.builds + 1) {
       const towers = this.countB(c, 'tower'), tc = BUILDINGS.tower.cost;
@@ -1205,7 +1197,7 @@ export class AIController {
     const freeStone = () => this._defStone(c);
     if (!W) {
       if (this.minutes() < d.wallFrom || (me.res.stone || 0) - (c.reserve.stone || 0) < 120) return;
-      if (c.blds.filter(b => b.done && b.type !== 'wall' && b.type !== 'gate' && b.type !== 'rail').length < 7) return;
+      if (c.blds.filter(b => b.done && b.type !== 'wall' && b.type !== 'gate').length < 7) return;
       this.wall = this._wallPlan(c);
       return;
     }
@@ -1399,7 +1391,7 @@ export class AIController {
     // radius: the furthest own building near home (Chebyshev, footprint edge) plus room to walk round it
     let ext = 9;
     for (const b of c.blds) {
-      if (b.type === 'wall' || b.type === 'gate' || b.type === 'rail' || b.type === 'dock' || b.type === 'tower') continue;
+      if (b.type === 'wall' || b.type === 'gate' || b.type === 'dock' || b.type === 'tower') continue;
       const r = Math.max(Math.abs(b.tx - cx), Math.abs(b.tx + b.size - 1 - cx), Math.abs(b.tz - cz), Math.abs(b.tz + b.size - 1 - cz));
       if (r <= d.wallRmax) ext = Math.max(ext, r);
     }
@@ -1416,7 +1408,7 @@ export class AIController {
         const rid = g.resAt[zz * N + xx]; if (rid) { const e = g.getEntity(rid); if (e && e.type !== 'tree') return false; }
       }
       for (const b of c.blds) {
-        if (b.type === 'wall' || b.type === 'gate' || b.type === 'rail') continue;
+        if (b.type === 'wall' || b.type === 'gate') continue;
         const m = BUILDINGS[b.type].dropoff || b.type === 'farm' || b.type === 'pasture' || b.type === 'towncenter' || b.type === 'dock' ? 2 : 1;
         if (x >= b.tx - m && x < b.tx + b.size + m && z >= b.tz - m && z < b.tz + b.size + m) return false;
       }
@@ -1572,7 +1564,7 @@ export class AIController {
     };
     for (let i = 0; i < c.blds.length; i++) {
       const b = c.blds[i];
-      if (b.dead || b.type === 'wall' || b.type === 'gate' || b.type === 'rail') continue;
+      if (b.dead || b.type === 'wall' || b.type === 'gate') continue;
       if (b.tx + b.size < x0 || b.tx > x1 || b.tz + b.size < z0 || b.tz > z1) continue;
       if (near(sA, b.tx, b.tz, b.size) && !near(sB, b.tx, b.tz, b.size)) return false;
     }
@@ -1687,7 +1679,6 @@ export class AIController {
   // drop-off camps next to far-away resources (wood / mines). Capped (2026-11-14, the AI used to build hundreds):
   // at most _campCap() lumber camps and as many mine camps, a lumber camp only beside a real forest (CAMP_TREES
   // trees close by) and a mine camp beside a deposit, never within CAMP_GAP tiles of another camp of its kind.
-  // No more mills (legacy): food goes to the town center / a storage.
   camps(c) {
     const { blds, vills } = c;
     if (vills.length < 4) return false;
@@ -1774,54 +1765,6 @@ export class AIController {
     }
   }
 
-  // ---------- railway (age 4): two stations 14-20 tiles apart + a rail line between them ----------
-  _railAI(c) {
-    if (!this.d.rails) return;
-    const { g, me, blds, vills } = c;
-    if (me.age < 4 || vills.length < 10 || !BUILDINGS.station || !this.unlocked('building', 'station')) return;
-    if (g.time - (this.railT || 0) < 8) return; this.railT = g.time;
-    if (this.railFail && g.time - this.railFail < 60) return;
-    const res = me.res; if ((res.wood || 0) < 500 || (res.stone || 0) < 300) return;
-    if (!c.can(BUILDINGS.station.cost)) return;
-    const sts = blds.filter(b => b.type === 'station');
-    if (sts.some(b => !b.done) || blds.some(b => b.type === 'rail' && !b.done)) return;
-    const pairs = this.safe(() => g.railPairs()) || [];
-    const myPairs = pairs.filter(p => p.owner === this.pid);
-    const unpaired = sts.filter(b => !myPairs.some(p => p.a === b.id || p.b === b.id));
-    if (!unpaired.length && myPairs.length >= this.d.rails) return;
-    if (unpaired.length === 0) { if (!this.tryBuild(c, 'station', 7, 18, c.home, 2, { x: -c.edir.x, z: -c.edir.z })) this.railFail = g.time; return; }
-    if (unpaired.length === 1) {
-      const s = unpaired[0], a0 = datan2(s.z - c.home.z, s.x - c.home.x);
-      for (const da of [Math.PI / 2, -Math.PI / 2, 0, Math.PI]) {
-        const a = a0 + da, at = { x: s.x + dcos(a) * 17, z: s.z + dsin(a) * 17 };
-        const spot = this.findSpot('station', at.x - 1.5, at.z - 1.5, 0, 3);
-        if (!spot) continue;
-        const dd = dhypot(spot.tx + 1.5 - s.x, spot.tz + 1.5 - s.z); if (dd < 14 || dd > 21) continue;
-        const b = vills.slice().sort((p, q) => d2(p.x, p.z, at.x, at.z) - d2(q.x, q.z, at.x, at.z)).slice(0, 2).map(v => v.id);
-        if (g.placeBuilding(this.pid, 'station', spot.tx, spot.tz, b) != null) return;
-      }
-      this.railFail = g.time; return;
-    }
-    const fin = unpaired.filter(b => b.done);
-    if (fin.length < 2) return;
-    const A = fin[0], B = fin.slice(1).sort((p, q) => d2(p.x, p.z, A.x, A.z) - d2(q.x, q.z, A.x, A.z))[0];
-    const adj = (s, o) => g._railAdj(s).sort((p, q) => d2(p[0] + 0.5, p[1] + 0.5, o.x, o.z) - d2(q[0] + 0.5, q[1] + 0.5, o.x, o.z));
-    const N = g.map.size, own = new Set(blds.filter(b => b.type === 'rail').map(b => b.tz * N + b.tx));
-    const okT = (x, z) => own.has(z * N + x) || g.canPlace('rail', x, z, this.pid);
-    for (const sa of adj(A, B).slice(0, 3)) for (const sb of adj(B, A).slice(0, 3)) for (const xFirst of [true, false]) {
-      const tiles = []; let x = sa[0], z = sa[1]; tiles.push([x, z]);
-      const mvX = () => { while (x !== sb[0]) { x += Math.sign(sb[0] - x); tiles.push([x, z]); } }, mvZ = () => { while (z !== sb[1]) { z += Math.sign(sb[1] - z); tiles.push([x, z]); } };
-      if (xFirst) { mvX(); mvZ(); } else { mvZ(); mvX(); }
-      if (!tiles.every(t => okT(t[0], t[1]))) continue;
-      const todo = tiles.filter(t => !own.has(t[1] * N + t[0]));
-      const cost = BUILDINGS.rail.cost; if (!g.canAfford(this.pid, { wood: (cost.wood || 0) * todo.length, stone: (cost.stone || 0) * todo.length })) return;
-      const mid = tiles[tiles.length >> 1];
-      const b = vills.slice().sort((p, q) => d2(p.x, p.z, mid[0], mid[1]) - d2(q.x, q.z, mid[0], mid[1])).slice(0, 3).map(v => v.id);
-      g.placeLine(this.pid, 'rail', todo, b); return;
-    }
-    this.railFail = g.time;
-  }
-
   // ---------- naval: one dock if (explored) water + fish lie near home, fishing boats, a few guard warships ----------
   _navAI(c) {
     const { g, me, blds, units, vills } = c;
@@ -1833,12 +1776,15 @@ export class AIController {
     if (!docks.length) {
       const cut = this._seaMode(c);
       if ((me.age > 1 && !cut) || vills.length < 6 || !this.unlocked('building', 'dock') || !c.can(BUILDINGS.dock.cost)) return;
-      if ((this.navTries || 0) >= 3) { this.navNo = Infinity; return; }
+      if ((this.navTries || 0) >= 3) { if (cut) { this.navTries = 0; this.navNo = g.time + 240; } else this.navNo = Infinity; return; }   // (islands: without a dock there is no attack at all, so it tries again later)
       if (!cut && !shoals.some(s => d2(s.x, s.z, c.home.x, c.home.z) < 32 * 32)) { this.navNo = g.time + 60; return; }
+      // (owner 2026-12-18 "Denizli haritada yapay zeka çıkartma yapmıyor": on an island the nearest coast is 22-46 tiles
+      //  from home; with the old 25 most AIs never built a dock and sat on their island with 30-46 soldiers)
+      const RD = cut ? NAV_DOCK_R : 25;
       const hx = Math.floor(c.home.x), hz = Math.floor(c.home.z), dh = BUILDINGS.dock.size / 2; let best = null, bd = 1e9;
-      for (let tz = hz - 25; tz <= hz + 25; tz++) for (let tx = hx - 25; tx <= hx + 25; tx++) {
-        const dd = d2(tx + dh, tz + dh, c.home.x, c.home.z); if (dd > 625 || dd >= bd) continue;
-        if (!this.explored(tx + dh, tz + dh)) continue;
+      for (let tz = hz - RD; tz <= hz + RD; tz++) for (let tx = hx - RD; tx <= hx + RD; tx++) {
+        const dd = d2(tx + dh, tz + dh, c.home.x, c.home.z); if (dd > RD * RD || dd >= bd) continue;
+        if (!this.explored(tx + dh, tz + dh) || (cut && !(this._openSea(tx, tz, BUILDINGS.dock.size) && this._homeLand(tx, tz, BUILDINGS.dock.size)))) continue;
         if (this.safe(() => g.canPlace('dock', tx, tz, this.pid))) { best = { tx, tz }; bd = dd; }
       }
       if (!best) { this.navNo = g.time + 90; return; }
@@ -1902,7 +1848,7 @@ export class AIController {
       this.bomb = null; b = null;
       if (g.time - (this.bombT || 0) < 10) return false; this.bombT = g.time;
       const bad = this.bombBad || (this.bombBad = {}), list = [];
-      for (const m of this.mem.values()) if (m.kind === 'building' && m.type !== 'wall' && m.type !== 'rail' && !(bad[m.id] >= R)) list.push(m);
+      for (const m of this.mem.values()) if (m.kind === 'building' && m.type !== 'wall' && !(bad[m.id] >= R)) list.push(m);
       list.sort((p, q) => d2(p.x, p.z, dock.x, dock.z) - d2(q.x, q.z, dock.x, dock.z) || p.id - q.id);
       for (const m of list.slice(0, 12)) {
         const s = g._navShore(m.x, m.z, this.pid, R, true);
@@ -1947,6 +1893,47 @@ export class AIController {
     return this.navCutV;
   }
 
+  // does a size x size building at tx,tz touch land our villagers can walk to? (a far coast may be another island's)
+  _homeLand(tx, tz, size) {
+    const g = this.game, N = g.map.size, T = g.map.tiles;
+    if (!this.homeV) {
+      const me = g.players[this.pid], land = i => T[i] !== 4 && T[i] !== 5, v = this.homeV = new Uint8Array(N * N);
+      const s0 = Math.floor(me.startZ) * N + Math.floor(me.startX), st = [s0]; v[s0] = 1;
+      while (st.length) {
+        const i = st.pop(), x = i % N, z = (i / N) | 0;
+        if (x > 0 && !v[i - 1] && land(i - 1)) { v[i - 1] = 1; st.push(i - 1); }
+        if (x < N - 1 && !v[i + 1] && land(i + 1)) { v[i + 1] = 1; st.push(i + 1); }
+        if (z > 0 && !v[i - N] && land(i - N)) { v[i - N] = 1; st.push(i - N); }
+        if (z < N - 1 && !v[i + N] && land(i + N)) { v[i + N] = 1; st.push(i + N); }
+      }
+    }
+    for (let z = tz - 1; z <= tz + size; z++) for (let x = tx - 1; x <= tx + size; x++) if (x >= 0 && z >= 0 && x < N && z < N && this.homeV[z * N + x]) return true;
+    return false;
+  }
+
+  // does a size x size building at tx,tz touch the map's largest sea? (a dock on a pond builds ships that go nowhere)
+  _openSea(tx, tz, size) {
+    const g = this.game, N = g.map.size;
+    if (!this.seaV) {
+      const id = new Int32Array(N * N), st = []; let n = 0, top = 0, most = 0;
+      for (let i = 0; i < N * N; i++) {
+        if (id[i] || !g._navPass(i % N, (i / N) | 0)) continue;
+        n++; let c = 0; id[i] = n; st.push(i);
+        while (st.length) {
+          const k = st.pop(), x = k % N, z = (k / N) | 0; c++;
+          if (x > 0 && !id[k - 1] && g._navPass(x - 1, z)) { id[k - 1] = n; st.push(k - 1); }
+          if (x < N - 1 && !id[k + 1] && g._navPass(x + 1, z)) { id[k + 1] = n; st.push(k + 1); }
+          if (z > 0 && !id[k - N] && g._navPass(x, z - 1)) { id[k - N] = n; st.push(k - N); }
+          if (z < N - 1 && !id[k + N] && g._navPass(x, z + 1)) { id[k + N] = n; st.push(k + N); }
+        }
+        if (c > most) { most = c; top = n; }
+      }
+      const v = this.seaV = new Uint8Array(N * N); if (top) for (let i = 0; i < N * N; i++) if (id[i] === top) v[i] = 1;
+    }
+    for (let z = tz - 1; z <= tz + size; z++) for (let x = tx - 1; x <= tx + size; x++) if (x >= 0 && z >= 0 && x < N && z < N && this.seaV[z * N + x]) return true;
+    return false;
+  }
+
   // islands map (the generator always leaves a ford, but the sea is the short way) or no land path at all
   _seaMode(c) { return this._navCut(c) || this.game.cfg.mapType === 'islands'; }
 
@@ -1966,7 +1953,7 @@ export class AIController {
     if (!f) {
       if (this._baseThreat || (cut ? now < this.nextPush || this.groups.some(gr => gr.kind === 'push') : now < this.nextFerry)) return;
       if (this.d.attackAge && c.age < this.d.attackAge) return;
-      const want = Math.min(10, Math.max(4, this.pushN === 0 ? this.d.firstPush : this.d.pushBase + this.d.pushGrow * (this.pushN - 1)));
+      const want = Math.min(cut ? NAV_LAND_MAX : 10, Math.max(4, this.pushN === 0 ? this.d.firstPush : this.d.pushBase + this.d.pushGrow * (this.pushN - 1)));
       const cand = c.pool.filter(u => UNITS[u.type].cls !== 'siege');
       if (cand.length < Math.min(want, 6) + (cut ? 0 : Math.max(2, Math.ceil((c.minDef || 0) * 0.5)))) return;
       const ids = cand.sort((a, b) => d2(a.x, a.z, tp.x, tp.z) - d2(b.x, b.z, tp.x, tp.z) || a.id - b.id).slice(0, want).map(u => u.id);
@@ -1995,20 +1982,20 @@ export class AIController {
         });
       }
       if (bx == null) { this.ferry = null; return; }
-      let s = null; for (const R of [16, 28, 40]) { s = g._navShore(bx, bz, this.pid, R, true); if (s) break; }
-      if (!s || !g.cmdUnload(tp.id, s.wx, s.wz)) { this.ferry = null; return; }
+      const s = this._landingShore(tp, bx, bz);
+      if (!s || !g.cmdUnload(tp.id, s.wx, s.wz)) { this._ferryFail(c, tp); return; }
       f.phase = 'sail'; f.t = now; f.bx = bx; f.bz = bz; f.wx = s.wx; f.wz = s.wz;
       return;
     }
     if (cargo.length) {
-      if (now - f.t > 300) { this.ferry = null; return; }
+      if (now - f.t > 300) { this._ferryFail(c, tp); return; }
       if (!tp.order) g.cmdUnload(tp.id, f.wx, f.wz);
       return;
     }
     // landed: the soldiers become a push group
     const ids = f.ids.filter(id => !this.alive(id).aboard);
     this.ferry = null;
-    const home = g._navShore(c.home.x, c.home.z, this.pid, 28, true); if (home) g.cmdMove([tp.id], home.wx, home.wz);
+    const home = g._navShore(c.home.x, c.home.z, this.pid, 28, true) || g._navShore(c.home.x, c.home.z, this.pid, NAV_DOCK_R, true); if (home) g.cmdMove([tp.id], home.wx, home.wz);
     if (!ids.length) return;
     const tgt = this._pushTarget({ x: f.wx, z: f.wz });
     const tx = tgt ? tgt.x : f.bx, tz = tgt ? tgt.z : f.bz;
@@ -2017,6 +2004,41 @@ export class AIController {
     g.cmdMove(ids, tx, tz);
     if (cut) this.nextPush = Math.max(this.nextPush, now + this.d.pushGap * 0.5);
     this.nextFerry = now + this.d.pushGap * (this.difficulty === 'hard' ? 1 : 1.5);
+  }
+
+  // no shore to land on (or the trip took too long): the men go ashore at home again, and the next try waits a while
+  _ferryFail(c, tp) {
+    const g = this.game; this.ferry = null; this.nextFerry = g.time + 120; if (this._navCut(c)) this.nextPush = Math.max(this.nextPush, g.time + 120);
+    const h = this._landingShore(tp, c.home.x, c.home.z); if (h) g.cmdUnload(tp.id, h.wx, h.wz);
+  }
+  // the water tile next to the coast nearest (bx, bz) that ship tp can sail to and whose land is joined to (bx, bz):
+  // {wx, wz} or null. (The nearest coast alone can lie on a lake or a closed bay, or on a third island.)
+  _landingShore(tp, bx, bz) {
+    const g = this.game, N = g.map.size, T = g.map.tiles, sea = new Uint8Array(N * N), dry = new Uint8Array(N * N), st = [];
+    const p0 = g._navNearPass(tp.x, tp.z, 3); if (!p0) return null;
+    const s0 = Math.floor(p0.z) * N + Math.floor(p0.x); sea[s0] = 1; st.push(s0);
+    while (st.length) {
+      const i = st.pop(), x = i % N, z = (i / N) | 0;
+      for (let k = 0; k < 4; k++) { const nx = x + (k === 0 ? 1 : k === 1 ? -1 : 0), nz = z + (k === 2 ? 1 : k === 3 ? -1 : 0); if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue; const j = nz * N + nx; if (!sea[j] && g._navPass(nx, nz)) { sea[j] = 1; st.push(j); } }
+    }
+    const land = i => T[i] !== 4 && T[i] !== 5, b0 = Math.floor(bz) * N + Math.floor(bx);
+    if (b0 < 0 || b0 >= N * N || !land(b0)) return null;
+    dry[b0] = 1; st.push(b0);
+    while (st.length) {
+      const i = st.pop(), x = i % N, z = (i / N) | 0;
+      for (let k = 0; k < 4; k++) { const nx = x + (k === 0 ? 1 : k === 1 ? -1 : 0), nz = z + (k === 2 ? 1 : k === 3 ? -1 : 0); if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue; const j = nz * N + nx; if (!dry[j] && land(j)) { dry[j] = 1; st.push(j); } }
+    }
+    let best = null, bd = 1e9;
+    for (let i = 0; i < N * N; i++) {
+      if (!sea[i]) continue; const x = i % N, z = (i / N) | 0, d = d2(x + 0.5, z + 0.5, bx, bz); if (d >= bd) continue;
+      let ok = false;
+      for (let dz = -1; dz <= 1 && !ok; dz++) for (let dx = -1; dx <= 1 && !ok; dx++) {
+        const ax = x + dx, az = z + dz; if ((!dx && !dz) || ax < 0 || az < 0 || ax >= N || az >= N) continue;
+        const j = az * N + ax; ok = dry[j] === 1 && !g._navWater(ax, az) && g._navLandPass(ax, az, this.pid);
+      }
+      if (ok) { bd = d; best = { wx: x + 0.5, wz: z + 0.5 }; }
+    }
+    return best;
   }
 
   _shoalNear(shoals, at) { let best = null, bd = Infinity; for (const s of shoals) { if (s.dead || s.amount <= 0) continue; const dd = d2(s.x, s.z, at.x, at.z); if (dd < bd) { bd = dd; best = s; } } return best; }
@@ -2142,7 +2164,7 @@ export class AIController {
     const g = this.game, melee = !(UNITS[u.type].range > 0);
     let best = null, bs = Infinity;
     g._near(u.x, u.z, r, e => {
-      if (e.dead || !this.foe(e.owner) || e.aboard || e.garrisoned || e.train) return;
+      if (e.dead || !this.foe(e.owner) || e.aboard || e.garrisoned) return;
       if (!this.visible(e.x, e.z)) return; // only what our units / buildings see now
       if (melee && e.naval) return;
       const dd = d2(e.x, e.z, u.x, u.z); if (dd > r * r) return;
@@ -2167,7 +2189,7 @@ export class AIController {
   _nearEnemyBuilding(u, r, focus) {
     if (focus && focus.kind === 'building') { const fe = this.seenEnt(focus.id); if (fe) return fe; }
     let best = null, bd = r * r;
-    for (const m of this.mem.values()) { if (m.kind !== 'building' || m.type === 'wall' || m.type === 'rail') continue; const dd = d2(m.x, m.z, u.x, u.z); if (dd < bd) { const e = this.seenEnt(m.id); if (e) { bd = dd; best = e; } } }
+    for (const m of this.mem.values()) { if (m.kind !== 'building' || m.type === 'wall') continue; const dd = d2(m.x, m.z, u.x, u.z); if (dd < bd) { const e = this.seenEnt(m.id); if (e) { bd = dd; best = e; } } }
     return best;
   }
 
@@ -2185,9 +2207,8 @@ export class AIController {
     for (const m of this.mem.values()) {
       let val = 0;
       if (m.kind === 'unit' && m.type === 'villager' && now - m.t < 60) val = 10;
-      else if (m.kind === 'unit' && m.type === 'tradecart' && now - m.t < 60) val = 12;
       else if (m.kind === 'unit' && m.type === 'fishboat' && ranged && now - m.t < 60) val = 6;
-      else if (m.kind === 'building' && !m.done && m.type !== 'wall' && m.type !== 'rail') val = 7;
+      else if (m.kind === 'building' && !m.done && m.type !== 'wall') val = 7;
       if (!val) continue;
       if (eb && eb.tc && d2(m.x, m.z, eb.x, eb.z) < 12 * 12) continue;
       if (guarded(m.x, m.z)) continue;
@@ -2196,8 +2217,8 @@ export class AIController {
       if (s < bs) { bs = s; best = m; }
     }
     if (best) return best;
-    // nothing seen: go and look at an enemy resource site we know (camps / mill)
-    for (const m of this.mem.values()) if (m.kind === 'building' && (m.type === 'lumbercamp' || m.type === 'minecamp' || m.type === 'mill' || m.type === 'dock') && !guarded(m.x, m.z)) return { x: m.x, z: m.z, id: null, site: true };
+    // nothing seen: go and look at an enemy resource site we know (camps)
+    for (const m of this.mem.values()) if (m.kind === 'building' && (m.type === 'lumbercamp' || m.type === 'minecamp' || m.type === 'dock') && !guarded(m.x, m.z)) return { x: m.x, z: m.z, id: null, site: true };
     return null;
   }
 
@@ -2319,7 +2340,7 @@ export class AIController {
     const pick = (onlyOwner) => {
       let best = null, bs = Infinity, tower = null, tws = Infinity, tc = null;
       for (const m of this.mem.values()) {
-        if (m.kind !== 'building' || m.type === 'wall' || m.type === 'rail' || m.type === 'gate') continue;
+        if (m.kind !== 'building' || m.type === 'wall' || m.type === 'gate') continue;
         if (onlyOwner != null && m.owner !== onlyOwner) continue;
         if (m.type === 'towncenter') { if (!tc || d2(m.x, m.z, from.x, from.z) < d2(tc.x, tc.z, from.x, from.z)) tc = m; continue; }
         if (m.type === 'tower' || m.type === 'castle') { const s = Math.sqrt(d2(m.x, m.z, from.x, from.z)) + (m.type === 'castle' ? 40 : 0); if (s < tws) { tws = s; tower = m; } continue; }

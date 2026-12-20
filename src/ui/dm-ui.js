@@ -1,4 +1,4 @@
-// Aevum - Private messages (DM) window between signed-in players.
+// Ötüken - Private messages (DM) window between signed-in players.
 // Two columns on desktop (conversation list + active thread), single column with a back arrow under 640 px.
 // Refreshes on open, on live inbox push (dmIn) and after sending; no background polling timers.
 // Every player name, message and server error goes in via textContent only.
@@ -22,7 +22,7 @@ function setUnread(n) {
   if (v === unreadCount) return;
   unreadCount = v;
   if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
-    safe(() => window.dispatchEvent(new CustomEvent('aevum:dm-unread', { detail: { n: v } })));
+    safe(() => window.dispatchEvent(new CustomEvent('otuken:dm-unread', { detail: { n: v } })));
   }
 }
 

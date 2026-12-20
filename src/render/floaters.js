@@ -1,4 +1,4 @@
-// Aevum - floating "+13" numbers that rise and fade over a drop-off building when the local player's workers
+// Ötüken - floating "+13" numbers that rise and fade over a drop-off building when the local player's workers
 // deposit resources (view only; owner 2026-11-14). Not a toast, no sound. A small pool of DOM elements, moved
 // with a transform each frame; deposits at the same building within a moment add up into one number.
 import { RES_ICONS } from '../icons.js';

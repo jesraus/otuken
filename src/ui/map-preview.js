@@ -1,11 +1,11 @@
-// Aevum - small pictures of the map types for the "Yeni Oyun" screen. Each one is a real map from the game's own
+// Ötüken - small pictures of the map types for the "Yeni Oyun" screen. Each one is a real map from the game's own
 // generator (a small 112-tile map with a fixed seed: the same picture every time), drawn from above: land and
 // water in the chosen climate's colours, light from the north-west on the hills, forests, gold and stone, and the
 // players' start spots. Built one per frame and cached, so the screen opens at once.
 import { Game } from '../sim/game.js';
 import { PLAYER_COLORS } from '../data.js';
 import { CLIMATES } from '../render/renderer.js';
-import { LATEST } from '../changelog.js';
+import { LATEST } from '../version.js';
 import { fetchAsset } from '../cdn.js';
 import { PREVIEW_TYPES } from './map-preview-data.js';
 

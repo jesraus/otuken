@@ -1,4 +1,4 @@
-// Aevum - "Genel Sohbet": one chat room for everyone signed in, shown on the right of the main menu and on the
+// Ötüken - "Genel Sohbet": one chat room for everyone signed in, shown on the right of the main menu and on the
 // multiplayer screen (owner 2026-11-26). Lines come from the game server (server.js /mp/gchat): the history when a panel
 // opens, then each new line through the inbox long-poll the game already keeps (main.js -> gchatIn), so it costs no
 // extra connection. Community rules are shown once before the first line. A name opens a small profile card with
@@ -13,7 +13,7 @@ import { withBusy } from './busy.js';
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; };
 const safe = (fn, fb) => { try { return fn(); } catch (e) { console.warn(e); return fb; } };
 const errText = (e) => (e && e.message) || String(e || tr('Hata'));
-const RULES_KEY = 'aevum.gchatRules';
+const RULES_KEY = 'otuken.gchatRules';
 const MAX = 80;
 
 // the lines seen so far (kept while the page is open, shared by every panel) and the open panels' redraw functions

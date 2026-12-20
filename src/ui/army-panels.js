@@ -1,12 +1,9 @@
-// Aevum - two HUD panels (owner 2026-12-16):
-//  * the unit panel, bottom-left right next to the resources: how many of each unit type you have, and a + per type that
-//    trains one (Shift: five; owner: "yanlarındaki artılar gayet yeterli"), spread over every building that trains it,
-//    least busy first;
+// Ötüken - two HUD panels (owner 2026-12-16):
+//  * the unit panel, bottom-left right next to the resources: how many of each unit type you have; a click selects them.
+//    (owner 2026-12-18 "birlikler kısmından asker ve köylü basmayı kaldıralım": no training here, the buildings do that);
 //  * the production panel, bottom-right: what is being trained, how many, and the time left.
-// They only read the game and send the same train commands as the command card (game.train: in a multiplayer match
-// main.js turns that into a network command), so the simulation is untouched.
-import { UNITS, BUILDINGS, isWorker } from '../data.js';
-import { TRAIN_QUEUE_MAX, TITAN_MAX } from '../sim/game.js';
+// They only read the game, so the simulation is untouched.
+import { UNITS, isWorker } from '../data.js';
 import { ico } from '../icons.js';
 import { tr } from '../i18n.js';
 
@@ -29,7 +26,7 @@ export const GROUPS = [
 export function grpOf(t) {
   const u = UNITS[t]; if (!u) return null;
   if (u.naval) return 'naval';
-  return u.cls === 'civil' || u.cls === 'train' ? 'worker' : 'army';
+  return u.cls === 'civil' ? 'worker' : 'army';
 }
 export const fmtTime = (s) => { s = Math.max(0, Math.ceil(s)); const m = (s / 60) | 0, r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; };
 
@@ -59,55 +56,6 @@ export class ArmyPanels {
   }
 
   // ---------------------------------------------------------------- data
-  // own finished buildings that train uid
-  _pool(uid) {
-    const g = this.game, me = this.me(), out = [];
-    for (const b of g.buildings) if (!b.dead && b.done && b.owner === me && BUILDINGS[b.type] && (BUILDINGS[b.type].trains || []).includes(uid)) out.push(b);
-    return out;
-  }
-  // why uid cannot be trained now ('' when it can), and whether it is shown at all (unlocked line, a building for it)
-  _state(uid, pool) {
-    const g = this.game, me = this.me(), p = g.players[me], u = UNITS[uid];
-    if (!pool.length) return { show: false };
-    if (u.legacy || (u.upgradedBy && p.techs?.has(u.upgradedBy)) || (u.reqTech && !p.techs?.has(u.reqTech))) return { show: false };
-    if (!safe(() => g.isUnlocked(me, 'unit', uid), false)) return { show: false };
-    let why = '';
-    if (this._afford(u.cost) < 1) why = tr('Yetersiz kaynak');
-    else if (p.pop + (u.pop ?? 1) > p.popCap) why = tr('Nüfus sınırı dolu (1000)');
-    else if (u.titan && safe(() => g.titanCount(me, uid), 0) >= TITAN_MAX) why = tr('Titan sınırı dolu: bu titandan aynı anda en çok {0} tane', TITAN_MAX);
-    return { show: true, why };
-  }
-  // how many of cost the player can pay for
-  _afford(cost) {
-    const res = this.game.players[this.me()].res || {};
-    let n = Infinity;
-    for (const k in cost) if (cost[k] > 0) n = Math.min(n, Math.floor((res[k] || 0) / cost[k]));
-    return n === Infinity ? 999 : n;
-  }
-  // train n of uid: each one to the least busy building (an age-up in a building counts as very busy), as far as the
-  // resources, the titan cap and the queues allow; returns how many were sent
-  train(uid, n) {
-    const g = this.game, u = UNITS[uid]; if (!g || !u) return 0;
-    const pool = this._pool(uid); if (!pool.length) return 0;
-    let left = Math.min(n, this._afford(u.cost));
-    if (u.titan) left = Math.min(left, Math.max(0, TITAN_MAX - safe(() => g.titanCount(this.me(), uid), 0)));
-    const qlen = new Map(pool.map((b) => [b, b.queue ? b.queue.length : 0]));
-    const busy = (b) => qlen.get(b) + ((b.queue || []).some((q) => q.kind === 'age') ? 1000 : 0);
-    const refused = new Set();
-    let sent = 0;
-    while (left > 0) {
-      let best = null;
-      for (const b of pool) {
-        if (refused.has(b) || qlen.get(b) >= TRAIN_QUEUE_MAX) continue;
-        if (!best || busy(b) < busy(best) || (busy(b) === busy(best) && b.id < best.id)) best = b;
-      }
-      if (!best) break;
-      if (safe(() => g.train(best.id, uid), false) === false) { refused.add(best); continue; }
-      qlen.set(best, qlen.get(best) + 1); left--; sent++;
-    }
-    return sent;
-  }
-
   // ---------------------------------------------------------------- refresh (from UI.update, 8 times a second)
   refresh() {
     const g = this.game; if (!g || !this.unitEl) return;
@@ -124,20 +72,19 @@ export class ArmyPanels {
     const list = [];
     for (const uid of ORDER) {
       const u = UNITS[uid]; if (!u) continue;
-      const pool = this._pool(uid), st = this._state(uid, pool), n = have.get(uid) || 0, qn = queued.get(uid) || 0;
-      if (!st.show && !n && !qn) continue;
-      list.push({ uid, n, qn, can: st.show, why: st.why || '' });
+      const n = have.get(uid) || 0, qn = queued.get(uid) || 0;
+      if (n || qn) list.push({ uid, n, qn });   // (only what you have or are training)
     }
     const gi = new Map(GROUPS.map((gr, i) => [gr.key, i]));
     list.sort((a, b) => gi.get(grpOf(a.uid)) - gi.get(grpOf(b.uid)) || RANK.get(a.uid) - RANK.get(b.uid));
-    const sig = list.map((r) => r.uid + (r.can ? '+' : '-')).join(',');
+    const sig = list.map((r) => r.uid).join(',');
     if (sig !== this.uSig) {   // the set of rows changed: rebuild (rare); otherwise only the numbers change below
       this.uSig = sig; this.listEl.textContent = ''; this.rows.clear(); this.grows = new Map();
       let last = null;
       for (const r of list) {
         const k = grpOf(r.uid);
         if (k !== last) { last = k; this.listEl.append(this._groupRow(GROUPS[gi.get(k)])); }
-        this.listEl.append(this._unitRow(r.uid, r.can));
+        this.listEl.append(this._unitRow(r.uid));
       }
       if (!list.length) this.listEl.append(el('div', 'up-empty', tr('Birim yok')));
     }
@@ -150,7 +97,6 @@ export class ArmyPanels {
       const row = this.rows.get(r.uid); if (!row) continue;
       const nt = String(r.n); if (row._n.textContent !== nt) row._n.textContent = nt;
       const qt = r.qn ? '+' + r.qn : ''; if (row._q.textContent !== qt) row._q.textContent = qt;
-      if (row._btn) { const dis = !!r.why; if (row._btn.disabled !== dis) row._btn.disabled = dis; row._why = r.why; }
       row.classList.toggle('none', !r.n);
     }
   }
@@ -171,7 +117,7 @@ export class ArmyPanels {
     this.grows.set(gr.key, h);
     return h;
   }
-  _unitRow(uid, can) {
+  _unitRow(uid) {
     const u = UNITS[uid];
     const row = el('div', 'up-row' + (isWorker(uid) ? ' wk' : ''));
     const pick = el('button', 'up-pick', `${ico('u-' + uid)}<span class="up-name">${tr(u.short || u.name)}</span>`); pick.type = 'button';
@@ -183,15 +129,6 @@ export class ArmyPanels {
     this.ui._tip?.(pick, () => ({ name: tr(u.name), desc: tr('Tıkla: bu türden tüm birimlerini seç (Shift: seçime ekle).') }));
     row._n = el('b', 'up-n', '0'); row._q = el('small', 'up-q', '');
     row.append(pick, row._n, row._q);
-    if (can) {
-      const btn = row._btn = el('button', 'up-train', '+'); btn.type = 'button'; row.append(btn);
-      btn.onclick = (ev) => {
-        const sent = this.train(uid, ev.shiftKey ? 5 : 1);
-        if (sent) { this.ui._click?.(); this.uT = 0; this.pT = 0; }
-        else this.ui.app?.sfx?.('error');
-      };
-      this.ui._tip?.(btn, () => ({ name: tr('{0} üret', tr(u.name)), cost: u.cost, desc: (row._why ? `<span class="bad">${row._why}</span> · ` : '') + tr('Tıkla: 1 tane, Shift + tıkla: 5 tane. Bu birimi üreten binalara, en boş olandan başlayarak dağıtılır.') }));
-    } else row.append(el('span', 'up-train ph'));
     this.rows.set(uid, row);
     return row;
   }

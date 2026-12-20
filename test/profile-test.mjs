@@ -1,4 +1,4 @@
-// Aevum - profile + match history pure logic (src/profile.js) with an in-memory localStorage.
+// Ötüken - profile + match history pure logic (src/profile.js) with an in-memory localStorage.
 // Run: node test/profile-test.mjs
 import * as P from '../src/profile.js';
 import { Game } from '../src/sim/game.js';
@@ -21,22 +21,22 @@ ok(!P.checkName(null).ok && !P.checkName(42).ok, 'non-strings rejected');
 ok(P.checkName('Çağrı Şükrü').ok, 'Turkish letters ok');
 
 console.log('Profile + migration');
-const ls = memLS({ 'aevum.mpName': 'EskiAd' });
+const ls = memLS({ 'otuken.mpName': 'EskiAd' });
 ok(P.loadProfile(ls) === null, 'no profile at first');
 ok(P.defaultName(ls) === 'EskiAd', 'old mpName is the default name');
-ok(P.defaultName(memLS({ 'aevum.mpName': 'x' })) === '', 'unusable old mpName -> empty default');
-ok(P.defaultName(memLS({ 'aevum.mpName': 'y'.repeat(30) })) === 'y'.repeat(20), 'long old mpName clipped to 20');
+ok(P.defaultName(memLS({ 'otuken.mpName': 'x' })) === '', 'unusable old mpName -> empty default');
+ok(P.defaultName(memLS({ 'otuken.mpName': 'y'.repeat(30) })) === 'y'.repeat(20), 'long old mpName clipped to 20');
 const prof = P.createProfile(ls, P.defaultName(ls), { cryptoObj: fakeCrypto, now: 1000 });
 ok(P.isUid(prof.uid) && prof.uid.length === 32, '128-bit hex uid: ' + prof.uid);
-ok(JSON.parse(ls.getItem('aevum.profile')).uid === prof.uid && JSON.parse(ls.getItem('aevum.profile')).v === 1, 'stored as aevum.profile {v:1,...}');
+ok(JSON.parse(ls.getItem('otuken.profile')).uid === prof.uid && JSON.parse(ls.getItem('otuken.profile')).v === 1, 'stored as otuken.profile {v:1,...}');
 const re = P.loadProfile(ls);
 ok(re && re.uid === prof.uid && re.name === 'EskiAd' && re.created === 1000, 'loads back');
-ok(P.renameProfile(ls, 'YeniAd').ok && P.loadProfile(ls).name === 'YeniAd' && ls.getItem('aevum.mpName') === 'YeniAd', 'rename updates profile and mpName');
+ok(P.renameProfile(ls, 'YeniAd').ok && P.loadProfile(ls).name === 'YeniAd' && ls.getItem('otuken.mpName') === 'YeniAd', 'rename updates profile and mpName');
 ok(!P.renameProfile(ls, 'Z').ok && P.loadProfile(ls).name === 'YeniAd', 'invalid rename keeps the old name');
 ok(P.loadProfile(ls).uid === prof.uid, 'uid permanent across renames');
-ls.setItem('aevum.profile', '{"v":1,"uid":"XYZ","name":"ab","created":1}');
+ls.setItem('otuken.profile', '{"v":1,"uid":"XYZ","name":"ab","created":1}');
 ok(P.loadProfile(ls) === null, 'corrupt profile ignored');
-ls.setItem('aevum.profile', 'not json');
+ls.setItem('otuken.profile', 'not json');
 ok(P.loadProfile(ls) === null, 'unparsable profile ignored');
 const u2 = P.newUid(fakeCrypto);
 ok(u2 !== prof.uid && P.isUid(u2), 'new uids differ');
@@ -46,7 +46,7 @@ ok(!P.isUid(U('A')) && !P.isUid(U('a') + '0') && !P.isUid(123) && P.isUid(U('a')
 console.log('Records from a real game');
 const g = new Game({ mapSize: 96, seed: 5, enemies: 1, difficulty: 'hard', mapType: 'plains' });
 for (let i = 0; i < 300; i++) g.update(1 / 30);
-const me = P.loadProfile(memLS({ 'aevum.profile': JSON.stringify(prof) })) || prof;
+const me = P.loadProfile(memLS({ 'otuken.profile': JSON.stringify(prof) })) || prof;
 let r = P.buildRecord(g, { mode: 'sp', id: P.spRecordId('00112233aabbccdd'), uids: [], myUid: me.uid, now: 5000 });
 ok(r.result === 'abandoned' && r.mode === 'sp' && r.difficulty === 'hard' && r.mapType === 'plains' && r.mapSize === 96, 'sp record fields (abandoned while running)');
 ok(r.gameTime === 10 && r.players.length === 2 && r.players[0].uid === me.uid && r.players[1].ai && r.players[1].uid === null, 'gameTime + players (me with uid, AI without)');
@@ -160,7 +160,7 @@ console.log('Import hardening');
 {
   const NOW = 1.7e12;
   const recAt = (id, t) => Object.assign(mk(id, 'won'), { endedAt: t });
-  const file = (h) => ({ format: 'aevum-profile', v: 1, exportedAt: NOW, profile: prof, history: h });
+  const file = (h) => ({ format: 'otuken-profile', v: 1, exportedAt: NOW, profile: prof, history: h });
   ok(P.validateImport(file([recAt('ok1', NOW - 1000), recAt('ok2', NOW + 3600e3)]), NOW).ok, 'dates up to now (+ small margin) accepted');
   ok(!P.validateImport(file([recAt('fut', NOW + 3 * 86400e3)]), NOW).ok, 'future-dated record rejected (could push real matches out of the 500 cap)');
   ok(!P.validateImport(file([recAt('fut2', 9e13)])).ok, 'far-future date rejected with the real clock');
