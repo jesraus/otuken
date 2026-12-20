@@ -33,7 +33,13 @@ const STEPPE = new Set(['towncenter', 'house', 'barracks', 'storage', 'lumbercam
 // the palisade back
 export const STONE_WALLS = (() => { try { return !/[?&]sur=ahsap\b/.test(location.search); } catch (e) { return true; } })();
 if (STONE_WALLS) for (const t of ['wallseg', 'wallpost', 'gatehouse', 'tower']) STEPPE.add(t);
-for (const k in FILES) FILES[k] = FILES[k].filter(t => !STEPPE.has(t));// (2026-12-13, same reskin) walls, gates and towers keep the Bozkurt Age's wooden palisade models in the later ages too
+// (owner 2026-12-21, the first age's own models: "şu denemelik yaptığımız modelleri canlıya alsak") Ötüken's own
+// Creation Age camp (otuken-denemeler/cag1, Blender): the felt yurts and huts of the seven first-age buildings are
+// models in that age; the later ages keep the procedural steppe camps. Each file is made at the game's scale (its
+// footprint in the building's baseSize below, ground at y = 0, nothing under it): drawn as it is, not refitted.
+const OWN0 = { towncenter: 4, house: 2, barracks: 3, storage: 2, lumbercamp: 2, minecamp: 2, temple: 3 };
+const own0 = (era, type) => (era | 0) === 0 && Object.prototype.hasOwnProperty.call(OWN0, type);
+for (const k in FILES) FILES[k] = FILES[k].filter(t => !STEPPE.has(t) || own0(+k, t));// (2026-12-13, same reskin) walls, gates and towers keep the Bozkurt Age's wooden palisade models in the later ages too
 // (the later files are European stone castles with gothic gates): the steppe fortified itself with timber stakes.
 // The farm's middle building likewise keeps the Bozkurt Age's thatched granary (the later file is a Dutch windmill).
 // The era whose files a wall piece / tower of this era is drawn from (entities.js fits them by it).
@@ -222,6 +228,12 @@ function untaper(geo) {
 function prepShape(geo, piece, key) {
   // (gatehouses from the Middle Age on only: the Bronze Age gate and every wall piece were fine as they were, owner)
   const square = piece && /^[2-9]\|gatehouse$/.test(key);
+  const [e0, t0] = key.split('|');
+  if (own0(+e0, t0)) {   // (made at the game's scale: only brought to footprint 1, its own centre and ground kept)
+    const k = 1 / OWN0[t0];
+    geo.scale(k, k, k); geo.computeVertexNormals(); geo.computeBoundingBox();
+    return;
+  }
   if (square) deskew(geo);
   geo.computeBoundingBox();
   const b = geo.boundingBox, side = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) || 1;
@@ -503,7 +515,7 @@ export function addGlbBuilding(body, type, era, size, color, fit = .96, height =
   if (even === 'exact' && height) { m0y = height / mh; mh = height; }   // (exact: stretched or squashed to the height, width kept)
   else if (even && height && mh > height) { k *= height / mh; mh = height; }   // (even: a taller model shrinks whole to the height)
   m.scale.set(k, m0y ? k * m0y : height > mh ? k * height / mh : k, k);
-  m.position.y = -.14;   // (owner 2026-12-11: the model's own grass base ringed it in green on the soil; it sinks under the ground)
+  m.position.y = own0(era, type) ? 0 : -.14;   // (owner 2026-12-11: the model's own grass base ringed it in green on the soil; it sinks under the ground)
   m.castShadow = true; m.receiveShadow = true; m.userData.glb = true;   // (shared geometry: bake() keeps it as is)
   body.add(m);
   return Math.max(mh, height);
