@@ -20,11 +20,14 @@ export function welcomeShow(ui) {
   me.out = () => { me.inside = me.free = false; me.tx = me.ty = 0; };
   me.click = (e) => { if (!me.act || e.button || !sceneOnly() || document.getElementById('boot-splash') || (e.target.closest && e.target.closest(BUSY))) return; me.move(e); me.act(e.clientX, e.clientY); };
   w.addEventListener('pointermove', me.move, { passive: true }); w.addEventListener('click', me.click); document.documentElement.addEventListener('pointerleave', me.out);
-  const plain = (err) => { console.warn('[karsilama]', err); if (S !== me) return; w.cancelAnimationFrame(me.raf); cv.remove(); el.classList.add('duz'); };
-  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (S === me) plain('context lost'); });
+  const plain = (err) => { console.warn('[karsilama]', err); if (S !== me || me.still) return;
+    me.still = true; w.cancelAnimationFrame(me.raf); me.act = null;
+    cv.remove(); el.classList.add('duz'); me.free3?.();
+   };
+  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (S === me && !me.still) plain('context lost'); });
   me.ready = import('./karsilama-sahne.js').then((m) => m.buildScene(me)).then(() => {
-    if (S !== me) { me.free3?.(); return; }
-    const go = (now) => { if (S !== me) return; me.raf = w.requestAnimationFrame(go); if (document.hidden) return; try { me.tick(now); } catch (err) { plain(err); } };
+    if (S !== me || me.still) { me.free3?.(); return; }
+    const go = (now) => { if (S !== me) return; me.raf = w.requestAnimationFrame(go); if (document.hidden) { me.last = 0; return; } try { me.tick(now); } catch (err) { plain(err); } };
     me.draw(0); me.raf = w.requestAnimationFrame(go);
   }).catch(plain);
   return me.ready;

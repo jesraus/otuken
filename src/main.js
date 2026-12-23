@@ -6,7 +6,7 @@ import { startDemoBattle, demoBattleTick } from './demo-battle.js';
 import { Renderer } from './render/renderer.js';
 import { UI, menuDraftReady } from './ui/ui.js';
 import { Input } from './input.js';
-import { AudioManager } from './audio.js';
+import { openingAudio } from './audio.js';
 import * as storage from './storage.js';
 import * as profile from './profile.js';
 import { CloudSync, mergeSaveLists } from './cloud/sync.js';
@@ -944,9 +944,13 @@ const GREET_MS = 12000;   // (owner 2026-12-23: a longer opening that looks like
 function greeted() {
   if (/[?&](oda|room|join|davet)=/.test(location.search)) return Promise.resolve();   // (called into a friend's room: no waiting)
   return new Promise((done) => {
-    const go = () => { removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); done(); };
+    const go = (event) => {
+      // A first tap to enable the music should not skip the inscription.
+      if (event && (event.target?.id === 'bs-sound' || document.getElementById('bs-sound')?.hidden === false)) return;
+      removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); done();
+    };
     addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
-    setTimeout(go, Math.max(0, GREET_MS - performance.now()));
+    Promise.resolve(window.otukenGreeting).then(at => setTimeout(go, Math.max(0, (at || 0) + GREET_MS - performance.now())));
   });
 }
 let splashGoing = false;
@@ -964,8 +968,7 @@ function hideSplash() {
 function boot() {
   const canvas = document.getElementById('game');
   app.renderer = new Renderer(canvas);
-  app.audio = new AudioManager();
-  try { Promise.resolve(app.audio.init()).catch(() => {}); } catch (err) { console.warn(err); }
+  app.audio = openingAudio();
   initCloud();   // before the menu: the main menu shows the account line
   app.ui = new UI(app);
   app.input = new Input(app);

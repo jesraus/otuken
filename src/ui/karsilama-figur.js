@@ -12,7 +12,7 @@ const LEGS = [['fr', FORE, 0], ['fl', FORE, -.13], ['hr', HIND, .02], ['hl', HIN
 
 export const FIGURES = {
   // ---------- the chained giant: 30 m of him, kneeling between his pillars
-  giantH: 30, giantTurn: -.16, eye: [0, 1.215, .53], headAt: { x: 0, y: 1.08, z: .26 },
+  giantH: 30, giantTurn: -.16, eye: [0, 1.235, .53], headAt: { x: 0, y: 1.08, z: .26 },
   giant(b, { T, br, tug, pull, x, y, pose }) {
     const j = pull * sin(T * 31) * .012;
     pose(b.spine, -.012 * br + .085 * tug, .03 * x, j); pose(b.chest, -.035 * br + .05 * tug, .05 * x, -j); b.chest.scale.set(1 + .018 * br, 1, 1 + .045 * br);
@@ -21,6 +21,9 @@ export const FIGURES = {
   },
 
   // ---------- the rider
+  // Ground clearance of this skin sampled at 32 stride phases, in metres.
+  // Smooth the four changes of supporting hoof and leave a short airborne phase.
+  lift: over([.10,.05,.02,.115,.16,.207,.18,.16,.16,.17,.20,.18,.23,.24,.22,.15].map((y,i)=>[i/16,y])),
   riderScale: 1.36, riderY: -.02, boneAt: { lance: { x: -.18, y: 1.30, z: .08 } },
   flag: { bone: 'lance', at: [-.275, 1.90, .372], w: .82, h: .38 },
   rider(b, { T, p, dash, pose, rest }) {

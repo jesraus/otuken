@@ -179,8 +179,8 @@
   // ---- the live site serves only index.html, the favicons and /mp/* (owner 2026-11-22: "render.com'u mümkün olduğunca
   // hafifletelim"): index.html names the deployed commit and the page loads style.css and src/** from jsDelivr at that
   // commit (assets/** at the asset pin, src/cdn.js); this host keeps a copy of everything as the fallback.
-  // RENDER_GIT_COMMIT is set by Render; OTUKEN_CDN_COMMIT (a pushed commit) tries it locally, with ?cdn=1 in the URL.
-  const CODE_SHA = [process.env.OTUKEN_CDN_COMMIT, process.env.RENDER_GIT_COMMIT].map((c) => String(c || '').trim().toLowerCase()).find((c) => /^[0-9a-f]{40}$/.test(c)) || '';
+  // Private deployments serve their own code. Only opt into the public CDN with an explicit OTUKEN_CDN_COMMIT.
+  const CODE_SHA = [process.env.OTUKEN_CDN_COMMIT].map((c) => String(c || '').trim().toLowerCase()).find((c) => /^[0-9a-f]{40}$/.test(c)) || '';
   if (CODE_SHA) console.log('Kod jsDelivr uzerinden: ' + CODE_SHA.slice(0, 7));
   const PAGE = path.join(ROOT, 'index.html');
   let pageCache = null;   // {mtime, size, buf, etag, hashes}: index.html as it is served

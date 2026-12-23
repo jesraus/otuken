@@ -380,6 +380,7 @@ export class AudioManager {
       src.onended = () => { if (m.src === src) m.src = null; try { src.disconnect(); } catch (e) { /* */ } };
       src.start(0, m.from || 0);
       m.src = src;
+      m.onStarted?.(); m.onStarted = null;
     }
     const now = this.ctx.currentTime;
     m.g.gain.cancelScheduledValues(now);
@@ -434,13 +435,14 @@ export class AudioManager {
   }
   _menuApply() {
     try {
-      if (!this.ctx || this.ctx.state !== 'running') return;
+      // Decode while suspended too. _trackPlayBuf still waits for a running context.
+      if (!this.ctx) return;
       if (!this._menuMus) {
         if (!this._menuWanted || this.volumes.music <= 0 || this.volumes.master <= 0) return;
         const s = this.menuSong(); this._menuMus = this._webTrack(s.file, s.from);
       }
       const m = this._menuMus;
-      if (this._menuWanted) this._trackStart(m, MENU_LEVEL, 1.2);
+      if (this._menuWanted) this._trackStart(m, MENU_LEVEL, m.onStarted ? .08 : 1.2);
       else if (m.on) this._trackStop(m, 1.0, 6);
     } catch (e) { /* never break the game for music */ }
   }
@@ -957,4 +959,36 @@ export class AudioManager {
       on('playerDefeated', ({ id }) => { if (!this.demo && !this.game?.over && id !== this._me()) this.play('defeatDrum'); });
     } catch (e) { /* never throw */ }
   }
+}
+
+// Both the small splash import and main.js take the same player, even after a CDN fallback.
+export function openingAudio() {
+  if (window.__otukenAudio) return window.__otukenAudio;
+  const audio = window.__otukenAudio = new AudioManager();
+  audio.demo = true;
+  audio._song = MENU_TRACKS.find(t => t.id === 'bir-at-gordum') || MENU_TRACKS[0];
+  audio.init();
+  audio.setMenuMusic(true);
+  const ctx = audio.ctx, button = document.getElementById('bs-sound');
+  const reveal = () => document.getElementById('boot-splash')?.dispatchEvent(new Event('otuken-ready'));
+  if (!ctx || !button || !audio._menuMus) { reveal(); return audio; }
+  audio._menuMus.onStarted = reveal;
+  audio._menuMus.wantTau = .08;
+  const events = ['pointerdown', 'touchend', 'keydown', 'click'];
+  const unlock = () => audio.resume();
+  const stop = () => {
+    button.hidden = true;
+    for (const ev of events) window.removeEventListener(ev, unlock, true);
+    ctx.removeEventListener('statechange', check);
+  };
+  const check = () => {
+    if (ctx.state === 'running') { stop(); audio._menuApply(); }
+    else if (button.isConnected) { button.hidden = false; reveal(); }
+  };
+  for (const ev of events) window.addEventListener(ev, unlock, { capture: true, passive: true });
+  ctx.addEventListener('statechange', check);
+  check();
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  setTimeout(stop, 12500);
+  return audio;
 }

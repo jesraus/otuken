@@ -20,6 +20,7 @@ const node = () => ({ connect() {}, disconnect() {}, gain: { value: 0, setTarget
 let started = 0;
 class FakeAC {
   constructor() { this.state = 'running'; this.currentTime = 100; this.destination = {}; }
+  createBiquadFilter() { return { ...node(), frequency: { value: 0 }, Q: { value: 0 } }; }
   createGain() { return node(); } createDynamicsCompressor() { return node(); } createBufferSource() { return node(); } createStereoPanner() { return node(); }
   decodeAudioData(arr, done) { done({ duration: 1 }); }
   resume() { return Promise.resolve(); }
@@ -91,7 +92,7 @@ ok(new Set(sfx(fetched)).size === sfx(fetched).length, 'the late timer fetches n
 
 console.log('unit voice volume and mute');
 for (let i = 0; i < 600 && !a.buffers.has('vo/vm1_tr_move1'); i++) await sleep(5);
-const fakeGame = { me: 0, getEntity(id) { return id === 4 ? { id: 4, kind: 'unit', type: 'villager', owner: 0, dead: false } : null; } };
+const fakeGame = { me: 0, getEntity(id) { return id === 4 ? { id: 4, kind: 'unit', type: 'villager', x: 3, z: 5, owner: 0, dead: false } : null; } };
 a.game = fakeGame;
 const s0 = started;
 a.setVolume('voice', 0);
