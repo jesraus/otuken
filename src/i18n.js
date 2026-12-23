@@ -23,7 +23,7 @@ const hostCopy = (n) => import(new URL('src/i18n/' + n + '.js', document.baseURI
 const dict = (p, n) => p.catch(() => hostCopy(n)).then((m) => m.default, (err) => { console.warn('[i18n]', n, err); return {}; });
 const EN = LANG === 'en' ? Object.assign({}, ...(await Promise.all([
   dict(import('./i18n/en-ui.js'), 'en-ui'), dict(import('./i18n/en-data.js'), 'en-data'),
-  dict(import('./i18n/en-sim.js'), 'en-sim'), dict(import('./i18n/en-misc.js'), 'en-misc'),
+  dict(import('./i18n/en-sim.js'), 'en-sim'), dict(import('./i18n/en-misc.js'), 'en-misc'), dict(import('./i18n/en-new.js'), 'en-new'),
 ]))) : {};
 const fill = (s, a) => (a.length ? String(s).replace(/\{(\d+)\}/g, (m, i) => (a[i] !== undefined ? a[i] : m)) : s);
 

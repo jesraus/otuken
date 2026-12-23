@@ -30,7 +30,7 @@ const newest = (g, type) => g.unitsOf(0).filter((u) => u.type === type).sort((a,
 // --- data
 ok(['oduncu', 'madenci'].every((t) => UNITS[t] && isWorker(t) && UNITS[t].spec), 'two specialist units, both workers');
 ok(!UNITS.avci, 'no hunter villager (owner: "avcı köylü işi gereksiz")');
-ok(BUILDINGS.towncenter.trains.join() === 'villager', 'Kağan Otağı trains plain villagers only');
+ok(BUILDINGS.towncenter.trains.join() === 'villager', 'Şehir Merkezi trains plain villagers only');
 ok(BUILDINGS.lumbercamp.trains.join() === 'oduncu' && BUILDINGS.minecamp.trains.join() === 'madenci', 'camps train their own specialist');
 ok(['oduncu', 'madenci'].every((t) => (UNITS[t].cost.food || 0) + (UNITS[t].cost.wood || 0) > UNITS.villager.cost.food), 'specialists cost more than a villager');
 

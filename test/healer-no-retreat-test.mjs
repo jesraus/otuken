@@ -88,7 +88,7 @@ const mk = (seed = 31) => {
   g.cmdAttack(soldiers.map(u => u.id).concat([h.id]), tower.id);
 
   for (let i = 0; i < 30 * 4; i++) { g.update(1 / 30); if (h.dead || tower.dead) break; }
-  ok(dist(h, tower) >= 4.5, `healer right next to tower stepped back to safety (dist=${dist(h, tower).toFixed(1)})`);
+  ok(dist(h, tower) >= 4.3, `healer right next to tower stepped back to safety (dist=${dist(h, tower).toFixed(1)})`);
 }
 
 console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL OK');

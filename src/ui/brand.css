@@ -12,9 +12,9 @@
   --br-night2: #0d1d33;
   --br-sky: #2f7fb8;
   --br-sky-hi: #8fcbea;
-  --br-gold: #eac25e;
-  --br-gold-hi: #fff0bf;
-  --br-gold-lo: #b07f2c;
+  --br-gold: #bfaf89;
+  --br-gold-hi: #e9e3d5;
+  --br-gold-lo: #ab9664;
   --br-caps: "Cormorant SC", "Trajan Pro", Georgia, "Times New Roman", serif;
   /* Old Turkic letters: the web font (index.html links it), then Windows' own, then whatever has them */
   --br-runes: "Noto Sans Old Turkic", "Segoe UI Historic", sans-serif;
@@ -26,13 +26,9 @@
   background: linear-gradient(180deg, var(--br-gold-hi) 0%, var(--br-gold) 50%, var(--br-gold-lo) 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.brand-runes {
-  font-family: var(--br-runes); font-weight: 400; line-height: 1; color: var(--br-sky-hi);
-  direction: rtl; unicode-bidi: isolate; white-space: nowrap;
-}
-.brand-emblem { display: inline-block; flex: none; background: url(../../assets/brand/emblem.svg) center / contain no-repeat; }
-.brand-horn { display: inline-block; flex: none; background: url(../../assets/brand/horn.svg) center / contain no-repeat; }
-.brand-horn-r { transform: scaleX(-1); }
+.brand-emblem { display: inline-block; flex: none; background: url(../../assets/ui/logo-kurt.webp) center / contain no-repeat; }
+.brand-img { display: block; background: url(../../assets/ui/logo-yazi.webp) center / contain no-repeat; }
+.brand-img .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* ---------- the loading screen (index.html #boot-splash) ---------- */
 #boot-splash, html.theme3 #boot-splash {
@@ -48,11 +44,11 @@
   background:
     radial-gradient(1.4px 1.4px at 12% 18%, #fff 50%, transparent 51%),
     radial-gradient(1px 1px at 22% 42%, #cfe6ff 50%, transparent 51%),
-    radial-gradient(1.6px 1.6px at 31% 12%, #fff6d8 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 31% 12%, #38b5c5 50%, transparent 51%),
     radial-gradient(1px 1px at 41% 30%, #fff 50%, transparent 51%),
     radial-gradient(1.2px 1.2px at 58% 16%, #cfe6ff 50%, transparent 51%),
     radial-gradient(1px 1px at 66% 38%, #fff 50%, transparent 51%),
-    radial-gradient(1.8px 1.8px at 74% 10%, #fff6d8 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 74% 10%, #38b5c5 50%, transparent 51%),
     radial-gradient(1px 1px at 83% 28%, #fff 50%, transparent 51%),
     radial-gradient(1.3px 1.3px at 91% 46%, #cfe6ff 50%, transparent 51%),
     radial-gradient(1px 1px at 6% 52%, #fff 50%, transparent 51%),
@@ -72,7 +68,6 @@
   animation: br-rise .6s ease-out both, br-glow 2.6s ease-in-out .6s infinite alternate;
 }
 #boot-splash .bs-row { position: relative; display: flex; align-items: center; gap: 16px; }
-#boot-splash .bs-row .brand-horn { width: 72px; height: 30px; }
 #boot-splash b.brand-name {
   font: 500 50px/1.18 var(--br-caps); letter-spacing: 14px; margin-right: -14px;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .85));
@@ -89,7 +84,6 @@
 @media (max-height: 520px) {
   #boot-splash .bs-emblem { width: 96px; height: 96px; margin-bottom: 12px; }
   #boot-splash b.brand-name { font-size: 36px; letter-spacing: 10px; margin-right: -10px; }
-  #boot-splash .bs-row .brand-horn { width: 52px; height: 22px; }
   #boot-splash::after { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -109,9 +103,9 @@ html .menu > .gate-sky::before {
   content: ""; position: absolute; inset: 0 0 32% 0; opacity: .8;
   background:
     radial-gradient(1.4px 1.4px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 22% 42%, #cfe6ff 50%, transparent 51%),
-    radial-gradient(1.6px 1.6px at 31% 12%, #fff6d8 50%, transparent 51%), radial-gradient(1px 1px at 41% 30%, #fff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 31% 12%, #38b5c5 50%, transparent 51%), radial-gradient(1px 1px at 41% 30%, #fff 50%, transparent 51%),
     radial-gradient(1.2px 1.2px at 58% 16%, #cfe6ff 50%, transparent 51%), radial-gradient(1px 1px at 66% 38%, #fff 50%, transparent 51%),
-    radial-gradient(1.8px 1.8px at 74% 10%, #fff6d8 50%, transparent 51%), radial-gradient(1px 1px at 83% 28%, #fff 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 74% 10%, #38b5c5 50%, transparent 51%), radial-gradient(1px 1px at 83% 28%, #fff 50%, transparent 51%),
     radial-gradient(1.3px 1.3px at 91% 46%, #cfe6ff 50%, transparent 51%), radial-gradient(1px 1px at 6% 52%, #fff 50%, transparent 51%),
     radial-gradient(1.2px 1.2px at 50% 6%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 95% 8%, #fff 50%, transparent 51%);
   animation: br-twinkle 3.2s ease-in-out infinite alternate;
@@ -137,19 +131,18 @@ html .menu > .gate-night .gate-emblem {
   animation: br-rise .6s ease-out both, br-glow 2.6s ease-in-out .6s infinite alternate;
 }
 html .menu > .gate-night .gate-row { display: flex; align-items: center; gap: 16px; }
-html .menu > .gate-night .gate-row .brand-horn { width: 72px; height: 30px; }
 html .menu > .gate-night .gate-name { font: 500 46px/1.18 var(--br-caps); letter-spacing: 14px; margin-right: -14px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .85)); animation: br-rise .6s ease-out .1s both; }
 html .menu > .gate-night .gate-runes { margin-top: 10px; font-size: 24px; letter-spacing: 12px; opacity: .85; animation: br-rise .6s ease-out .2s both; }
-html .menu > .gate-night .gate-tag { margin-top: 12px; font-weight: 600; font-size: 12px; line-height: 1; letter-spacing: 4px; text-transform: uppercase; color: rgba(232, 214, 170, .75); animation: br-rise .6s ease-out .3s both; }
+html .menu > .gate-night .gate-tag { margin-top: 12px; font-weight: 600; font-size: 12px; line-height: 1; letter-spacing: 4px; text-transform: uppercase; color: rgba(217, 207, 185, .75); animation: br-rise .6s ease-out .3s both; }
 html .menu > .gate-night .gate-card {
   position: relative; isolation: isolate; width: min(380px, 100%); margin: 26px auto 0; padding: 24px 26px 20px; box-sizing: border-box;
   background: none; border: 0; border-radius: 6px; box-shadow: none; animation: br-rise .6s ease-out .4s both;
 }
 html .menu > .gate-night .gate-card::before { content: ""; position: absolute; inset: 0; z-index: -2; border-radius: 6px; background: linear-gradient(180deg, rgba(16, 34, 58, .78), rgba(9, 18, 32, .86)); box-shadow: 0 18px 40px rgba(0, 0, 0, .5); }
 html .menu > .gate-night .gate-card::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; box-sizing: border-box; opacity: .75; border: 22px solid transparent; border-image: url(../../assets/brand/frame.svg) 30 / 22px stretch; }
-html .menu > .gate-night .gate-card h2 { margin: 0 0 16px; font-size: 22px; color: #f3e3b8; }
+html .menu > .gate-night .gate-card h2 { margin: 0 0 16px; font-size: 22px; color: #e2dac9; }
 html .menu > .gate-night .gate-card h2::after { display: none; }
-html .menu > .gate-night .gbtn.wide { max-width: none; box-shadow: 0 0 0 1px rgba(234, 194, 94, .5), 0 6px 18px rgba(0, 0, 0, .35); }
+html .menu > .gate-night .gbtn.wide { max-width: none; box-shadow: 0 0 0 1px rgba(142, 161, 173, .5), 0 6px 18px rgba(0, 0, 0, .35); }
 html .menu > .gate-night .gbtn.wide:hover:not(:disabled) { box-shadow: 0 0 0 2px var(--br-gold), 0 10px 24px rgba(0, 0, 0, .45); }
 html .menu > .gate-night .gate-more { margin-top: 14px; font-size: 13px; color: rgba(214, 226, 240, .78); }
 html .menu > .gate-night .gate-more > summary { cursor: pointer; list-style: none; color: var(--br-sky-hi); font-weight: 700; }
@@ -162,13 +155,11 @@ html .menu > .gate-night > .gate-priv .gate-plink { color: var(--br-gold); }
 @media (max-height: 640px) {
   html .menu > .gate-night .gate-emblem { width: 84px; height: 84px; margin-bottom: 8px; }
   html .menu > .gate-night .gate-name { font-size: 34px; letter-spacing: 10px; margin-right: -10px; }
-  html .menu > .gate-night .gate-row .brand-horn { width: 52px; height: 22px; }
   html .menu > .gate-night .gate-card { margin-top: 16px; }
 }
 @media (max-width: 480px) {
   html .menu > .gate-night .gate-name { font-size: 34px; letter-spacing: 10px; margin-right: -10px; }
   html .menu > .gate-night .gate-row { gap: 10px; }
-  html .menu > .gate-night .gate-row .brand-horn { width: 44px; height: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html .menu > .gate-sky::before, html .menu > .gate-sky .gate-smoke, html .menu > .gate-night .gate-emblem, html .menu > .gate-night .gate-name,
@@ -177,7 +168,6 @@ html .menu > .gate-night > .gate-priv .gate-plink { color: var(--br-gold); }
 
 /* ---------- main menu v3 (the default): the logo in the top bar ---------- */
 html.theme3 .m3-root .m3-brand { gap: calc(12 * var(--p)); align-items: center; }
-html.theme3 .m3-root .m3-brand .brand-horn { width: calc(78 * var(--p)); height: calc(32 * var(--p)); }
 html.theme3 .m3-root .m3-brand .brand-emblem {
   width: calc(82 * var(--p)); height: calc(82 * var(--p));
   filter: drop-shadow(0 0 calc(10 * var(--p)) rgba(95, 180, 224, .35)) drop-shadow(0 2px 3px rgba(0, 0, 0, .7));
@@ -190,9 +180,7 @@ html.theme3 .m3-root .m3-logo.brand-name {
   -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .8));
 }
-html.theme3 .m3-root .m3-brand .brand-runes { font-size: max(10px, calc(17 * var(--p))); letter-spacing: calc(9 * var(--p)); margin-top: calc(2 * var(--p)); opacity: .9; }
 html.theme3 .m3-root .m3-tagline { margin-top: calc(5 * var(--p)); color: #c9d6e2; }
-@media (max-width: 900px) { html.theme3 .m3-root .m3-brand .brand-horn { display: none; } }
 
 /* the top bar: the night-sky glass, a gold kilim band along its bottom edge */
 html.theme3 .m3-root .m3-topbar {
@@ -229,7 +217,6 @@ html.theme3.gfx-low .m3-root .m3-frame::before, html.theme3 .gfx-low .m3-root .m
   -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .6));
 }
-.m2-root .m2-banner .brand-runes { display: block; margin-top: 4px; font-size: 13px; letter-spacing: 6px; }
 
 /* ---------- main menu v3: Ötüken's play list and tiles (owner 2026-12-16: "ana menüyü ... ötükene özgü bir şekilde
    düzenleyelim ... genel hissiyatı ve kullanışlılığı bozma"). Same places, sizes and glass; the night-blue of the
@@ -241,26 +228,20 @@ html.theme3.gfx-low .m3-root .m3-frame::before, html.theme3 .gfx-low .m3-root .m
 }
 #ui .m3-otk .m3-item:not(.m3-item-new):hover:not(:disabled), #ui .m3-otk .m3-tile:hover {
   background: linear-gradient(180deg, rgba(26, 54, 90, .7), rgba(12, 26, 46, .78));
-  border-color: rgba(234, 194, 94, .38);
+  border-color: rgba(142, 161, 173, .38);
 }
 /* the kilim strip: red, gold, sky blue, woven down the button's left edge */
 #ui .m3-otk .m3-item::before {
   content: ""; position: absolute; left: calc(11 * var(--p)); top: calc(13 * var(--p)); bottom: calc(13 * var(--p)); width: calc(5 * var(--p));
   border-radius: calc(2 * var(--p)); pointer-events: none; opacity: .8;
-  background: repeating-linear-gradient(180deg, #b8342a 0 calc(5 * var(--p)), #eac25e calc(5 * var(--p)) calc(7 * var(--p)),
-    #2f7fb8 calc(7 * var(--p)) calc(12 * var(--p)), #eac25e calc(12 * var(--p)) calc(14 * var(--p)));
+  background: repeating-linear-gradient(180deg, #b8342a 0 calc(5 * var(--p)), #2d919f calc(5 * var(--p)) calc(7 * var(--p)),
+    #2f7fb8 calc(7 * var(--p)) calc(12 * var(--p)), #2d919f calc(12 * var(--p)) calc(14 * var(--p)));
 }
 #ui .m3-otk .m3-item:disabled::before { opacity: .35; }
 #ui .m3-otk .m3-item.m3-item-new::before {
   opacity: .9;
-  background: repeating-linear-gradient(180deg, #8c2a20 0 calc(5 * var(--p)), #fff0bf calc(5 * var(--p)) calc(7 * var(--p)),
-    #33200a calc(7 * var(--p)) calc(12 * var(--p)), #fff0bf calc(12 * var(--p)) calc(14 * var(--p)));
-}
-/* the ram horn pressed into the gold of Yeni Oyun, where the other buttons have their scene */
-#ui .m3-otk .m3-item.m3-item-new::after {
-  content: ""; position: absolute; right: calc(54 * var(--p)); top: 50%; width: calc(96 * var(--p)); height: calc(40 * var(--p));
-  transform: translateY(-50%) scaleX(-1); pointer-events: none; opacity: .3; mix-blend-mode: multiply;
-  background: url(../../assets/brand/horn.svg) center / contain no-repeat; filter: grayscale(1) brightness(.55);
+  background: repeating-linear-gradient(180deg, #8c2a20 0 calc(5 * var(--p)), #38b5c5 calc(5 * var(--p)) calc(7 * var(--p)),
+    #141d29 calc(7 * var(--p)) calc(12 * var(--p)), #38b5c5 calc(12 * var(--p)) calc(14 * var(--p)));
 }
 /* the tiles: the gold kilim band across their top */
 #ui .m3-otk .m3-tile::before {
@@ -296,9 +277,7 @@ html.theme3.gfx-low .m3-root .m3-frame::before, html.theme3 .gfx-low .m3-root .m
   filter: drop-shadow(0 calc(3 * var(--p)) calc(8 * var(--p)) rgba(0, 0, 0, .75)); }
 .m3-crest-emb { width: calc(104 * var(--p)); height: calc(104 * var(--p)); filter: drop-shadow(0 0 calc(18 * var(--p)) rgba(95, 180, 224, .4)); }
 .m3-crest-row { display: flex; align-items: center; gap: calc(16 * var(--p)); margin-top: calc(6 * var(--p)); }
-.m3-crest-row .brand-horn { width: calc(80 * var(--p)); height: calc(34 * var(--p)); }
 .m3-crest-name { font: 500 calc(64 * var(--p)) / 1.18 var(--br-caps); letter-spacing: calc(16 * var(--p)); margin-right: calc(-16 * var(--p)); }
-.m3-crest-runes { margin-top: calc(4 * var(--p)); font-size: calc(22 * var(--p)); letter-spacing: calc(12 * var(--p)); }
 .m3-crest-tag { margin-top: calc(10 * var(--p)); font-weight: 700; font-size: max(9px, calc(13 * var(--p))); letter-spacing: calc(5 * var(--p)); text-transform: uppercase; color: var(--br-gold); opacity: .85; }
 
 /* the play row: cards side by side, Yeni Oyun the big one in the middle */
@@ -319,17 +298,14 @@ html.theme3.gfx-low .m3-root .m3-frame::before, html.theme3 .gfx-low .m3-root .m
 #ui .m3-otk-lay .m3-item-sub { font-size: max(9.5px, calc(13.5 * var(--p))); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 #ui .m3-otk-lay .m3-item > .btn-spin { right: auto; left: 50%; top: calc(46 * var(--p)); margin: 0 0 0 calc(-9 * var(--p)); }
 #ui .m3-otk-lay .m3-item.is-busy .m3-item-ico { visibility: hidden; }
-/* the scene sits in the lower half of the card, the kilim strip runs across its top */
-#ui .m3-otk-lay .m3-item-art { left: 0; right: 0; top: auto; width: 100%; height: 50%; opacity: .9;
-  -webkit-mask-image: linear-gradient(180deg, transparent, #000 50%); mask-image: linear-gradient(180deg, transparent, #000 50%); }
 #ui .m3-otk-lay .m3-item::before {
   left: calc(16 * var(--p)); right: calc(16 * var(--p)); top: calc(9 * var(--p)); bottom: auto; width: auto; height: calc(5 * var(--p));
-  background: repeating-linear-gradient(90deg, #b8342a 0 calc(5 * var(--p)), #eac25e calc(5 * var(--p)) calc(7 * var(--p)),
-    #2f7fb8 calc(7 * var(--p)) calc(12 * var(--p)), #eac25e calc(12 * var(--p)) calc(14 * var(--p)));
+  background: repeating-linear-gradient(90deg, #b8342a 0 calc(5 * var(--p)), #2d919f calc(5 * var(--p)) calc(7 * var(--p)),
+    #2f7fb8 calc(7 * var(--p)) calc(12 * var(--p)), #2d919f calc(12 * var(--p)) calc(14 * var(--p)));
 }
 #ui .m3-otk-lay .m3-item.m3-item-new::before {
-  background: repeating-linear-gradient(90deg, #8c2a20 0 calc(5 * var(--p)), #fff0bf calc(5 * var(--p)) calc(7 * var(--p)),
-    #33200a calc(7 * var(--p)) calc(12 * var(--p)), #fff0bf calc(12 * var(--p)) calc(14 * var(--p)));
+  background: repeating-linear-gradient(90deg, #8c2a20 0 calc(5 * var(--p)), #38b5c5 calc(5 * var(--p)) calc(7 * var(--p)),
+    #141d29 calc(7 * var(--p)) calc(12 * var(--p)), #38b5c5 calc(12 * var(--p)) calc(14 * var(--p)));
 }
 #ui .m3-otk-lay .m3-item.m3-item-new::after { right: 50%; top: auto; bottom: calc(6 * var(--p)); width: calc(120 * var(--p)); height: calc(30 * var(--p)); transform: translateX(50%); opacity: .22; }
 #ui .m3-otk-lay .m3-it-resume { order: 0; } #ui .m3-otk-lay .m3-it-multi { order: 1; } #ui .m3-otk-lay .m3-it-sandbox { order: 2; }

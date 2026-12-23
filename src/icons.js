@@ -1,50 +1,21 @@
-// Ötüken - one icon set for the whole UI: game-icons.net silhouettes (CC BY 3.0, see assets/icons/LICENSE.md),
-// built into one sprite (assets/icons/icons.svg) by tools/build-icons.mjs. They take the text colour.
-// Every unit / building / tech of data.js has an icon (keys u-<unit>, b-<building>, t-<tech>).
-// Units and buildings have painted, multi-colour pictures instead (2026-12-04, owner: "bu tarz bir şey istedim"):
-// assets/icons/img/<key>.webp, 128 px with a transparent background, ~6 KB each; see IMG_ICONS.
+// Ötüken - one icon set for the whole UI, all of it our own (owner 2026-12-22: "eski simgelerin hiç birinin kalmaması lazım"):
+//  * units, buildings, techs, commands: painted pictures, assets/icons/img/<key>.webp (IMG_ICONS)
+//  * signs of the bars and menus (envelope, gear, bell, lock ...): forged iron with turquoise enamel, modelled in
+//    Blender like the logo; one small sheet assets/ui/simge.webp, shown by the classes .gd-<name> of style.css
 import { UNITS, BUILDINGS, TECHS } from './data.js';
-import { fetchAsset, assetUrls } from './cdn.js';
+import { assetUrls } from './cdn.js';
 
-const SPRITE = 'icons/icons.svg';   // (under assets/: from jsDelivr on the live site, src/cdn.js)
-const OK = /^[a-z0-9-]+$/;
-// units / techs added after the sprite was built: reuse a matching existing silhouette from icons.svg
-export const ICON_ALIAS = {
-  't-bayonetdrill': 't-drill',
-  't-guardregiment': 't-cuirass',
-  // the main menu keeps the plain silhouettes of two keys that are pictures on the command card
-  'm-settings': 'x-stance-def',
-  'm-continue': 'x-explore',
-  'm-home': 'b-towncenter',   // (the top bar's town-center button keeps its silhouette, owner 2026-12-04)
+const OK = /^[a-z0-9_-]+$/;
+// the key of a sign -> its name on the forged sheet
+const SIGNS = {
+  'x-unknown': 'help', 'x-tech': 'tech', 'x-pop': 'users', 'x-ally': 'ally', 'x-lock': 'lock', 'x-buildings': 'fort', 'x-ageup': 'ageup', 'x-age': 'hour',
+  'x-build': 'hammer', 'x-speed': 'speed', 'x-save': 'save', 'x-fullscreen': 'full', 'x-fullscreen-exit': 'full', 'x-flare': 'flare', 'x-chat': 'chat',
+  'x-atk': 'swordup', 'x-armor': 'shield', 'x-hp': 'heart', 'x-range': 'range', 'x-stats': 'stats', 'x-quests': 'scroll', 'x-pause': 'pause', 'x-crown': 'crown', 'x-cargo': 'cargo',
+  'n-tree': 'tree', 'n-berries': 'berry', 'n-deer': 'deer', 'n-fish': 'fish', 'n-bear': 'bear', 'n-wolf': 'wolf', 'm-home': 'home', 'm-settings': 'gear', 'm-continue': 'play',
 };
-
-// The sprite is put into the page ONCE and icons point into it (#gi-key).
-// (A reference into the external file made the browser re-resolve it - and, with the server's no-store, fetch
-// it again - every time a panel re-rendered: icons blinked.)
-// The 284 KB file no longer holds the modules back (it was a top-level await here: one more round trip, started only
-// after every module had arrived). index.html starts the download with the page (window.OTUKEN_SPRITE: a promise of the
-// file's text), so it is normally in the page before the first menu is built. main.js waits for spriteReady a short
-// while before that menu; should the file be later still, the icons drawn meanwhile are empty and fill in by
-// themselves when it arrives (a <use> finds its symbol as soon as it is in the document).
-async function loadSprite() {
-  if (typeof document === 'undefined' || document.getElementById('gi-sprite')) return;
-  try {
-    let txt = '';
-    try { const early = typeof window !== 'undefined' && window.OTUKEN_SPRITE; if (early) txt = await early; } catch (err) { txt = ''; }
-    /* from the host: no-cache, revalidated with the ETag (a tiny 304) so a new icon shows at once despite /assets/ being
-       cached a day; the CDN's copy at the pinned commit never changes */
-    if (typeof txt !== 'string' || !txt.startsWith('<svg')) txt = await fetchAsset(SPRITE, undefined, { cache: 'no-cache' }).then(r => (r.ok ? r.text() : ''));
-    if (txt.startsWith('<svg') && !document.getElementById('gi-sprite')) {
-      const holder = document.createElement('div');
-      holder.id = 'gi-sprite'; holder.setAttribute('aria-hidden', 'true');
-      holder.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
-      holder.innerHTML = txt;
-      (document.body || document.documentElement).prepend(holder);
-    }
-  } catch (err) { console.warn('[icons]', err); }
-}
-// settles (never rejects) when the sprite is in the page, or could not be loaded
-export const spriteReady = loadSprite();
+// a forged sign (an empty svg box, so every size rule of .gi / .md-ico holds; the picture is its CSS background)
+export const demir = (name, cls = 'gi') => `<svg class="${cls} gd gd-${name}" viewBox="0 0 24 24" aria-hidden="true"></svg>`;
+const PIC = {};   // (key -> another key whose picture it shows)
 
 // the keys drawn as pictures (assets/icons/img/<key>.webp); every unit and building of data.js has one
 export const IMG_ICONS = new Set([
@@ -53,11 +24,19 @@ export const IMG_ICONS = new Set([
   'u-sharpshooter', 'u-bayonet', 'u-guardsman', 'u-healer', 'u-fishboat', 'u-transport', 'u-galley', 'u-galleon',
   'u-ironclad',
   // Turkish myth / steppe units (2026-12-13): pictures rendered from their own 3D models
-  'u-bozkurt', 'u-atliokcu', 'u-tepegoz', 'u-sahmaran', 'u-evren', 'b-kazik', 'b-otuken',
+  'u-bozkurt', 'u-atliokcu', 'u-tepegoz', 'u-tugrul', 'u-evren', 'b-kazik', 'b-otuken',
   // (2026-12-14) the three Yeniçeri, the temple shamans; pictures rendered from the new unit models
   'u-yeniceri', 'u-atliyeniceri', 'u-karakam', 'u-baksi',
   // (2026-12-16) Oduncu / Madenci Köylü, rendered from their models
   'u-oduncu', 'u-madenci',
+  // (2026-12-22) painted portrait tiles for everything; the commander, the woman villager, the resources
+  'u-kumandan', 'u-villagerk', 
+  // (2026-12-23, owner: "köylüler resmi, titanların ufak görselleri, geyik kurt ayı meyve çalısı") one hand, one light
+  'u-borulu', 'u-alpatli', 'u-katafrakt', 'u-rumatesi', 'u-seriarbalet', 'u-atesmizrak', 'u-olumsuz', 'u-savasfili', 'u-berserker', 'u-huskarl',
+  'u-bizans-kumandan', 'u-cin-kumandan', 'u-sasani-kumandan', 'u-viking-kumandan',
+  'u-cin-tepegoz', 'u-cin-tugrul', 'u-cin-evren', 'u-sasani-tepegoz', 'u-sasani-tugrul', 'u-sasani-evren', 'u-bizans-tepegoz', 'u-bizans-tugrul', 'u-viking-tepegoz', 'u-viking-tugrul', 'u-viking-evren',
+  'm-deer', 'm-wolf', 'm-bear', 'm-berries', 'm-tree', 'm-stone', 'm-gold', 'm-bor', 'm-yutpa', 'x-kraken', 'x-hazine', 'u-bizans-evren',
+  'r-food', 'r-wood', 'r-stone', 'r-gold', 'r-bor', 'r-pop',
   'b-towncenter', 'b-house', 'b-farm', 'b-barracks', 'b-archery', 'b-stable', 'b-blacksmith', 'b-market', 'b-storage',
   'b-tower', 'b-wall', 'b-gate', 'b-university', 'b-castle', 'b-siege', 'b-factory', 'b-lumbercamp',
   'b-minecamp', 'b-temple', 'b-academy', 'b-dock', 'b-bank', 'b-pasture',
@@ -92,31 +71,39 @@ export function preloadIcons() {
 
 // the markup of icon `key` (it is safe to put into innerHTML; toast() keeps exactly this markup)
 export function ico(key, cls = '') {
-  const img = IMG_ICONS.has(key);   // (checked before the alias: an alias always means the sprite symbol)
-  if (ICON_ALIAS[key]) key = ICON_ALIAS[key];
-  if (!OK.test(key)) key = 'x-unknown';
-  if (img) return `<img class="gi gi-img${cls ? ' ' + cls : ''}" src="${imgSrc(key)}" alt="" aria-hidden="true" draggable="false">`;
-  return `<svg class="gi${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="#gi-${key}"></use></svg>`;
+  if (PIC[key]) key = PIC[key];
+  if (!IMG_ICONS.has(key) || !OK.test(key)) return demir(SIGNS[key] || 'help', 'gi' + (cls ? ' ' + cls : ''));
+  return `<img class="gi gi-img${cls ? ' ' + cls : ''}" src="${imgSrc(key)}" alt="" aria-hidden="true" draggable="false">`;
 }
 // matches the markup ico() makes, after HTML escaping (used to keep icons inside escaped text)
 // (2026-12-04) an <img> icon is kept only with our own icon address (the pinned CDN or ./assets/icons/img/): text a
 // player writes (chat, DMs, names) must never make another browser load an outside picture
-export const ICO_ESCAPED_RE = /&lt;svg class=&quot;gi( [a-z0-9 -]+)?&quot; aria-hidden=&quot;true&quot;&gt;&lt;use href=&quot;#gi-[a-z0-9-]+&quot;&gt;&lt;\/use&gt;&lt;\/svg&gt;|&lt;img class=&quot;gi gi-img( [a-z0-9 -]+)?&quot; src=&quot;(?:https:\/\/cdn\.jsdelivr\.net\/gh\/flickrz\/otuken@[0-9a-f]{7,40}\/|\.\/)assets\/icons\/img\/[a-z0-9-]+\.webp&quot; alt=&quot;&quot; aria-hidden=&quot;true&quot; draggable=&quot;false&quot;&gt;/g;
+export const ICO_ESCAPED_RE = /&lt;svg class=&quot;gi( [a-z0-9 -]+)?&quot; viewBox=&quot;0 0 24 24&quot; aria-hidden=&quot;true&quot;&gt;&lt;\/svg&gt;|&lt;img class=&quot;gi gi-img( [a-z0-9 -]+)?&quot; src=&quot;(?:https:\/\/cdn\.jsdelivr\.net\/gh\/flickrz\/otuken@[0-9a-f]{7,40}\/|\.\/)assets\/icons\/img\/[a-z0-9_-]+\.webp&quot; alt=&quot;&quot; aria-hidden=&quot;true&quot; draggable=&quot;false&quot;&gt;/g;
 const unesc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+// the game's own lines may begin with a sign written as an emoji (the text is the key of the translations): it is drawn as
+// a forged icon, never in the system's emoji font (owner 2026-12-22: "eski simgelerin hiç birinin kalmaması lazım")
+const MOJI = { '⛔': 'lock', '⚓': 'cargo', '⚔': 'swords', '🔁': 'speed', '🚩': 'flare', '🕊': 'ally', '⚠': 'bell', '⏸': 'pause', '▶': 'play', '🏅': 'trophy', '🏆': 'trophy', '☁': 'save', '💾': 'save',
+  '⏳': 'hour', '⏱': 'hour', '✨': 'star', '✦': 'star', '👁': 'eye', '🤖': 'gear', '👤': 'user', '👑': 'crown', '👋': 'exit', '☠': 'skull', '✉': 'mail', '🔔': 'bell', '💬': 'chat', '📷': 'cam', '🔒': 'lock', '⚡': 'speed' };
+const MOJI_RE = new RegExp('(' + Object.keys(MOJI).join('|') + ')\\uFE0F?', 'gu');
+export const simgele = html => String(html).replace(MOJI_RE, (_, m) => demir(MOJI[m]));   // HTML in, HTML out
+// plain text into a node, its signs as icons
+export const simgeYaz = (node, text) => { const s = String(text); MOJI_RE.lastIndex = 0; if (MOJI_RE.test(s)) node.innerHTML = simgele(s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')); else node.textContent = s; return node; };
 // escaped text in which our icons stay icons
-export const keepIcons = escaped => String(escaped).replace(ICO_ESCAPED_RE, unesc);
+export const keepIcons = escaped => simgele(String(escaped).replace(ICO_ESCAPED_RE, unesc));
 // plain text without icon markup (for title attributes, aria labels, logs)
 export const stripIcons = s => String(s).replace(/<svg class="gi[^]*?<\/svg>\s*/g, '').replace(/<img class="gi[^>]*>\s*/g, '');
 
 export const RES_ICONS = { food: ico('r-food', 'res-food'), wood: ico('r-wood', 'res-wood'), stone: ico('r-stone', 'res-stone'), gold: ico('r-gold', 'res-gold'), bor: ico('r-bor', 'res-bor') };
 export const CAT_ICONS = { eco: ico('c-eco'), mil: ico('c-mil'), def: ico('c-def'), tra: ico('c-tra') };
-export const NATURE_ICONS = { tree: ico('n-tree'), stone: ico('r-stone', 'res-stone'), gold: ico('r-gold', 'res-gold'), bor: ico('r-bor', 'res-bor'), berries: ico('n-berries'), deer: ico('n-deer'), wolf: ico('n-wolf'), bear: ico('n-bear'), fish: ico('n-fish') };
+export const NATURE_ICONS = { tree: ico('m-tree'), stone: ico('m-stone'), gold: ico('m-gold'), bor: ico('m-bor'), berries: ico('m-berries'), deer: ico('m-deer'), wolf: ico('m-wolf'), bear: ico('m-bear'), fish: ico('n-fish') };
 
 // the data's emoji icons become sprite icons (UI only: the simulation never reads `icon`)
 let applied = false;
 export function applyIcons() {
   if (applied) return; applied = true;
-  for (const [k, d] of Object.entries(UNITS)) d.icon = ico('u-' + k);
-  for (const [k, d] of Object.entries(BUILDINGS)) d.icon = ico('b-' + k);
+  // (no picture of its own yet: it borrows a near one until assets/icons/img has it)
+  const own = (key, stand) => ico(IMG_ICONS.has(key) ? key : stand);
+  for (const [k, d] of Object.entries(UNITS)) d.icon = k === 'ayinci' ? own('u-ayinci', 'u-karakam') : ico('u-' + k);
+  for (const [k, d] of Object.entries(BUILDINGS)) d.icon = k === 'karakol' ? own('b-karakol', 'b-tower') : ico('b-' + k);
   for (const [k, d] of Object.entries(TECHS)) d.icon = ico('t-' + k);
 }

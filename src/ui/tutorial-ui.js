@@ -164,7 +164,7 @@ export class TutorialUI {
     this.el.classList.add('hidden'); this._clearHl();
     const m = mk('div', 'modal panel');
     m.append(mk('h1', won ? 'win' : 'lose', won ? tr('ZAFER') : tr('YENİLGİ')));
-    const d = mk('div', null, won ? tr('Öğretici tamamlandı! Artık gerçek bir maça hazırsın. · Süre: {0}', fmtTime(this.game.time || 0)) : tr('Kağan Otağın düştü. Bilge Ayaz seni bekliyor: yeniden dene.'));
+    const d = mk('div', null, won ? tr('Öğretici tamamlandı! Artık gerçek bir maça hazırsın. · Süre: {0}', fmtTime(this.game.time || 0)) : tr('Şehir Merkezin düştü. Bilge Ayaz seni bekliyor: yeniden dene.'));
     d.style.color = 'var(--dim)'; m.append(d);
     const btn = (t, fn, cls = '') => { const b = mk('button', 'mbtn small ' + cls, t); b.onclick = () => { ui._click?.(); fn(b); }; m.append(b); };
     const toMenu = () => { ui._closeModal(true); try { this.app.toMenu?.(); } catch (err) { /* ignore */ } ui.showMenu(); };

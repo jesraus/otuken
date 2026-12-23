@@ -1,0 +1,158 @@
+@charset "utf-8";
+/* Ötüken - the welcome screens (owner 2026-12-22): the greeting and the logo while the game loads, the moving picture
+   behind the menus (src/ui/karsilama.js draws it), and the main menu as one column on its calm left side. Linked last. */
+
+/* ---------- loading: the greeting, then the logo ---------- */
+html #boot-splash, html.theme3 #boot-splash { gap: 0; background: radial-gradient(ellipse 60% 50% at 50% 46%, #14263c 0%, #0a1220 48%, #04070d 100%); }
+html #boot-splash::before, html #boot-splash::after { content: none; }
+html #boot-splash b.brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.bs-selam { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 14px; animation: ks-selam 7.2s ease both; }
+/* the words of the Kül Tigin stele, big, then what they say, then the greeting */
+.bs-soz { display: block; width: min(1000px, 75vw); height: auto; filter: drop-shadow(0 0 26px rgba(120, 190, 205, .38)); }
+.bs-selam q { quotes: none; max-width: 44em; padding: 0 24px; text-align: center; text-wrap: balance; font: 500 clamp(16px, 1.75vw, 26px)/1.5 "Grenze", Georgia, serif; color: #e8e2d2; }
+@media (max-aspect-ratio: 1/1) { .bs-soz { width: 80vw; } }
+.bs-selam em { font: 600 clamp(22px, 2.7vw, 38px)/1.3 "Grenze", Georgia, serif; font-style: normal; letter-spacing: .04em; color: #dcd3bd; text-shadow: 0 0 28px rgba(139, 159, 171, .45); }
+.bs-logo { position: relative; display: block; width: min(560px, 74vw); animation: ks-logo 1.5s cubic-bezier(.2, .75, .25, 1) 6.9s both; }
+.bs-logo img, .oy-logo img { display: block; width: 100%; height: auto; }
+/* a streak of light runs over the metal */
+.bs-logo::after, .oy-logo::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(105deg, transparent 42%, rgba(56, 181, 197, .75) 50%, transparent 58%) 130% 0 / 300% 100% no-repeat;
+  -webkit-mask: url(../../assets/ui/logo.webp) center / 100% 100% no-repeat; mask: url(../../assets/ui/logo.webp) center / 100% 100% no-repeat;
+  animation: ks-parla 7s ease-in-out 3s infinite;
+}
+/* the notice under the greeting (owner 2026-12-23): it comes and goes by itself */
+.bs-uyari { position: absolute; left: 0; right: 0; bottom: 5vh; margin: 0 auto; padding: 0 24px; max-width: 46em; box-sizing: border-box; text-align: center; font: 500 clamp(14px, 1.25vw, 18px)/1.5 var(--sans, "Segoe UI", system-ui, sans-serif); color: #c4cdd4; text-wrap: balance; animation: ks-uyari 5.2s ease 7s both; }
+/* the loading line: a bar that fills while the greeting plays, and what the camp is busy with */
+.bs-yuk { position: absolute; left: 50%; bottom: calc(5vh + 78px); width: min(420px, 70vw); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; animation: ks-belir .6s ease 6.9s both; }
+.bs-yuk em { font: 600 clamp(14px, 1.2vw, 17px)/1.3 var(--sans, "Segoe UI", system-ui, sans-serif); font-style: normal; color: #dcd3bd; }
+.bs-yuk u { position: relative; display: block; width: 100%; height: 6px; border-radius: 999px; overflow: hidden; background: rgba(160, 182, 198, .2); text-decoration: none; }
+.bs-yuk u::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, #1f7f8c, #6fd0da); transform-origin: 0 50%; animation: ks-dol 4.6s linear 7.1s both; }
+@keyframes ks-dol { 0% { transform: scaleX(0); } 9% { transform: scaleX(.12); } 24% { transform: scaleX(.2); } 36% { transform: scaleX(.44); } 55% { transform: scaleX(.55); } 68% { transform: scaleX(.78); } 88% { transform: scaleX(.9); } 100% { transform: scaleX(1); } }
+@keyframes ks-selam { 0% { opacity: 0; filter: blur(8px); letter-spacing: .14em; } 12%, 90% { opacity: 1; filter: none; letter-spacing: 0; } 100% { opacity: 0; } }
+@keyframes ks-uyari { 0%, 100% { opacity: 0; } 12%, 86% { opacity: 1; } }
+@keyframes ks-logo { 0% { opacity: 0; transform: scale(.86); filter: brightness(.2) blur(6px); } 60% { opacity: 1; filter: brightness(1.25); } 100% { opacity: 1; transform: none; filter: none; } }
+@keyframes ks-parla { 0%, 60% { background-position: 130% 0; } 82%, 100% { background-position: -40% 0; } }
+
+/* ---------- the picture ---------- */
+#karsilama { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #050910; }
+#karsilama canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#karsilama.duz { background: #050910 url(../../assets/ui/karsilama/b-arka.webp) 64% 50% / cover no-repeat; }
+#karsilama::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(3, 7, 14, .72) 0%, rgba(3, 7, 14, .42) 22%, transparent 40%), linear-gradient(0deg, rgba(3, 7, 14, .5) 0%, transparent 16%); }
+/* the scene answers the pointer: a hand over what can be clicked, and a short word about it */
+html.ks-el, html.ks-el #ui .menu { cursor: pointer; }
+.ks-soz { position: absolute; z-index: 1; left: 54%; bottom: calc(74 * var(--p, .6px)); transform: translate(-50%, 8px); max-width: 44vw; padding: 9px 18px; border-radius: 8px; background: rgba(8, 14, 22, .62); font: 500 max(13px, calc(20 * var(--p, .6px)))/1.35 var(--sans, "Segoe UI", sans-serif); color: #d3dce3; text-align: center; opacity: 0; transition: opacity .35s ease, transform .35s ease; pointer-events: none; }
+.ks-soz b { color: #8fe6ee; font-weight: 700; } .ks-soz.on { opacity: 1; transform: translate(-50%, 0); }
+html.karsilama-on #ui .menu { background: none; }
+html.karsilama-on #ui .menu.m3-sub, html.karsilama-on #ui .menu:has(> .menu-box:not(.gate-night)) { background: rgba(4, 8, 15, .58); }
+html.karsilama-on #ui .menu > .gate-sky { display: none; }
+html.karsilama-on #ui .m3-vignette { display: none; }
+
+/* ---------- the main menu: a column on the left, the picture free ---------- */
+html.theme3 #ui .m3-otk-lay > .m3-topbar { position: absolute; z-index: 2; top: calc(26 * var(--p)); right: calc(30 * var(--p)); left: auto; width: auto; height: auto; padding: 0; margin: 0; display: flex; align-items: center; gap: calc(18 * var(--p)); border: 0; border-image: none; background: none; box-shadow: none; }
+html.theme3 #ui .m3-otk-lay > .m3-topbar .kim { order: 2; width: calc(430 * var(--p)); }
+html.theme3 #ui .m3-otk-lay > .m3-topbar .m3-brand { display: none; }
+html.theme3 #ui .m3-otk-lay .m3-body { position: absolute; inset: 0; display: block; padding: 0; margin: 0; max-width: none; }
+html.theme3 #ui .m3-otk-lay .m3-stage { position: absolute; left: calc(64 * var(--p)); top: calc(26 * var(--p)); bottom: calc(26 * var(--p)); width: calc(520 * var(--p)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(20 * var(--p)); }
+.oy-logo { position: relative; display: block; }
+#ui .m3-crest { width: calc(440 * var(--p)); margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; animation: ks-gir .9s ease-out both; }
+#ui .m3-crest .oy-logo { width: 100%; filter: drop-shadow(0 calc(10 * var(--p)) calc(22 * var(--p)) rgba(0, 0, 0, .7)); }
+html.theme3 #ui .m3-crest-tag { margin-top: calc(6 * var(--p)); font: 600 max(13px, calc(21 * var(--p)))/1.3 var(--sans); color: #dad0ba; text-shadow: 0 1px 6px #000; }
+html.theme3 #ui .m3-otk-lay .m3-playrow { width: calc(430 * var(--p)); display: flex; flex-direction: column; align-items: stretch; gap: calc(10 * var(--p)); }
+html.theme3 #ui .m3-otk-lay .m3-list { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: calc(9 * var(--p)); margin: 0; }
+/* the buttons: forged frames drawn for the game (assets/ui/dugme*.webp) */
+html.theme3 #ui .m3-otk-lay .m3-item, html.theme3 #ui .m3-otk-lay .m3-item.m3-item-new, html.theme3 #ui .m3-otk-lay .m3-item:not(.m3-item-new):hover:not(:disabled), html.theme3 #ui .m3-otk-lay .m3-tile, html.theme3 #ui .m3-otk-lay .m3-tile:hover {
+  order: 0; width: 100%; height: calc(64 * var(--p)); min-height: 0; padding: 0 calc(26 * var(--p)); margin: 0; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: calc(16 * var(--p)); overflow: visible;
+  border: calc(13 * var(--p)) solid transparent; border-radius: 0; background: none; box-shadow: none; border-image: url(../../assets/ui/dugme.webp) 38 fill / calc(21 * var(--p)) stretch; box-sizing: border-box; padding: 0 calc(14 * var(--p));
+  transition: transform .16s ease, filter .16s ease; animation: ks-gir .7s ease-out both;
+}
+html.theme3 #ui .m3-otk-lay .m3-item.m3-item-new { height: calc(78 * var(--p)); border-image-source: url(../../assets/ui/dugme-altin.webp); }
+html.theme3 #ui .m3-otk-lay .m3-item:hover:not(:disabled), html.theme3 #ui .m3-otk-lay .m3-tile:hover { transform: translateX(calc(8 * var(--p))); filter: brightness(1.14); }
+html.theme3 #ui .m3-otk-lay .m3-item:not(.m3-item-new):hover:not(:disabled), html.theme3 #ui .m3-otk-lay .m3-tile:hover { border-image-source: url(../../assets/ui/dugme-secili.webp); }
+html.theme3 #ui .m3-otk-lay .m3-item:disabled { opacity: .55; }
+html.theme3 #ui .m3-otk-lay :is(.m3-item, .m3-tile)::before, html.theme3 #ui .m3-otk-lay :is(.m3-item, .m3-tile)::after { display: none; }
+html.theme3 #ui .m3-otk-lay .m3-item-ico, html.theme3 #ui .m3-otk-lay .m3-item-ico:has(.m3-pic), html.theme3 #ui .m3-otk-lay .m3-item-new .m3-item-ico:has(.m3-pic) { flex: none; width: calc(46 * var(--p)); height: calc(46 * var(--p)); margin: 0; }
+html.theme3 #ui .m3-otk-lay .m3-item-txt { flex: 1; width: auto; align-items: flex-start; text-align: left; }
+html.theme3 #ui .m3-otk-lay .m3-item-title, html.theme3 #ui .m3-otk-lay .m3-tile-lbl { font: 700 calc(27 * var(--p))/1.25 var(--serif); letter-spacing: .02em; color: #e5decf; text-shadow: 0 1px 3px rgba(0, 0, 0, .85); }
+html.theme3 #ui .m3-otk-lay .m3-item-new .m3-item-title { font-size: calc(35 * var(--p)); color: #f3fbfc; text-shadow: 0 1px 0 rgba(213, 220, 224, .5); }
+html.theme3 #ui .m3-otk-lay .m3-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: calc(9 * var(--p)); margin: 0; }
+html.theme3 #ui .m3-otk-lay .m3-tile, html.theme3 #ui .m3-otk-lay .m3-tile:hover { height: calc(54 * var(--p)); padding: 0 calc(4 * var(--p)); gap: calc(8 * var(--p)); justify-content: center; }
+html.theme3 #ui .m3-otk-lay .m3-tile-lbl { font-size: calc(20 * var(--p)); white-space: nowrap; }
+html.theme3 #ui .m3-otk-lay .m3-tile-ico:has(.m3-pic) { width: calc(28 * var(--p)); height: calc(28 * var(--p)); }
+/* who is playing (owner 2026-12-22: "farklı bir tasarıma geçsin"): portrait, name, the way to the next level; no frame */
+.kim { --renk: rgb(45, 156, 170); position: relative; display: flex; align-items: center; gap: calc(20 * var(--p)); box-sizing: border-box; min-width: 0; padding: calc(8 * var(--p)) calc(24 * var(--p)) calc(8 * var(--p)) calc(8 * var(--p)); border-radius: 999px calc(10 * var(--p)) calc(10 * var(--p)) 999px; background: rgba(8, 14, 22, .5); cursor: pointer; transition: background-color .16s; }
+.kim:hover { background: rgba(20, 32, 46, .78); }
+.kim:focus-visible { outline: 2px solid #7fd3dc; outline-offset: 3px; }
+.kim-yuz { flex: none; width: calc(92 * var(--p)); height: calc(92 * var(--p)); border-radius: 50%; box-sizing: border-box; border: calc(4 * var(--p)) solid var(--renk); overflow: hidden; background: #0c141d; }
+html.theme3 .kim-yuz .av { width: 100%; height: 100%; display: block; box-shadow: none; }
+.kim-sv { position: absolute; left: calc(70 * var(--p)); bottom: calc(6 * var(--p)); min-width: calc(34 * var(--p)); height: calc(34 * var(--p)); padding: 0 calc(6 * var(--p)); box-sizing: border-box; border-radius: 999px; display: grid; place-items: center; background: var(--renk); color: #fff; font: 700 max(11px, calc(19 * var(--p)))/1 var(--sans); box-shadow: 0 0 0 calc(4 * var(--p)) #0a121b; font-variant-numeric: tabular-nums; }
+.kim-govde { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: calc(6 * var(--p)); }
+.kim-ad { display: flex; align-items: center; gap: calc(9 * var(--p)); min-width: 0; }
+.kim-ad b { font: 700 max(15px, calc(27 * var(--p)))/1.2 var(--sans); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.kim-kademe { flex: none; }
+.kim-alt { display: flex; justify-content: space-between; align-items: baseline; gap: calc(12 * var(--p)); font: 500 max(12px, calc(18.5 * var(--p)))/1.25 var(--sans); color: #b9c6d0; white-space: nowrap; }
+.kim-tp { font-variant-numeric: tabular-nums; }
+.kim-cubuk { height: max(4px, calc(7 * var(--p))); border-radius: 999px; background: rgba(255, 255, 255, .15); overflow: hidden; }
+.kim-cubuk i { display: block; height: 100%; min-width: 0; border-radius: 999px; background: #45b9c7; }
+html.theme3 #ui .m3-root .m3-top-actions { gap: calc(6 * var(--p)); margin: 0; }
+html.theme3 #ui .m3-root .m3-rbtn { position: relative; width: calc(56 * var(--p)); height: calc(56 * var(--p)); min-width: 34px; min-height: 34px; padding: calc(8 * var(--p)); box-sizing: border-box; border: 0; border-radius: calc(10 * var(--p)); background: rgba(8, 14, 22, .46); box-shadow: none; display: grid; place-items: center; }
+html.theme3 #ui .m3-root .m3-rbtn:hover:not(:disabled) { background: rgba(38, 58, 78, .8); transform: none; }
+/* the bar over the other menu screens: the same card and signs, no strip behind them */
+html.theme3 #ui .m3-barroot > .m3-topbar { border: 0; border-image: none; background: none; box-shadow: none; padding: 0 calc(14 * var(--p)); }
+html.theme3 #ui .m3-barroot .kim { width: calc(400 * var(--p)); justify-self: start; }
+
+/* the right side: the live chat and the ranking, always in sight */
+.yan { position: absolute; z-index: 1; top: calc(158 * var(--p)); right: calc(30 * var(--p)); bottom: calc(94 * var(--p)); width: calc(430 * var(--p)); display: flex; flex-direction: column; border-radius: calc(10 * var(--p)); background: rgba(8, 14, 22, .47); overflow: hidden; pointer-events: auto; animation: ks-gir2 .8s ease-out .2s both; }
+.yan-bas { flex: none; display: flex; align-items: center; gap: calc(24 * var(--p)); padding: calc(14 * var(--p)) calc(22 * var(--p)) 0; border-bottom: 1px solid rgba(160, 182, 198, .16); }
+#ui .yan-sekme { appearance: none; border: 0; background: none; box-shadow: none; margin: 0 0 -1px; padding: calc(4 * var(--p)) 0 calc(12 * var(--p)); border-bottom: 2px solid transparent; font: 600 max(13px, calc(20 * var(--p)))/1.25 var(--sans); color: #a5b4c0; cursor: pointer; }
+#ui .yan-sekme:hover { color: #e3eaef; } #ui .yan-sekme.on { color: #fff; border-bottom-color: #45b9c7; }
+.yan-bas .gc-online { margin: 0 0 calc(8 * var(--p)) auto; display: inline-flex; align-items: center; gap: calc(7 * var(--p)); padding: 0; border: 0; background: none; font: 600 max(12px, calc(18 * var(--p)))/1.2 var(--sans); color: #cfe0d3; white-space: nowrap; }
+.yan-bas .gc-online.hidden { display: none; }
+.yan-bas .gc-ondot { width: calc(10 * var(--p)); height: calc(10 * var(--p)); border-radius: 50%; background: #63c873; box-shadow: none; }
+html.theme3 #ui .yan > .m3-chat { flex: 1 1 auto; min-height: 0; width: auto; margin: 0; padding: calc(12 * var(--p)) calc(20 * var(--p)) calc(18 * var(--p)); border: 0; border-image: none; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; display: flex; flex-direction: column; }
+html.theme3 #ui .yan > .m3-chat.hidden { display: none; }
+html.theme3 #ui .yan > .m3-chat::before, html.theme3 #ui .yan > .m3-chat::after { content: none; }
+html.theme3 #ui .yan .gc-title, html.theme3 #ui .yan .m3-chat-titlewrap { display: none; }
+html.theme3 #ui .yan .gc-head { justify-content: flex-end; min-height: 0; margin: 0; padding: 0; border: 0; background: none; }
+html.theme3 #ui .yan .gc-list { flex: 1 1 auto; min-height: 0; margin: calc(6 * var(--p)) 0 calc(12 * var(--p)); padding: 0; border: 0; background: none; box-shadow: none; font: 500 max(13px, calc(19 * var(--p)))/1.45 var(--sans); }
+html.theme3 #ui .yan .gc-empty { padding: calc(24 * var(--p)) 0; text-align: left; font-size: max(13px, calc(19 * var(--p))); color: #b9c6d0; }
+html.theme3 #ui .yan .gc-form { flex: none; margin: 0; gap: calc(8 * var(--p)); }
+
+/* the bottom right */
+.altlik { position: absolute; z-index: 1; right: calc(30 * var(--p)); bottom: calc(30 * var(--p)); display: flex; align-items: center; gap: calc(22 * var(--p)); pointer-events: auto; }
+.altlik .m3-foot { position: static; margin: 0; padding: 0; } #ui .altlik .m3-flink { font: 600 max(12px, calc(17 * var(--p)))/1.2 var(--sans); color: #c3ced6; opacity: 1; }
+#ui .altlik-b { appearance: none; border: 0; background: none; box-shadow: none; margin: 0; padding: calc(9 * var(--p)) calc(16 * var(--p)); font: 600 max(12px, calc(17 * var(--p)))/1.2 var(--sans); color: #c3ced6; cursor: pointer; }
+#ui .altlik > .altlik-b { padding: calc(9 * var(--p)) 0; }
+#ui .altlik-b:hover { color: #fff; } #ui .altlik-b.on { background: #1f7f8c; color: #fff; }
+/* the menu's song (src/ui/muzik-ui.js): one small line at the bottom left */
+#ui .sarki { position: absolute; z-index: 1; left: calc(30 * var(--p)); bottom: calc(26 * var(--p)); display: flex; align-items: center; gap: calc(6 * var(--p)); max-width: 46vw; pointer-events: auto; font: 500 max(11px, calc(15 * var(--p)))/1.2 var(--sans); color: #a9b7c2; text-shadow: 0 1px 4px #000; }
+#ui .sarki b { font-weight: 600; color: #d9e2e8; } #ui .sarki a { color: #6fd0da; text-decoration: none; } #ui .sarki a:hover { text-decoration: underline; }
+#ui .sarki-ad { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui .sarki button { appearance: none; flex: none; display: grid; place-items: center; width: max(20px, calc(26 * var(--p))); height: max(20px, calc(26 * var(--p))); margin: 0; padding: 0; border: 0; border-radius: 50%; background: rgba(8, 14, 22, .46); box-shadow: none; color: #d9e2e8; font: 600 max(13px, calc(17 * var(--p)))/1 var(--sans); cursor: pointer; }
+#ui .sarki button:hover { background: #1f7f8c; color: #fff; } #ui .sarki .sarki-n.kapali { color: #6d7a85; text-decoration: line-through; }
+@keyframes ks-gir2 { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: none; } }
+@keyframes ks-gir { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
+#ui .m3-list > :nth-child(1) { animation-delay: .10s; } #ui .m3-list > :nth-child(2) { animation-delay: .17s; } #ui .m3-list > :nth-child(3) { animation-delay: .24s; } #ui .m3-list > :nth-child(4) { animation-delay: .31s; } #ui .m3-list > :nth-child(n+5) { animation-delay: .38s; } #ui .m3-tiles > * { animation-delay: .45s; }
+
+/* ---------- signing in: the same picture, the card on the left ---------- */
+html .menu > .menu-box.acc-gate.gate-night { justify-self: start; align-self: center; margin-left: clamp(16px, 6vw, 110px); margin-right: auto; }
+html .menu > .gate-night .gate-brand .oy-logo { width: min(340px, 70vw); filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .7)); animation: ks-gir .8s ease-out both; }
+html.theme3 .menu > .gate-night .gate-card::before { border-radius: 0; background: none; box-shadow: none; border: 20px solid transparent; border-image: url(../../assets/ui/panel.webp) 86 fill / 34px stretch; }
+html.theme3 .menu > .gate-night .gate-card::after { content: none; }
+html.theme3 .menu > .gate-night .gate-tag { font: 600 15px/1.3 var(--sans); letter-spacing: .02em; text-transform: none; color: #dad0ba; }
+
+/* a tall phone: the column in the middle, over a darker picture */
+@media (max-aspect-ratio: 1/1) {
+  html.theme3 #ui .m3-otk-lay .m3-stage { left: 0; right: 0; width: auto; top: calc(130 * var(--p)); }
+  html.theme3 #ui .yan { display: none; }
+  #karsilama::after { background: rgba(3, 7, 14, .42); } .ks-soz { left: 50%; max-width: 88vw; }
+  html .menu > .menu-box.acc-gate.gate-night { margin-left: auto; }
+}
+/* (2026-12-22: Windows with its animation effects off reports this, also on the owner's own computer, and the greeting never
+   showed) no zoom, no blur, no sliding, but the greeting and the logo still fade in and out */
+@media (prefers-reduced-motion: reduce) {
+  .bs-selam { animation-name: ks-selam-sade; } .bs-logo { animation-name: ks-belir; }
+  .yan, .bs-logo::after, .oy-logo::after, #ui .m3-crest, html.theme3 #ui .m3-otk-lay :is(.m3-item, .m3-tile) { animation: none; }
+}
+@keyframes ks-selam-sade { 0%, 100% { opacity: 0; } 12%, 90% { opacity: 1; } }
+@keyframes ks-belir { from { opacity: 0; } to { opacity: 1; } }

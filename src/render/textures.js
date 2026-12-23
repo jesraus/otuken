@@ -297,6 +297,7 @@ function makeTex(kind) {
 
 // texturize(material, kind, { scale: texture repeats per world unit, str: detail strength 0..1, mot: broad mottling
 // strength, bump: normal tilt, space: 'object' }). Chains any onBeforeCompile the material already has.
+// flat: laid from above only (the ground), two texture reads in place of six.
 // space 'object': projected in the mesh's own space (before its instance / model matrix), so the pattern rides along
 // with something that moves (the people) instead of sliding over it as it walks through a world-space one.
 export function texturize(mat, kind, o = {}) {
@@ -324,11 +325,12 @@ export function texturize(mat, kind, o = {}) {
     sh.fragmentShader = 'uniform sampler2D uTpTex;\nuniform float uTpScale;\nuniform float uTpStr;\nuniform float uTpMot;\nuniform float uTpBump;\nuniform float uTpFar;\nuniform vec3 uTpTint;\nvarying vec3 vTpP;\nvarying vec3 vTpN;\n' +
       sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
-      vec3 tpB = abs(normalize(vTpN)); tpB = pow(tpB, vec3(4.0)); tpB /= (tpB.x + tpB.y + tpB.z + 1e-5);
       vec3 tpP = vTpP * uTpScale;
+      ${o.flat ? `vec2 tpA = texture2D(uTpTex, tpP.xz).rg; float tpM = texture2D(uTpTex, tpP.xz / 6.0).g;` : `
+      vec3 tpB = abs(normalize(vTpN)); tpB = pow(tpB, vec3(4.0)); tpB /= (tpB.x + tpB.y + tpB.z + 1e-5);
       vec2 tpA = texture2D(uTpTex, tpP.zy).rg * tpB.x + texture2D(uTpTex, tpP.xz).rg * tpB.y + texture2D(uTpTex, tpP.xy).rg * tpB.z;
       vec3 tpQ = tpP / 6.0;
-      float tpM = texture2D(uTpTex, tpQ.zy).g * tpB.x + texture2D(uTpTex, tpQ.xz).g * tpB.y + texture2D(uTpTex, tpQ.xy).g * tpB.z;
+      float tpM = texture2D(uTpTex, tpQ.zy).g * tpB.x + texture2D(uTpTex, tpQ.xz).g * tpB.y + texture2D(uTpTex, tpQ.xy).g * tpB.z;`}
       float tpD = tpA.r;
       // texture repeats per screen pixel: past ~1/50 a pattern's joints are a few pixels apart and start to crowd
       float tpFar = 1.0 - smoothstep(.02, .07, length(fwidth(tpP))) * uTpFar;
@@ -339,7 +341,7 @@ export function texturize(mat, kind, o = {}) {
         vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
         vec3 gr = sign(det) * (hx * r1 + hy * r2); normal = normalize(abs(det) * normal - uTpBump * tpFar * gr); }`);
   };
-  mat.customProgramCacheKey = () => (prevKey || '') + '|tp:' + kind + (o.space === 'object' ? ':o' : '');
+  mat.customProgramCacheKey = () => (prevKey || '') + '|tp:' + kind + (o.space === 'object' ? ':o' : '') + (o.flat ? ':f' : '');
   mat.needsUpdate = true;
   return mat;
 }

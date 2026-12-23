@@ -116,8 +116,9 @@ export async function showPlayer(ui, m) {
   m = Object.assign({}, m);
   safe(() => ui._click());
   const cloud = ui.app.cloud;
-  // (2026-12-04) full profile window: hero header (avatar with level ring, name, rank, level, actions) + public body
-  const { p, close } = overlay(ui, 'gc-prof gc-pfull');
+  // the profile window (owner 2026-12-22: "çerçeve vs çok göz yoruyor"): who it is on the left, quiet pages on the right,
+  // no frames and no boxes; src/ui/profil.css
+  const { p, close } = overlay(ui, 'gc-prof pfx');
   const top = h('div', 'gc-ptop');
   const avBox = h('span', 'gc-pav pf-avring');
   const ring = levelRingEl();
@@ -134,7 +135,8 @@ export async function showPlayer(ui, m) {
   const lvRow = h('div', 'pf-lvrow');
   const lvEl = h('span', 'pf-lvtitle');
   const lvNext = h('span', 'pf-lvnext');
-  lvRow.append(lvEl, lvNext);
+  const tpBar = h('div', 'pf-bar'); const tpFill = h('i'); tpBar.append(tpFill);
+  lvRow.append(lvEl, tpBar, lvNext);
   const live = h('div', 'gc-plive hidden');
   const drawHead = () => {
     nmTop.textContent = '';
@@ -145,7 +147,7 @@ export async function showPlayer(ui, m) {
     if (m.own) nmTop.append(h('span', 'gc-own', tr('Geliştirici')));
     const lv = levelOf(m.tp | 0);
     // (review 2026-12-04) no TP known yet (an offline player opened from a list): no "Seviye 1", the ring stays empty
-    const known = (m.tp | 0) > 0;
+    const known = (m.tp | 0) > 0 || !!m.local || !!(ui.app.cloud && ui.app.cloud.user && ui.app.cloud.user.uid === m.fb);
     lvRow.classList.toggle('hidden', !known); lvPill.classList.toggle('hidden', !known);
     lvPill.textContent = String(lv.level);
     lvEl.textContent = tr('Seviye {0} · {1}', lv.level, lv.rank);
@@ -157,6 +159,7 @@ export async function showPlayer(ui, m) {
     const lv = levelOf(m.tp | 0);
     const frac = Math.max(0, Math.min(1, lv.frac || 0));
     ring.fg.setAttribute('stroke-dashoffset', String(Math.round(RING_C * (1 - frac) * 100) / 100));
+    tpFill.style.width = Math.round(frac * 100) + '%';
   };
   drawHead();
   drawLv();
@@ -172,7 +175,7 @@ export async function showPlayer(ui, m) {
   const wait = h('div', 'gc-wait'); wait.append(h('i'), h('i'), h('i')); body.append(wait);
 
   const me = cloud && cloud.user && cloud.user.uid;
-  const isMe = !!(me && m.fb === me);
+  const isMe = !!(me && m.fb === me) || !!m.local;   // (m.local: a game without an account, the local test server)
   let profDone = false, pubData = null, infoData = null, puMod = null, cardData = null;
   const drawBody = () => {
     if (!p.isConnected || !profDone) return;
@@ -201,6 +204,8 @@ export async function showPlayer(ui, m) {
       import('./profile-ui.js').then((pu) => { puMod = pu; return pu.ownPublic(ui.app); })
         .then((lp) => { if (!p.isConnected) return; pubData = lp || null; profDone = true; drawBody(); }, showErr);
     }));
+  } else if (m.local) {
+    import('./profile-ui.js').then((pu) => { puMod = pu; return pu.ownPublic(ui.app); }).then((lp) => { pubData = lp || null; profDone = true; drawBody(); }, () => {});
   } else { body.textContent = ''; body.append(h('div', 'prof-empty', cloud && cloud.loggedIn ? tr('Profil bulunamadı.') : tr('Profilleri görmek için giriş yap.'))); }
 
   // online state, rank and TP from the game server (used for both own profile and other players)
@@ -230,7 +235,7 @@ export async function showPlayer(ui, m) {
   if (isMe) {
     const edit = h('button', 'mbtn small', tr('Profili Düzenle')); edit.type = 'button';
     edit.onclick = () => { safe(() => ui._click()); close(); import('./profile-ui.js').then((pu) => pu.menuProfile(ui)).catch((e) => console.warn('[profile]', e)); };
-    acts.append(edit, h('div', 'prof-dim pf-ownnote', tr('Diğer oyuncular seni böyle görür.')));
+    if (!m.local) acts.append(edit, h('div', 'prof-dim pf-ownnote', tr('Diğer oyuncular seni böyle görür.')));
     return;
   }
   if (!m.fb || !cloud || !cloud.loggedIn) return;

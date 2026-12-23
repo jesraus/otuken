@@ -3,7 +3,8 @@
 // Builders follow entities.js conventions: buildings add meshes to c.body / c.roof (baked later),
 // animated parts go to c.live (left unbaked, attached to the root as userData.live).
 import * as THREE from 'three';
-import { loadSea, hasSea, addSeaModel, seaHeight } from './glb-models.js';
+import { loadSea, hasSea, addShip } from './glb-models.js';
+import { unitModel } from './unit-models.js';
 
 const PI = Math.PI;
 const G = {
@@ -56,6 +57,7 @@ const bx = (p, m, w, h, d, x, y, z) => mk(G.box, p, m, w, h, d, x, y, z);
 const cy = (p, m, r, h, x, y, z) => mk(G.cyl, p, m, r * 2, h, r * 2, x, y, z);
 const cn = (p, m, r, h, x, y, z) => mk(G.cone, p, m, r * 2, h, r * 2, x, y, z);
 const sp = (p, m, r, x, y, z) => mk(G.sph, p, m, r * 2, r * 2, r * 2, x, y, z);
+const hash = (n) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
 function piv(p, x, y, z) { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; }
 // cylinder lying along z
 function cyz(p, m, r, len, x, y, z) { const o = mk(G.cyl, p, m, r * 2, len, r * 2, x, y, z - len / 2); o.rotation.x = PI / 2; o.position.set(x, y, z - len / 2); return o; }
@@ -190,23 +192,58 @@ const SEA_BUILD = {
     bx(c.body, M.water, .62, .02, .15, .8, .13, -1.05);
     cy(c.body, M.hay, .2, .26, -.2, 0, -1.1);
     bx(c.body, c.cm, .02, .12, .2, -s, .3, s - .2);
-    // sheep (pooled 8)
-    const live = new THREE.Group(); c.live = live; live.userData.sheep = [];
-    for (let i = 0; i < 8; i++) {
-      const sh = new THREE.Group(); live.add(sh);
-      mk(G.sph, sh, M.wool, .28, .22, .38, 0, .2, 0);
-      for (let l = 0; l < 4; l++) cy(sh, M.shead, .025, .12, (l & 1 ? .07 : -.07), 0, (l & 2 ? .1 : -.1));
-      const hd = piv(sh, 0, .26, .17); bx(hd, M.shead, .1, .1, .14, 0, -.05, .05);
-      sh.userData.head = hd;
-      const a = i * 2.4, rr = .35 + (i % 3) * .3;
-      sh.position.set(Math.cos(a) * rr, 0, Math.sin(a) * rr * .8 + .2);
-      sh.userData.tx = sh.position.x; sh.userData.tz = sh.position.z; sh.userData.w = i * .7;
+    // the flock (pooled 8): seaAnimBuilding shows as many as the pen holds
+    const live = new THREE.Group(); c.live = live; live.userData.sheep = []; live.userData.wait = !flockReady();
+    for (let i = 0; i < FLOCK.length; i++) {
+      const sh = new THREE.Group(), [id, h] = FLOCK[i], P = beast(sh, id, h / 2), at = spot(i, 0); live.add(sh);   // (/ 2: the pen's animals are drawn twice as big, see pastureSheepK)
+      sh.position.set(at[0], 0, at[1]); sh.rotation.y = hash(i * 9.1) * 6.28;
+      sh.userData = { P, tx: at[0], tz: at[1], w: 1 + i * .9, ph: hash(i), n: 0, on: 0 };
       sh.visible = i < 3;
       live.userData.sheep.push(sh);
     }
   },
 };
 export { SEA_BUILD };
+
+// ---------- the flock ----------
+// (owner 2026-12-23: "ağıldaki hayvanları modelle") steppe ewes, a ram and goats: drawn, turned into 3D and cut into the rigid parts
+// of the four-legged rig by tools/make-units.py (unit-models.js). [model, height in tiles, horns and ears included] beside a man of 1.3.
+const FLOCK = [['koyun', .8], ['koc', .9], ['koyun', .77], ['keci', .9], ['koyun', .82], ['koyun', .76], ['keci', .84], ['koyun', .79]];
+export const flockReady = () => FLOCK.every(([id]) => unitModel(id));
+const BEAST_M = new Map();
+function beastMat(M) {   // (their own picture, no owner's colour on them; EntityView gives it the fog of war)
+  let m = BEAST_M.get(M.id);
+  if (!m) BEAST_M.set(M.id, m = new THREE.MeshStandardMaterial({ map: M.tex, roughness: .92, metalness: 0 }));
+  return m;
+}
+// a beast standing under g, h high: P.hbody, P.hhead, P.hl [front right, front left, back right, back left]. Until its model is there: a few boxes
+function beast(g, id, h) {
+  const Q = unitModel(id), P = { hbody: piv(g, 0, 0, 0), hl: [] };
+  if (Q) {
+    const tex = beastMat(Q), put = (n, o) => { const m = new THREE.Mesh(Q.parts[n].geo, tex); m.castShadow = m.receiveShadow = true; o.add(m); return o; }, at = (n) => piv(P.hbody, ...Q.parts[n].p);
+    put('hbody', P.hbody); P.hhead = put('hhead', at('hhead')); for (let i = 0; i < 4; i++) P.hl.push(put('hl' + i, at('hl' + i)));
+    P.hbody.scale.setScalar(h / Q.h);
+  } else {
+    mk(G.sph, P.hbody, M.wool, .5, .42, .8, 0, .6, 0); P.hhead = piv(P.hbody, 0, .75, .36); bx(P.hhead, M.shead, .18, .2, .3, 0, -.1, .08);
+    for (let i = 0; i < 4; i++) { const l = piv(P.hbody, i & 1 ? .14 : -.14, .42, i & 2 ? -.24 : .24); bx(l, M.shead, .08, .42, .08, 0, -.42, 0); P.hl.push(l); }
+    P.hbody.scale.setScalar(h);
+  }
+  P.leg = P.hl[0].position.y * P.hbody.scale.y; P.y0 = P.hl[0].position.y;
+  return P;
+}
+// where the n-th walk of animal i leads: inside the fence, clear of the shelter, the trough and the hay along the back
+const spot = (i, n) => [(hash(n * 7.7 + i * 3.1 + 1) - .5) * 2.2, -.5 + hash(n * 5.3 + i * 2.9 + 2) * 1.6];
+// one step of a four-legged walk without sliding feet: st the way gone (in the space g stands in), k the size it is drawn at there.
+// Left hind, left front, right hind, right front, one after another; a foot stays on the ground for most of the round.
+const STEP = [.75, .25, .5, 0], STAND = .64;
+function walkBeast(P, u, st, k, dt, A = .36) {
+  u.on += ((st > 0 ? 1 : 0) - u.on) * Math.min(1, dt * 7); if (st > 0) u.ph = (u.ph + st / (2 * P.leg * k * Math.sin(A) / STAND)) % 1;
+  for (let i = 0; i < 4; i++) {
+    const q = (u.ph + STEP[i]) % 1, r = (q - STAND) / (1 - STAND), l = P.hl[i];
+    l.rotation.x = A * u.on * (r < 0 ? 2 * q / STAND - 1 : Math.cos(PI * r)); l.position.y = P.y0 * (1 + (r < 0 ? 0 : Math.sin(PI * r) * .14 * u.on));
+  }
+  const b = Math.sin(u.ph * PI * 4); P.hbody.position.y = P.leg * .03 * b * u.on; return b * u.on;
+}
 
 // the pasture's sheep keep the size (and walking speed) they had in the 6x6 pen, which drew its 3x3 design 2x: a
 // bigger pen (the 9x9 of 2026-11-20 draws it 3x, k = 3) scales them back by 2 / k. Placed pastures and the
@@ -221,32 +258,40 @@ export function seaAnimBuilding(view, v, e, dt, t, U) {
   if (live.userData.herd) { herdAnim(live.userData.herd, dt, t); return; }
   const sh = live.userData.sheep; if (!sh) return;
   const n = Math.max(0, Math.min(8, ((e.pasture && e.pasture.sheep) != null ? e.pasture.sheep : 3) | 0));
-  const sp = .22 * pastureSheepK(v.k);   // (model units a second under the k-scaled root: the same world speed in any pen)
+  const k = pastureSheepK(v.k), sp = .2 * k;   // (model units a second under the k-scaled root: the same world speed in any pen)
   for (let i = 0; i < sh.length; i++) {
-    const s = sh[i], u = s.userData;
+    const s = sh[i], u = s.userData, P = u.P;
     s.visible = i < n; if (!s.visible) continue;
-    const dx = u.tx - s.position.x, dz = u.tz - s.position.z, d = Math.sqrt(dx * dx + dz * dz);
-    if (d > .03) {
-      const st = Math.min(d, dt * sp);
-      s.position.x += dx / d * st; s.position.z += dz / d * st;
+    // the last one born is a lamb that grows until the next one comes
+    const big = k * (i === n - 1 && n > 3 ? .6 + .4 * Math.min(1, (e.pasture && e.pasture.g) || 0) : 1); if (s.scale.x !== big) s.scale.setScalar(big);
+    const dx = u.tx - s.position.x, dz = u.tz - s.position.z, d = Math.sqrt(dx * dx + dz * dz); let st = 0;
+    if (d > .04) {
       let dr = Math.atan2(dx, dz) - s.rotation.y; while (dr > PI) dr -= PI * 2; while (dr < -PI) dr += PI * 2;
-      s.rotation.y += dr * Math.min(1, dt * 4);
-      u.head.rotation.x = 0;
+      s.rotation.y += Math.max(-dt * 1.6, Math.min(dt * 1.6, dr));
+      st = Math.min(d, dt * sp) * Math.max(0, 1 - Math.abs(dr) * .8);   // (it walks round a bend, not sideways)
+      s.position.x += Math.sin(s.rotation.y) * st; s.position.z += Math.cos(s.rotation.y) * st;
+      for (let j = 0; j < n; j++) if (j !== i) {   // (round the others, not through them)
+        const o = sh[j].position, ex = s.position.x - o.x, ez = s.position.z - o.z, l = Math.sqrt(ex * ex + ez * ez), near = .5 * k;
+        if (l < near && l > 1e-4) { const q = Math.min(near - l, st * .9) / l; s.position.x += ex * q; s.position.z += ez * q; }
+      }
+      if ((u.far = (u.far || 0) + dt) > 14) { u.tx = s.position.x; u.tz = s.position.z; }
     } else {
       u.w -= dt;
-      u.head.rotation.x = Math.sin(t * 1.5 + i) > -.2 ? .7 : 0; // graze
       if (u.w <= 0) {
-        u.w = 2 + ((i * 7 + (t * 10) | 0) % 5);
-        const a = (t * 1.7 + i * 2.1) % 6.283, r = .2 + ((i * 13 + (t | 0)) % 9) / 9 * .9;
-        u.tx = Math.max(-1.15, Math.min(1.15, Math.cos(a) * r)); u.tz = Math.max(-.5, Math.min(1.15, Math.sin(a) * r + .3));
+        u.far = 0; u.w = 5 + hash(u.n * 3.1 + i) * 9;
+        for (let q = 0; q < 5; q++) { [u.tx, u.tz] = spot(i, ++u.n); if (sh.every((o, j) => j === i || j >= n || Math.hypot(o.userData.tx - u.tx, o.userData.tz - u.tz) > .62 * k)) break; }
       }
     }
+    const nod = walkBeast(P, u, st, big, dt);
+    // its head is down at the grass most of the time, nibbling; now and then it looks up
+    const graze = st > 0 ? .1 + nod * .05 : Math.sin(t * .31 + i * 2.1) > -.5 ? GRAZE + Math.sin(t * 5 + i) * .05 : Math.sin(t * .6 + i) * .06;
+    P.hhead.rotation.x += (graze - P.hhead.rotation.x) * Math.min(1, dt * 2.2);
   }
 }
+const GRAZE = 1.0;
 
 // the stable's two horses (entities.js stable): each walks to a spot in its own half of the corral, turning first and
 // stepping with the cavalry horse's gait, then stands and grazes a while. Model units under the building's root.
-const hash = (n) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
 function herdAnim(herd, dt, t) {
   for (let i = 0; i < herd.length; i++) {
     const h = herd[i], u = h.userData, P = u.P, hl = P.hl;
@@ -317,10 +362,10 @@ function sailor(p, color, x, y, z, s) {
   bx(g, mat(color, .85), .12, .18, .09, 0, 0, 0); bx(g, M.skin, .08, .08, .08, 0, .18, 0);
   return g;
 }
-// generated ship models: [length (= the procedural pd), share of the model's height under the water, selection ring]
-// (owner 2026-11-25: ships and docks 3x bigger) view-only size factor of the generated ship and dock models
+// (owner 2026-11-25: ships and docks 3x bigger) view-only size factor of the dock model
 export const SEA_K = 3;
-const SHIP_GLB = { fishboat: [1.2, .03, [.8, 1.5]], transport: [2.0, .12, [1.4, 2.4]], galley: [2.3, .1, [1.3, 2.6]], galleon: [2.8, .1, [1.6, 3.1]], ironclad: [3.1, .1, [1.7, 3.4]] };
+// each ship: [length in tiles, selection ring]
+const SHIP_GLB = { fishboat: [3.7, [2.4, 4.5]], transport: [6.2, [4.2, 7.2]], galley: [7.2, [3.9, 7.8]], galleon: [8.6, [4.8, 9.3]], ironclad: [9.3, [5.1, 10.2]] };
 export const SEA_UNITS = { fishboat: 1, transport: 1, galley: 1, galleon: 1, ironclad: 1 };
 // (2026-12-13) the Ejder Gemisi's dragon head at the prow: a red neck rising forward, a gold-horned head, open jaws
 // (2026-12-20: three bright red boxes beside the dock's carved timber) a carved head now: a six-sided neck curving up out of
@@ -351,77 +396,7 @@ function dragonProw(hull, z, y, k) {
   for (const [yy, zz, h] of [[.5, -.04, .12], [.38, -.06, .12], [.24, -.08, .11], [.1, -.13, .1]]) cn(d, DRAGON_D, .028, h, 0, yy, zz).rotation.x = -1.0;   // the crest down its neck
   return d;
 }
-// (owner 2026-12-18 "iskeledeki gemilerin görünümü ... hepsi birbirine benziyor") each ship has its own silhouette and colours,
-// so it is known from far away: hull width / height, wood tone and sail (SHIP_LOOK) and the gear on it (dressShip):
-//   Balıkçı: small, pale wood, cream sail, fish baskets    Nakliye: wide and low, two white felt yurts on deck
-//   Kadırga: narrow, the player's sail, a row of shields   Baştarda: tall dark hull, striped cream sails, stern castle, mancınık
-//   Ejder: black hull, red sails, gold shields, a dragon's head and tail. The player's colour is on every one of them.
-// (2026-12-20: the sails and the gear in the dock's earth tones, see TON in entities.js; the hulls keep their shapes)
-const SHIP_LOOK = {
-  fishboat: { id: 'fb', sail: 0xd2bd8c, wood: [1.12, 1.06, .92] },
-  transport: { id: 'tp', sail: 0xcdb98e, wood: [1.15, 1.02, .8], wide: 1.32, tall: .88 },
-  galley: { id: 'gy', sail: null, wood: [1, .92, .85], wide: .86 },
-  galleon: { id: 'gn', sail: 0xcdb98e, wood: [.7, .6, .52], wide: 1.12, tall: 1.12 },
-  ironclad: { id: 'ej', sail: 0x8b4a34, wood: [.5, .43, .38], wide: 1.04, tall: 1.06 },
-};
-const RED_SAIL = mat(0x8b4a34, .9), BRONZE = mat(0xb08a4a, .7, .15), FELT = mat(0xc6a979, 1), DARKW = mat(0x46342a, .9), STRAW = mat(0xc49f5c, 1);
-function dressShip(type, hull, color, L) {
-  const k = L / 6.9, v = SHIP_LOOK[type], R = .55 * k * (v.tall || 1), W = 1.1 * k * (v.wide || 1), cloth = mat(color, .85);
-  const shields = (m, n, r = .17) => { for (let i = 0; i < n; i++) for (const sd of [-1, 1]) { const z = -L * .3 + i * (L * .6 / (n - 1)); const sh = cy(hull, m, r * k, .05 * k, sd * W, R - .1 * k, z); sh.rotation.z = PI / 2; } };
-  // a square sail with the player's colour in a broad band, on its own mast, a pennant on top
-  const mast = (z, h, sail, band = cloth, w = 1.5) => {
-    cy(hull, M.dwood, .06 * k, h, 0, R * .5, z); bx(hull, sail, w * k, h * .5, .05 * k, 0, R + h * .28, z); bx(hull, band, w * 1.01 * k, h * .14, .06 * k, 0, R + h * .46, z);
-    bx(hull, M.dwood, (w + .15) * k, .07 * k, .07 * k, 0, R + h * .78, z); bx(hull, cloth, .03 * k, .16 * k, .55 * k, 0, R * .5 + h, z - .28 * k);
-  };
-  if (type === 'fishboat') {
-    for (const [x, z] of [[-.3, -.3], [.3, -.36], [0, -.42]]) { const b = cy(hull, STRAW, .2 * k, .28 * k, x * k, R * .45, z * L); sp(hull, M.fish, .16 * k, b.position.x, R * .45 + .28 * k, b.position.z); }   // fish baskets at the stern
-    bx(hull, cloth, .04 * k, .3 * k, .6 * k, 0, R + 2.3 * k, -.1 * L);
-  } else if (type === 'galley') {
-    shields(cloth, 7, .21);
-    const ram = cn(hull, BRONZE, .16 * k, 1.1 * k, 0, .05 * k, L * .47); ram.rotation.x = PI / 2;   // a bronze ram at the bow
-  } else if (type === 'galleon') {
-    shields(cloth, 8);
-    bx(hull, DARKW, 2 * W * .7, .8 * k, L * .18, 0, R * .6, -L * .36);   // a high stern castle with a tent roof in the player's colour
-    bx(hull, BRONZE, 2 * W * .74, .07 * k, L * .19, 0, R * .6 + .8 * k, -L * .36);
-    for (const sd of [-1, 1]) { const r = bx(hull, cloth, W * .92, .07 * k, L * .2, sd * W * .37, R * .6 + 1.02 * k, -L * .36); r.rotation.z = -sd * .5; }
-    mast(L * .3, 2.7 * k, M.canvas, cloth, 1.7);
-    for (const x of [-.36 * k, .36 * k]) { bx(hull, M.lwood, .09 * k, .95 * k, .09 * k, x, R * .6, L * .06 + .28 * k).rotation.x = -.3; bx(hull, M.lwood, .09 * k, .95 * k, .09 * k, x, R * .6, L * .06 - .28 * k).rotation.x = .3; }   // the deck mancınık
-    const arm = bx(hull, M.lwood, .1 * k, .1 * k, 1.7 * k, 0, R * .6 + .9 * k, L * .06 - .35 * k); arm.rotation.x = -.45; sp(hull, M.stone, .17 * k, 0, R * .6 + 1.35 * k, L * .06 - 1.05 * k);
-  } else if (type === 'ironclad') {
-    shields(BRONZE, 9, .2); for (const sd of [-1, 1]) bx(hull, cloth, .07 * k, .16 * k, L * .56, sd * W * .98, R * .2, 0);   // the player's colour along both sides
-    mast(L * .27, 2.7 * k, RED_SAIL, BRONZE); mast(-L * .27, 2.3 * k, RED_SAIL, BRONZE);
-    const tail = piv(hull, 0, R * .8, -L * .47); for (let i = 0; i < 6; i++) { const c = cn(tail, DRAGON, (.24 - i * .03) * k, .5 * k, 0, i * .3 * k, -Math.sin(i * .5) * .5 * k); c.rotation.x = -.7 + i * .25; }   // the dragon's tail
-    for (let i = 0; i < 6; i++) cn(hull, BRONZE, .1 * k, .34 * k, 0, R * .95, -L * .18 + i * L * .07);   // its back spines
-  } else if (type === 'transport') {
-    for (const z of [-L * .24, L * .2]) {   // two felt yurts for the men
-      cy(hull, FELT, W * .66, .42 * k, 0, R * .45, z); const d = sp(hull, FELT, W * .66, 0, R * .45 + .42 * k, z); d.scale.y *= .62; cy(hull, cloth, W * .69, .12 * k, 0, R * .45 + .3 * k, z); cy(hull, BRONZE, W * .16, .07 * k, 0, R * .45 + .42 * k + W * .4, z);
-    }
-    for (const sd of [-1, 1]) { bx(hull, STRAW, .42 * k, .36 * k, .5 * k, sd * .5 * k, R * .45, -L * .02); }   // hay for the horses
-  }
-}
-// all the gear of one ship type in one player's colour, merged into one mesh per material: the same geometry for every such
-// ship, so the instancer draws a whole fleet's gear in a few calls (before: up to 30 draws for each ship)
-const GEAR = new Map();
-function addGear(hull, type, color, L, mh) {
-  const key = type + '|' + color; let list = GEAR.get(key);
-  if (!list) {
-    const g = new THREE.Group(); dressShip(type, g, color, L); if (type === 'ironclad') dragonProw(g, L * .44, mh * .26, L / 1.9);
-    g.updateMatrixWorld(true); const by = new Map(); list = [];
-    g.traverse((o) => { if (!o.isMesh) return; const q = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld); if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(q); });
-    for (const [m, qs] of by) {
-      let n = 0; for (const q of qs) n += q.attributes.position.count;
-      const out = new THREE.BufferGeometry(), P3 = new Float32Array(n * 3), N3 = new Float32Array(n * 3); let at = 0;
-      for (const q of qs) { P3.set(q.attributes.position.array, at * 3); N3.set(q.attributes.normal.array, at * 3); at += q.attributes.position.count; q.dispose(); }
-      out.setAttribute('position', new THREE.BufferAttribute(P3, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N3, 3)); out.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
-      out.computeBoundingSphere(); out.computeBoundingBox(); list.push([out, m]);
-    }
-    GEAR.set(key, list);
-  }
-  for (const [geo, m] of list) { const o = new THREE.Mesh(geo, m); o.castShadow = true; o.receiveShadow = true; o.userData.glb = true; hull.add(o); }
-}
-// the model file a ship type is drawn with, and whether it is here (entities.js: a ship built before that is rebuilt then)
-const shipFile = (type) => type === 'galleon' || type === 'ironclad' ? 'galley' : type;
-export const shipModelReady = (type) => hasSea(shipFile(type));
+export const shipModelReady = (type) => hasSea(type);   // (entities.js: a ship built before its file came is rebuilt then)
 // builds into `inner` (already in root); returns dims pre-USCALE (entities.js multiplies by USCALE)
 export function makeSeaUnit(type, color, A, root, inner, P) {
   const US = 1.25, cloth = mat(color, .85);
@@ -430,26 +405,18 @@ export function makeSeaUnit(type, color, A, root, inner, P) {
   P.ship = type;
   let h = 1, pw = .5, pd = 1.2;
   const hw = A === 0 ? M.log : M.wood;   // (2026-12-13: no iron hulls, no gunpowder age)
-  // (2026-12-13) the Baştarda (galleon) and the Ejder Gemisi (ironclad) are big galleys: the galley's model, longer
-  const gt = shipFile(type);
   try { loadSea(); } catch (err) { /* procedural ships */ }
-  const G0 = SHIP_GLB[type], GL = G0 && [G0[0] * SEA_K, G0[1], [G0[2][0] * SEA_K, G0[2][1] * SEA_K]];
-  if (GL && hasSea(gt)) {
-    // generated model (glb-models.js): the hull only; wake, cannon flashes and funnel smoke as the procedural ship
-    const V = SHIP_LOOK[type] || null, m = addSeaModel(hull, gt, color, GL[0], 0, 0, V);
-    const mh = seaHeight(gt) * GL[0] * ((V && V.tall) || 1);
-    m.position.y = -mh * GL[1];   // (the keel under the waterline)
+  const GL = SHIP_GLB[type], S = GL && addShip(hull, type, color);
+  if (S) {
+    // laid by hand (tools/make-ships.py), at its own size: the hull with its sails and gear; wake, splashes and dying as the procedural ship
     P.glb = true;
-    if (type === 'fishboat') {
-      const k = SEA_K * .65;
-      P.net = piv(hull, GL[0] * .24, mh * .36, .15 * k);
-      P.netGlb = true; P.net.visible = false;
-      bx(P.net, M.dwood, .05 * k, .05 * k, .9 * k, 0, 0, .4 * k);
-      bx(P.net, M.net, .55 * k, .04 * k, .45 * k, .22 * k, -.08 * k, .68 * k);
+    if (type === 'fishboat') {   // the net it casts while fishing: a ring of cork floats on the water beside it, held by two lines
+      P.net = piv(root, 1.75, .03, .1); P.netGlb = true; P.net.visible = false;
+      for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2; sp(P.net, M.lwood, .06, Math.cos(a) * .72, 0, Math.sin(a) * .95); }
+      for (const z of [-.5, .5]) { const l = bx(P.net, M.net, 1.0, .025, .025, -.95, .2, z); l.rotation.z = -.42; }
     }
-    addGear(hull, type, color, GL[0], mh);
-    if (type === 'transport') { P.figs = []; P.nfig = 0; for (let i = 0; i < 10; i++) { const f = sailor(hull, color, (i & 1 ? .2 : -.2), mh * (1 - GL[1]) * .35, -.6 + (i >> 1) * .3, .9); f.visible = false; P.figs.push(f); } }
-    h = Math.max(.8, mh * (1 - GL[1])); pw = GL[0] * .4; pd = GL[0]; P.ringE = GL[2];
+    if (type === 'transport') { P.figs = []; P.nfig = 0; for (let i = 0; i < 10; i++) { const f = sailor(hull, color, i & 1 ? .98 : -.98, .3, -1.7 + (i >> 1) * .85, 2.1); f.visible = false; P.figs.push(f); } }
+    h = Math.max(.8, S[1] * .8); pw = GL[0] * .4; pd = GL[0]; P.ringE = GL[1];
   } else if (type === 'fishboat') {
     if (A === 0) { const b = cyzC(hull, M.log, .16, 1.1, 0, .05, 0); b.scale.x = 1.3; bx(hull, M.dwood, .22, .04, .9, 0, .14, 0); }
     else { bx(hull, hw, .38, .18, 1.0, 0, -.06, 0); bx(hull, M.dwood, .42, .04, 1.02, 0, .12, 0); const bw = bx(hull, hw, .26, .16, .26, 0, -.05, .56); bw.rotation.y = PI / 4; }
@@ -542,8 +509,8 @@ export function seaAnimUnit(view, v, e, dt, t, gt, y) {
   if (P.flags) for (let i = 0; i < P.flags.length; i++) P.flags[i].rotation.y = Math.sin(t * 3 + i) * .25;
   if (P.net) {
     if (P.netGlb) P.net.visible = fishing && v.vis !== false;
-    P.net.rotation.z = fishing ? -.45 + Math.sin(t * 3.0) * .35 : 0;
-    P.net.rotation.x = fishing ? .2 + Math.cos(t * 3.0) * .18 : 0;
+    if (P.netGlb) { const q = 1 + Math.sin(t * 1.1) * .08; P.net.scale.set(q, 1, q); P.net.position.y = .03 + Math.sin(t * 2.2) * .015; }
+    else { P.net.rotation.z = fishing ? -.45 + Math.sin(t * 3.0) * .35 : 0; P.net.rotation.x = fishing ? .2 + Math.cos(t * 3.0) * .18 : 0; }
   }
   if (P.fishRing) {
     P.fishRing.visible = fishing && v.vis !== false;

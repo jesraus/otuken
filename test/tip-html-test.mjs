@@ -1,5 +1,5 @@
 // Ötüken - a tooltip's desc is plain text: _showTip escapes it, so markup put there is shown to the player as code
-// (owner 2026-12-20: "<div class="scs tip"><span class="sc">" on the Gökbörü Okçusu's tip). Numbers and tables go in
+// (owner 2026-12-20: "<div class="scs tip"><span class="sc">" on the Bozkurt Okçusu's tip). Numbers and tables go in
 // extraHtml. This reads the source: every desc given to a tip, up to the end of its expression, must carry no tags.
 import fs from 'node:fs';
 import path from 'node:path';

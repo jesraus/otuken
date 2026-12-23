@@ -36,7 +36,7 @@ const hash = (t) => "'sha256-" + crypto.createHash('sha256').update(t.replace(/\
 
 // runs the page's two inline loaders (not the import map) in a fake document; returns what they would load
 function runLoaders(html, { host = 'otuken.onrender.com', search = '', failCdn = false } = {}) {
-  const [, head, body] = inlineScripts(html);
+  const S = inlineScripts(html), head = S[1], body = S[S.length - 1];   // (between them: the greeting in the player's language)
   const meta = /<meta name="otuken-cdn" content="([^"]*)">/.exec(html);
   const written = [], scripts = [], warns = [];
   let cssEl = null;
@@ -67,7 +67,7 @@ try {
   ok(html === disk.replace('<meta name="otuken-cdn" content="">', '<meta name="otuken-cdn" content="' + SHA + '">'), 'nothing else of the page changes');
   ok(html.includes("'https://cdn.jsdelivr.net/gh/mrtdemissek/otuken@' + c + '/'") && html.includes("l.href = './style.css'") && html.includes("'./src/main.js'"), 'loaders: CDN base at the commit, host fallbacks for style.css and src/main.js');
   const hs = inlineScripts(html);
-  ok(hs.length === 3 && hs.every((t) => csp.includes(hash(t))), 'CSP carries the hash of every inline script (import map + 2 loaders)');
+  ok(hs.length >= 3 && hs.every((t) => csp.includes(hash(t))), 'CSP carries the hash of every inline script (import map, 2 loaders, the greeting)');
   ok(/style-src [^;]*https:\/\/cdn\.jsdelivr\.net/.test(csp) && /script-src [^;]*https:\/\/cdn\.jsdelivr\.net/.test(csp) && /connect-src [^;]*https:\/\/cdn\.jsdelivr\.net/.test(csp), 'CSP allows jsDelivr for styles, scripts and fetches');
   ok(r.headers.get('cache-control') === 'no-cache' && /^W\/"p[0-9a-f]{16}"$/.test(etag || ''), 'page: no-cache with a content ETag');
   const r304 = await fetch(live.base + '/index.html', { headers: { 'if-none-match': etag } });

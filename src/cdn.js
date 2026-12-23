@@ -28,12 +28,14 @@ let fails = 0;
 // the URLs to try for assets/<rel>, in order: [CDN, host] or [host]
 // files this copy added after ASSET_PIN (Turkish myth units, 2026-12-13): jsDelivr has none of them at the pin, and an
 // <img> (src/icons.js) takes only the first URL, so they always come from the host
-const HOST_ONLY = new Set(['icons/img/u-bozkurt.webp', 'icons/img/u-atliokcu.webp', 'icons/img/u-tepegoz.webp', 'icons/img/u-sahmaran.webp',
+const HOST_ONLY = new Set(['icons/img/u-bozkurt.webp', 'icons/img/u-atliokcu.webp', 'icons/img/u-tepegoz.webp', 'icons/img/u-tugrul.webp',
   'icons/img/u-yeniceri.webp', 'icons/img/u-atliyeniceri.webp', 'icons/img/u-karakam.webp', 'icons/img/u-baksi.webp',
   'icons/img/u-oduncu.webp', 'icons/img/u-madenci.webp',
   'textures/stylized/lava.jpg', 'textures/stylized/lava-emissive.jpg']);   // (2026-12-16 specialist villagers)
+// (2026-12-22, the new look: whole folders added after the pin; may go once ASSET_PIN names a commit that has them)
+const HOST_DIRS = /^(models\/(yapi|units)|cards|ui|icons\/img)\//;
 export function assetUrls(rel) {
-  return USE_CDN && fails < MAX_FAILS && !HOST_ONLY.has(rel) ? [CDN_ASSETS + rel, HOST_ASSETS + rel] : [HOST_ASSETS + rel];
+  return USE_CDN && fails < MAX_FAILS && !HOST_ONLY.has(rel) && !HOST_DIRS.test(rel) ? [CDN_ASSETS + rel, HOST_ASSETS + rel] : [HOST_ASSETS + rel];
 }
 // a CDN load failed (the caller then tries the host)
 export function cdnFailed() { fails++; }

@@ -7,7 +7,6 @@
 <!-- the deployed commit: server.js fills it in on the live site (RENDER_GIT_COMMIT), then style.css and src/** come
      from jsDelivr at that commit instead of this host; empty = everything from this host (README: How the live site is served) -->
 <meta name="otuken-cdn" content="">
-<link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="icon" href="./favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -69,9 +68,6 @@
   document.write('<link rel="stylesheet" id="otuken-css" href="' + window.OTUKEN_CODE + 'style.css">');
   var l = document.getElementById('otuken-css');
   if (on && l) l.onerror = function () { l.onerror = null; console.warn('[cdn] style.css from this host'); l.href = './style.css'; };
-  /* the icon sprite (284 KB) starts to download now, next to the modules, not after all of them (src/icons.js takes this
-     promise of its text). src/cdn.js knows where assets come from: the asset pin on jsDelivr, or this host */
-  if (typeof fetch === 'function') window.OTUKEN_SPRITE = import(window.OTUKEN_CODE + 'src/cdn.js').then(function (m) { return m.fetchAsset('icons/icons.svg', undefined, { cache: 'no-cache' }); }).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; });
   /* drafts, off unless the URL asks: ?menu2 / ?menu3 pick a main menu draft (its module is imported only then), and
      ?menu3 also turns on the new look for every screen (html.theme3): its fonts and stylesheets are written here, by
      the parser, so the first paint already has them. Without the flag none of this is requested. */
@@ -80,7 +76,7 @@
   if (d === 'menu3') {
     if (document.documentElement) document.documentElement.classList.add('theme3');
     var t = window.OTUKEN_CODE + 'src/ui/', css = function (id, href) { document.write('<link rel="stylesheet" id="' + id + '" href="' + href + '">'); };
-    css('otuken-menu3-font', 'https://fonts.googleapis.com/css2?family=Cormorant+SC:wght@500;600;700&family=Literata:wght@500;600;700;800&family=Mulish:wght@500;600;700;800&display=swap');
+    css('otuken-menu3-font', 'https://fonts.googleapis.com/css2?family=Grenze:wght@500;600;700;800&family=Sofia+Sans+Semi+Condensed:wght@500;600;700;800&display=swap');
     css('otuken-t3', t + 'theme3.css');
     css('otuken-menu3-css', t + 'menu3.css');
   }
@@ -88,35 +84,40 @@
      what it imports, what those import, then the menu's own modules - they took 7 request waves one after the other.)
      PRE: the static imports of src/main.js; PRE_MENU3: the main menu's modules; PRE_EN: the English texts. */
   /* PRELOAD-BEGIN the three lists are written by: node tools/build-preload.mjs */
-  var PRE = 'main.js testmode.js sim/game.js demo-battle.js render/renderer.js ui/ui.js input.js audio.js storage.js profile.js cloud/sync.js chatlog.js net/hashparts.js version.js cloud/config.js cloud/auth.js cloud/google.js net/notice.js ui/notice-ui.js i18n.js icons.js render/glb-models.js data.js sim/dmath.js sim/mapscript.js sim/ai.js sim/quests.js sim/tutorial.js sim/history.js render/fx.js render/entities.js render/world-batches.js render/floaters.js render/feel.js render/orderlines.js render/textures.js ui/profile-ui.js rank.js ui/cloud-ui.js ui/mention.js ui/gchat-ui.js ui/map-preview.js ui/tutorial-ui.js ui/ask.js ui/graphs-ui.js ui/busy.js ui/army-panels.js cursor.js cdn.js voice-lines.js cloud/rest.js cloud/codec.js avatars.js render/construction.js render/models-sea.js render/static-batch.js render/wolf-head.js render/horse-sculpt.js render/fx-shaders.js ui/banner.js achievements.js ui/theme3.js ui/map-preview-data.js';
-  var PRE_MENU3 = 'ui/menu3.js ui/mp-resume.js ui/menu-shared.js ui/privacy-ui.js ui/menu3-art.js ui/menu3-otuken.js';
-  var PRE_EN = 'i18n/en-ui.js i18n/en-data.js i18n/en-sim.js i18n/en-misc.js';
+  var PRE = 'main.js testmode.js ui/karsilama.js sim/game.js demo-battle.js render/renderer.js ui/ui.js input.js audio.js storage.js profile.js cloud/sync.js chatlog.js net/hashparts.js version.js cloud/config.js cloud/auth.js cloud/google.js net/notice.js ui/notice-ui.js i18n.js icons.js render/glb-models.js sim/kut.js sim/tactics.js sim/lair.js sim/ferry.js sim/rites.js sim/kraken.js data.js sim/dmath.js sim/mapscript.js sim/ai.js sim/quests.js sim/tutorial.js sim/history.js render/fx.js render/titan-fx.js render/entities.js render/world-batches.js render/floaters.js render/feel.js render/orderlines.js render/textures.js render/ground.js render/nature.js render/hafif.js render/unit-bodies.js ui/profile-ui.js rank.js ui/cloud-ui.js ui/mention.js ui/gchat-ui.js ui/map-preview.js ui/tutorial-ui.js ui/ask.js ui/graphs-ui.js ui/busy.js ui/army-panels.js ui/kut-ui.js ui/war-ui.js cursor.js cdn.js voice-lines.js cloud/rest.js cloud/codec.js avatars.js render/fx-shaders.js render/construction.js render/models-sea.js render/static-batch.js render/wolf-head.js render/horse-sculpt.js render/gait.js render/flight.js render/kraken-view.js render/sancak.js render/lod.js render/unit-models.js ui/banner.js achievements.js ui/theme3.js ui/map-preview-data.js';
+  var PRE_MENU3 = 'ui/menu3.js ui/mp-resume.js ui/menu-shared.js ui/privacy-ui.js ui/muzik-ui.js';
+  var PRE_EN = 'i18n/en-ui.js i18n/en-data.js i18n/en-sim.js i18n/en-misc.js i18n/en-new.js';
   /* PRELOAD-END */
+  var en = false;   /* (the language, as src/i18n.js picks it) */
+  try {
+    var s = null;
+    try { s = localStorage.getItem('otuken.lang'); } catch (e) { /* no storage */ }
+    if (s === 'tr' || s === 'en') en = s === 'en';
+    else { var ls = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]; en = !ls.some(function (x) { return /^tr\b/i.test(String(x || '')); }); }
+  } catch (e) { en = false; }
+  window.OTUKEN_EN = en;
   if (on) {
-    var en = false;   /* (the language, as src/i18n.js picks it) */
-    try {
-      var s = null;
-      try { s = localStorage.getItem('otuken.lang'); } catch (e) { /* no storage */ }
-      if (s === 'tr' || s === 'en') en = s === 'en';
-      else { var ls = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]; en = !ls.some(function (x) { return /^tr\b/i.test(String(x || '')); }); }
-    } catch (e) { en = false; }
     (PRE + (d === 'menu3' ? ' ' + PRE_MENU3 : '') + (en ? ' ' + PRE_EN : '')).split(' ').forEach(function (p) { if (p) document.write('<link rel="modulepreload" href="' + window.OTUKEN_CODE + 'src/' + p + '">'); });
   }
 })();
 </script>
-<!-- emoji fallback: Windows 10's emoji font lacks the newer icons (🪵 🪨 🪙 🫐); only the glyphs a page uses are downloaded -->
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap">
 <!-- Ötüken: the Old Turkic (Orkhon) letters under the logo (only that range is downloaded), then the game's own look
      (src/ui/brand.css), last so it wins over every stylesheet above -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Old+Turkic&display=swap">
 <link rel="stylesheet" id="brand-css" href="./src/ui/brand.css">
+<link rel="stylesheet" id="kut-css" href="./src/ui/kut.css">
+<link rel="stylesheet" id="oyma-css" href="./src/ui/oyma.css">
+<link rel="stylesheet" id="karsilama-css" href="./src/ui/karsilama.css">
+<link rel="stylesheet" id="profil-css" href="./src/ui/profil.css">
 </head>
 <body>
 <canvas id="game"></canvas>
 <div id="ui"></div>
-<div id="boot-splash" aria-hidden="true"><span class="brand-emblem bs-emblem"></span><span class="bs-row"><span class="brand-horn"></span><b class="brand-name">ÖTÜKEN</b><span class="brand-horn brand-horn-r"></span></span><span class="brand-runes bs-runes">&#x10C07;&#x10C45;&#x10C1C;&#x10C24;</span><i></i></div>
+<div id="boot-splash" aria-hidden="true"><span class="bs-selam"><img class="bs-soz" src="./assets/ui/karsilama/soz.webp" alt="" fetchpriority="high"><q id="bs-anlam">Türk Oğuz beyleri, ulusu işitin; üstte gök basmasa, altta yer delinmese, Türk ulusu, ilini töreni kim bozabilecekti?</q><em id="bs-selam">Ulu atalarımıza saygı ve minnetle</em></span><span class="bs-logo"><img src="./assets/ui/logo.webp" alt="" width="960" height="649" fetchpriority="high"></span><b class="brand-name">ÖTÜKEN</b><span class="bs-yuk"><em id="bs-yuk">Atlar eyerleniyor…</em><u></u></span><p class="bs-uyari" id="bs-uyari">Bu oyunda hiçbir dine, inanca veya kutsal kişiye yönelik küçümseme, alay ya da hakaret amaçlanmamıştır.</p></div>
+<script>/* the loading line: what the camp is busy with, a new word every second and a half */ (function () { var e = document.getElementById('bs-yuk'), n = 0, L = window.OTUKEN_EN ? ['Saddling the horses…', 'Raising the balbals…', 'Chaining the giant…', 'Pitching the tents…', 'Unfurling the banners…'] : ['Atlar eyerleniyor…', 'Balballar dikiliyor…', 'Tepegöz zincirleniyor…', 'Çadırlar kuruluyor…', 'Sancaklar açılıyor…']; e.textContent = L[0]; var t = setInterval(function () { if (!e.isConnected) return clearInterval(t); if (performance.now() < 7600) return; n = Math.min(n + 1, L.length - 1); e.textContent = L[n]; }, 1100); })();</script>
+<script>/* (the greeting in the player's language: window.OTUKEN_EN is set in <head>) */ if (window.OTUKEN_EN) { document.getElementById('bs-selam').textContent = 'With respect and gratitude to our great ancestors'; document.getElementById('bs-anlam').textContent = 'Lords and people of the Turks and Oghuz, hear this: if the sky above did not collapse and the earth below did not give way, who could destroy your state and your laws, O Turkish people?'; document.getElementById('bs-uyari').textContent = 'This game is not meant to belittle, mock or insult any religion, belief or holy person.'; }</script>
 <script>
 /* the game's entry module (its imports load from the same place); if it or any module it imports cannot be fetched
    from the CDN, nothing of it has run yet and the same files are loaded from this host */

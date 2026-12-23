@@ -2,16 +2,18 @@
 // account card of the main menu, avatars, the account part of the Profil screen, save badges and the delete-save
 // question. All user-controlled text (e-mail, names, server messages) goes in via textContent only; avatar markup
 // is constant SVG from src/avatars.js.
+import { ico, demir } from '../icons.js';
 import { avatarById, avatarOf, defaultAvatar, isPhotoAvatar, AVATARS } from '../avatars.js';
 import { TP_RULES } from '../cloud/sync.js';
 import { levelOf, tierById, PLACEMENT_MATCHES } from '../rank.js';
 import { ask } from './ask.js';
 import { tr, loc } from '../i18n.js';
 import { GAME_NAME, GAME_RUNES } from './theme3.js';
+import { assetUrls } from '../cdn.js';
 
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; };
 const safe = (fn, fb) => { try { return fn(); } catch (e) { console.warn(e); return fb; } };
-const STATUS_ICON = { synced: '✔', pending: '⏳', offline: '⚠', expired: '⚠', busy: '⏳', guest: '' };
+const STATUS_ICON = { synced: 'save', pending: 'hour', offline: 'lock', expired: 'lock', busy: 'hour' };
 // the multicolour Google "G" (constant markup, no user data)
 const G_SVG = '<svg class="gbtn-g" viewBox="0 0 48 48" width="18" height="18" aria-hidden="true" focusable="false">' +
   '<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>' +
@@ -28,7 +30,7 @@ export function avatarEl(id, uid, cls = '') {
   const renderPreset = (presetId) => {
     const a = avatarById(presetId);
     s.textContent = '';
-    if (a) { s.innerHTML = a.svg; s.title = tr(a.name); }
+    if (a) { s.innerHTML = ico(a.pic); s.title = tr(a.name); }
   };
   if (isPhotoAvatar(id)) {
     const img = document.createElement('img');
@@ -50,7 +52,7 @@ export function avatarPicker(current, onPick) {
   for (const a of AVATARS) {
     const b = h('button', 'av-pick' + (a.id === current ? ' on' : ''));
     b.type = 'button'; b.title = tr(a.name); b.setAttribute('aria-label', tr(a.name));
-    b.innerHTML = a.svg;
+    b.innerHTML = ico(a.pic);
     b.onclick = () => onPick(a.id, b);
     g.append(b);
   }
@@ -179,9 +181,9 @@ function nightGate(ui) {
   }
   ui.menuEl.prepend(sky);
   const brand = h('div', 'gate-brand');
-  const row = h('span', 'gate-row');
-  row.append(h('span', 'brand-horn'), h('b', 'brand-name gate-name', GAME_NAME), h('span', 'brand-horn brand-horn-r'));
-  brand.append(h('span', 'brand-emblem gate-emblem'), row, h('span', 'brand-runes gate-runes', GAME_RUNES), h('div', 'gate-tag', tr('Çağları aş · Uygarlığını kur')));
+  const logo = document.createElement('img'); logo.alt = GAME_NAME; logo.draggable = false; logo.src = assetUrls('ui/logo.webp')[0];
+  const row = h('span', 'oy-logo'); row.append(logo);
+  brand.append(row, h('div', 'gate-tag', tr('Çağları aş · Uygarlığını kur')));
   box.append(brand);
   return box;
 }
@@ -211,7 +213,8 @@ export function statusPill(cloud) {
   const draw = () => {
     const st = cloud.status;
     s.className = 'acc-status st-' + st;
-    s.textContent = (STATUS_ICON[st] ? STATUS_ICON[st] + ' ' : '') + cloud.statusText;
+    s.textContent = ' ' + cloud.statusText;
+    if (STATUS_ICON[st]) s.insertAdjacentHTML('afterbegin', demir(STATUS_ICON[st]));
     s.title = cloud.lastError || '';
   };
   draw();
@@ -301,11 +304,11 @@ export function accountLine(ui, box) {
 }
 
 // ---------- saves ----------
-// marker for the save lists: every save of a signed-in account can be in the cloud
+// marker for the save lists (markup): every save of a signed-in account can be in the cloud
 export function saveBadge(s) {
   if (!s || !s.cloud || s.cloud === 'none') return '';
-  if (s.cloud === 'newer') return '☁↓ ';
-  return '☁ ';
+  if (s.cloud === 'newer') return demir('save') + ' ↓ ';
+  return demir('save') + ' ';
 }
 export function saveBadgeTitle(s) {
   if (!s || !s.cloud) return '';

@@ -34,7 +34,7 @@ const mkCtx = (maps) => ({ _batchMaps: maps, _hpB: { flush() {} }, _hpF: { flush
 
 // 1) a batch stored WITHOUT _k (the GPU-posed body batch was made this way) leaves its map when disposed
 {
-  const M = new Map(), geo = {}, b = new IBatch(scene, geo, {}, 0, true, true);
+  const M = new Map(), geo = {}, b = new IBatch(scene, geo, { userData: {} }, 0, true, true);
   M.set(geo, b);
   const ctx = mkCtx([M]);
   b.push(new Array(16).fill(0)); flushAll(ctx, 1);
@@ -45,7 +45,7 @@ const mkCtx = (maps) => ({ _batchMaps: maps, _hpB: { flush() {} }, _hpF: { flush
 }
 // 2) the same with _k set, as the other batches are made
 {
-  const M = new Map(), key = 'k', b = new IBatch(scene, {}, {}, 0, true, true); b._k = key;
+  const M = new Map(), key = 'k', b = new IBatch(scene, {}, { userData: {} }, 0, true, true); b._k = key;
   M.set(key, b);
   flushAll(mkCtx([M]), 603);
   ok(!M.has(key), 'a disposed batch made with _k leaves its map');

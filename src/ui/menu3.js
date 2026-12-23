@@ -4,51 +4,38 @@
 // Genel Sohbet on the right and a slim tip bar at the bottom. Off without ?menu3; reuses newsBox / gchatPanel.
 import { levelOf } from '../rank.js';
 import { avatarEl, tpText, loginScreen, googleBlock, rankBadge, placementBadge } from './cloud-ui.js';
-import { BANNER_COLORS, getBanner, paintBanner, ornamentOf, ORNAMENT_IDS } from './banner.js';
+import { colorOf } from './banner.js';
 import { interruptedEntry } from './notice-ui.js';
 import { lastSaveText } from './mp-resume.js';
-import { ico } from '../icons.js';
+import { ico, demir } from '../icons.js';
 import { tr } from '../i18n.js';
 import {
   MENU3, safe, h, htmlEl, ensureCss, clickOf, frameDemoCamera, confirmLogout, buildMenuChat, warmMenuModules, SVG_TROPHY,
-  SVG_USER, SVG_GEAR, SVG_LOGOUT,
-  SVG_NEWS, SVG_BULB, SVG_BELL, SVG_MAIL, SVG_GITHUB,
+  SVG_GEAR, SVG_LOGOUT, SVG_BULB, SVG_MAIL, SVG_SEND,
 } from './menu-shared.js';
 import { withBusy } from './busy.js';
 import { privacyLink } from './privacy-ui.js';
+import { songStrip } from './muzik-ui.js';
 
 // (owner 2026-12-03) the donation page
 import { assetUrls, cdnFailed } from '../cdn.js';
-import { ITEM_ARTS, SVG_CHEV, SVG_PLANE } from './menu3-art.js';
-import { GAME_NAME, GAME_RUNES } from './theme3.js';
-import { ICONS as OTK_ICONS, STEPPE_ARTS } from './menu3-otuken.js';
-// (owner 2026-12-16: "ana menüyü ... ötükene özgü bir şekilde düzenleyelim ... genel hissiyatı ve kullanışlılığı bozma")
-// Ötüken's own icons and steppe scenes on the play list and tiles; ?menu=eski: the old painted icons and castle scenes
-const OTK_MENU = typeof location === 'undefined' || !/[?&]menu=eski\b/.test(location.search);
-
+import { GAME_NAME } from './theme3.js';
 export { MENU3 };
 
-// (owner 2026-12-04: "süper durdu") the menu's buttons and tiles carry painted low-poly pictures in the style of the in-game
-// icons, assets/icons/ui/menu/<key>.webp (128 px); the CDN first, the host if that fails (see the error listener in menu3Main)
-const menuPic = (key) => {
-  if (OTK_MENU && OTK_ICONS[key]) return OTK_ICONS[key];
-  const u = assetUrls('icons/ui/menu/' + key + '.webp');
-  return `<img class="m3-pic" src="${u[0]}"${u.length > 1 ? ` data-host="${u[1]}"` : ''} alt="" draggable="false" decoding="async">`;
-};
+// the signs of the menu's buttons: the game's own forged icons (src/icons.js)
+const SIGN = { play: 'swords', multi: 'users', sandbox: 'home', cont: 'play', saves: 'save', friends: 'ally', howto: 'book' };
+const menuPic = (key) => demir(SIGN[key], 'm3-pic');
 
 const CSS_ID = 'otuken-menu3-css';
 const FONT_ID = 'otuken-menu3-font';
-const TIP_KEY = 'otuken.m3TipClosed';
 
-const tipClosed = () => { try { return sessionStorage.getItem(TIP_KEY) === '1'; } catch { return false; } };
-const closeTip = () => { try { sessionStorage.setItem(TIP_KEY, '1'); } catch { /* ignore */ } };
 let mailDotNow = null, mailListening = false;   // the envelope's unread dot of the menu on screen (menu3Main)
 let rankAskAt = 0;   // the last time the player card asked the server for the rank
 let bannerDrawNow = null, bannerListening = false;   // the same for the player card's banner (one listener per session)
 
 export function menu3Main(ui, note) {
   if (!ui._signedIn()) { loginScreen(ui); if (note) ui._menuNote(note); return; }
-  ensureCss(FONT_ID, 'https://fonts.googleapis.com/css2?family=Cormorant+SC:wght@500;600;700&family=Literata:wght@500;600;700;800&family=Mulish:wght@500;600;700;800&display=swap');
+  ensureCss(FONT_ID, 'https://fonts.googleapis.com/css2?family=Grenze:wght@500;600;700;800&family=Sofia+Sans+Semi+Condensed:wght@500;600;700;800&display=swap');
   ensureCss(CSS_ID, new URL('./menu3.css', import.meta.url).href);
   ensureCss('brand-css', new URL('./brand.css', import.meta.url).href);   // (the game's own look, src/ui/brand.css; index.html links it already)
   frameDemoCamera(ui, { dist: 46, pitch: 1.0 });
@@ -58,7 +45,7 @@ export function menu3Main(ui, note) {
 
   const cloud = ui.app.cloud;
   const prof = safe(() => ui.app.getProfile(), null);
-  const root = h('div', 'm3-root' + (OTK_MENU ? ' m3-otk m3-otk-lay' : ''));
+  const root = h('div', 'm3-root m3-otk m3-otk-lay');
   root.addEventListener('error', (ev) => {
     const t = ev.target;
     if (!t || t.tagName !== 'IMG' || !t.dataset || !t.dataset.host) return;
@@ -74,10 +61,8 @@ export function menu3Main(ui, note) {
 
   const brand = h('div', 'm3-brand');
   // the logo: ram horn, the wolf emblem, the name (theme3.js GAME_NAME) over its Old Turkic letters, ram horn (brand.css)
-  brand.innerHTML = '<span class="brand-horn"></span><span class="brand-emblem" aria-hidden="true"></span><span class="m3-brand-txt"><span class="m3-logo brand-name"></span>' +
-    '<span class="brand-runes" aria-hidden="true"></span><span class="m3-tagline"></span></span><span class="brand-horn brand-horn-r"></span>';
-  brand.querySelector('.m3-logo').textContent = GAME_NAME;
-  brand.querySelector('.brand-runes').textContent = GAME_RUNES;
+  brand.innerHTML = '<span class="brand-emblem" aria-hidden="true"></span><span class="m3-brand-txt"><span class="m3-logo brand-img" role="img"></span><span class="m3-tagline"></span></span>';
+  brand.querySelector('.m3-logo').setAttribute('aria-label', GAME_NAME);
   brand.querySelector('.m3-tagline').textContent = tr('Çağları aş · Uygarlığını kur');
 
   // (owner 2026-12-04: "ortada logo olacak, üst ortadaki menüleri oradan alalım, kutucuklara koyalım") Arkadaşlar /
@@ -141,87 +126,50 @@ export function menu3Main(ui, note) {
     leftInner.append(exp);
   }
 
-  // 1) the player card, top-left in the bar (owner 2026-12-04): the red banner with the avatar hangs from the top edge,
-  //    beside it name, Profil / Çıkış, rank and the TP bar
+  // 1) who is playing (owner 2026-12-22: "profil bilgilerimizi yazan ekran da geliştirilip farklı bir tasarıma geçsin"): the
+  //    portrait in a ring of the player's own colour with the level on it, the name, the rank and the way to the next level.
+  //    The whole card opens the profile. src/ui/karsilama.css .kim
   const openProfile = click(() => import('./profile-ui.js').then((m) => m.openProfile(ui)));
-  const pCard = h('div', 'm3-player m3-tprof');
-  const pBanner = h('button', 'm3-pbanner');
-  pBanner.type = 'button'; pBanner.title = tr('Profil'); pBanner.tabIndex = -1;   // (the whole card opens the profile, below)
-  // (owner 2026-12-04: "ikonları ürettiğimiz gibi bir şey üretelim, oyuna uyumlu olsun") a painted low-poly banner, the
-  // avatar sits in its gold ring; the CDN first, the host if that fails (src/cdn.js)
-  const bUrls = assetUrls('icons/ui/banner.webp');
-  const bImg = document.createElement('img');
-  bImg.className = 'm3-pbanner-img'; bImg.alt = ''; bImg.draggable = false; bImg.decoding = 'sync';   // (no blank frame when the bar is rebuilt)
-  if (bUrls.length > 1) bImg.dataset.host = bUrls[1];   // (root's error listener falls back to the host)
-  bImg.src = bUrls[0];
-  pBanner.append(bImg);
-  const avRing = h('span', 'm3-avring');
-  pBanner.append(avRing);
-  // (owner 2026-12-04: "sancak dursun", its colour is the player's own: Profil Ayarları > Sancağın, src/ui/banner.js;
-  //  the ring holds the avatar, the same picture as the profile: "sancak resmi ile avatar resmi aynı olsun")
+  const pCard = h('div', 'kim');
+  const face = h('span', 'kim-yuz'), lvEl = h('span', 'kim-sv');
+  const pBody = h('div', 'kim-govde');
+  const pTop = h('div', 'kim-ad'), pName = h('b', '', (prof && prof.name) || tr('Oyuncu'));
+  pTop.append(pName);
+  const pSub = h('div', 'kim-alt'), pRank = h('span'), tpNums = h('span', 'kim-tp');
+  pSub.append(pRank, tpNums);
+  const tpBar = h('div', 'kim-cubuk'), tpFill = document.createElement('i'); tpBar.append(tpFill);
+  pBody.append(pTop, pSub, tpBar);
+  pCard.append(face, lvEl, pBody);
   const drawBanner = () => {
     const cur = safe(() => ui.app.getProfile(), prof) || prof;
-    const b = getBanner(cur && cur.uid);
-    paintBanner(bImg, b.c);
-    const col = BANNER_COLORS.find((x) => x.id === b.c) || BANNER_COLORS[0];
-    pCard.style.setProperty('--bn', col.rgb);
-    avRing.textContent = '';
-    avRing.append(avatarEl(cur ? cur.avatar : null, cur ? cur.uid : '', 'm3-av'));
+    pCard.style.setProperty('--renk', 'rgb(' + colorOf(cur && cur.uid).rgb + ')');
+    face.textContent = '';
+    face.append(avatarEl(cur ? cur.avatar : null, cur ? cur.uid : ''));
   };
-
-  const pBody = h('div', 'm3-pbody');
-  const pTop = h('div', 'm3-ptop');
-  const pName = h('button', 'm3-pname', (prof && prof.name) || tr('Oyuncu'));
-  pName.title = pName.textContent;
-  pName.type = 'button'; pName.tabIndex = -1;
-  // (owner 2026-12-04: "profil ve çıkış şeylerini en sağa, ayarlar ikonlarının olduğu kısma ikon olarak koy")
-  const profBtn = roundBtn(SVG_USER, tr('Profil'), () => import('./profile-ui.js').then((m) => m.openProfile(ui)));
   const outBtn = roundBtn(SVG_LOGOUT, tr('Çıkış'), () => confirmLogout(ui));
-  if (!cloud || !cloud.loggedIn) outBtn.disabled = true;
-  topActs.insertBefore(profBtn, gearBtn);
-  topActs.append(outBtn);
-  pTop.append(pName);
-  const pRank = h('div', 'm3-prank');
-  const tpBar = h('div', 'm3-tpbar'); const tpFill = document.createElement('i'); tpBar.append(tpFill);
-  const tpRow = h('div', 'm3-tprow');
-  const lvCircle = h('span', 'm3-lvcircle'); const tpNums = h('span', 'm3-tpnums');
-  tpRow.append(lvCircle, tpNums);
-  pBody.append(pTop, pRank, tpBar, tpRow);
-  // (owner 2026-12-04) the level as a wax seal in the banner's colour at the card's right end
-  const pSeal = h('span', 'm3-pseal'); pSeal.setAttribute('aria-hidden', 'true');
-  pCard.append(pBanner, pBody, pSeal);
-  pCard.classList.add('m3-pcard');
+  if (cloud && cloud.loggedIn) topActs.append(outBtn);
   drawBanner();
   bannerDrawNow = () => { if (pCard.isConnected) drawBanner(); };
   if (!bannerListening) { bannerListening = true; addEventListener('otuken-banner', () => { if (bannerDrawNow) bannerDrawNow(); }); }
-  // (owner 2026-12-04: "kullanıcı profil kısmından tıkladığında da gidebilsin profiline") the whole block - banner, name, rank, TP bar - opens the profile
-  pCard.title = tr('Profil'); pCard.setAttribute('role', 'button'); pCard.tabIndex = 0; pCard.onclick = openProfile;
+  pCard.title = tr('Profilini aç'); pCard.setAttribute('role', 'button'); pCard.tabIndex = 0; pCard.onclick = openProfile;
   pCard.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openProfile(); } };
   const drawPlayer = () => {
     const cur = safe(() => ui.app.getProfile(), prof);
     if (cur && cur.name) { pName.textContent = cur.name; pName.title = cur.name; }
-    const tpVal = cloud && cloud.loggedIn && cloud.tp ? cloud.tp.tp : 0;
-    const L = levelOf(tpVal);
-    pRank.textContent = tr('Seviye {0} · {1}', L.level, L.rank);
-    lvCircle.textContent = String(L.level);
-    pSeal.textContent = String(L.level);
-    // the card is dressed by the level rank (bronze, silver, gold, imperial edges) and shows the skill rank beside the name
-    pCard.dataset.orn = ORNAMENT_IDS[ornamentOf(L.level)];
-    for (const o of pTop.querySelectorAll('.m3-ptier')) o.remove();
+    const L = levelOf(cloud && cloud.loggedIn && cloud.tp ? cloud.tp.tp : 0);
+    pRank.textContent = L.rank;
+    lvEl.textContent = String(L.level); lvEl.title = tr('Seviye {0}', L.level);
+    for (const o of pTop.querySelectorAll('.kim-kademe')) o.remove();
     const rk = cloud && cloud.loggedIn ? cloud.rank : null;
-    if (rk && rk.placed) { const tb = rankBadge(rk.tier, 'm3-ptier'); if (tb) pTop.append(tb); }
-    else if (rk) pTop.append(placementBadge(rk.mp, rk.mpNeed, 'm3-ptier'));   // (no tier yet: "Yerleştirme 3/10", a goal instead of a blank)
+    if (rk && rk.placed) { const tb = rankBadge(rk.tier, 'kim-kademe'); if (tb) pTop.append(tb); }
     // (owner 2026-12-04: "buradaki rank yazısı nerede") the rank only rides on a fresh ticket; a game opened again reuses the
     // stored ticket, so ask the server once (at most every 60 s after a failure). myRank() emits, which redraws this card.
-    else if (cloud && cloud.loggedIn && typeof cloud.myRank === 'function' && Date.now() - rankAskAt > 60000) {
+    else if (!rk && cloud && cloud.loggedIn && typeof cloud.myRank === 'function' && Date.now() - rankAskAt > 60000) {
       rankAskAt = Date.now();
       safe(() => cloud.myRank().catch((e) => console.warn('[rank]', e && e.message)));
     }
     tpFill.style.width = Math.round(L.frac * 100) + '%';
-    // (owner 2026-12-04: "şu alt kısmı toparla, bir karışıklık var") one reading: what you have / what the next level needs
-    tpNums.textContent = '';
-    const loc = (n) => (n | 0).toLocaleString(document.documentElement.lang || undefined);
-    tpNums.append(h('b', 'm3-tpcur', loc(L.tp)), document.createTextNode(' / ' + tpText(L.next)));
+    tpNums.textContent = (L.tp | 0).toLocaleString(document.documentElement.lang || undefined) + ' / ' + tpText(L.next);
     tpNums.title = tr('Seviye {0} için {1} TP kaldı', L.level + 1, Math.max(0, L.next - L.tp));
   };
   drawPlayer();
@@ -238,8 +186,7 @@ export function menu3Main(ui, note) {
   const addItem = (iconHtml, title, sub, fn, cls = '', art = '') => {
     const b = h('button', 'm3-item' + (cls ? ' ' + cls : '') + (art ? ' m3-it-' + art : ''));
     b.type = 'button';
-    const artSvg = OTK_MENU ? (STEPPE_ARTS[art] || '') : ITEM_ARTS[listEl.childElementCount % ITEM_ARTS.length];
-    b.innerHTML = `<span class="m3-item-art" aria-hidden="true">${artSvg}</span><span class="m3-item-ico">${iconHtml}</span><span class="m3-item-txt"><b class="m3-item-title"></b><small class="m3-item-sub"></small></span><span class="m3-chev">${SVG_CHEV}</span>`;
+    b.innerHTML = `<span class="m3-item-ico">${iconHtml}</span><span class="m3-item-txt"><b class="m3-item-title"></b><small class="m3-item-sub"></small></span>`;
     b.querySelector('.m3-item-title').textContent = title;
     b.querySelector('.m3-item-sub').textContent = sub || '';
     b.onclick = click(fn);
@@ -252,7 +199,7 @@ export function menu3Main(ui, note) {
   }
   const multiCard = addItem(menuPic('multi'), tr('Çok Oyunculu'), tr('Davet et, birlikte oyna'), () => ui._menuMulti(), '', 'multi');
   safe(() => interruptedEntry(ui, listEl, multiCard));
-  addItem(menuPic('sandbox'), tr('Sandbox'), tr('Serbest kur'), () => ui._menuSetup(true), '', 'sandbox');
+  addItem(menuPic('sandbox'), tr('Serbest Oyun'), tr('Serbest kur'), () => ui._menuSetup(true), '', 'sandbox');
   // (opening the save freezes the page: the card shows its ring first, src/ui/busy.js)
   const contCard = addItem(menuPic('cont'), tr('Devam Et'), '…', () => withBusy(contCard, () => Promise.resolve(safe(() => ui.app.continueLast(), false)).then((ok) => {
     if (!ok && ui.app.lastLoadError && ui.mode === 'menu') ui._menuSaves(ui.app.lastLoadError);
@@ -285,27 +232,13 @@ export function menu3Main(ui, note) {
 
   // the middle: the live village and the tip bar at the bottom
   const stage = h('div', 'm3-stage');
-  if (!tipClosed()) {
-    const tip = h('div', 'm3-tip m3-frame');
-    const tipBody = htmlEl('button', 'm3-tip-body',
-      `<span class="m3-tip-ico" aria-hidden="true">${SVG_BULB}</span>` +
-      `<span class="m3-tip-txt">${tr('<b>Önerin mi var?</b> <b>Buraya tıkla ve yaz</b> ya da sohbete <b class="cmention">@claude</b> ile yaz. Mesajın, oyunu açan bilgisayara kaydedilir; Claude bir sonraki çalışmada okuyup değerlendirir.')}</span>`);
-    tipBody.type = 'button';
-    tipBody.onclick = click(() => ui._fbBox());
-    const tipX = htmlEl('button', 'm3-tip-x', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>');
-    tipX.type = 'button'; tipX.title = tr('Kapat'); tipX.setAttribute('aria-label', tr('Kapat'));
-    tipX.onclick = (ev) => { ev.stopPropagation(); safe(() => ui._click()); closeTip(); tip.remove(); };
-    tip.append(tipBody, tipX);
-    stage.append(tip);
-  }
-
   // the right: Genel Sohbet
   const chatCol = h('div', 'm3-chat-col');
   safe(() => {
     const gc = buildMenuChat(ui, { cls: 'm3-chat', titleWrapCls: 'm3-chat-titlewrap', icoCls: 'm3-card-ico', rulesIcoCls: 'm3-rules-ico', sendIcoCls: 'm3-send-ico', iconOnlySend: true });
     if (!gc) return;
     gc.classList.add('m3-frame');
-    const plane = gc.querySelector('.m3-send-ico'); if (plane) plane.innerHTML = SVG_PLANE;
+    const plane = gc.querySelector('.m3-send-ico'); if (plane) plane.innerHTML = SVG_SEND;
     chatCol.append(gc);
     // (owner 2026-12-02: "bitişik olmasın, biraz ayrı olsun") Haftanın Oyuncuları as its own card under the chat
     const ws = gc.querySelector('.gc-wsec');
@@ -319,8 +252,7 @@ export function menu3Main(ui, note) {
     }
   });
 
-  if (OTK_MENU) otkLayout({ body, leftInner, listEl, tabs, stage, chatCol, foot });
-  else body.append(leftCol, stage, chatCol);
+  otkLayout({ ui, body, leftInner, listEl, tabs, stage, chatCol, foot });
   root.append(topbar, body);
   ui.menuEl.append(root);
   ui._m3Top = topbar;   // (owner 2026-12-04: "üst bar kaybolmasın") UI._menuBox puts this same bar over every other menu screen
@@ -333,24 +265,42 @@ export function menu3Main(ui, note) {
 // along the bottom with Yeni Oyun in the middle, Arkadaşlar / Nasıl Oynanır under it, Genel Sohbet on the left,
 // Haftanın Oyuncuları and the tip on the right. Every button and panel is the same element with the same click.
 // The player card and the round buttons stay in the top bar (it rides on every other menu screen too).
-function otkLayout({ body, leftInner, listEl, tabs, stage, chatCol, foot }) {
+function otkLayout({ ui, body, leftInner, listEl, tabs, stage, chatCol, foot }) {
   const crest = h('div', 'm3-crest');
-  crest.innerHTML = '<span class="brand-emblem m3-crest-emb" aria-hidden="true"></span><span class="m3-crest-row"><span class="brand-horn" aria-hidden="true"></span>' +
-    '<span class="brand-name m3-crest-name"></span><span class="brand-horn brand-horn-r" aria-hidden="true"></span></span>' +
-    '<span class="brand-runes m3-crest-runes" aria-hidden="true"></span><span class="m3-crest-tag"></span>';
-  crest.querySelector('.m3-crest-name').textContent = GAME_NAME;
-  crest.querySelector('.m3-crest-runes').textContent = GAME_RUNES;
+  // the logo: the grey wolf over the name (owner 2026-12-22: "logomuz bozkurt üzerine olsun")
+  crest.innerHTML = '<span class="oy-logo"><img alt="" draggable="false"></span><span class="m3-crest-tag"></span>';
+  const logo = crest.querySelector('img'); logo.alt = GAME_NAME; logo.src = assetUrls('ui/logo.webp')[0];
   crest.querySelector('.m3-crest-tag').textContent = tr('Çağları aş · Uygarlığını kur');
-  const side = h('aside', 'm3-side-col');
-  const wcard = chatCol.querySelector('.m3-wcard'); if (wcard) side.append(wcard);
-  const tip = stage.querySelector('.m3-tip'); if (tip) side.append(tip);
-  side.append(foot);
   const notes = [...leftInner.children].filter((el) => el !== listEl && el !== tabs);   // (the session note / expired sign-in)
   const play = h('div', 'm3-playrow');
   play.append(...notes, listEl, tabs);
   stage.textContent = '';
   stage.append(crest, play);
-  body.append(chatCol, stage, side);
+
+  // the right side (owner 2026-12-22: "sağ kısımda canlı sohbet online sayısı bilgisi vs yazsın"): always in sight, two
+  // pages behind plain words: the live chat and the players of the week / the ranking; how many are online beside them
+  const side = h('aside', 'yan');
+  const head = h('div', 'yan-bas'), chat = chatCol.querySelector('.m3-chat:not(.m3-wcard)'), week = chatCol.querySelector('.m3-wcard');
+  const online = chat && chat.querySelector('.gc-online');
+  const pages = [];
+  const page = (label, el) => {
+    if (!el) return;
+    const b = h('button', 'yan-sekme', label); b.type = 'button';
+    const show = () => { for (const [x, y] of pages) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); y.classList.toggle('hidden', y !== el); } };
+    b.onclick = () => { safe(() => ui._click()); show(); };
+    pages.push([b, el]); head.append(b); side.append(el); if (pages.length === 1) show(); else el.classList.add('hidden');
+  };
+  side.append(head);
+  page(tr('Canlı Sohbet'), chat);
+  page(tr('Sıralama'), week);
+  if (online) head.append(online);
+  chatCol.remove();
+  body.append(stage, side);
+
+  // the bottom right: a word to the makers, the privacy page
+  const row = h('div', 'altlik'), song = songStrip(ui);
+  const say = h('button', 'altlik-b', tr('Öneri yaz')); say.type = 'button'; say.onclick = () => { safe(() => ui._click()); ui._fbBox(); };
+  row.append(foot, say); body.append(row, song);
 }
 
 export default { MENU3, menu3Main };

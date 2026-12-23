@@ -7,6 +7,7 @@
 // player colour (one texture copy per model and colour). Off switch for A/B: ?glb=0 in the URL.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { fxSal } from './fx-shaders.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { assetUrls, cdnFailed } from '../cdn.js';
 
@@ -39,14 +40,30 @@ if (STONE_WALLS) for (const t of ['wallseg', 'wallpost', 'gatehouse', 'tower']) 
 // footprint in the building's baseSize below, ground at y = 0, nothing under it): drawn as it is, not refitted.
 const OWN0 = { towncenter: 4, house: 2, barracks: 3, storage: 2, lumbercamp: 2, minecamp: 2, temple: 3 };
 const own0 = (era, type) => (era | 0) === 0 && Object.prototype.hasOwnProperty.call(OWN0, type);
-for (const k in FILES) FILES[k] = FILES[k].filter(t => !STEPPE.has(t) || own0(+k, t));// (2026-12-13, same reskin) walls, gates and towers keep the Bozkurt Age's wooden palisade models in the later ages too
+// (owner 2026-12-22: "yapıları sil baştan değiştir türk yöresine uygun") Ötüken's own buildings (tools/make-buildings.py:
+// ~5000 triangles and one small baked picture each), the same file in every age it is built in. It is read and prepared
+// once and shared by the ages. Its ground is y = 0. YAPI: type -> file.
+// (owner 2026-12-23: "dökümhane çok büyük modellenmiş ... çok göz yoruyor ... beğenmediğin tüm modellemeleri tekrar yap")
+// every type has its own file now, made with calm pictures by tools/make-houses.py; early ones change with every age.
+// YAPI: type -> the first age it is drawn in.
+const YAPI = { towncenter: 0, house: 0, barracks: 0, storage: 0, lumbercamp: 0, minecamp: 0, temple: 0, pasture: 0, archery: 1, stable: 1, blacksmith: 1, market: 1, farmmill: 1,
+  university: 2, castle: 2, siege: 2, academy: 2, otuken: 2, bank: 3, factory: 4 };
+const isYapi = (type) => Object.prototype.hasOwnProperty.call(YAPI, type);
+// (owner 2026-12-23: "okçu kuleleri uzun olmalı duvarlarla tam uyumlu olmalı duvarlar çağa göre değişmeli", "kuleler
+// duvarlardan bile uzun ... uzun ince") the walls, corner towers, gates and archer towers of an age come from one set
+// (tools/make-walls.py): a timber palisade, then rammed earth on a stone foot, then cut stone. One file and one picture
+// per set; its pieces are drawn at their own size (surPiece). SUR: era -> set.
+const SUR = [null, 'kazik', 'toprak', 'tas', 'tas'], SUR_AS = { wallseg: 'duz0', gatehouse: 'kapi', tower: 'okcu' };
+const SHARED = new Map();     // file -> { r, wait: [fn] | null }
+for (const k in FILES) { FILES[k] = FILES[k].filter(t => !isYapi(t) && (!STEPPE.has(t) || own0(+k, t))).concat(Object.keys(YAPI).filter(t => YAPI[t] <= +k)); if (STONE_WALLS && SUR[k]) FILES[k].push('sur'); }
+// (2026-12-13, same reskin) walls, gates and towers keep the Bozkurt Age's wooden palisade models in the later ages too
 // (the later files are European stone castles with gothic gates): the steppe fortified itself with timber stakes.
 // The farm's middle building likewise keeps the Bozkurt Age's thatched granary (the later file is a Dutch windmill).
 // The era whose files a wall piece / tower of this era is drawn from (entities.js fits them by it).
 const PALISADE = { wallseg: 1, wallpost: 1, gatehouse: 1, tower: 1, farmmill: 1 };
 export const wallEra = (era) => Math.min(era | 0, 1);
 const PIECE = { wallseg: 1, wallpost: 1, gatehouse: 1 };
-const LATE_ALIAS = { academy: 'university', bank: 'market', factory: 'siege' };   // (Kurultay, Hazine, Ergenekon Ocağı; see loadEra)
+const LATE_ALIAS = { academy: 'university', bank: 'market', factory: 'siege' };   // (Askeri Okul, Hazine, Dökümhane; see loadEra)
 // which horizontal axis of a piece's file runs along the wall line ('z': turned a quarter round on load);
 // default: the longer one (a gatehouse); per-file overrides where the piece is about as long as it is thick
 const RUN_Z = {};
@@ -147,14 +164,22 @@ function plainGeo(mesh) {
 // one geometry per file: footprint centred on the origin, base on y = 0, longest side 1 (scaled at use);
 // wall pieces become a unit box with the wall line along x
 // (in three steps, each its own task through prepLater: copy, shape, team mask; done(result or null))
-function prepare(scene, piece, key, done) {
-  let mesh = null; scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; });   // (the shrunk files hold one primitive)
+// the mesh of a building's file for an age: ev<footprint> (every age) or ev<footprint>_<age it starts in>
+function ownMesh(scene, era) {
+  let best = null, b = -2, low = null, l = 99;
+  scene.traverse((o) => { const q = o.isMesh && /^ev(\d+)(?:_(\d))?$/.exec(o.name || ''); if (!q) return; const a = q[2] ? +q[2] : -1; if (a <= era && a > b) { b = a; best = o; } if (a < l) { l = a; low = o; } });
+  return best || low;
+}
+function prepare(scene, piece, key, done, pick = null, base = null) {
+  let mesh = pick; if (!mesh) scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; });   // (the shrunk files hold one primitive)
   if (!mesh) return done(null);
   const geo = plainGeo(mesh), map = mesh.material && mesh.material.map;
+  const own = /^ev(\d+)/.exec(mesh.name || ''), W = own && mesh.geometry.attributes._sal;
+  if (W) { const ix = mesh.geometry.index, n = ix ? ix.count : W.count, s = new Float32Array(n); for (let i = 0; i < n; i++) s[i] = W.getX(ix ? ix.getX(i) : i); geo.setAttribute('sal', new THREE.BufferAttribute(s, 1)); }
   prepLater(() => {
-    try { prepShape(geo, piece, key); } catch (err) { console.warn('[glb] prepare failed', key, err); return done(null); }
+    try { if (own) prepOwn(geo, +own[1]); else prepShape(geo, piece, key); } catch (err) { console.warn('[glb] prepare failed', key, err); return done(null); }
     prepLater(() => {
-      try { done(prepMask(geo, map)); } catch (err) { console.warn('[glb] prepare failed', key, err); done(null); }
+      try { done(base ? Object.assign({}, base, { geo }) : prepMask(geo, map)); } catch (err) { console.warn('[glb] prepare failed', key, err); done(null); }
     }, true);
   }, true);
 }
@@ -224,6 +249,33 @@ function untaper(geo) {
   const s = 1 / (hi - lo || 1), m = (lo + hi) / 2;
   for (let i = 2; i < p.length; i += 3) p[i] = (p[i] - m) * s;
   geo.attributes.position.needsUpdate = true;
+}
+// (owner 2026-12-23: "bina modellerinin hepsi birbirine benziyor ve net değil") a building laid by hand from its own
+// drawing (tools/make-houses.py, mesh name ev<footprint>): made at the game's scale, its place and ground kept. Edges stay
+// sharp, round things (domes, tents) get smooth light: a corner shares the light of the faces less than ~40 degrees off.
+function prepOwn(geo, side) {
+  geo.scale(1 / side, 1 / side, 1 / side);
+  const sal = geo.attributes.sal; if (sal) for (let i = 0; i < sal.array.length; i++) { const t = sal.array[i] * .25, k = Math.min(1, Math.max(0, (t - .04) / .035)); sal.array[i] = t * (1.5 + 1.5 * k) / side; }   // (felt walls breathe, awnings and hung cloth blow)
+    // (WIND of tools/cutlib.py: 1 = .25 tiles)
+  const p = geo.attributes.position.array, n = p.length / 3, F = new Float32Array(n), N = new Float32Array(n * 3), at = new Map();   // F: 3 numbers per face
+  for (let i = 0; i < n; i += 3) {
+    const a = i * 3, ux = p[a + 3] - p[a], uy = p[a + 4] - p[a + 1], uz = p[a + 5] - p[a + 2], vx = p[a + 6] - p[a], vy = p[a + 7] - p[a + 1], vz = p[a + 8] - p[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1;
+    F[i] = x / l; F[i + 1] = y / l; F[i + 2] = z / l;
+    for (let c = 0; c < 3; c++) {
+      const q = a + c * 3, k = (Math.round(p[q] * 4000) + 8192) * 268435456 + (Math.round(p[q + 1] * 4000) + 1024) * 16384 + Math.round(p[q + 2] * 4000) + 8192, L = at.get(k);
+      if (L) L.push(i); else at.set(k, [i]);
+    }
+  }
+  for (const [, L] of at) L.length > 48 && (L.length = 48);
+  for (let i = 0; i < n; i++) {
+    const q = i * 3, f = i - i % 3, k = (Math.round(p[q] * 4000) + 8192) * 268435456 + (Math.round(p[q + 1] * 4000) + 1024) * 16384 + Math.round(p[q + 2] * 4000) + 8192;
+    let x = 0, y = 0, z = 0;
+    for (const g of at.get(k)) if (F[f] * F[g] + F[f + 1] * F[g + 1] + F[f + 2] * F[g + 2] > .77) { x += F[g]; y += F[g + 1]; z += F[g + 2]; }
+    const l = Math.sqrt(x * x + y * y + z * z);
+    if (l > 1e-6) { N[q] = x / l; N[q + 1] = y / l; N[q + 2] = z / l; } else { N[q] = F[f]; N[q + 1] = F[f + 1]; N[q + 2] = F[f + 2]; }
+  }
+  geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.computeBoundingBox();
 }
 function prepShape(geo, piece, key) {
   // (gatehouses from the Middle Age on only: the Bronze Age gate and every wall piece were fine as they were, owner)
@@ -338,26 +390,26 @@ const WARMED = new Set();
 let warmCols = [];
 let warmScene = null, warmCam = null, warmStd = null;
 const _vp = new THREE.Vector4();
-function queueWarm(key, r) {
+function queueWarm(id, r, key = id) {   // (id: the look it stands for; ages that share a file warm it once)
   if (!r) return;
   if (warmCols.length) {
     if (r.blue) {
       for (let i = 0; i < warmCols.length; i++) {
-        const col = warmCols[i], wk = key + '|' + col;
+        const col = warmCols[i], wk = id + '|' + col;
         if (!WARMED.has(wk)) { WARMED.add(wk); WARM_Q.push({ key, r, col }); }
       }
     } else {
-      const col = warmCols[0], wk = key + '|n';
+      const col = warmCols[0], wk = id + '|n';
       if (!WARMED.has(wk)) { WARMED.add(wk); WARM_Q.push({ key, r, col }); }
     }
   } else {
-    const wk = key + '|raw';
+    const wk = id + '|raw';
     if (!WARMED.has(wk)) { WARMED.add(wk); WARM_Q.push({ key, r, col: null }); }
   }
 }
 export function glbWarmColors(cols) {
   warmCols = [...new Set((cols || []).map(c => c & 0xffffff))];
-  for (const [key, r] of GEO) queueWarm(key, r);
+  for (const [key, r] of GEO) queueWarm(r.sk || key, r, key);
 }
 export function glbWarm(renderer) {
   const it = WARM_Q.shift();
@@ -403,6 +455,34 @@ export function loadEra(era, pre) {
     else if (WANTED.has(era)) setTimeout(() => { if (menuAge < 0) loadEra(era + 1, true); else menuLater(); }, 1500);
   };
   for (const type of FILES[era]) {
+    if (type === 'sur') {
+      const set = SUR[era], got = (R) => { if (R) { for (const n in R) GEO.set(era + '|sur:' + n, R[n]); version++; queueWarm('sur|' + set, R.duz0, era + '|sur:duz0'); } settle(); };
+      let S = SHARED.get('sur|' + set);
+      if (S) { if (S.wait) S.wait.push(got); else setTimeout(() => got(S.r), 0); continue; }
+      SHARED.set('sur|' + set, S = { r: null, wait: [got] });
+      const fin = (r) => { S.r = r; const w = S.wait; S.wait = null; for (const f of w) f(r); };
+      loadGlb('sur/' + set + '.glb', (gltf) => prepLater(() => { let r = null; try { r = prepSur(gltf.scene, 'sur|' + set); } catch (err) { console.warn('[glb] prepare failed', set, err); } fin(r); }),
+        (err) => { console.warn('[glb] load failed', set, err && err.message); fin(null); });
+      continue;
+    }
+    if (isYapi(type)) {
+      const file = type, got = (r) => { if (r) { const key = era + '|' + type; GEO.set(key, r); version++; queueWarm('yapi|' + file, r, key); } settle(); };
+      // (the file is read once; each age's own mesh in it is prepared when that age is first drawn, all with one picture)
+      let S = SHARED.get(file);
+      const give = (era0, f) => {
+        const o = S.scene && ownMesh(S.scene, era0), id = o ? o.name : '*', was = S.made.get(id);
+        if (!S.scene) return f(null);
+        if (was) { if (was.wait) was.wait.push(f); else setTimeout(() => f(was.r), 0); return; }
+        const M = { r: null, wait: [f] }; S.made.set(id, M);
+        const fin = (r) => { if (r) { r.sk = 'yapi|' + file; if (!S.base) S.base = r; if (file === 'blacksmith') r.chim = detectChimneys(r.geo); } M.r = r; const w = M.wait; M.wait = null; for (const q of w) q(r); };
+        prepLater(() => { try { prepare(S.scene, false, '9|' + file, fin, o, S.base); } catch (err) { console.warn('[glb] prepare failed', file, err); fin(null); } });
+      };
+      if (S) { if (S.wait) S.wait.push(() => give(era, got)); else give(era, got); continue; }
+      SHARED.set(file, S = { scene: null, base: null, made: new Map(), wait: [() => give(era, got)] });
+      const ready = (scene) => { S.scene = scene; const w = S.wait; S.wait = null; for (const f of w) f(); };
+      loadGlb('yapi/' + file + '.glb', (gltf) => file === 'towncenter' ? loadCrests().then(() => ready(gltf.scene)) : ready(gltf.scene), (err) => { console.warn('[glb] load failed', file, err && err.message); ready(null); });
+      continue;
+    }
     // (2026-12-13, Turkish myth: no gunpowder or industry) the last two ages draw the Ergenekon Age (era 2) models; the
     // three buildings that only those ages have take the look of an era-2 building of the same kind
     const srcEra = PALISADE[type] ? wallEra(era) : era >= 3 ? 2 : era, srcType = era >= 3 ? (LATE_ALIAS[type] || type) : type;
@@ -452,10 +532,12 @@ function menuNext() {
   }
 }
 export function glbVersion() { return version; }
-export function hasGlb(type, era) { return GEO.has((era | 0) + '|' + type); }
+export function hasGlb(type, era) { return GEO.has((era | 0) + '|' + type) || (type in SUR_AS && GEO.has((era | 0) + '|sur:' + SUR_AS[type])); }
+export const hasSur = (era) => GEO.has((era | 0) + '|sur:duz0');
 // this type has (or will have) a model in this era
 export function glbPlanned(type, era) {
   const f = FILES[era | 0];
+  if (f && f.includes('sur') && (type === 'wall' || type === 'gate' || type === 'tower')) return enabled();
   if (type === 'wall' || type === 'gate') type = 'wallseg';
   else if (type === 'farm') type = 'farmmill';
   return !!f && f.includes(type) && enabled();
@@ -463,18 +545,15 @@ export function glbPlanned(type, era) {
 
 // geometry + material for one model in one player's colour (cached per model and colour)
 const VC_GEO = new Map();
-// v (ships): {id, sail, wood} another sail colour than the player's (null: the player's) and a tint [r, g, b] on the rest
-function look(key, color, v = null) {
-  const base = GEO.get(key), k = key + '|' + color + (v ? '|' + v.id : '');
+function look(key, color) {
+  const base = GEO.get(key), k = (base.sk || key) + '|' + color;
   if (base.img) {
     let m = MATS.get(k);
     if (!m) {
       let tex = base.map;
       if (base.blue) {
         const { width: w, height: h } = base.img, out = new ImageData(new Uint8ClampedArray(base.img.data), w, h), px = out.data;
-        const tc = new THREE.Color(v && v.sail != null ? v.sail : color).convertLinearToSRGB(), bi = base.blue;
-        if (v && v.wood) for (let o = 0; o < px.length; o += 4) { px[o] = px[o] * v.wood[0]; px[o + 1] = px[o + 1] * v.wood[1]; px[o + 2] = px[o + 2] * v.wood[2]; }
-        if (v && v.wood) for (let idx = 0; idx < bi.length; idx++) { const o = bi[idx] << 2; px[o] = base.img.data[o]; px[o + 1] = base.img.data[o + 1]; px[o + 2] = base.img.data[o + 2]; }
+        const tc = new THREE.Color(color).convertLinearToSRGB(), bi = base.blue;
         for (let idx = 0; idx < bi.length; idx++) {
           const o = bi[idx] << 2;
           const l = Math.max(.55, Math.min(1.3, (px[o] + px[o + 1] + px[o + 2]) / 3 / 140));   // keep the cloth's shading
@@ -485,6 +564,7 @@ function look(key, color, v = null) {
         tex.flipY = base.flipY; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       }
       m = fowMat(new THREE.MeshStandardMaterial({ map: tex, roughness: .9, metalness: 0 }));
+      if (base.geo.attributes.sal) fxSal(m);
       MATS.set(k, m);
     }
     return { geo: base.geo, mat: m };
@@ -515,7 +595,7 @@ export function addGlbBuilding(body, type, era, size, color, fit = .96, height =
   if (even === 'exact' && height) { m0y = height / mh; mh = height; }   // (exact: stretched or squashed to the height, width kept)
   else if (even && height && mh > height) { k *= height / mh; mh = height; }   // (even: a taller model shrinks whole to the height)
   m.scale.set(k, m0y ? k * m0y : height > mh ? k * height / mh : k, k);
-  m.position.y = own0(era, type) ? 0 : -.14;   // (owner 2026-12-11: the model's own grass base ringed it in green on the soil; it sinks under the ground)
+  m.position.y = isYapi(type) || own0(era, type) ? 0 : -.14;   // (owner 2026-12-11: the model's own grass base ringed it in green on the soil; it sinks under the ground)
   m.castShadow = true; m.receiveShadow = true; m.userData.glb = true;   // (shared geometry: bake() keeps it as is)
   body.add(m);
   return Math.max(mh, height);
@@ -539,65 +619,22 @@ export function addGlbPiece(body, type, era, color, w, h, d, x, z, rot) {
   return true;
 }
 
-// ---------- trees ----------
-// Two generated trees (assets/models/trees/broad.glb, pine.glb) replace the renderer's procedural broadleaf / pine.
-// Textured files (the painted building style, ~800 triangles and one small texture each) are drawn whole by the
-// renderer's crown mesh with their texture (trunk mesh emptied); untextured ones are split by colour into a trunk and
-// a grey-shaded crown the climate tints. Height as the procedural trees, crown squeezed to their width so forests
-// read as separate trees. The renderer swaps its tree chunks' geometry once a file has loaded (treeGeo / treeVersion).
-// [height, max crown width]; empty (owner 2026-12-12: "modellemeli ağaçlar çok kastırıyor ... normal halindeki ağaç"):
-// the generated pine model is off, both kinds are the renderer's light low-poly trees. Was { pine: [2.6, 1.0] }.
-const TREES = {};
-const TREE_GEO = {};
-let treeVer = 0, treesStarted = false;
-function prepTree(scene, height, width) {
-  let mesh = null; scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; });
-  if (!mesh) return null;
-  const g = plainGeo(mesh), map = mesh.material && mesh.material.map;
-  g.computeBoundingBox();
-  const b = g.boundingBox, k = height / ((b.max.y - b.min.y) || 1);
-  g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
-  g.scale(k, k, k);
-  g.computeBoundingBox();
-  const q = g.boundingBox, sq = Math.min(1, width / (Math.max(q.max.x - q.min.x, q.max.z - q.min.z) || 1));
-  g.scale(sq, 1, sq);
-  if (map) { g.computeVertexNormals(); g.computeBoundingSphere(); return { whole: g, map }; }
-  const P = g.attributes.position.array, C = g.attributes.color ? g.attributes.color.array : null;
-  if (!C) return null;
-  const tr = [], lf = [], lc = [];
-  for (let t = 0; t < P.length / 9; t++) {
-    let r = 0, gg = 0, bb = 0;
-    for (let v = 0; v < 3; v++) { r += C[t * 9 + v * 3]; gg += C[t * 9 + v * 3 + 1]; bb += C[t * 9 + v * 3 + 2]; }
-    const leafy = gg > r * 1.05 && gg > bb;
-    const dst = leafy ? lf : tr;
-    for (let i = 0; i < 9; i++) dst.push(P[t * 9 + i]);
-    if (leafy) { const l = (r + gg + bb) / 9; for (let v = 0; v < 3; v++) lc.push(l, l, l); }
-  }
-  if (!lf.length) return null;
-  let avg = 0; for (let i = 0; i < lc.length; i += 3) avg += lc[i]; avg = avg / (lc.length / 3) || 1;
-  for (let i = 0; i < lc.length; i++) lc[i] = Math.min(1.25, Math.max(.45, lc[i] / avg * .85));
-  const mk = (arr, col) => {
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
-    if (col) geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.computeVertexNormals(); geo.computeBoundingSphere(); return geo;
-  };
-  return { trunk: tr.length ? mk(tr) : null, leaf: mk(lf, lc) };
+// one piece of the age's wall set at its own size (tiles, ground y = 0); k: scale, kx: along its line
+export function addSurPiece(body, name, era, color, x, z, rot, k = 1, kx = k) {
+  const key = (era | 0) + '|sur:' + name; if (!GEO.has(key)) return null;
+  const L = look(key, color), m = new THREE.Mesh(L.geo, L.mat);
+  m.scale.set(kx, k, k); m.position.set(x, 0, z); m.rotation.y = rot || 0; m.castShadow = true; m.receiveShadow = true; m.userData.glb = true;
+  body.add(m); return m;
 }
-export function loadTrees() {
-  if (treesStarted || !enabled()) return;
-  treesStarted = true;
-  if (!loader) { loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); }
-  for (const kind of Object.keys(TREES)) {
-    loadGlb('trees/' + kind + '.glb', (gltf) => {
-      try { const r = prepTree(gltf.scene, TREES[kind][0], TREES[kind][1]); if (r) { TREE_GEO[kind] = r; treeVer++; } }
-      catch (err) { console.warn('[glb] tree failed', kind, err); }
-    }, (err) => console.warn('[glb] tree load failed', kind, err && err.message));
-  }
+// a wall set's file: every mesh is one piece, all share one picture (and so one material per player colour)
+function prepSur(scene, sk) {
+  const R = {}; let first = null;
+  scene.traverse((o) => {
+    if (!o.isMesh) return; const geo = plainGeo(o); geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere();
+    if (!first) { first = prepMask(geo, o.material && o.material.map); first.sk = sk; } R[o.name] = Object.assign({}, first, { geo });
+  });
+  return R;
 }
-export function treeVersion() { return treeVer; }
-// kind 0 = broadleaf, 1 = pine (the renderer's tree kinds): { whole, map } (textured) or { trunk, leaf }, null while
-// not loaded
-export function treeGeo(kind) { return TREE_GEO[kind ? 'pine' : 'broad'] || null; }
 
 // ---------- farm crops ----------
 // One generated wheat clump (assets/models/trees/crop.glb, ~100 flat-coloured triangles) replaces the farm's tuft
@@ -632,46 +669,75 @@ export function loadCrop() {
 // the wheat clump geometry, or null while it is not loaded
 export function cropGeo() { return CROP || null; }
 
+// ---------- the signs of the peoples ----------
+// (owner 2026-12-23: "türklerin şehir merkezinin simgesi keçi boynuzu değil bozkurt olmalı, keçiyi başka bir ülkede kullan") the carved
+// sign over a town centre's door (tools/make-crests.py): the grey wolf, the ram, the double eagle, the dragon or the raven, in
+// weathered wood for the first two ages and gold after them. In before the town centre itself is drawn.
+const CREST = ['turk', 'sasani', 'bizans', 'cin', 'viking']; let crestP = null;
+function loadCrests() {
+  return crestP || (crestP = new Promise((res) => loadGlb('yapi/simge.glb', (gltf) => {
+    let base = null, i = 0;
+    const next = () => {
+      if (i >= CREST.length * 2) return res(); const n = i++;
+      prepLater(() => { try { prepare(gltf.scene, false, 'c|' + n, (r) => { if (r) { r.sk = 'yapi|simge'; if (!base) base = r; GEO.set('c|' + n, r); if (!n) queueWarm('c|' + n, r); } next(); }, ownMesh(gltf.scene, n), base); } catch (err) { console.warn('[glb] crest prepare failed', n, err); next(); } });
+    };
+    next();
+  }, (err) => { console.warn('[glb] crests load failed', err && err.message); res(); })));
+}
+// the sign of a people, h high, its middle at (x, y, z), leaning back by `lean`
+export function addCrest(parent, civ, era, x, y, z, h, lean = 0) {
+  const n = CREST.indexOf(civ), key = 'c|' + (n + (era < 2 ? CREST.length : 0)); if (n < 0 || !GEO.has(key)) return null;
+  const L = look(key, 0xffffff), m = new THREE.Mesh(L.geo, L.mat); m.scale.setScalar(h); m.position.set(x, y, z); m.rotation.x = -lean;
+  m.castShadow = true; m.receiveShadow = true; m.userData.glb = true; parent.add(m); return m;
+}
+
 // ---------- ships and docks ----------
-// (2026-11-25, owner: the procedural dock and ships were "düz ve sade, 3d değil") generated models in
-// assets/models/sea/: one per ship type (every age draws the same ship) and two docks (wooden: Stone / Bronze Age,
-// stone quay: later ages). Loaded the first time a ship or dock is drawn; until then the procedural model is drawn and
-// the view rebuilds it once the file is in (glbVersion()). Each file's longest side is turned onto z and, per file,
-// flipped so the bow / the pier points to +z (SEA_FLIP), the way the procedural models face.
-const SEA_FILES = ['fishboat', 'transport', 'galley', 'dock0', 'dock2'];   // (the Baştarda and the Ejder Gemisi are drawn on the galley's hull)
-const SEA_FLIP = { dock0: Math.PI };          // name -> extra turn (radians) after the long side is on z
+// the ships and the harbour, laid by hand (tools/make-ships.py, make-houses.py): one file each, loaded the first time one is drawn;
+// until then the procedural model is drawn and the view rebuilds it once the file is in (glbVersion()). Ships look to +z, y = 0 is the water.
+const SHIPS = ['fishboat', 'transport', 'galley', 'galleon', 'ironclad'], SHIP_SIDE = 7;   // (order and size of the meshes ev7_0 .. ev7_4)
 let seaStarted = false;
 export function loadSea() {
   if (seaStarted || !enabled()) return;
   seaStarted = true;
   if (!loader) { loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); }
-  for (const name of SEA_FILES) {
-    loadGlb('sea/' + name + '.glb', (gltf) => prepLater(() => {
-      try {
-        prepare(gltf.scene, false, 's|' + name, (r) => {
-          if (!r) return;
-          const g = r.geo; g.computeBoundingBox();
-          const b = g.boundingBox;
-          if (b.max.x - b.min.x > b.max.z - b.min.z) g.rotateY(Math.PI / 2);
-          if (SEA_FLIP[name]) g.rotateY(SEA_FLIP[name]);
-          g.computeVertexNormals(); g.computeBoundingBox();
-          const skey = 's|' + name; GEO.set(skey, r); version++; queueWarm(skey, r);
-        });
-      } catch (err) { console.warn('[glb] sea prepare failed', name, err); }
-    }), (err) => console.warn('[glb] sea load failed', name, err && err.message));
-  }
+  loadDock();
+  loadGlb('yapi/gemi.glb', (gltf) => {
+    let base = null, i = 0;
+    const next = () => {
+      if (i >= SHIPS.length) return; const n = i++, key = 's|' + SHIPS[n];
+      prepLater(() => { try { prepare(gltf.scene, false, key, (r) => { if (r) { r.sk = 'yapi|gemi'; if (!base) base = r; r.geo.computeBoundingBox(); GEO.set(key, r); version++; queueWarm(key, r); } next(); }, ownMesh(gltf.scene, n), base); } catch (err) { console.warn('[glb] ship prepare failed', SHIPS[n], err); next(); } });
+    };
+    next();
+  }, (err) => console.warn('[glb] ships load failed', err && err.message));
 }
-export const dockFile = (era) => (era | 0) >= 2 ? 'dock2' : 'dock0';
+// a ship at its own size; returns [mesh, height of its top over the water] (null: not loaded)
+export function addShip(parent, type, color) {
+  const key = 's|' + type; if (!GEO.has(key)) return null;
+  const L = look(key, color), m = new THREE.Mesh(L.geo, L.mat); m.scale.setScalar(SHIP_SIDE);
+  m.castShadow = true; m.receiveShadow = true; m.userData.glb = true; parent.add(m);
+  return [m, L.geo.boundingBox.max.y * SHIP_SIDE];
+}
+// the harbour: one file (yapi/dock.glb) with a mesh for every age, its pier to +z
+function loadDock() {
+  loadGlb('yapi/dock.glb', (gltf) => {
+    let base = null, a = 0;
+    const next = () => {
+      if (a > 4) return; const era = a++;
+      prepLater(() => { try { prepare(gltf.scene, false, 's|dock' + era, (r) => { if (r) { r.sk = 'yapi|dock'; if (!base) base = r; r.geo.computeBoundingBox(); GEO.set('s|dock' + era, r); version++; queueWarm('s|dock' + era, r); } next(); }, ownMesh(gltf.scene, era), base); } catch (err) { console.warn('[glb] dock prepare failed', err); } });
+    };
+    next();
+  }, (err) => console.warn('[glb] dock load failed', err && err.message));
+}
+export const dockFile = (era) => 'dock' + Math.max(0, Math.min(4, era | 0));
 export function hasSea(name) { return GEO.has('s|' + name); }
 // the model with its long side (z) `len` long, base at y, turned by rotY; returns the mesh (null: not loaded)
-export function addSeaModel(parent, name, color, len, y = 0, rotY = 0, v = null) {
+export function addSeaModel(parent, name, color, len, y = 0, rotY = 0) {
   const key = 's|' + name;
   if (!GEO.has(key)) return null;
-  const L = look(key, color, v), m = new THREE.Mesh(L.geo, L.mat), b = L.geo.boundingBox;
+  const L = look(key, color), m = new THREE.Mesh(L.geo, L.mat), b = L.geo.boundingBox;
   const k = len / ((b.max.z - b.min.z) || 1);
-  m.scale.set(k * ((v && v.wide) || 1), k * ((v && v.tall) || 1), k); m.position.y = y; m.rotation.y = rotY;
+  m.scale.set(k, k, k); m.position.y = y; m.rotation.y = rotY;
   m.castShadow = true; m.receiveShadow = true; m.userData.glb = true;
   parent.add(m);
   return m;
 }
-export function seaHeight(name) { const r = GEO.get('s|' + name); if (!r) return 0; const b = r.geo.boundingBox; return (b.max.y) / ((b.max.z - b.min.z) || 1); }

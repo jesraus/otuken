@@ -1,7 +1,7 @@
 // Ötüken - the baked map pictures' format, shared by tools/bake-map-previews.mjs (node) and map-preview.js (page).
 // One byte per tile: < 128 ground, (tile << 4) | light 0..15 (for rock: its snow level); >= 128 a tree, 128 + colour pick.
 export const SIZE = 192, SEED = 424242;
-export const PREVIEW_TYPES = ['river', 'continent', 'highlands', 'plains', 'inlandsea', 'islands', 'nile', 'valley'];
+export const PREVIEW_TYPES = ['river', 'continent', 'highlands', 'plains', 'inlandsea', 'islands', 'nile', 'valley', 'mountains', 'ergenekon', 'kraken'];
 
 export function encodeTiles(D) {
   const N = D.N, V = N + 1, h = D.heights, bytes = new Uint8Array(N * N), mines = [];

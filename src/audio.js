@@ -51,7 +51,7 @@ const SOUNDS = {
   collapseSmall: { files: ['collapse_small'], vol: 0.7, minGap: 0.3, range: 65, pitch: 0.05, combat: 2 },
   collapseLarge: { files: ['collapse_large'], vol: 0.8, minGap: 0.4, range: 75, pitch: 0.05, combat: 2 },
   fire:      { files: ['fire1'], vol: 0.4, minGap: 1.0, range: 40 },
-  // Turkish myth creatures (synthesized, tools/gen-myth-audio.mjs): Bozkurt the grey wolf, the titans Tepegöz, Şahmaran, Evren
+  // Turkish myth creatures (synthesized, tools/gen-myth-audio.mjs): Bozkurt the grey wolf, the titans Tepegöz, Tuğrul, Evren; the serpents of the caves
   wolfSnarl:   { files: ['wolf_snarl1', 'wolf_snarl2', 'wolf_snarl3'], vol: 0.5, minGap: 0.3, range: 38, pitch: 0.08, combat: 1 },
   wolfYelp:    { files: ['wolf_yelp1', 'wolf_yelp2'], vol: 0.45, minGap: 0.3, range: 36, pitch: 0.08, combat: 1 },
   wolfHowl:    { files: ['wolf_howl1', 'wolf_howl2'], vol: 0.5, minGap: 3, range: 60, pitch: 0.04 },
@@ -59,17 +59,26 @@ const SOUNDS = {
   tepegozRoar: { files: ['tepegoz_roar1', 'tepegoz_roar2'], vol: 0.6, minGap: 4, range: 70, pitch: 0.05 },
   evrenRoar:   { files: ['evren_roar1'], vol: 0.65, minGap: 4, range: 75, pitch: 0.05 },
   evrenFire:   { files: ['evren_fire1', 'evren_fire2'], vol: 0.55, minGap: 0.8, range: 55, pitch: 0.06, combat: 1 },
-  sahmaranHiss:{ files: ['sahmaran_hiss1', 'sahmaran_hiss2'], vol: 0.55, minGap: 4, range: 60, pitch: 0.04 },
-  sahmaranSpit:{ files: ['sahmaran_spit1', 'sahmaran_spit2'], vol: 0.5, minGap: 0.4, range: 50, pitch: 0.06, combat: 1 },
-  sahmaranDeath:{ files: ['sahmaran_death1'], vol: 0.7, minGap: 1, range: 75, pitch: 0, combat: 2 },
+  tugrulCry:   { files: ['tugrul_cry1', 'tugrul_cry2'], vol: 0.6, minGap: 4, range: 75, pitch: 0.04 },
+  tugrulBolt:  { files: ['tugrul_bolt1', 'tugrul_bolt2'], vol: 0.55, minGap: 0.5, range: 60, pitch: 0.06, combat: 1 },
+  serpentHiss: { files: ['serpent_hiss1', 'serpent_hiss2'], vol: 0.6, minGap: 3, range: 45, pitch: 0.04 },
+  serpentDeath:{ files: ['serpent_death1'], vol: 0.7, minGap: 1, range: 75, pitch: 0, combat: 2 },
+  // the Kraken (src/sim/kraken.js): the giant's roar far slower, a ship's sinking as its arms break the water
+  krakenRoar:  { files: ['tepegoz_roar1', 'tepegoz_roar2'], vol: 0.75, minGap: 7, range: 85, rate: 0.55, pitch: 0.05, combat: 2 },
+  krakenRise:  { files: ['ship_sink2'], vol: 0.5, minGap: 1, range: 75, rate: 1.25, pitch: 0.06, combat: 2 },
+  krakenHit:   { files: ['collapse_small', 'ship_sink1'], vol: 0.85, minGap: 0.6, range: 80, rate: 0.8, pitch: 0.06, combat: 2 },
+  krakenDeath: { files: ['evren_roar1'], vol: 0.8, minGap: 3, range: 95, rate: 0.5, pitch: 0, combat: 2 },
   titanFall:   { files: ['titan_fall1'], vol: 0.8, minGap: 1, range: 75, pitch: 0.04, combat: 2 },
   // the same calls when you select / order them (the 'voice' volume, like the soldiers' lines; see voice())
   vo_wolf:     { files: ['wolf_call1'], vol: 0.5, minGap: 2.5, range: 0, cat: 'voice', pitch: 0.05 },
   vo_wolfAtk:  { files: ['wolf_snarl1', 'wolf_snarl2', 'wolf_snarl3'], vol: 0.6, minGap: 1.2, range: 0, cat: 'voice', pitch: 0.06 },
-  vo_tepegoz:  { files: ['tepegoz_roar1', 'tepegoz_roar2'], vol: 0.5, minGap: 3, range: 0, cat: 'voice', pitch: 0.05 },
+  // Tepegöz says one thing only, "Emrin olsun", when he is clicked; sent off to walk or to fight he just growls (owner 2026-12-22)
+  vo_tepegoz:  { files: ['tepegoz_growl2'], vol: 0.8, minGap: 2.5, range: 0, cat: 'voice', pitch: 0.02 },
+  vo_tepegozGo:{ files: ['tepegoz_growl1', 'tepegoz_growl2'], vol: 0.7, minGap: 1.6, range: 0, cat: 'voice', pitch: 0.05 },
+  vo_tepegozAtk:{ files: ['tepegoz_roar1', 'tepegoz_roar2'], vol: 0.6, minGap: 1.6, range: 0, cat: 'voice', pitch: 0.05 },
   vo_evren:    { files: ['evren_roar1'], vol: 0.5, minGap: 3, range: 0, cat: 'voice', pitch: 0.05 },
-  vo_sahmaran: { files: ['sahmaran_hiss1', 'sahmaran_hiss2'], vol: 0.6, minGap: 2.5, range: 0, cat: 'voice', pitch: 0.04 },
-  // Kam Ana heals: the shaman's frame drum (tüngür) and its iron pendants, at most every few seconds
+  vo_tugrul:   { files: ['tugrul_cry1', 'tugrul_cry2'], vol: 0.5, minGap: 2.5, range: 0, cat: 'voice', pitch: 0.04 },
+  // Şifacı heals: the shaman's frame drum (tüngür) and its iron pendants, at most every few seconds
   kamDrum:     { files: ['tungur1', 'tungur2'], vol: 0.35, minGap: 4, range: 40, pitch: 0.04 },
   // production / progress
   trained:   { files: ['equip1', 'equip2'], vol: 0.45, minGap: 0.3, range: 50 },
@@ -136,16 +145,26 @@ const DEFAULT_VOL = { master: 0.8, sfx: 0.9, voice: 0.9, ambient: 0.5, ui: 0.7, 
 // fighting stops. MUSIC_LEVEL is the track's own level under the 'music' volume; the file streams (no 60 MB decode).
 // (2026-12-13, Turkish myth) both tracks are synthesized by tools/gen-myth-audio.mjs: "Kös Cengi" (kös and davul in
 // aksak 9/8, kopuz, boru calls) and "Bozkır" (6/8 kopuz over throat singing); levelled like the tracks they replace
-const BATTLE_TRACK = 'music/kos-cengi.m4a';
-const MUSIC_LEVEL = 0.32, MUSIC_IN = 2.0, MUSIC_OUT = 3.5, MUSIC_HOLD = 25;
+// (owner 2026-12-22: dombra, throat singing and heavy war drums, our own tunes) MENU_TRACKS on the welcome screen and in the
+// lobby, "Ötüken Akını" softly under a peaceful game, "Ötüken Cenk" in battle; the older two stay in assets/music
+const BATTLE_TRACK = 'music/otuken-cenk.m4a';
+const MUSIC_LEVEL = 0.28, MUSIC_IN = 2.0, MUSIC_OUT = 3.5, MUSIC_HOLD = 25;
 // main menu music (owner 2026-11-23): plays while the menu (its background battle) is up, fades out when a game starts
-const MENU_TRACK = 'music/bozkir-kopuz.m4a', MENU_LEVEL = 0.45;
+// (owner 2026-12-23) the songs to choose from at the bottom of the menu (src/ui/muzik-ui.js): who made it and where to find them;
+// from: where in the file it starts and loops back to (s); on: false = not in the game yet. "Bir at gördüm": the owner
+// spoke with its maker and had it put in (2026-12-23); its row is in assets/music/LICENSE.md
+export const MENU_TRACKS = [
+  { id: 'bir-at-gordum', file: 'music/bir-at-gordum.m4a', from: 17, title: 'Bir at gördüm', by: 'Angelo Tardanico', more: 'Doğukan, Orhun', link: 'https://www.youtube.com/@AngeloTardanicoMusicYT', on: true },
+  { id: 'bozkirin-sesi', file: 'music/bozkirin-sesi.m4a', from: 0, title: 'Bozkırın Sesi', by: 'Ötüken', link: '', on: true },
+].filter((t) => t.on);
+const MENU_LEVEL = 0.55, LS_SONG = 'otuken.sarki';
+const CALM_TRACK = 'music/otuken-akini.m4a', CALM_LEVEL = 0.13, CALM_WAIT = 12;   // (seconds of quiet before it comes in)
 const LS_KEY = 'otuken.volume';
 const MAX_VOICES = 14;
 const MAX_COMBAT = 6;   // simultaneous small combat voices (combat: 1); a big fight reads as a battle, not noise
 
 // (2026-12-13, Turkish myth: no gunpowder; the Arrade, Ejder Mancınığı and the big ships throw stones)
-const STONE_UNITS = { catapult: 1, artillery: 1, galleon: 1, ironclad: 1 };   // (2026-12-14: the Çark Yayı (cannon) shoots bolts)
+const STONE_UNITS = { catapult: 1, artillery: 1, galleon: 1, ironclad: 1 };   // (2026-12-14: the Dev Yay (cannon) shoots bolts)
 const CAV_UNITS = { lightcav: 1, knight: 1, cuirassier: 1, atliokcu: 1, atliyeniceri: 1 };
 const SIEGE_UNITS = { ram: 1, catapult: 1, cannon: 1, artillery: 1, train: 1 };
 // unarmoured / lightly armoured targets: melee on them sounds like a body hit, not steel on steel
@@ -153,9 +172,9 @@ const SOFT_UNITS = { villager: 1, archer: 1, crossbow: 1, musketeer: 1, rifleman
 // creatures: their own calls instead of the soldiers' voice lines (voice()), when trained, and when they die
 const CREATURE = {
   bozkurt:  { vo: 'vo_wolf', voAtk: 'vo_wolfAtk', call: 'wolfHowl', death: 'wolfYelp' },
-  tepegoz:  { vo: 'vo_tepegoz', call: 'tepegozRoar', death: 'titanFall' },
+  tepegoz:  { vo: 'vo_tepegoz', voGo: 'vo_tepegozGo', voAtk: 'vo_tepegozAtk', call: 'tepegozRoar', death: 'titanFall' },
   evren:    { vo: 'vo_evren', call: 'evrenRoar', death: 'titanFall' },
-  sahmaran: { vo: 'vo_sahmaran', call: 'sahmaranHiss', death: 'sahmaranDeath' },
+  tugrul:   { vo: 'vo_tugrul', call: 'tugrulCry', death: 'titanFall' },
 };
 // the only sounds played while the tab is hidden (the game keeps running there): alerts, not the battle itself
 const BACKGROUND_SOUNDS = { invite: 1, alarm: 1, alarm2: 1, alarmDrum: 1, notify: 1, gameWon: 1, gameLost: 1, winDrum: 1, loseDrum: 1, warHorn: 1, warDrum: 1 };
@@ -347,19 +366,19 @@ export class AudioManager {
   }
 
   // ---------- battle & menu music (Web Audio BufferSource: avoids OS / Android media notification cards) ----------
-  _webTrack(rel) {
+  _webTrack(rel, from = 0) {
     const g = this.ctx.createGain(); g.gain.value = 0;
     g.connect(this.gains.music);
-    return { rel, g, buf: null, loading: false, src: null, on: false, stopT: 0, wantLevel: 0, wantTau: 1 };
+    return { rel, g, buf: null, loading: false, src: null, on: false, stopT: 0, wantLevel: 0, wantTau: 1, from };
   }
   _trackPlayBuf(m) {
     if (!m || !m.buf || !m.on || !this.ctx || this.ctx.state !== 'running') return;
     if (!m.src) {
       const src = this.ctx.createBufferSource();
-      src.buffer = m.buf; src.loop = true;
+      src.buffer = m.buf; src.loop = true; if (m.from) { src.loopStart = m.from; src.loopEnd = m.buf.duration; }
       src.connect(m.g);
       src.onended = () => { if (m.src === src) m.src = null; try { src.disconnect(); } catch (e) { /* */ } };
-      src.start(0);
+      src.start(0, m.from || 0);
       m.src = src;
     }
     const now = this.ctx.currentTime;
@@ -401,12 +420,24 @@ export class AudioManager {
   }
   // the menu track on (the menu is up) or off (a game started); waits for the audio to be allowed
   setMenuMusic(on) { this._menuWanted = !!on; this._menuApply(); }
+  // the song of the menu: the player's own choice, kept for the next visit
+  menuSong() {
+    if (!this._song) { let id = null; try { id = localStorage.getItem(LS_SONG); } catch (e) { /* ignore */ } this._song = MENU_TRACKS.find((t) => t.id === id) || MENU_TRACKS[0]; }
+    return this._song;
+  }
+  nextMenuSong(step = 1) {
+    const n = MENU_TRACKS.length, i = MENU_TRACKS.indexOf(this.menuSong()), old = this._menuMus;
+    this._song = MENU_TRACKS[(i + step + n) % n];
+    try { localStorage.setItem(LS_SONG, this._song.id); } catch (e) { /* ignore */ }
+    if (old && n > 1) { this._trackStop(old, 0.25, 1.2); setTimeout(() => { if (old !== this._menuMus) this._trackHalt(old); }, 1500); this._menuMus = null; this._menuApply(); }
+    return this._song;
+  }
   _menuApply() {
     try {
       if (!this.ctx || this.ctx.state !== 'running') return;
       if (!this._menuMus) {
         if (!this._menuWanted || this.volumes.music <= 0 || this.volumes.master <= 0) return;
-        this._menuMus = this._webTrack(MENU_TRACK);
+        const s = this.menuSong(); this._menuMus = this._webTrack(s.file, s.from);
       }
       const m = this._menuMus;
       if (this._menuWanted) this._trackStart(m, MENU_LEVEL, 1.2);
@@ -429,6 +460,17 @@ export class AudioManager {
       this._trackStart(m, MUSIC_LEVEL, MUSIC_IN / 3);
     } catch (e) { /* never break the game for music */ }
   }
+  // the quiet tune of a peaceful game: out while a battle track plays, back a while after it
+  _calmApply() {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime, c = this._calmMus;
+    if (c && !c.on && c.stopT && now > c.stopT) this._trackHalt(c);
+    const quiet = this.game && !this.game.over && !this._menuWanted && !(this._mus && this._mus.on) && this.volumes.music > 0 && this.volumes.master > 0;
+    if (!quiet) { this._calmT = now; if (c && c.on) this._trackStop(c, 1.2, 6); return; }
+    if ((c && c.on) || now - (this._calmT || (this._calmT = now)) < CALM_WAIT) return;
+    if (!c) this._calmMus = this._webTrack(CALM_TRACK);
+    this._trackStart(this._calmMus, CALM_LEVEL, 3);
+  }
   _musicStop(fast) {
     this._trackStop(this._mus, fast ? 0.4 : MUSIC_OUT, fast ? 1.5 : MUSIC_OUT * 3);
   }
@@ -436,6 +478,7 @@ export class AudioManager {
     try {
       const mm = this._menuMus;
       if (mm && !mm.on && mm.stopT && this.ctx && this.ctx.currentTime > mm.stopT) this._trackHalt(mm);
+      this._calmApply();
       const m = this._mus; if (!m || !this.ctx) return;
       const now = this.ctx.currentTime;
       if (m.on && (!this.game || this.game.over || now - (this._lastFight || 0) > MUSIC_HOLD)) this._musicStop(!this.game || this.game.over);
@@ -549,7 +592,7 @@ export class AudioManager {
     for (let k = 0; k < 4; k++) next();
   }
   _voFor(u) {
-    // (2026-12-13) Kam Ana, the shaman healer, answers with the women's voices, not a soldier's
+    // (2026-12-13) Şifacı, the shaman healer, answers with the women's voices, not a soldier's
     let grp = isWorker(u.type) ? (u.id & 1 ? 'vf' : 'vm') : u.type === 'healer' ? 'vf' : u.naval ? 'sh' : 'sd';
     const list = VO_GROUPS[grp];
     if (!list || !list.length) return null;
@@ -566,12 +609,12 @@ export class AudioManager {
       if (!u) return;
       // a wolf or a titan does not talk: its own call (rate-limited by the sound's minGap)
       const cr = CREATURE[u.type];
-      if (cr) { this.play(kind === 'attack' && cr.voAtk ? cr.voAtk : cr.vo); return; }
+      if (cr) { this.play((kind === 'attack' ? cr.voAtk : kind !== 'select' ? cr.voGo : '') || cr.vo); return; }
       const vid = this._voFor(u);
       if (!vid) return;
       const grp = vid.slice(0, 2), isV = grp === 'vm' || grp === 'vf';
       let k = kind || 'move';
-      const vil = isV && isWorker(u.type);   // (Kam Ana has the women's voices but never gathers or builds)
+      const vil = isV && isWorker(u.type);   // (Şifacı has the women's voices but never gathers or builds)
       if (k.startsWith('gather:')) k = vil ? k.slice(7) : 'move';
       // berries, deer and fish: only "Yiyecek toplarım" (line 1); "Tarlaya gidiyorum" (line 2) is for farms (feedback f3853d30)
       let only = 0;
@@ -820,12 +863,12 @@ export class AudioManager {
         }
         if (attacker.kind === 'unit' && attacker.anim === 'build') { this._at('hammer', attacker); return; }
         const t = attacker.type;
-        // the titans: Evren breathes fire, Şahmaran spits poison (both 'ranged' in the sim: not the arrow volley),
+        // the titans: Evren breathes fire, Tuğrul throws lightning (both 'ranged' in the sim: not the arrow volley),
         // Tepegöz's club is a heavy clang (below); now and then a titan roars as it fights
         if (attacker.kind === 'unit' && CREATURE[t] && t !== 'bozkurt') {
           if (Math.random() < 0.3) this._at(CREATURE[t].call, attacker, 0.8);
           if (t === 'evren') { this._at('evrenFire', target || attacker); return; }
-          if (t === 'sahmaran') { this._at('sahmaranSpit', attacker); return; }
+          if (t === 'tugrul') { this._at('tugrulBolt', attacker); return; }
         }
         if (ranged) {
           let n = 'bow';
@@ -868,14 +911,22 @@ export class AudioManager {
         }
       });
 
-      // a new unit: the armourer's clank; a wolf howls, a titan roars / hisses, Kam Ana beats her drum
+      on('serpent', ({ e }) => this._at('serpentHiss', e));   // the guard of a cave strikes, falls (src/sim/lair.js)
+      on('serpentFall', ({ e }) => this._at(e.type === 'kraken' ? 'krakenDeath' : 'serpentDeath', e));
+      on('lairTry', ({ e }) => this._at(e.type === 'kraken' ? 'board' : 'serpentHiss', e, 0.6));
+      on('krakenRise', ({ e }) => { this._at('krakenRise', e); this._at('krakenRoar', e); });
+      on('krakenHit', ({ e }) => this._at('krakenHit', e));
+      on('lair', ({ owner }) => { if (owner >= 0) this.play(this._isMine(owner) || this._isAllyOwner(owner) ? 'questBell' : 'enemyAge'); });
+      on('tactic', ({ owner, x, z }) => { if (this._isMine(owner)) this._at('warHorn', { x, z }, 0.7); });
+
+      // a new unit: the armourer's clank; a wolf howls, a titan roars / hisses, Şifacı beats her drum
       on('trained', ({ e, building }) => {
         if (!e || !this._isMine(e.owner)) return;
         if (CREATURE[e.type]) this._at(CREATURE[e.type].call, building || e);
         else if (e.type === 'healer') this._at('kamDrum', building || e, 1.4);
         else this._at('trained', building || e);
       });
-      // Kam Ana healing (once a second per healer in the sim; kamDrum's minGap keeps it to one drum every few seconds)
+      // Şifacı healing (once a second per healer in the sim; kamDrum's minGap keeps it to one drum every few seconds)
       on('heal', ({ e, targets }) => { if (e && targets && targets.length && this._isAllyOwner(e.owner)) this._at('kamDrum', e); });
       on('researched', ({ owner }) => { if (this._isMine(owner)) this.play('researched'); });
       on('ageUpStart', ({ owner }) => { if (this._isMine(owner)) this.play('ageRiser', { vol: 0.7 }); });

@@ -113,4 +113,4 @@ Not available from allowed sources (left unmapped): birdsong loop, horse whinny 
 
 - `arrow_volley_px.mp3` (trimmed "Many Arrows Flying By" by DJARTMUSIC) - pixabay.com/sound-effects, Pixabay Content License.
 
-- Turkish-myth set (2026-12-13): kos_*, davul_*, tungur*, kopuz_*, wolf_*, tepegoz_*, evren_*, sahmaran_*, titan_fall1 and the other files made by `tools/gen-myth-audio.mjs` - original, synthesized from scratch by that script (no samples), same licence as the game code.
+- Turkish-myth set (2026-12-13): kos_*, davul_*, tungur*, kopuz_*, wolf_*, tepegoz_*, evren_*, tugrul_*, serpent_*, titan_fall1 and the other files made by `tools/gen-myth-audio.mjs` - original, synthesized from scratch by that script (no samples), same licence as the game code.

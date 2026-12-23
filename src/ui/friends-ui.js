@@ -264,7 +264,7 @@ export function showInvite(ui, m) {
   if (typeof document !== 'undefined' && document.hidden) {
     safe(() => ui.app.audio?.play('invite'));
     const who = m.from.name || tr('Bir oyuncu');
-    safe(() => blinkTitle('🔔 ' + tr('{0} seni davet ediyor', who)));
+    safe(() => blinkTitle('• ' + tr('{0} seni davet ediyor', who)));
     safe(() => { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') { const n = new Notification('Ötüken', { body: tr('{0} seni oyununa davet ediyor', who), tag: 'otuken-invite' }); n.onclick = () => { try { window.focus(); n.close(); } catch (e) { /* */ } }; } });
     const back = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', back); arm(); };
     document.addEventListener('visibilitychange', back);

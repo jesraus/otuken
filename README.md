@@ -29,6 +29,7 @@ Tarayıcıda çalışan, Türk mitolojisi üstüne kurulu bir 3B gerçek zamanl�
 | Orta tuş sürükle | Kamerayı döndür |
 | Ctrl+1..9 / 1..9 | Grup ata / seç (çift bas: kamerayı götür) |
 | Home / Backspace | Şehir merkezine git |
+| M | Kumandana git ve onu seç |
 | Boşluk | Son uyarının olduğu yere git |
 | . (nokta) / Tab | Sıradaki boşta köylü |
 | Delete | Seçili kendi birimini / binanı sil |
@@ -44,11 +45,11 @@ Bina yerleştirirken: sol tık yerleştirir, Shift basılıyken yerleştirmeye d
 
 - 5 çağ, 36 birim (gemiler ve titanlar dahil), 25 yapı, teknolojiler, pazar ticareti, görevler
 - Çağlar Türk destanlarından: Yaratılış, Bozkurt, Ergenekon, Oğuz Kağan ve Gök Tengri Çağı; barut ve ateşli silah yok (okçular, mancınıklar, kürekli gemiler)
-- Türk tarihi ve mitolojisinden birlikler: Kargıcı, Alp, Kemankeş, Akıncı, Serdengeçti, Sipahi, Yeniçeri, Gökbörü Okçusu, Çakır Göz, Kam Ana, Bozkurt, Atlı Okçu, Arrade, Ejder Mancınığı, Baştarda, Ejder Gemisi
-- Üç titan (Ulu Kurgan binası): Tepegöz (yakın dövüş), Şahmaran (uzak dövüş, kırılgan), Evren (en güçlü, en pahalı). Bor ister, 15-40 nüfus tutar, her titandan aynı anda en çok 3 tane
+- Türk tarihi ve mitolojisinden birlikler: Mızrakçı, Alp, Okçu, Akıncı, Baltacı, Zırhlı Atlı, Yeniçeri, Bozkurt Okçusu, Keskin Nişancı, Şifacı, Bozkurt, Atlı Okçu, Arrade, Ejder Mancınığı, Kalyon, Ejder Gemisi
+- Üç titan (Titan Kapısı binası): Tepegöz (yakın dövüş), Tuğrul (çift başlı kartal, uzak dövüş), Evren (en güçlü, en pahalı). Bor ister, 15-40 nüfus tutar, aynı anda toplam en çok 3 titan
 - Bor madeni: titanların yakıtı, haritada az ve tükenir ("Dünya rezervlerinin %73’ü bizde"); pazarda pahalıya alınıp satılır
-- Demir Kazık: titanlara atış başına 250 hasar, diğer birliklere neredeyse hiç
-- Yapay zekâ hepsini kullanır: bor toplar, titan basar, düşmanda titan görünce Demir Kazık diker
+- Titansavar: titanlara atış başına 250 hasar, diğer birliklere neredeyse hiç
+- Yapay zekâ hepsini kullanır: bor toplar, titan basar, düşmanda titan görünce Titansavar diker
 - 1-3 yapay zekâ rakip, üç zorluk, üç harita boyu, kum havuzu modu
 - Harita türleri: Nehir Vadisi, Kıta, Yaylalar, Ovalar, İç Deniz, Adalar veya Rastgele (tohumdan seçilir)
 - Çok oyunculu: oda kodlu lobi, en fazla 8 oyuncu (insan veya yapay zekâ), takımlar, sohbet, deterministik lockstep; kayıtlı çok oyunculu maça devam etme

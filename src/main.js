@@ -1,5 +1,6 @@
 // Ötüken - application bootstrap and main loop.
 import { TEST_MODE, TEST_PROFILE } from './testmode.js';
+import { welcomeOn, welcomeShow } from './ui/karsilama.js';
 import { Game, CMD_METHODS } from './sim/game.js';
 import { startDemoBattle, demoBattleTick } from './demo-battle.js';
 import { Renderer } from './render/renderer.js';
@@ -18,7 +19,7 @@ import { GoogleSignIn } from './cloud/google.js';
 import { createNotice, markInterrupted, clearInterrupted } from './net/notice.js';
 import { mountNoticeBanner, hostNameOf } from './ui/notice-ui.js';
 import { tr, loc } from './i18n.js';
-import { spriteReady, preloadIcons } from './icons.js';
+import { preloadIcons } from './icons.js';
 import { eraSettled } from './render/glb-models.js';
 
 const MENU_DRAFT = !!menuDraftReady;   // a main menu draft (?menu2 / ?menu3) is on
@@ -846,6 +847,8 @@ function frame(now) {
   const rawDt = Math.min(dt, 0.5);
   if (dt > 0.05) dt = 0.05;
   const cpu0 = performance.now();
+  // the welcome picture covers the menu's village: neither simulated nor drawn (the menu stays light on any machine)
+  if (app.demo && welcomeOn()) { try { app.ui.update(rawDt); } catch (err) { console.warn('[menu]', err); } return; }
   try {
     const game = app.game;
     if (game) {
@@ -936,13 +939,23 @@ function fontsReady() {
   const all = Promise.all(MENU_FACES.map((f) => fs.load(f).catch(() => null))).then(() => fs.ready).catch(() => null);
   return Promise.race([all, new Promise((r) => setTimeout(r, FONT_WAIT_MS))]);
 }
+// the greeting on the loading sign (the words of the Kül Tigin stele, index.html) is read to its end every time the page opens; a click or a key goes on at once
+const GREET_MS = 12000;   // (owner 2026-12-23: a longer opening that looks like a loading screen, src/ui/karsilama.css; the notice under it can be read)
+function greeted() {
+  if (/[?&](oda|room|join|davet)=/.test(location.search)) return Promise.resolve();   // (called into a friend's room: no waiting)
+  return new Promise((done) => {
+    const go = () => { removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); done(); };
+    addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
+    setTimeout(go, Math.max(0, GREET_MS - performance.now()));
+  });
+}
 let splashGoing = false;
 function hideSplash() {
   if (typeof window !== 'undefined') window.__otukenBooted = true;
   const el = document.getElementById('boot-splash');
   if (!el || el.classList.contains('out') || splashGoing) return;
   splashGoing = true;
-  Promise.all([fontsReady(), villageReady()]).then(() => {
+  Promise.all([fontsReady(), welcomeOn() ? Promise.race([welcomeShow(), new Promise((r) => setTimeout(r, MODEL_WAIT_MS))]) : villageReady(), greeted()]).then(() => {
     el.classList.add('out');   // (a short fade, then gone)
     setTimeout(() => el.remove(), 300);
   });
@@ -1025,8 +1038,5 @@ addEventListener('beforeunload', (e) => { if (inMatch()) { e.preventDefault(); e
 for (const ev of ['mouseup', 'pointerup']) addEventListener(ev, (e) => { if ((e.button === 3 || e.button === 4) && inMatch()) e.preventDefault(); }, true);
 
 const start = () => { try { boot(); } catch (err) { hideSplash(); showError(err); } };
-// the first menu waits for its own module (menuDraftReady) and for the icon sprite, which index.html started to
-// download with the page: normally both are here already. The sprite gets SPRITE_WAIT ms at most (icons.js: icons
-// drawn before it fill in when it arrives), so a slow icon file cannot hold the menu back.
-const SPRITE_WAIT = 1500;
-Promise.all([menuDraftReady, Promise.race([spriteReady, new Promise((r) => setTimeout(r, SPRITE_WAIT))])]).then(start, start);
+// the first menu waits for its own module (menuDraftReady)
+Promise.resolve(menuDraftReady).then(start, start);

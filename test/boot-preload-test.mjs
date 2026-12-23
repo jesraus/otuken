@@ -28,7 +28,7 @@ ok(p.PRE[0] === 'main.js' && p.PRE.every((f) => fs.existsSync(path.join(ROOT, 's
 ok(p.PRE.includes('cloud/codec.js'), 'imports after // comments containing /* (e.g. src/cloud/sync.js -> codec.js) are found');
 // (2026-12-14) theme3.js (the game's name and runes) is imported by the login screen too, so it may sit in the static list
 ok(p.PRE_MENU3.includes('ui/menu3.js') && (p.PRE_MENU3.includes('ui/theme3.js') || p.PRE.includes('ui/theme3.js')), 'the main menu\'s own modules are preloaded (menu list, or the static list)');
-ok(p.PRE_EN.length === 4 && !p.PRE_EN.some((f) => p.main.has('src/' + f)), 'the English dictionaries: four files, none of them in the static graph (Turkish players do not load them)');
+ok(p.PRE_EN.length === 5 && !p.PRE_EN.some((f) => p.main.has('src/' + f)), 'the English dictionaries: five files, none of them in the static graph (Turkish players do not load them)');
 
 console.log('three.js');
 const map = importMap(html);
@@ -54,7 +54,7 @@ let w = run();
 ok(w.length === p.PRE.length + p.PRE_MENU3.length && w.every((u) => u.startsWith(CDN)) && w[0] === CDN + 'main.js', 'live site, Turkish: ' + w.length + ' modules from jsDelivr at the deployed commit, none of them English');
 ok(new Set(w).size === w.length, 'no module twice');
 w = run({ lang: ['en-US'] });
-ok(w.length === p.PRE.length + p.PRE_MENU3.length + 4 && w.includes(CDN + 'i18n/en-ui.js'), 'English browser: the four dictionaries too');
+ok(w.length === p.PRE.length + p.PRE_MENU3.length + 5 && w.includes(CDN + 'i18n/en-ui.js'), 'English browser: the five dictionaries too');
 w = run({ lang: ['en-US'], stored: 'tr' });
 ok(!w.some((u) => u.includes('/i18n/en-')), 'English browser, Turkish chosen in the settings: no dictionaries');
 w = run({ lang: ['de-DE', 'tr'], stored: null });
@@ -67,8 +67,8 @@ console.log('nothing waits in a module\'s top level');
 const topAwait = (rel) => /^(?:const|let|var)?[^\n]*\bawait\b/m.test(stripComments(fs.readFileSync(path.join(ROOT, rel), 'utf8')).split(/\r?\n/).filter((l) => /^\S/.test(l) && !/^(async |export async |function |export function )/.test(l)).join('\n'));
 const waits = [...p.main.keys()].filter((f) => f.startsWith('src/')).filter(topAwait);
 ok(waits.length === 1 && waits[0] === 'src/i18n.js', 'only src/i18n.js awaits at the top level (the English texts, for English only): ' + waits.join(' '));
-const icons = fs.readFileSync(path.join(ROOT, 'src/icons.js'), 'utf8');
-ok(/export const spriteReady = loadSprite\(\);/.test(icons) && /window\.OTUKEN_SPRITE/.test(icons) && /window\.OTUKEN_SPRITE = import\(/.test(html), 'the icon sprite: started by index.html, taken by icons.js without holding the modules');
+const icons = fs.readFileSync(path.join(ROOT, 'src/icons.js'), 'utf8'), sheet = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+ok([...icons.matchAll(/^  '[xnm]-.*$/gm)].length > 3 && [...icons.slice(icons.indexOf('const SIGNS'), icons.indexOf('};', icons.indexOf('const SIGNS'))).matchAll(/: '([a-z]+)'/g)].every((m) => sheet.includes('.gd-' + m[1] + ' {')), 'every sign of the bars is on the forged sheet (style.css .gd-*)');
 
 console.log('boot splash on errors');
 function runBody({ code = 'https://cdn.jsdelivr.net/gh/mrtdemissek/otuken@' + 'a'.repeat(40) + '/', fail = () => false, fire = null } = {}) {
@@ -80,7 +80,7 @@ function runBody({ code = 'https://cdn.jsdelivr.net/gh/mrtdemissek/otuken@' + 'a
     createElement: () => ({ type: '', src: '', onerror: null }),
     body: { appendChild: (s) => { scripts.push(s.src); if (fail(s.src) && s.onerror) s.onerror(); } },
   };
-  vm.runInContext(inline[2], vm.createContext({ window: win, document, console: { warn() {} } }));
+  vm.runInContext(inline[inline.length - 1], vm.createContext({ window: win, document, console: { warn() {} } }));
   if (fire && listeners[fire]) for (const fn of listeners[fire]) fn();
   return { removed, scripts };
 }

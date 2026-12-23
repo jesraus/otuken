@@ -82,10 +82,10 @@ if (only('B')) {
   ok(UNITS.cannon.atk < UNITS.rifleman.atk * 1.5, `cannon attack ${UNITS.cannon.atk} is no longer ~2x a rifleman's (${UNITS.rifleman.atk})`);
   ok(Math.ceil(UNITS.cannon.hp / dmg('cuirassier', 'cannon')) <= 2 && Math.ceil(UNITS.cannon.hp / dmg('knight', 'cannon')) <= 3, 'a cuirassier kills a cannon in 2 hits, a knight in 3');
   ok(Math.abs(tower(3) - UNITS.cannon.atk) <= 8, `a Gunpowder Age tower hits about as hard as a cannon (${tower(3)} vs ${UNITS.cannon.atk})`);
-  // (owner 2026-12-14, new siege engines) the cannon is now the Çark Yayı, a bolt thrower against troops; breaking buildings is
+  // (owner 2026-12-14, new siege engines) the cannon is now the Dev Yay, a bolt thrower against troops; breaking buildings is
   // the Büyük Mancınık's (artillery) job
   ok(g._dmg(UNITS.artillery.atk, UNITS.artillery.bonus, true, { kind: 'building' }) >= 150, 'the Büyük Mancınık breaks buildings (>= 150 a shot)');
-  ok(g._dmg(UNITS.cannon.atk, UNITS.cannon.bonus, true, { kind: 'building' }) < g._dmg(UNITS.artillery.atk, UNITS.artillery.bonus, true, { kind: 'building' }) / 3, 'the Çark Yayı is weak against buildings');
+  ok(g._dmg(UNITS.cannon.atk, UNITS.cannon.bonus, true, { kind: 'building' }) < g._dmg(UNITS.artillery.atk, UNITS.artillery.bonus, true, { kind: 'building' }) / 3, 'the Dev Yay is weak against buildings');
   // a fight: 3 cuirassiers charge 4 cannons from 8 tiles
   const x0 = p0.startX + 20, z0 = p0.startZ + 20;
   const cs = [0, 1, 2, 3].map(i => g._addUnit('cannon', 1, x0 + i * 1.2, z0)), cav = [0, 1, 2].map(i => g._addUnit('cuirassier', 0, x0 + i, z0 - 8));

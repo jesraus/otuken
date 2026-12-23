@@ -1,7 +1,9 @@
 // Data integrity + new building/tech effects. Run from ROOT: node test/data-check.mjs
 import fs from 'node:fs';
 import { UNITS, BUILDINGS, TECHS } from '../src/data.js';
-import EN_DATA from '../src/i18n/en-data.js';
+import EN_OLD from '../src/i18n/en-data.js';
+import EN_NEW from '../src/i18n/en-new.js';
+const EN_DATA = { ...EN_OLD, ...EN_NEW };
 import { applyIcons, IMG_ICONS } from '../src/icons.js';
 import { Game } from '../src/sim/game.js';
 
@@ -27,23 +29,22 @@ for (const [kind, tbl] of [['unit', UNITS], ['building', BUILDINGS], ['tech', TE
   }
 }
 // a building's command card has 14 places (the 15th is the delete button)
-for (const [k, b] of Object.entries(BUILDINGS)) if ((b.trains || []).length + (b.researches || []).length > 14) fail('too many buttons on ' + k);
-for (const u of Object.keys(UNITS)) if (!Object.values(BUILDINGS).some(b => b.trains.includes(u))) fail('unit not trainable: ' + u);
+// (a people sees its own special soldiers only)
+const seen = (b, civ) => (b.trains || []).filter((u) => !UNITS[u].civ || UNITS[u].civ === civ).length + (b.researches || []).length;
+for (const [k, b] of Object.entries(BUILDINGS)) for (const civ of ['turk', 'bizans', 'cin', 'sasani', 'viking']) if (seen(b, civ) > 14) fail('too many buttons on ' + k + ' (' + civ + ')');
+for (const u of Object.keys(UNITS)) if (u !== 'kumandan' && !Object.values(BUILDINGS).some(b => b.trains.includes(u))) fail('unit not trainable: ' + u);
 
-// every unit / building / tech icon must resolve to a symbol present in assets/icons/icons.svg
+// every unit / building / tech icon is one of our own painted pictures
 applyIcons();
-const spriteIds = new Set([...fs.readFileSync(new URL('../assets/icons/icons.svg', import.meta.url), 'utf8').matchAll(/id="gi-([^"]+)"/g)].map(m => m[1]));
 for (const [kind, tbl] of [['unit', UNITS], ['building', BUILDINGS], ['tech', TECHS]]) {
   for (const [k, d] of Object.entries(tbl)) {
     // units, buildings and techs are pictures (assets/icons/img/<key>.webp)
-    const img = /<img class="gi[^"]*" src="[^"]*icons\/img\/([a-z0-9-]+)\.webp"/.exec(d.icon || '');
+    const img = /<img class="gi[^"]*" src="[^"]*icons\/img\/([a-z0-9_-]+)\.webp"/.exec(d.icon || '');
     if (img) {
       if (!fs.existsSync(new URL(`../assets/icons/img/${img[1]}.webp`, import.meta.url))) fail(`${kind} ${k} picture missing: assets/icons/img/${img[1]}.webp`);
       continue;
     }
     fail(`${kind} ${k} has no picture icon (${d.icon})`);
-    const m = /href="#gi-([^"]+)"/.exec(d.icon || '');
-    if (!m || !spriteIds.has(m[1])) fail(`${kind} ${k} icon missing from icons.svg (${m ? m[1] : d.icon})`);
   }
 }
 // every key drawn as a picture has its file, and no picture file is left unused

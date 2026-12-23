@@ -7,7 +7,7 @@ import { UNITS } from './data.js';
 // menu's own throwaway game (cfg.demo) ever sees this; real matches never call it.
 const DEMO_WAVES = [
   ['evren', 'tepegoz', 'bozkurt', 'bozkurt', 'swordsman', 'swordsman', 'swordsman', 'atliokcu', 'atliokcu'],
-  ['sahmaran', 'tepegoz', 'bozkurt', 'bozkurt', 'heavyinf', 'heavyinf', 'heavyinf', 'archer', 'archer'],
+  ['tugrul', 'tepegoz', 'bozkurt', 'bozkurt', 'heavyinf', 'heavyinf', 'heavyinf', 'archer', 'archer'],
 ];
 export function demoBattleSpot(game) {
   const a = game.players[0], b = game.players[1];

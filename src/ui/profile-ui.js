@@ -14,7 +14,7 @@ import { achievements, achievementTotals, nextGoal, recentForm } from '../achiev
 import { tr, loc, pn } from '../i18n.js';
 import { withBusy } from './busy.js';
 
-const MAP_TR = { random: tr('Rastgele'), river: tr('Orhun Vadisi'), continent: tr('Turan'), highlands: tr('Altay Yaylaları'), plains: tr('Kıpçak Bozkırı'), inlandsea: tr('Hazar Denizi'), islands: tr('Aral Adaları'), nile: tr('Ceyhun Vadisi'), valley: tr('Fergana Vadisi') };
+const MAP_TR = { random: tr('Rastgele'), kraken: tr('Kraken Denizi'), river: tr('Orhun Vadisi'), continent: tr('Turan'), highlands: tr('Altay Yaylaları'), plains: tr('Kıpçak Bozkırı'), inlandsea: tr('Hazar Denizi'), islands: tr('Aral Adaları'), nile: tr('Ceyhun Vadisi'), valley: tr('Fergana Vadisi'), mountains: tr('Tanrı Dağları'), ergenekon: tr('Ergenekon') };
 const SIZE_TR = { 96: tr('Eski Küçük'), 128: tr('Eski Orta'), 160: tr('Eski Büyük'), 192: tr('Minik'), 256: tr('Küçük'), 320: tr('Orta'), 384: tr('Büyük'), 448: tr('Çok Büyük'), 512: tr('Dev') };
 const DIFF_TR = { easy: tr('Kolay'), normal: tr('Normal'), hard: tr('Zor') };
 const RES_TR = { won: tr('Zafer'), lost: tr('Yenilgi'), abandoned: tr('Yarıda') };
@@ -93,6 +93,8 @@ export function openProfile(ui) {
   const app = ui.app;
   const prof = app.getProfile();
   const cloud = safe(() => app.cloud, null);
+  // a game without an account (the local test server): the page of this browser's own history, not the sign-in window
+  if (prof && ui._signedIn && ui._signedIn() && !(cloud && cloud.loggedIn)) { import('./gchat-ui.js').then((g) => g.showPlayer(ui, { local: 1, name: prof.name, av: prof.avatar, uid: prof.uid, tp: 0 })); return; }
   if (!prof || !cloud || !cloud.loggedIn || !cloud.user || !cloud.user.uid) { loginScreen(ui); return; }
   const rk = cloud.rank;
   const m = { fb: cloud.user.uid, name: prof.name, av: prof.avatar, uid: prof.uid, tp: cloud.tp ? cloud.tp.tp : 0 };
@@ -176,9 +178,8 @@ export function menuProfile(ui, note, bad) {
   idCol.append(form, acc, tpBox, rankBox);
   head.append(avCol, idCol);
   box.append(head);
-  // (owner 2026-12-04) the banner of the top-left card: its colour (the ring shows the avatar)
-  box.append(h('h3', 'prof-h', tr('Sancağın')));
-  box.append(bannerPicker({ uid: prof.uid, avatarEl: () => avatarEl(safe(() => app.getProfile().avatar, prof.avatar), prof.uid, 'bn-av') }));
+  box.append(h('h3', 'prof-h', tr('Rengin')));
+  box.append(bannerPicker({ uid: prof.uid }));
   box.append(h('div', 'prof-tprule', TP_RULE_TEXT));
   const msg = h('div', 'mperr' + (note ? (bad ? '' : ' prof-ok') : ' hidden'), note || ''); msg.setAttribute('role', 'status'); box.append(msg);
   const say = (tx, good) => { msg.textContent = tx; msg.className = 'mperr' + (good ? ' prof-ok' : ''); };
@@ -366,7 +367,7 @@ function matchItem(r, meLabel = tr(' (sen)')) {
   const mine = ps[r.me | 0] || {};
   const opp = ps.filter((p, i) => i !== (r.me | 0) && p.team !== mine.team);
   const ally = ps.filter((p, i) => i !== (r.me | 0) && p.team === mine.team);
-  const who = (p) => (p.ai ? '🤖 ' + (pn(p.name) || tr('Yapay Zekâ')) + (p.difficulty ? ' (' + (DIFF_TR[p.difficulty] || p.difficulty) + ')' : '') : '👤 ' + (pn(p.name) || tr('Oyuncu')));
+  const who = (p) => (p.ai ? (pn(p.name) || tr('Yapay Zekâ')) + (p.difficulty ? ' (' + (DIFF_TR[p.difficulty] || p.difficulty) + ')' : '') : pn(p.name) || tr('Oyuncu'));
   const d = h('div', 'saveitem prof-item res-' + r.result);
   const top = h('div', 'prof-row');
   const left = h('span', 'prof-main');
@@ -397,29 +398,12 @@ function matchItem(r, meLabel = tr(' (sen)')) {
   return d;
 }
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-const WRING_R = 18;
-const WRING_C = Math.round(2 * Math.PI * WRING_R * 100) / 100;
-const STAT_ICO = {
-  unitsTrained: 'u-spearman',
-  unitsLost: 'x-stance-def',
-  kills: 'u-swordsman',
-  buildingsBuilt: 'b-towncenter',
-  buildingsLost: 'b-tower',
-  razed: 'u-ram',
-  techs: 'b-university',
-};
 const PIP_CHAR = { won: tr('G'), lost: tr('M'), abandoned: tr('Y') };
 
 // static icon wrapper (only ever receives hardcoded keys/markup from src/icons.js, never user text)
 function icoBox(key, cls = '') {
   const s = h('span', 'pf-ico' + (cls ? ' ' + cls : ''));
   s.innerHTML = ico(key);
-  return s;
-}
-function rawIcoBox(markup, cls = '') {
-  const s = h('span', 'pf-ico' + (cls ? ' ' + cls : ''));
-  s.innerHTML = keepIcons(String(markup).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])));
   return s;
 }
 function fmtAchTime(sec, ceilMin = false) {
@@ -441,25 +425,6 @@ function fmtGoalText(a) {
   if (a.unit === 'age') return tr('Sıradaki hedefin: {0} ({1}) — {2}', tr(a.name), tr(a.next.name), ageName(a.next.need));
   if (a.unit === 'time') return tr('Sıradaki hedefin: {0} ({1}) — {2} kaldı', tr(a.name), tr(a.next.name), fmtAchTime(a.next.remain, true));
   return tr('Sıradaki hedefin: {0} ({1}) — {2} kaldı', tr(a.name), tr(a.next.name), fmtNum(a.next.remain));
-}
-function winRingEl(rate) {
-  const wrap = h('div', 'pf-wring');
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 44 44');
-  svg.setAttribute('aria-hidden', 'true');
-  const bg = document.createElementNS(SVG_NS, 'circle');
-  bg.setAttribute('class', 'pf-wring-bg');
-  bg.setAttribute('cx', '22'); bg.setAttribute('cy', '22'); bg.setAttribute('r', String(WRING_R));
-  const fg = document.createElementNS(SVG_NS, 'circle');
-  const valid = typeof rate === 'number' && Number.isFinite(rate);
-  const clamped = valid ? Math.max(0, Math.min(1, rate)) : 0;
-  fg.setAttribute('class', 'pf-wring-fg' + (valid && clamped >= 0.5 ? ' good' : ''));
-  fg.setAttribute('cx', '22'); fg.setAttribute('cy', '22'); fg.setAttribute('r', String(WRING_R));
-  fg.setAttribute('stroke-dasharray', String(WRING_C));
-  fg.setAttribute('stroke-dashoffset', String(Math.round(WRING_C * (1 - clamped) * 100) / 100));
-  svg.append(bg, fg);
-  wrap.append(svg, h('b', 'pf-wring-txt', valid ? pct(clamped) : '-'));
-  return wrap;
 }
 function buildMpCard(info) {
   if (!info || typeof info !== 'object') return null;
@@ -534,96 +499,55 @@ function buildGoalCard(goal, totals) {
   return box;
 }
 function buildGlance(t, recs) {
-  const row = h('div', 'pf-glance');
-  const tile = (label, valEl, subText, cls = '') => {
-    const d = h('div', 'pf-tile' + (cls ? ' ' + cls : ''));
-    d.append(valEl, h('span', 'pf-tlbl', label));
-    if (subText) d.append(h('small', 'pf-tsub', subText));
+  const wrap = h('div', 'pf-glance');
+  const num = (label, valEl, sub) => {
+    const d = h('div', 'pf-num');
+    d.append(valEl, h('span', 'pf-numl', label));
+    if (sub) d.append(h('small', 'pf-nums', sub));
     return d;
   };
   const decided = (t.wins | 0) + (t.losses | 0);
   const rw = t.rw || { decided: 0 };
-  const allPct = decided ? Math.round((t.wins / decided) * 100) : null;
-  let winVal = decided ? t.wins / decided : null;
-  let winSub = decided ? tr('{0} maç', fmtNum(decided)) : '';
-  let winTip = '';
-  if (rw.decided > 0) {
-    winVal = rw.rate;
-    const winLbl = rw.basis === '6m' ? tr('Son 6 ay ({0})', fmtNum(rw.decided)) : tr('Son {0} maç', fmtNum(rw.decided));
-    if (decided > rw.decided && allPct != null) {
-      winSub = winLbl + ' · ' + tr('Tümü %{0}', allPct);
-      winTip = tr('Son dönem: %{0} ({1} maç) · Tüm zamanlar: %{2} ({3} maç)', Math.round(rw.rate * 100), fmtNum(rw.decided), allPct, fmtNum(decided));
-    } else {
-      winSub = winLbl;
-      if (allPct != null) winTip = tr('Tüm zamanlar: %{0} ({1} maç)', allPct, fmtNum(decided));
-    }
-  }
-  row.append(tile(tr('Maç'), h('b', 'pf-tval', fmtNum(t.games)), tr('{0} tek · {1} çok', t.sp | 0, t.mp | 0)));
-  const winTile = tile(tr('Kazanma Oranı'), winRingEl(winVal), winSub, 'pf-tile-ring');
-  if (winTip) winTile.title = winTip;
-  row.append(winTile);
-  const gm = h('b', 'pf-tval pf-gm');
+  const rate = rw.decided > 0 ? rw.rate : decided ? t.wins / decided : null;
+  const rateSub = rw.decided > 0 ? (rw.basis === '6m' ? tr('Son 6 ay ({0})', fmtNum(rw.decided)) : tr('Son {0} maç', fmtNum(rw.decided))) : '';
+  const gm = h('b', 'pf-numv');
   gm.append(h('span', 'prof-w', fmtNum(t.wins)), h('i', 'pf-slash', '/'), h('span', 'prof-l', fmtNum(t.losses)));
-  row.append(tile(tr('G / M'), gm, t.abandoned ? tr('{0} yarıda', fmtNum(t.abandoned)) : ''));
-  row.append(tile(tr('Toplam Süre'), h('b', 'pf-tval pf-tval-sm', t.totalTime ? fmtDur(t.totalTime) : '-')));
-  row.append(tile(tr('En Çok Oynanan'), h('b', 'pf-tval pf-tval-sm', t.topMap ? mapName(t.topMap) : '-'), t.topMap ? tr('{0} maç', fmtNum(t.topN)) : ''));
-
+  wrap.append(
+    num(tr('Maç'), h('b', 'pf-numv', fmtNum(t.games)), t.games ? tr('{0} tek · {1} çok', t.sp | 0, t.mp | 0) : ''),
+    num(tr('Kazanma Oranı'), h('b', 'pf-numv', rate == null ? '-' : pct(rate)), rateSub),
+    num(tr('Zafer / Yenilgi'), gm, t.abandoned ? tr('{0} yarıda', fmtNum(t.abandoned)) : ''),
+    num(tr('Toplam Süre'), h('b', 'pf-numv', t.totalTime ? fmtDur(t.totalTime) : '-'), t.topMap ? tr('En çok: {0}', mapName(t.topMap)) : ''),
+  );
   const form = recentForm(recs);
-  const pipsWrap = h('div', 'pf-pips');
-  if (!form.pips.length) {
-    pipsWrap.append(h('span', 'pf-pips-empty', '-'));
-  } else {
-    // chronological left-to-right (rightmost is the latest match)
-    for (const res of form.pips.slice().reverse()) {
-      const pip = h('i', 'pf-pip res-' + res, PIP_CHAR[res] || '?');
-      pip.title = RES_TR[res] || res;
-      pipsWrap.append(pip);
-    }
-  }
-  const streakTxt = form.bestStreak > 0 ? tr('En iyi seri: {0}', form.bestStreak) : (form.pips.length ? tr('Henüz seri yok') : '');
-  row.append(tile(tr('Son Form'), pipsWrap, streakTxt, 'pf-tile-form'));
-  return row;
+  if (!form.pips.length) return wrap;
+  const line = h('div', 'pf-form');
+  line.append(h('span', 'pf-forml', tr('Son Form')));
+  for (const res of form.pips.slice().reverse()) { const pip = h('i', 'pf-pip res-' + res, PIP_CHAR[res] || '?'); pip.title = RES_TR[res] || res; line.append(pip); }   // (the rightmost is the latest)
+  if (form.bestStreak > 0) line.append(h('span', 'pf-forms', tr('En iyi seri: {0}', form.bestStreak)));
+  const both = h('div'); both.append(wrap, line);
+  return both;
 }
 function buildAchCard(a) {
-  const cardEl = h('div', 'pf-ach' + (a.tier > 0 ? ' earned t-' + a.tierId : ' locked'));
-  cardEl.title = tr(a.name) + ' · ' + tr(a.sub) + ': ' + fmtAchVal(a, a.value) + ' (' + a.tiers.map((ti) => tr(ti.name) + ' ' + fmtAchVal(a, ti.need)).join(', ') + ')';
+  const d = h('div', 'pf-ach' + (a.tier > 0 ? ' t-' + a.tierId : ' locked'));
+  d.title = tr(a.name) + ' · ' + tr(a.sub) + ': ' + fmtAchVal(a, a.value) + ' (' + a.tiers.map((ti) => tr(ti.name) + ' ' + fmtAchVal(a, ti.need)).join(', ') + ')';
+  const col = h('div', 'pf-ach-col');
   const head = h('div', 'pf-ach-top');
-  head.append(icoBox(a.icon, 'pf-ach-emblem'));
-  const meta = h('div', 'pf-ach-meta');
-  const pips = h('div', 'pf-ach-pips');
-  a.tiers.forEach((ti, idx) => {
-    const dot = h('i', 'pf-apip t-' + ti.id + (idx < a.tier ? ' on' : ''));
-    dot.title = tr(ti.name) + ': ' + fmtAchVal(a, ti.need);
-    pips.append(dot);
-  });
-  meta.append(pips, h('span', 'pf-ach-tier', a.tierName ? tr(a.tierName) : tr('Kilitli')));
-  head.append(meta);
-
-  const txt = h('div', 'pf-ach-txt');
-  txt.append(h('b', '', tr(a.name)), h('small', '', tr(a.sub)));
-
-  const prog = h('div', 'pf-ach-prog');
-  const bar = h('div', 'pf-bar');
-  const fill = h('i', a.next ? 't-' + a.next.id : 'done');
+  head.append(h('b', '', tr(a.name)), h('span', 'pf-ach-tier', a.tierName ? tr(a.tierName) : ''));
+  const bar = h('div', 'pf-bar'), fill = h('i', '');
   fill.style.width = (a.next ? Math.round(a.next.frac * 100) : 100) + '%';
   bar.append(fill);
-  const cap = h('div', 'pf-ach-cap');
-  if (a.next) {
-    cap.append(
-      h('span', 'pf-ach-nxt', tr(a.next.name)),
-      h('span', 'pf-ach-num', a.unit === 'age' ? ageName(a.next.need) : fmtAchVal(a, a.value) + ' / ' + fmtAchVal(a, a.next.need)),
-    );
-  } else {
-    cap.append(h('span', 'pf-ach-done', tr('Tamamlandı')), h('span', 'pf-ach-num', fmtAchVal(a, a.value)));
-  }
-  prog.append(bar, cap);
-  cardEl.append(head, txt, prog);
-  return cardEl;
+  const foot = h('div', 'pf-ach-foot');
+  foot.append(h('small', '', tr(a.sub)), h('small', 'pf-ach-num', !a.next ? tr('Tamamlandı') : a.unit === 'age' ? ageName(a.next.need) : fmtAchVal(a, a.value) + ' / ' + fmtAchVal(a, a.next.need)));
+  col.append(head, foot, bar);
+  d.append(icoBox(a.icon, 'pf-ach-emblem'), col);
+  return d;
 }
 
-// another player's public profile (gchat-ui showPlayer; owner 2026-12-04: wide, motivating profile page with goals):
+// the profile's quiet pages (owner 2026-12-22: "profile tıklayınca çerçeve vs çok göz yoruyor"): three pages behind plain
+// tabs, big numbers and lines of text, no boxes.
 // pub = { s: totals, r: last matches } from profiles/{fb}.pub (sync.js playerProfile); opts = { info, own }
 export function renderPublic(body, pub, opts = {}) {
+  const page = body.dataset.sayfa || 'ozet';
   body.textContent = '';
   const info = opts && opts.info ? opts.info : null;
   const own = !!(opts && opts.own);
@@ -631,7 +555,7 @@ export function renderPublic(body, pub, opts = {}) {
   // (owner 2026-12-04) own page without a match yet: the goals from zero instead of an empty page (a new player's first look)
   if (!pub && own) pub = P.readPublic(P.publicSummary([]));
   if (!pub) {
-    if (mpCard) { const st = h('div', 'pf-strip'); st.append(mpCard); body.append(st); }
+    if (mpCard) body.append(mpCard);
     // (owner 2026-12-04) a player whose open game is an older version: at least the match and win counts of the card
     const cd = opts && opts.card;
     if (cd && (cd.games | 0) > 0) body.append(h('div', 'prof-empty', tr('{0} maç oynadı, {1} galibiyeti var. Ayrıntılı istatistikleri ve başarımları, oyunu güncel sürümle açtığında burada görünür.', cd.games | 0, cd.wins | 0)));
@@ -644,49 +568,48 @@ export function renderPublic(body, pub, opts = {}) {
   const totals = achievementTotals(achList);
   const goal = nextGoal(achList);
 
-  // 1. At-a-glance row (6 tiles)
-  body.append(buildGlance(t, recs));
-
-  // 2. Competitive + motivation strip (MP rank card + own-profile next goal spotlight)
-  const goalCard = own ? buildGoalCard(goal, totals) : null;
-  if (mpCard || goalCard) {
-    const strip = h('div', 'pf-strip' + (mpCard && goalCard ? ' two' : ''));
-    if (goalCard) strip.append(goalCard);
-    if (mpCard) strip.append(mpCard);
-    body.append(strip);
-  }
-
-  // 3. Achievements (goals)
-  const achHead = h('h3', 'prof-h pf-ach-h');
-  achHead.append(h('span', '', tr('Başarımlar')), h('span', 'pf-ach-cnt', tr('{0} / {1} başarım', totals.earned, totals.total)));
-  body.append(achHead);
-  const achGrid = h('div', 'pf-ach-grid');
-  for (const a of achList) achGrid.append(buildAchCard(a));
-  body.append(achGrid);
-
-  // 4. Summed totals (compact 4-column grid with painted icons)
-  section(body, tr('Toplam İstatistikler'));
-  const sg = h('div', 'pf-totals');
-  const addStat = (iconEl, label, value) => {
-    const d = h('div', 'pf-stat');
-    const col = h('div', 'pf-stat-col');
-    col.append(h('span', 'pf-stat-lbl', label), h('b', 'pf-stat-val', value));
-    d.append(iconEl, col);
-    sg.append(d);
+  const tabs = h('div', 'pf-tabs'); tabs.setAttribute('role', 'tablist');
+  const pages = h('div', 'pf-pages');
+  body.append(tabs, pages);
+  const addPage = (id, label, count, build) => {
+    const b = h('button', 'pf-tab', label); b.type = 'button'; b.setAttribute('role', 'tab');
+    if (count) b.append(h('span', 'pf-tabn', count));
+    const pg = h('div', 'pf-page'); pg.setAttribute('role', 'tabpanel');
+    let made = false;
+    const open = () => {
+      if (!made) { made = true; build(pg); }
+      for (const x of tabs.children) { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b ? 'true' : 'false'); }
+      for (const x of pages.children) x.classList.toggle('hidden', x !== pg);
+      body.dataset.sayfa = id; pages.scrollTop = 0;
+    };
+    b.onclick = open;
+    tabs.append(b); pages.append(pg);
+    if (id === page) open(); else pg.classList.add('hidden');
   };
-  for (const r of P.RES_KEYS) addStat(rawIcoBox(RES_ICON[r], 'pf-stat-ico'), tr('Toplanan {0}', RES_NAME[r]), fmtNum(t.stats.gathered[r]));
-  for (const [k, n] of STAT_TR) addStat(icoBox(STAT_ICO[k] || 'b-towncenter', 'pf-stat-ico'), n, fmtNum(t.stats[k]));
-  addStat(icoBox('c-ageup', 'pf-stat-ico'), tr('En yüksek çağ'), ageName(t.maxAge));
-  body.append(sg);
 
-  // 5. Recent matches at the bottom (owner 2026-12-04: "son maçlar toplam istatistiklerin altında olması lazım")
-  section(body, tr('Son Maçlar'));
-  if (!recs.length) body.append(h('div', 'prof-empty', own ? tr('Henüz maçın yok. İlk maçını bitirdiğinde burada görünür ve başarımların ilerlemeye başlar.') : tr('Henüz kayıtlı maç yok.')));
-  else {
+  addPage('ozet', tr('Özet'), '', (pg) => {
+    pg.append(buildGlance(t, recs));
+    if (own) pg.append(buildGoalCard(goal, totals));
+    if (mpCard) pg.append(mpCard);
+    section(pg, tr('Toplam İstatistikler'));
+    const sg = h('div', 'pf-totals');
+    const addStat = (label, value) => { const d = h('div', 'pf-stat'); d.append(h('span', '', label), h('b', '', value)); sg.append(d); };
+    for (const r of P.RES_KEYS) addStat(tr('Toplanan {0}', RES_NAME[r]), fmtNum(t.stats.gathered[r]));
+    for (const [k, n] of STAT_TR) addStat(n, fmtNum(t.stats[k]));
+    addStat(tr('En yüksek çağ'), ageName(t.maxAge));
+    pg.append(sg);
+  });
+  addPage('basarim', tr('Başarımlar'), totals.earned + ' / ' + totals.total, (pg) => {
+    const g = h('div', 'pf-ach-grid');
+    for (const a of achList) g.append(buildAchCard(a));
+    pg.append(g);
+  });
+  addPage('mac', tr('Son Maçlar'), recs.length ? String(recs.length) : '', (pg) => {
+    if (!recs.length) { pg.append(h('div', 'prof-empty', own ? tr('Henüz maçın yok. İlk maçını bitirdiğinde burada görünür ve başarımların ilerlemeye başlar.') : tr('Henüz kayıtlı maç yok.'))); return; }
     const list = h('div', 'prof-list pf-matches');
     for (const r of recs) list.append(matchItem(r, ''));
-    body.append(list);
-  }
+    pg.append(list);
+  });
 }
 
 export default { firstLaunch, menuProfile, openProfile, ownPublic, renderPublic };

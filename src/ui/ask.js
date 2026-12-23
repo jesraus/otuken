@@ -18,7 +18,7 @@ export function deleteConfirmText(own) {
   if (!own || !own.length) return null;
   if (own.length > 1) return tr('{0} seçili birim ve bina silinsin mi?', own.length);
   const e = own[0];
-  if (e && e.kind === 'building' && e.type === 'towncenter' && e.done) return tr('Kağan Otağı silinsin mi?');
+  if (e && e.kind === 'building' && e.type === 'towncenter' && e.done) return tr('Şehir Merkezi silinsin mi?');
   return null;
 }
 

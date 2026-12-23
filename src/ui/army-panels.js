@@ -120,7 +120,7 @@ export class ArmyPanels {
   _unitRow(uid) {
     const u = UNITS[uid];
     const row = el('div', 'up-row' + (isWorker(uid) ? ' wk' : ''));
-    const pick = el('button', 'up-pick', `${ico('u-' + uid)}<span class="up-name">${tr(u.short || u.name)}</span>`); pick.type = 'button';
+    const pick = el('button', 'up-pick', `${u.icon || ico('u-' + uid)}<span class="up-name">${tr(u.short || u.name)}</span>`); pick.type = 'button';
     pick.onclick = (ev) => {
       this.ui._click?.();
       const ids = this.game.units.filter((e) => !e.dead && e.owner === this.me() && e.type === uid && !e.aboard && !e.garrisoned).map((e) => e.id);
@@ -186,7 +186,7 @@ export class ArmyPanels {
   _prodRow(uid) {
     const u = UNITS[uid];
     const row = el('button', 'pp-row'); row.type = 'button';
-    row.innerHTML = `${ico('u-' + uid)}<span class="pp-name">${tr(u.short || u.name)}</span>`;
+    row.innerHTML = `${u.icon || ico('u-' + uid)}<span class="pp-name">${tr(u.short || u.name)}</span>`;
     row._n = el('b', 'pp-n'); row._t = el('span', 'pp-t'); row._all = el('small', 'pp-all');
     const bar = el('i', 'pp-bar'); row._bar = el('i'); bar.append(row._bar);
     row.append(row._n, row._t, row._all, bar);

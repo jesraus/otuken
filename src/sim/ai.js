@@ -5,7 +5,11 @@
 // what its own units and buildings have seen (an explored grid + a "seen" memory, see _vision()).
 // Difficulty changes decision quality and tempo only (think interval, villager targets, how tightly it
 // follows its plan, counter quality, how often it leaves villagers idle, attack timing / sizes).
-import { UNITS, BUILDINGS, TECHS, AGES, FARM_SLOTS } from '../data.js';
+import { TACTICS, kindOf } from './tactics.js';
+import { CIVS } from './kut.js';
+import { inDen, isSeaMap, kraken } from './kraken.js';
+import { RITE_UNIT, ritualReady } from './rites.js';
+import { UNITS, BUILDINGS, TECHS, AGES, FARM_SLOTS, HOUSE_POP, MAX_POP } from '../data.js';
 import { dsin, dcos, datan2, dhypot } from './dmath.js';
 import { QUEUE_TIME_MUL, unitLos, buildingLos, effectiveRange, forDisc, MINE_CAP, healerStats, TITAN_MAX } from './game.js';
 
@@ -44,10 +48,11 @@ const DIFF = {
   },
 };
 
-const RK = ['food', 'wood', 'gold', 'stone', 'bor'];   // (bor 2026-12-13: wanted only through the shopping list, for titans / the Demir Kazık)
+const RK = ['food', 'wood', 'gold', 'stone', 'bor'];   // (bor 2026-12-13: wanted only through the shopping list, for titans / the Titansavar)
 const RES_OF = { tree: 'wood', stone: 'stone', gold: 'gold', bor: 'bor', berries: 'food', deer: 'food' };
 const NOMINAL = { food: 0.42, wood: 0.36, gold: 0.32, stone: 0.32, bor: 0.28 }; // per villager per second, before any history
-const TYPE_ROLE = { spearman: 'pike', swordsman: 'inf', heavyinf: 'inf', bayonet: 'pike', guardsman: 'inf', yeniceri: 'inf', atliyeniceri: 'cav', longbow: 'bow', sharpshooter: 'bow', musketeer: 'gun', rifleman: 'gun', archer: 'bow', crossbow: 'bow', lightcav: 'cav', knight: 'cav', cuirassier: 'cav', atliokcu: 'hcav', bozkurt: 'wolf', ram: 'siege', catapult: 'siege', cannon: 'siege', artillery: 'siege' };
+const TYPE_ROLE = { spearman: 'pike', swordsman: 'inf', heavyinf: 'inf', bayonet: 'pike', guardsman: 'inf', yeniceri: 'inf', atliyeniceri: 'cav', longbow: 'bow', sharpshooter: 'bow', musketeer: 'gun', rifleman: 'gun', archer: 'bow', crossbow: 'bow', lightcav: 'cav', knight: 'cav', cuirassier: 'cav', atliokcu: 'hcav', bozkurt: 'wolf', ram: 'siege', catapult: 'siege', cannon: 'siege', artillery: 'siege',
+  borulu: 'inf', olumsuz: 'inf', berserker: 'inf', huskarl: 'inf', atesmizrak: 'pike', seriarbalet: 'bow', rumatesi: 'bow', katafrakt: 'cav', alpatli: 'cav', savasfili: 'cav' };
 const ROLE_UNITS = { pike: ['bayonet', 'spearman'], inf: ['guardsman', 'yeniceri', 'heavyinf', 'swordsman'], gun: ['rifleman', 'musketeer'], bow: ['sharpshooter', 'longbow', 'crossbow', 'archer'], cav: ['cuirassier', 'atliyeniceri', 'knight', 'lightcav'], hcav: ['atliokcu'], wolf: ['bozkurt'], siege: ['artillery', 'cannon', 'catapult', 'ram'] };
 // (2026-12-13) hcav: the Atlı Okçu (stable), wolf: the Bozkurt (temple, see _trainMilitary); titans: _myth
 const ROLE_W = [
@@ -77,6 +82,9 @@ const MIL_TECHS = {
   chainbarding: ['cavalry'], cuirass: ['cavalry'], steelcuirass: ['cavalry'], warhorses: ['cavalry'], steelshoes: ['cavalry'],
   guncarriage: ['siege'], steelcarriage: ['siege'],
   mobilization: ['infantry', 'ranged', 'cavalry', 'siege'],
+  // (2026-12-22) battle tactics: only with most of the army they need (see _milTechs)
+  t_kalkan: ['infantry'], t_mizrak: ['infantry'], t_kama: ['cavalry'], t_ok: ['ranged'], t_vurkac: ['cavalry'], t_kusatma: ['siege'],
+  t_hilal: ['infantry', 'ranged', 'cavalry'], t_hucum: ['infantry', 'ranged', 'cavalry', 'siege'],
   bayonetdrill: ['infantry'], guardregiment: ['infantry'],   // (2026-11-24) final forms of the spear / sword lines
 };
 const DEF_TECHS = ['masonry', 'arrowslits', 'guardtower', 'townwatch', 'herbs', 'garrisonart', 'architecture', 'medicine', 'bastion', 'concrete', 'shrapnel', 'casemate', 'hospital'];
@@ -213,7 +221,7 @@ export class AIController {
   seenEnt(id) { const e = this.alive(id); if (!e || !this.foe(e.owner)) return e; if (e.kind === 'building') return this.mem.has(id) ? e : null; return this.visible(e.x, e.z) ? e : null; }
   safe(fn) { try { return fn(); } catch (e) { return null; } }
   unlocked(kind, id) { return !!this.safe(() => this.game.isUnlocked(this.pid, kind, id)); }
-  isMil(u) { const d = UNITS[u.type]; return !!d && d.cls !== 'civil' && u.type !== 'healer' && !d.naval && !u.aboard; }   // (healers: see _healers)
+  isMil(u) { const d = UNITS[u.type]; return !!d && d.cls !== 'civil' && u.type !== 'healer' && u.type !== RITE_UNIT && !d.naval && !u.aboard; }   // (healers: see _healers; the ritualist: _myth)
   countB(c, type, onlyDone) { let n = 0; for (const b of c.blds) if (b.type === type && (!onlyDone || b.done)) n++; return n; }
   minutes() { return this.game.time / MIN; }
   enemyPlayers() { return this.game.players.filter(p => this.foe(p.id) && !p.defeated); }
@@ -511,7 +519,7 @@ export class AIController {
     const soon = wildLeft < foodW * 60 ? Math.max(0, Math.ceil(foodW / FARM_SLOTS) - c.blds.filter(b => b.type === 'farm' || b.type === 'pasture').length) : 0;
     addCost(s, BUILDINGS[this.unlocked('building', 'farm') ? 'farm' : 'pasture'].cost, Math.min(5, Math.max(c.farmNeed, soon)));
     if (age >= 2 && d.castle && !this.countB(c, 'castle')) addCost(s, BUILDINGS.castle.cost, c.researching || age >= 3 ? 0.5 : 0.2);
-    // (2026-12-13) the next titan (bor and all), and a Demir Kazık once the enemy has titans (_myth)
+    // (2026-12-13) the next titan (bor and all), and a Titansavar once the enemy has titans (_myth)
     if (c.age >= 2 && !this.countB(c, 'otuken') && this.unlocked('building', 'otuken')) addCost(s, BUILDINGS.otuken.cost);   // (the titans' building first)
       const tt = this._nextTitan(c, true); if (tt) addCost(s, UNITS[tt].cost, c.phase === 'save' ? 0.3 : 0.8);
     if (this._kazikWant(c) > this.countB(c, 'kazik')) addCost(s, BUILDINGS.kazik.cost);
@@ -816,6 +824,8 @@ export class AIController {
     if (!c.tcs.length && c.vills.length) {
       if (can(BUILDINGS.towncenter.cost)) this.tryBuild(c, 'towncenter', 0, 14, { x: c.home.x, z: c.home.z }, 3); else block(BUILDINGS.towncenter.cost, 'tc');
     }
+    // 1b) houses, before the population limit stops the queues (2026-12-23)
+    this._houses(c);
     // 2) under attack at home: soldiers first
     if (this._baseThreat && c.mil.length < c.armyTarget) this._trainMilitary(c, true);
     // 3) villagers (and town-center techs between them)
@@ -877,7 +887,7 @@ export class AIController {
       if (this._buildType(c, p.type, p.ess && !essBlocked)) continue;
       if (p.ess && !essBlocked && c.phase !== 'save') { block(BUILDINGS[p.type].cost, 'ess:' + p.type); essBlocked = true; } // the age-up comes first
     }
-    // 9b) titans and the Demir Kazık (2026-12-13): before the army, with their cost held back when short
+    // 9b) titans and the Titansavar (2026-12-13): before the army, with their cost held back when short
     this._myth(c);
     // 10) army up to the target, from every production building in parallel
     if (c.mil.length < c.armyTarget) this._trainMilitary(c, false);
@@ -887,11 +897,28 @@ export class AIController {
     this._extras(c);
   }
 
-  // ---------- Turkish myth (2026-12-13): titans from the temple, the Demir Kazık against the enemy's ----------
+  // room for about the next minute of training: what waits in the queues and a margin that grows with the buildings that train.
+  // Cheap, so not counted among the foundations in progress (c.pendingB)
+  _houses(c) {
+    const me = c.me; if (!(me.popCap < MAX_POP) || !c.vills.length) return;
+    let going = 0, mak = 0;
+    for (const b of c.blds) {
+      if (!b.done) { if (b.type === 'house') going++; continue; }
+      if (b.type === 'towncenter') mak += 2; else if (MIL_B.includes(b.type)) mak += 3;
+    }
+    const each = HOUSE_POP, most = 1 + Math.min(3, c.age);
+    while (going < most && me.popCap + going * each < MAX_POP && me.popCap + going * each - me.pop < 5 + mak) {
+      if (!c.can(BUILDINGS.house.cost)) { if (me.popCap - me.pop < 4) c.block(BUILDINGS.house.cost, 'house'); break; }
+      if (!this.tryBuild(c, 'house', 8, 26, c.home, 1, { x: -c.edir.x, z: -c.edir.z })) break;
+      going++;
+    }
+  }
+
+  // ---------- Turkish myth (2026-12-13): titans from the temple, the Titansavar against the enemy's ----------
   // how many titans in all this AI keeps at most (the rule allows TITAN_MAX of each; the AI keeps 3 in all, fewer for
   // the easy one and in the Ergenekon Age)
   _titanCap(c) { return this.difficulty === 'easy' ? 1 : Math.min(TITAN_MAX, c.age >= 4 ? 3 : 2); }
-  // the next titan to train (null: none wanted now): Evren once, then whichever of Tepegöz / Şahmaran it has fewer of
+  // the next titan to train (null: none wanted now): Evren once, then whichever of Tepegöz / Tuğrul it has fewer of
   // (noTemple: for the shopping list, so the bor is gathered while the temple still goes up)
   _nextTitan(c, noTemple) {
     if (c.age < 2 || (!noTemple && !c.blds.some(b => b.type === 'otuken' && b.done))) return null;
@@ -899,19 +926,34 @@ export class AIController {
     if (c.me && c.home && (c.me.res.bor || 0) < 150 && !this._resIndex(c).bor.length && !c.blds.some(b => b.type === 'market' && b.done)) return null;   // (no bor left to find and no market to buy it: nothing is saved up for a titan)
     const n = t => c.units.filter(u => u.type === t).length;
     if (this.unlocked('unit', 'evren') && !n('evren')) return 'evren';
-    const s = this.unlocked('unit', 'sahmaran'), tp = this.unlocked('unit', 'tepegoz');
-    if (s && tp) return n('sahmaran') < n('tepegoz') ? 'sahmaran' : 'tepegoz';
-    return tp ? 'tepegoz' : s ? 'sahmaran' : null;
+    const s = this.unlocked('unit', 'tugrul'), tp = this.unlocked('unit', 'tepegoz');
+    if (s && tp) return n('tugrul') < n('tepegoz') ? 'tugrul' : 'tepegoz';
+    return tp ? 'tepegoz' : s ? 'tugrul' : null;
   }
-  // Demir Kazık wanted: one per enemy titan seen lately (at most 3); one anyway from the Oğuz Kağan Age (not easy)
+  // Titansavar wanted: one per enemy titan seen lately (at most 3); one anyway from the Oğuz Kağan Age (not easy)
   _kazikWant(c) {
     if (c.age < 2 || !this.unlocked('building', 'kazik')) return 0;
     const t = this.enemyArmySeen(240).titans;
     return Math.min(3, t + (c.age >= 3 && this.difficulty !== 'easy' ? 1 : 0));
   }
+  // the ritual comes before the titan (rites.js): a ritualist is trained at the temple (else at the gate) and sent there
+  _rite(c, gate) {
+    const g = this.game, us = c.units.filter(u => u.type === RITE_UNIT && !u.aboard);
+    if (us.length) { if (!us.some(u => u.order && u.order.type === 'ritual')) g.cmdRitual(us.map(u => u.id), gate.id); return; }
+    const from = [c.blds.find(b => b.type === 'temple' && b.done && b.queue.length < 3), gate].filter(Boolean);
+    if (!c.blds.some(b => (b.queue || []).some(q => q.id === RITE_UNIT)) && (c.can(UNITS[RITE_UNIT].cost) || g.titanCount(this.pid) === 0)) for (const b of from) if (g.train(b.id, RITE_UNIT)) break;
+  }
+  // a tower's own upgrade now and then, with what nothing else needs (the towers nearest the enemy side first)
+  _towerUps(c) {
+    const g = this.game, now = g.time; if (this.difficulty === 'easy' || c.phase === 'save' || now < (this.towerUpT || 0)) return; this.towerUpT = now + (this.difficulty === 'hard' ? 45 : 80);
+    const ts = c.blds.filter(b => b.type === 'tower' && b.done); if (!ts.length || ts.some(b => b.queue.length)) return;
+    ts.sort((a, b) => (b.hitT || 0) - (a.hitT || 0) || (a.lv || 0) - (b.lv || 0) || a.id - b.id);
+    for (const b of ts) { const r = g.canTowerUp(b); if (!r.up || !r.ok) continue; if (c.can(r.up.cost)) g.cmdTowerUp(b.id); return; }
+  }
   _myth(c) {
     const g = this.game;
     if (this.d.ecoOnly) return;
+    this._towerUps(c);
     const tt = this._nextTitan(c);
     // (while saving for the age only from what the age-up, already held back in c.reserve, leaves over; nothing is
     // held back for the titan then, nor with the base under attack: soldiers first, a titan only if it is affordable)
@@ -920,7 +962,8 @@ export class AIController {
       // (the first titan goes before every other reservation but the age-up's)
       const ageR = c.phase === 'save' && AGES[c.age + 1] ? AGES[c.age + 1].cost : {}, cost = UNITS[tt].cost;
       const first = g.titanCount(this.pid) === 0 && Object.keys(cost).every(k => (c.me.res[k] || 0) >= cost[k]);   // (2026-12-13: before the age-up saving too; it waited for ever)
-      if (temple) { if (c.can(cost) || first) g.train(temple.id, tt); else if (c.phase !== 'save' && !this._baseThreat) c.block(UNITS[tt].cost, 'titan'); }
+      if (temple && !ritualReady(temple)) this._rite(c, temple);
+      if (temple) { if (ritualReady(temple) && (c.can(cost) || first)) g.train(temple.id, tt); else if (c.phase !== 'save' && !this._baseThreat) c.block(UNITS[tt].cost, 'titan'); }
     }
     const kw = this._kazikWant(c);
     if (kw > this.countB(c, 'kazik') && c.pendingB < this.d.builds + 1) {
@@ -1071,6 +1114,7 @@ export class AIController {
     let best = null, bs = c.surge ? 0.02 : 0.28; // with resources floating every useful tech is worth it
     for (const t in MIL_TECHS) {
       if (has(t) || !TECHS[t] || !this.unlocked('tech', t)) continue;
+      if (TECHS[t].tactic) { const nd = TACTICS[TECHS[t].tactic].need; let ok = true; for (const k in nd) { let n = 0; for (const u of c.mil) if (kindOf(u.type, k)) n++; if (n < nd[k] * 0.7) { ok = false; break; } } if (!ok) continue; }
       let s = 0; for (const cl of MIL_TECHS[t]) s += sh[cl] || 0;
       if (t === 'conscription' || t === 'mobilization') s = 0.6;
       if (MIL_TECHS[t][0] === 'siege') {
@@ -1117,6 +1161,8 @@ export class AIController {
         const wantRangedSiege = !!(c.enemySeen && c.enemySeen.towers > 0), smod = wantRangedSiege ? 3 : 2;
         if (u === 'ram' && (have.siege || 0) % smod !== 0 && this.unlocked('unit', 'catapult') && def.trains.includes('catapult')) u = 'catapult';
         if (u === 'catapult' && (have.siege || 0) % smod === 0 && this.unlocked('unit', 'ram') && def.trains.includes('ram')) u = 'ram';
+        // every third one of a kind is a soldier only this people has, as soon as he can be trained here
+        if ((have[role] || 0) % 3 === 2) { const own = (CIVS[me.civ] ? CIVS[me.civ].units : []).filter((x) => TYPE_ROLE[x] === role && def.trains.includes(x) && this.unlocked('unit', x)); if (own.length) u = own[own.length - 1]; }
         let sc = w * (target + 4) - (have[role] || 0) + this.rand() * 0.3;
         if (urgent && role === 'siege') sc -= 10;
         opts.push({ u, sc, role });
@@ -1772,7 +1818,7 @@ export class AIController {
     if (g.time - (this.navT || 0) < 5) return; this.navT = g.time;
     if (this.navNo && g.time < this.navNo) return;
     const docks = blds.filter(b => b.type === 'dock');
-    const shoals = g._navShoals().filter(s => this.explored(s.x, s.z));
+    const shoals = g._navShoals().filter(s => this.explored(s.x, s.z) && !inDen(g, s.x, s.z));
     if (!docks.length) {
       const cut = this._seaMode(c);
       if ((me.age > 1 && !cut) || vills.length < 6 || !this.unlocked('building', 'dock') || !c.can(BUILDINGS.dock.cost)) return;
@@ -1796,7 +1842,7 @@ export class AIController {
     const dock = docks.find(b => b.done); if (!dock) return;
     const boats = units.filter(u => u.type === 'fishboat'), war = units.filter(u => UNITS[u.type] && UNITS[u.type].naval && UNITS[u.type].atk > 0);
     const wantBoats = this.difficulty === 'easy' ? 2 : this.difficulty === 'normal' ? 3 : 4;
-    const wantWar = this.difficulty === 'easy' ? 1 : this.difficulty === 'normal' ? 3 : 5;   // (warships that contest the sea)
+    const wantWar = this.difficulty === 'easy' ? 1 : this.difficulty === 'normal' ? 3 : me.age >= 3 && kraken(g) ? 18 : 5;   // (warships that contest the sea)
     const cut = this._seaMode(c), tps = units.filter(u => u.type === 'transport');
     for (const b of boats) if (!b.order) { const s = this._shoalNear(shoals, dock); if (s) g.cmdGather([b.id], s.id); }
     if (!(dock.queue || []).length) {
@@ -1935,7 +1981,7 @@ export class AIController {
   }
 
   // islands map (the generator always leaves a ford, but the sea is the short way) or no land path at all
-  _seaMode(c) { return this._navCut(c) || this.game.cfg.mapType === 'islands'; }
+  _seaMode(c) { return this._navCut(c) || isSeaMap(this.game.cfg.mapType); }
 
   // island maps: fill the transport with up to 10 soldiers at home, sail to the coast nearest the enemy base, unload
   // them there and hand them over as a push group
@@ -2330,7 +2376,7 @@ export class AIController {
       for (const m of this.mem.values()) {
         if (m.kind === 'building' && (m.type === 'tower' || m.type === 'castle' || m.type === 'towncenter')) {
           const ep = this.game.players[m.owner];
-          const dr = Math.max(9, effectiveRange('building', m.type, ep ? { age: ep.age } : null));
+          const dr = Math.max(9, effectiveRange('building', m.type, ep ? { age: ep.age } : null) + (m.type === 'tower' ? 1 : 0));
           if (d2(m.x, m.z, x, z) < dr * dr) s += m.type === 'castle' ? 3 : 1.2;
         }
         else if (m.kind === 'unit' && m.mil && now - m.t < 45 && d2(m.x, m.z, x, z) < 10 * 10) s += 0.25;
@@ -2548,7 +2594,7 @@ export class AIController {
       // (the temple also trains the Bozkurt and the titans: a healer may queue behind one, not behind another healer)
       const tq = temple.queue || [];
       if (hs.length < want && tq.length < 2 && !tq.some(q => q.id === 'healer') && c.can(UNITS.healer.cost)) g.train(temple.id, 'healer');
-      // (2026-12-14) the fighting shamans: a Kara Kam per 10 soldiers (at most 3), a Baksı once the army has 12 (at most 2);
+      // (2026-12-14) the fighting shamans: a Ateş Şamanı per 10 soldiers (at most 3), a Davulcu Şaman once the army has 12 (at most 2);
       // both count as soldiers (isMil), so the army's groups take them along. A healer still comes first in the queue.
       for (const [t, n] of [['karakam', Math.min(3, Math.floor(c.mil.length / 10))], ['baksi', c.mil.length >= 12 ? Math.min(2, Math.floor(c.mil.length / 12)) : 0]]) {
         if (!n || !UNITS[t] || !this.unlocked('unit', t)) continue;

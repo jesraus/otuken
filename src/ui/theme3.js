@@ -12,11 +12,11 @@ export const THEME3 = typeof document !== 'undefined' && document.documentElemen
 // ---- THE GAME'S NAME: change it here (the main menus read it from these constants). ----
 // Static copies that cannot import this and must be changed by hand with it: index.html (<title> and the loading
 // screen's <b class="brand-name"> and its .bs-runes letters as &#x10C..; entities), manifest.webmanifest ("name", "short_name") and README.md (the title line).
-// GAME_RUNES is the same name in Old Turkic (Orkhon) letters, written right to left: Ö-T-ÜK-N = Ötüken.
+// GAME_RUNES (owner 2026-12-22: "göktürkçe yazılarda türk yazsın"): "Türük" as the Orkhon inscriptions spell it, right to left: T-Ü-R-ÜK.
 export const GAME_NAME = 'ÖTÜKEN';
-export const GAME_RUNES = '\u{10C07}\u{10C45}\u{10C1C}\u{10C24}';
+export const GAME_RUNES = '\u{10C45}\u{10C07}\u{10C3C}\u{10C1C}';
 
-const FONTS = 'https://fonts.googleapis.com/css2?family=Cormorant+SC:wght@500;600;700&family=Literata:wght@500;600;700;800&family=Mulish:wght@500;600;700;800&display=swap';
+const FONTS = 'https://fonts.googleapis.com/css2?family=Grenze:wght@500;600;700;800&family=Sofia+Sans+Semi+Condensed:wght@500;600;700;800&display=swap';
 
 function link(id, href) {
   if (document.getElementById(id)) return;
@@ -31,7 +31,7 @@ export function ensureTheme() {
   link('otuken-menu3-font', FONTS);
   link('otuken-t3', new URL('./theme3.css', import.meta.url).href);
   link('otuken-menu3-css', new URL('./menu3.css', import.meta.url).href);
-  link('brand-css', new URL('./brand.css', import.meta.url).href);   // (the Ötüken look; last, so it wins)
+  link('brand-css', new URL('./brand.css', import.meta.url).href); link('oyma-css', new URL('./oyma.css', import.meta.url).href); link('profil-css', new URL('./profil.css', import.meta.url).href);   // (the Ötüken look; last, so it wins)
 }
 
 // the main menu draft's entry: (ui, note) => void

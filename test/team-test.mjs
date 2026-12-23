@@ -13,7 +13,7 @@ let over = null; g.events.on('gameOver', p => { over = p; });
 ok(g.players.length === 3 && g.ais.length === 0 && g.players[2].team === 2 && g.players[1].name === 'B' && g.players[0].kind === 'human', 'players / teams / names');
 const p0 = g.players[0];
 const spot = (type, cx, cz) => { for (let r = 3; r < 20; r++) for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283, tx = Math.round(cx + Math.cos(a) * r), tz = Math.round(cz + Math.sin(a) * r); if (g.canPlace(type, tx, tz, 0)) return [tx, tz]; } return null; };
-const s0 = g.unitsOf(0).find(u => u.type === 'spearman'), s1 = g.unitsOf(1).find(u => u.type === 'spearman'), v1 = g.unitsOf(1).find(u => u.type === 'villager');
+const s0 = g.unitsOf(0).find(u => u.type === 'kumandan'), s1 = g.unitsOf(1).find(u => u.type === 'kumandan'), v1 = g.unitsOf(1).find(u => u.type === 'villager');
 // 1) allies side by side never auto-attack
 const sp = spot('house', p0.startX, p0.startZ + 6);
 s1.x = s0.x + 0.8; s1.z = s0.z; v1.x = s0.x - 0.8; v1.z = s0.z;
@@ -27,7 +27,7 @@ const tw = g._addBuilding('tower', 0, sp[0], sp[1], true);
 s1.x = tw.x + 2; s1.z = tw.z; s1.order = null; v1.x = tw.x - 2; v1.z = tw.z; v1.order = null;
 attacks.length = 0; run(g, 3);
 ok(!attacks.some(a => a[2] === 'building' && a[1] === 1), 'tower ignores allied units');
-const e2 = g.unitsOf(2).find(u => u.type === 'spearman'); e2.x = tw.x + 1.5; e2.z = tw.z + 1.5; e2.order = null; e2.path = null;
+const e2 = g.unitsOf(2).find(u => u.type === 'kumandan'); e2.x = tw.x + 1.5; e2.z = tw.z + 1.5; e2.order = null; e2.path = null;
 attacks.length = 0; run(g, 3);
 ok(attacks.some(a => a[0] === 0 && a[1] === 2), 'tower / own units fire at the enemy team');
 // 4) shared vision: the ally's unit reveals fog for the local team

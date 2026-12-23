@@ -14,6 +14,8 @@ function clearArea(g, x0, z0, x1, z1) {
     g.map.tiles[k] = 0; g.map.blocked[k] = 0;
   }
   g._blkMark(x0, z0, x1 - x0 + 1, z1 - z0 + 1);
+  for (const e of [...g.entities.values()]) if (e.live && Math.abs(e.x - (x0 + x1) / 2) < 45 && Math.abs(e.z - (z0 + z1) / 2) < 45) { e.dead = true; g.entities.delete(e.id); }   // (a wolf wandering by would end the job)
+  g._angry = g._angry.filter(e => !e.dead); g.deer = g.deer.filter(e => !e.dead);
 }
 
 // 1. Villager gathering wood builds a house -> resumes woodcutting afterwards

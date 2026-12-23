@@ -7,7 +7,7 @@ import { UNITS } from './data.js';
 export function pickCursor(sel, t, me, isEnemy) {
   if (!t || t.dead || !sel || !(sel.villagers || sel.military)) return '';
   if (t.kind === 'resource') {
-    if (t.live && (t.type === 'wolf' || t.type === 'bear')) return 'sword';
+    if (t.live && t.type !== 'deer') return 'sword';   // (a wolf, a bear, a cave's serpent)
     if (!sel.villagers) return '';
     if (t.type === 'tree') return 'axe';
     if (t.type === 'gold' || t.type === 'stone') return 'pickaxe';

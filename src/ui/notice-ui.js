@@ -1,7 +1,7 @@
 // Ötüken - what the update notice (src/net/notice.js) looks like: the banner with the countdown / "Yeni sürüm hazır",
 // the main menu's "Kesilen maça devam et". All text goes in via textContent.
 import { ask } from './ask.js';
-import { ico } from '../icons.js';
+import { ico, simgeYaz } from '../icons.js';
 import { getInterrupted, markInterrupted, clearInterrupted } from '../net/notice.js';
 import { MP_PREFIX } from '../storage.js';
 import { tr } from '../i18n.js';
@@ -47,7 +47,7 @@ export function mountNoticeBanner(ui, notice) {
     el.className = 'updbanner panel ' + s;
     el.textContent = '';
     const txt = h('div', 'ub-txt');
-    txt.append(h('b', 'ub-t', title), h('span', 'ub-s', sub));
+    txt.append(simgeYaz(h('b', 'ub-t'), title), h('span', 'ub-s', sub));
     el.append(txt);
     if (btn) { const b = h('button', 'mbtn small primary ub-btn', btn); b.type = 'button'; b.onclick = () => reloadNow(ui); el.append(b); }
   };

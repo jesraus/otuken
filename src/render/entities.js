@@ -1,15 +1,23 @@
 // Ötüken - entity rendering: procedural buildings, units, resources, projectiles, selection.
 import * as THREE from 'three';
+import { natureMine, berryBush } from './nature.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BUILDINGS } from '../data.js';
+import { BUILDINGS, UNITS } from '../data.js';
 import { TEX_ON, YENI2, texturize } from './textures.js';
 import { updateConstruction, disposeConstruction, updateRepair } from './construction.js';
-import { SEA_BUILD, SEA_UNITS, makeSeaUnit, seaAnimUnit, seaAnimBuilding, makeFish, seaAnimFish, seaMask, pastureSheepK, dockY, SEA_K, shipModelReady } from './models-sea.js';
+import { SEA_BUILD, SEA_UNITS, makeSeaUnit, seaAnimUnit, seaAnimBuilding, makeFish, seaAnimFish, seaMask, pastureSheepK, flockReady, dockY, SEA_K, shipModelReady } from './models-sea.js';
 import { StaticBatches } from './static-batch.js';
 import { wolfHeadGeo, WOLF_EYES } from './wolf-head.js';
 import { makeHorseSculpt } from './horse-sculpt.js';
+import { animPeople, animFourLegs, fallPeople, seatLeg } from './gait.js';
+import { makeFlyer, animFlyer } from './flight.js';
+import { makeSerpent, animSerpent } from './serpent.js';
+import { makeKraken, animKraken } from './kraken-view.js';
 import { FX_ON, FX_T, fxFire, fxLava, fxWater, fxFlag, FLAG_GEO } from './fx-shaders.js';
-import { setFowPatch, loadGlbModels, loadEra, glbVersion, hasGlb, glbPlanned, eraSettled, STONE_WALLS, addGlbBuilding, addGlbPiece, glbChimneys, loadCrop, cropGeo, loadSea, hasSea, dockFile, addSeaModel, glbWarmColors, wallEra } from './glb-models.js';
+import { addSancak } from './sancak.js';
+import { LOD, withLod, useLod, pickLod } from './lod.js';
+import { unitModelId, unitModel, unitModelsVersion, preloadUnitModels } from './unit-models.js';
+import { setFowPatch, loadGlbModels, loadEra, glbVersion, hasGlb, glbPlanned, eraSettled, STONE_WALLS, hasSur, addSurPiece, addGlbBuilding, addGlbPiece, glbChimneys, loadCrop, cropGeo, loadSea, hasSea, dockFile, addSeaModel, glbWarmColors, wallEra } from './glb-models.js';
 
 const PI = Math.PI;
 
@@ -325,23 +333,23 @@ const _cc = new THREE.Color(), _e = new THREE.Euler();
 function soilTex(rows, light) {
   const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
   const g = cv.getContext('2d'); let sd = light ? 7 : 3; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  g.fillStyle = light ? '#7a5638' : '#6a4a30'; g.fillRect(0, 0, N, N);
+  // (owner 2026-12-23: "çok göz yoruyor") soft, warm rows and a few broad, faint clods; no crumbs, no pebbles
+  g.fillStyle = light ? '#8a6747' : '#7d5c40'; g.fillRect(0, 0, N, N);
   if (!light) for (let r = 0; r < rows; r++) {   // furrow troughs between the rows
-    const x = (r + 1) * N / rows, gr = g.createLinearGradient(x - 12, 0, x + 12, 0);
-    gr.addColorStop(0, 'rgba(40,24,14,0)'); gr.addColorStop(.5, 'rgba(40,24,14,.75)'); gr.addColorStop(1, 'rgba(40,24,14,0)');
-    g.fillStyle = gr; g.fillRect(x - 12, 0, 24, N); g.fillRect(x - 12 - N, 0, 24, N);
+    const x = (r + 1) * N / rows, gr = g.createLinearGradient(x - 16, 0, x + 16, 0);
+    gr.addColorStop(0, 'rgba(74,50,33,0)'); gr.addColorStop(.5, 'rgba(74,50,33,.5)'); gr.addColorStop(1, 'rgba(74,50,33,0)');
+    g.fillStyle = gr; g.fillRect(x - 16, 0, 32, N); g.fillRect(x - 16 - N, 0, 32, N);
   }
-  for (let i = 0; i < 2600; i++) {   // clods: dark and light crumbs
-    const x = rnd() * N, y = rnd() * N, r = .6 + rnd() * 2.2, d = rnd();
-    g.fillStyle = d < .5 ? `rgba(45,28,16,${.25 + rnd() * .4})` : `rgba(150,112,76,${.15 + rnd() * .35})`;
-    g.beginPath(); g.ellipse(x, y, r * 1.3, r, rnd() * 3, 0, 7); g.fill();
+  for (let i = 0; i < 150; i++) {
+    const x = rnd() * N, y = rnd() * N, r = 4 + rnd() * 6;
+    g.fillStyle = rnd() < .5 ? 'rgba(84,58,38,.13)' : 'rgba(166,130,94,.13)';
+    g.beginPath(); g.ellipse(x, y, r, r * 1.6, 0, 0, 7); g.fill();
   }
-  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(170,160,145,${.5 + rnd() * .4})`; g.beginPath(); g.ellipse(rnd() * N, rnd() * N, 1.2 + rnd() * 1.5, 1 + rnd(), rnd() * 3, 0, 7); g.fill(); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-const soilMat = (light) => typeof document === 'undefined' ? mat(light ? 0x6e4f35 : 0x5a3f2a, 1)
+const soilMat = (light) => typeof document === 'undefined' ? mat(light ? 0x8a6747 : 0x7d5c40, 1)
   : new THREE.MeshStandardMaterial({ map: soilTex(FROWS, light), roughness: 1, metalness: 0 });
-const FM = { path: mat(0x8a7a52, 1), yard: mat(0x7d6b47, 1), bank: mat(0x6f7a3c, 1), soil: soilMat(false), ridge: soilMat(true) };
+const FM = { path: mat(0x8d8156, 1), yard: mat(0x8d7a56, 1), bank: mat(0x7d8350, 1), soil: soilMat(false), ridge: soilMat(true) };
 const CROP_COL = { seed: new THREE.Color(0x9a8a5a), shoot: new THREE.Color(0x5fae3a), ripen: new THREE.Color(0xb9b84a), gold: new THREE.Color(0xe2b63e), stubble: new THREE.Color(0xa88f55) };
 
 // ---------- mesh helpers ----------
@@ -1061,9 +1069,9 @@ function sunPole(c, x, z, h, moon) {
 
 const BUILD = {
   farm() { },
-  // Demir Kazık (2026-12-13, the titan hunter): a round stone base carrying a big wooden spear thrower that aims a
+  // Titansavar (2026-12-13, the titan hunter): a round stone base carrying a big wooden spear thrower that aims a
   // huge iron stake up at the sky, more stakes stacked beside it and an owner-colour band and banner
-  // Ulu Kurgan (titans): a grassy burial mound on a stone ring, a stone-lined door, balbal stones and a Tengri banner
+  // Titan Kapısı (titans): a grassy burial mound on a stone ring, a stone-lined door, balbal stones and a Tengri banner
   otuken(c) {
     if (FX_ON) return kurgan(c);
     cy(c.body, MT.dstone, 1.3, .14, 0, 0, 0); cy(c.body, c.cm, 1.32, .05, 0, .12, 0);
@@ -1315,7 +1323,7 @@ const BUILD = {
     banner(c, 1.3, 0, 1.3, 1.2);
   },
   // ---- steppe camps (2026-12-13, Turkish myth reskin; the parts: see "steppe parts" above) ----
-  // Kağan Otağı: the khan's great felt tent on a raised earth floor, its door under an awning, the horde's tall tuğ
+  // Şehir Merkezi: the khan's great felt tent on a raised earth floor, its door under an awning, the horde's tall tuğ
   // (a gold wolf's head from the Bozkurt Age), two door tuğs and a cauldron on its fire. The camp grows with the ages:
   // a cart, then side yurts and a palisade behind, a raised iron / gold / sky-blue crown, a bitig stele.
   towncenter(c) {
@@ -1368,7 +1376,7 @@ const BUILD = {
     if (e >= 2) bx(c.body, SM.ochre, .035, .1, .5, .74, .32, .15);
     if (e >= 1) { mk(G.sph, c.body, MT.leather, .2, .26, .2, -.7, .13, .7); cy(c.body, MT.dwood, .03, .5, .45, 0, .75); }   // a kımız skin, a tethering post
   },
-  // Er Otağı: a war yurt and a long felt tent, a rack of spears and shields, a straw dummy, two tuğs
+  // Kışla: a war yurt and a long felt tent, a rack of spears and shields, a straw dummy, two tuğs
   barracks(c) {
     const S = stp(c), e = c.era, tx = .78, tz = -.45, td = 1.5;
     ground(c);
@@ -1390,7 +1398,7 @@ const BUILD = {
     tug(c, -1.25, 0, .5, 1.7, S); tug(c, 1.3, 0, .55, 1.7, S);
     if (e >= 2) cit(c, -1.38, -1.38, 1.38, -1.38, .5);
   },
-  // Kemankeş Meydanı: a felt shade over the shooting line, a small yurt, straw targets, a quiver rack
+  // Okçu Meydanı: a felt shade over the shooting line, a small yurt, straw targets, a quiver rack
   archery(c) {
     const S = stp(c), e = c.era, ax = -.35, az = -.7, aw = 1.7, ad = 1.0;
     ground(c);
@@ -1417,7 +1425,7 @@ const BUILD = {
     bx(c.body, MT.hay, .5, .3, .25, .8, 0, .15); bx(c.body, MT.hay, .4, .26, .25, .75, .3, .17);
     tug(c, -1.3, 0, .45, 1.5, S);
   },
-  // Çiftlik: an open felt-roofed horse shelter along the back, a fenced corral with two steppe horses, hay and a trough.
+  // Ahır: an open felt-roofed horse shelter along the back, a fenced corral with two steppe horses, hay and a trough.
   // (2026-12-14, owner: "çiftlikteki atlar rezil duruyor ... oyunda zaten at var koy içine gezsinler") the horses are the
   // cavalry's own horse (makeHorse) and walk about the corral, each in its own half, and graze (live: seaAnimBuilding,
   // drawn like the pasture's sheep). A look only: they stay inside the fence and nothing in the game reads them.
@@ -1519,7 +1527,7 @@ const BUILD = {
     sunPole(c, 1.15, .45, e >= 3 ? 2.2 : 1.7, e >= 4);
     flag(c.roof, c, .3, .19, 1.17, e >= 3 ? 1.75 : 1.25, .45);   // the owner's pennant on the sun pole
   },
-  // Baltacı Yurdu: a felt lean-to on poles, stacked logs, a saw horse, a stump with an axe
+  // Oduncu Kampı: a felt lean-to on poles, stacked logs, a saw horse, a stump with an axe
   lumbercamp(c) {
     const S = stp(c), e = c.era;
     ground(c);
@@ -1559,7 +1567,7 @@ const BUILD = {
     for (let i = 0; i < 3; i++) { bx(c.body, MT.lwood, .025, .46, .025, -.86, .04, .66 + i * .11).rotation.z = -.25; bx(c.body, pm, .03, .04, .2, -.76, .44, .66 + i * .11); }
     tug(c, .88, 0, -.85, 1.05, S);
   },
-  // Bilgeler Otağı: the sages' white tent with a raised crown, bitig stelae of the Orkhon runes before it, the sun and
+  // Bilim Evi: the sages' white tent with a raised crown, bitig stelae of the Orkhon runes before it, the sun and
   // moon on a tall pole behind
   university(c) {
     const S = stp(c), e = c.era, R = .88, H = .85, RH = .85, z0 = -.35;
@@ -1600,7 +1608,7 @@ const BUILD = {
     if (e >= 3) wolfHead(c, 0, top - .02, -.35, 1.4, SM.tip, 1.5); else cn(c.roof, S.tip, .05, .28, 0, top - .02, -.35);
     yurt(c, -.85, .7, .32, .34, .3, Object.assign({}, S, { cap: null, a: .6 })); yurt(c, .85, .7, .32, .34, .3, Object.assign({}, S, { cap: null, a: -.6 }));
   },
-  // Mancınık Ocağı: an open timber shed under felt, beams and wheels for the engines, a half-built mancınık
+  // Kuşatma Atölyesi: an open timber shed under felt, beams and wheels for the engines, a half-built mancınık
   siege(c) {
     const S = stp(c), e = c.era;
     ground(c);
@@ -1617,7 +1625,7 @@ const BUILD = {
     bx(c.body, MT.dstone, .26, .22, .22, .0, 0, -.3);
     tug(c, 1.2, 0, 1.2, 1.4, S);
   },
-  // Ergenekon Ocağı: the iron mountain of the legend, molten along a glowing cleft where the bellows' fires opened it,
+  // Dökümhane: the iron mountain of the legend, molten along a glowing cleft where the bellows' fires opened it,
   // a ring of leather bellows round the lava pool, two forges, and the gold wolf's head on a tuğ at the summit
   factory(c) {
     const S = stp(c);
@@ -1642,7 +1650,7 @@ const BUILD = {
     tug(c, -.4, 1.55, -.75, 1.25, Object.assign({}, S, { wolf: true }));
     yurt(c, 1.3, -.05, .42, .45, .42, Object.assign({}, S, { a: -.8 }));
   },
-  // Kurultay: the great assembly tent with a raised crown and an awning, the clans' tuğs in a ring before it, kilims laid
+  // Askeri Okul: the great assembly tent with a raised crown and an awning, the clans' tuğs in a ring before it, kilims laid
   // out for the beys between them
   academy(c) {
     const S = stp(c), R = .85, z0 = -.55;
@@ -1860,6 +1868,28 @@ function bigScale(type, mask) {
 }
 // generated wall pieces (see makeBuilding). Sizes are before bigScale stretches walls / gates WALL_H x upward.
 const glbKey = (type) => type === 'wall' ? 'wallseg' : type === 'gate' ? 'gatehouse' : type === 'farm' ? 'farmmill' : type;
+// the age's own wall set (glb-models.js SUR). A bay of it is two tiles long: which half a tile takes comes from its place
+// on the map (mask bits 4096: tx odd, 8192: tz odd). Corners, junctions and ends carry a slim tower; along a slanted
+// (stepped) line only every sixth corner does (bit 16384: a plain corner).
+function surWall(c, type, era, color) {
+  const b = c.body, put = (n, x, z, r, k, kx) => addSurPiece(b, n, era, color, x, z, r, k, kx);
+  if (type === 'gate') {
+    if (c.mask & 512) return; const z = gateAlongZ(c.mask), gL = c.mask & (z ? 128 : 256), gR = c.mask & (z ? 32 : 64);
+    put('kapi', 0, 0, z ? PI / 2 : 0, 1, gL && gR ? 1 : .36); return;
+  }
+  const m0 = c.mask & 15, px = c.mask & 4096 ? 1 : 0, pz = c.mask & 8192 ? 1 : 0; let m = m0; if (!m) m = 10; else if (m === 1 || m === 4) m = 5; else if (m === 2 || m === 8) m = 10;
+  const one = m0 && !(m0 & (m0 - 1)), straight = (m === 5 || m === 10) && !one;
+  if (straight) { if (m === 5) put('duz' + pz, 0, 0, -PI / 2); else put('duz' + px, 0, 0, 0); return; }
+  if (one) m = m0;
+  for (let i = 0; i < 4; i++) if (m & (1 << i)) { const d = WDIR[i]; if (d[0]) put('kol' + px + (d[0] > 0 ? '+' : '-'), 0, 0, 0); else put('kol' + pz + (d[1] > 0 ? '+' : '-'), 0, 0, -PI / 2); }
+  if (!(c.mask & 16384)) put('kose', 0, 0, 0);
+}
+// the archer tower on its 3x3 plot, with a tile of wall from its foot to every linked wall
+function surTower(c, era, color) {
+  const big = !!(c.mask & 16), k = big ? 1 / 3 : .62, m = c.mask & 15, px = c.mask & 4096 ? 0 : 1, pz = c.mask & 8192 ? 0 : 1;   // (the tile beside the middle one: the other half of a bay)
+  addSurPiece(c.body, 'okcu', era, color, 0, 0, 0, k); c.towerH = 8.4 * k;
+  if (big) for (let i = 0; i < 4; i++) if (m & (1 << i)) { const d = WDIR[i]; addSurPiece(c.body, 'duz' + (d[0] ? px : pz), era, color, d[0] * k, d[1] * k, d[0] ? 0 : -PI / 2, k); }
+}
 function glbWall(c, type, era, color) {
   const H = .95, D = .6 * WALL_T;   // the procedural masonry wall's body height and thickness
   if (type === 'gate') {
@@ -1898,6 +1928,7 @@ function glbTower(c, era, size, color, H) {
   // (owner 2026-11-25: towers looked small) every other building grew about 1.4x after 0.9.0 (town center 6 -> 9,
   // barracks 5 -> 7) but the tower kept its 3x3 plot, which walls meet in the middle. The plot stays; the model is drawn
   // 1.4x wider and taller over it
+  if (hasSur(era)) { surTower(c, era, color); return true; }
   const T = TOWER_FIT[wallEra(era)], K = TOWER_GROW;
   if (T) addGlbBuilding(c.body, 'tower', era, size * TOWER_WIDE, color, T, H * K, 'exact');   // (owner 2026-11-25: the Bronze and Industrial shafts as wide as the Middle / Gunpowder ones, same height)
   else addGlbBuilding(c.body, 'tower', era, size * K, color, .62, H * K, true);
@@ -1968,6 +1999,7 @@ function dockPush(map, e, U, size, k = 1) {
   U.dockM.position.x += Math.sin(ry) * off; U.dockM.position.z += Math.cos(ry) * off;
 }
 function makeBuilding(type, size, age, color, mask, seed, noGlb) {
+  if (type === 'karakol') { type = 'tower'; mask = 16; }   // (the outpost at a serpent's cave looks like a tower until it has a model of its own)
   const root = new THREE.Group();
   const era = Math.max(0, Math.min(4, age | 0));
   const t = era <= 1 ? 0 : era - 1;
@@ -2002,7 +2034,7 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
     // the granary with sacks and barrels by its doors
     // the farm's middle building is the mill (owner 2026-11-14: the mill's upgrades live here; its look too):
     // the same model the mill building has in this era, sails/wheel turning, with sacks and a hay bale by it
-    if (!noGlb && hasGlb('farmmill', era)) { addGlbBuilding(c.body, 'farmmill', era, P * .82 * 1.5, color); U.glb = true; }   // (owner 2026-11-20: the mill keeps its big 2026-11-17 look)   // (generated granary / mill, glb-models.js)
+    if (!noGlb && hasGlb('farmmill', era)) { addGlbBuilding(c.body, 'farmmill', era, P * 1.08, color); U.glb = true; }   // (owner 2026-11-20: the mill keeps its big 2026-11-17 look)   // (generated granary / mill, glb-models.js)
     else BUILD.mill(c);
     bx(c.body, MT.hay, .5, .28, .5, 1.35, 0, -1.35); bx(c.body, MT.canvas, .26, .2, .2, -1.4, 0, 1.3); bx(c.body, MT.canvas, .22, .18, .2, -1.15, 0, 1.45);
     const crops = new THREE.InstancedMesh(TUFT, CROP_MAT, FARM_CELLS_R.length * FROWS * FPER);
@@ -2054,7 +2086,7 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
     if (!noGlb && (type === 'wall' || type === 'gate') && hasGlb(glbKey(type), era)) {
       body.clear(); roof.clear(); c.chim.length = 0; c.spin = null;
       if (type === 'gate' && wallEra(era) >= 2) slab.clear();   // (its plate showed under the open arch, owner 2026-11-18)
-      glbWall(c, type, era, color);
+      if (hasSur(era)) { slab.clear(); surWall(c, type, era, color); U.sur = true; } else glbWall(c, type, era, color);
       U.glb = true;
     }
     // the dock's generated model (glb-models.js, sea set), its pier turned to the water like the procedural one
@@ -2078,7 +2110,7 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
       // the model is stretched upward to it
       // (owner 2026-11-17: the Bronze Age tower's height is right; the later procedural towers grow too tall, so every
       // age's tower model takes the Bronze Age one's height)
-      const tall = type === 'tower' ? towerH1() : 0;
+      const tall = type === 'tower' && !hasSur(era) ? towerH1() : 0;
       body.clear(); roof.clear(); slab.clear(); c.chim.length = 0; c.spin = null;
       if (type === 'tower') U.glb = glbTower(c, era, size, color, tall);
       else { addGlbBuilding(body, type, era, size, color, glbFit(type), tall); U.glb = true; const ch = glbChimneys(type, era, size, glbFit(type)); if (ch) c.chim.push(...ch); }
@@ -2100,7 +2132,7 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
   // walls and gates stand 3x taller (bigScale). Baked into the geometry, so animations that set the
   // group scales (construction rise, finish bounce) are unaffected.
   const big = bigScale(type, mask);
-  if (big) for (const g of [body, roof, scaf]) g.scale.set(big[0], big[1], big[2]);
+  if (big) for (const g of U.sur ? [scaf] : [body, roof, scaf]) g.scale.set(big[0], big[1], big[2]);   // (the wall sets are made at their own size)
   // (painted-in light, see shadeGeo; the building's height from its parts before they are merged)
   let SH = null;
   if (DEPTH_ON) { const hb = new THREE.Box3().setFromObject(body).union(new THREE.Box3().setFromObject(roof)); SH = { H: hb.isEmpty() ? 1 : hb.max.y, seed: (seed | 0) + size * 7 + era * 131, size, noOrg: type === 'wall' || type === 'gate' }; }   // (walls and gates join their neighbours: no wave, it would open the joins)
@@ -2140,6 +2172,7 @@ const MINE_GOLD = (() => {
 })();
 // bor (2026-12-13): white-blue crystals that glow faintly
 const MINE_BOR = new THREE.MeshStandardMaterial({ color: 0xdff6ff, roughness: .2, metalness: .1, emissive: 0x3fb6d8, emissiveIntensity: .45, flatShading: true });
+const BERRY = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: 0, side: THREE.DoubleSide });
 const MINE_GEO = new Map();
 function mineGeo(type, variant) {
   const key = type + variant;
@@ -2229,7 +2262,7 @@ function mineGeo(type, variant) {
   return r;
 }
 function makeMine(e, g) {
-  const v = mineGeo(e.type, ((e.variant | 0) + e.id) % MINE_VARIANTS);
+  const v = natureMine(e.type, (e.variant | 0) + e.id) || mineGeo(e.type, ((e.variant | 0) + e.id) % MINE_VARIANTS);
   const a = new THREE.Mesh(v.rock, MINE_ROCK); a.castShadow = true; a.receiveShadow = true; g.add(a);
   if (v.ore) { const b = new THREE.Mesh(v.ore, e.type === 'bor' ? MINE_BOR : MINE_GOLD); b.castShadow = false; b.receiveShadow = true; g.add(b); }
 }
@@ -2243,8 +2276,7 @@ function makeResource(e) {
     try { makeMine(e, g); root.userData.g = g; return root; }   // (shared geometry: not baked, not disposed)
     catch (err) { g.clear(); for (let i = 0; i < 3; i++) mk(G.rock, g, MT.stone, .7, .5, .6, (i - 1) * .3, .15, 0); }
   } else if (e.type === 'berries') {
-    for (let i = 0; i < 4; i++) { const a = i * 1.57 + rnd(); sp(g, i % 2 ? MT.green : MT.dgreen, .26 + rnd() * .08, Math.cos(a) * .17, .22 + rnd() * .1, Math.sin(a) * .17); }
-    for (let i = 0; i < 12; i++) { const a = rnd() * 6.28, d = .2 + rnd() * .22; sp(g, MT.berry, .04, Math.cos(a) * d, .25 + rnd() * .25, Math.sin(a) * d); }
+    const a = new THREE.Mesh(berryBush(e.id), BERRY); a.scale.setScalar(1.25); a.castShadow = true; a.receiveShadow = true; a.rotation.y = rnd() * 6.28; g.add(a); root.userData.g = g; return root;   // (shared geometry: not baked)
   }
   bake(g);
   root.userData.g = g;
@@ -2252,40 +2284,56 @@ function makeResource(e) {
 }
 
 // ---------- units ----------
+const CAVE_S = 1.75 / (.72 * 1.25);   // (tools/make-beasts.py stores a cave at 1/1.75 of a tile)
+const BEAST = { wolf: 1, bear: 1, deer: 1, abra: 1, yutpa: 1, kraken: 1 };   // resources that walk: drawn like units
 const KIT = {
   villager: { villager: 1 },
   // (owner 2026-12-16) specialist villagers: the plain villager with the gear of the one job, readable from the camera
   oduncu: { villager: 1, spec: 'wood' },    // a big axe across the back, a red sash
   madenci: { villager: 1, spec: 'mine' },   // a pick across the back, a leather apron
+  kumandan: { armor: 1, weapon: 'sword', helm: 'sivri', plume: 1, tug: 1, big: 1.14 },   // the commander: a head taller, the horse-tail tuğ on his back
   spearman: { weapon: 'spear', shield: 1, helm: 'cap' },
   swordsman: { weapon: 'sword', shield: 1, helm: 'bronze' },
   archer: { weapon: 'bow', helm: 'hood' },
   // (friends' notes 2026-12-14: "karakterler arası farklılıklar") each unit its own gear, readable from the RTS camera
-  heavyinf: { weapon: 'axe', helm: 'band' },   // Serdengeçti: two-handed axe, no shield, a red headband and a feather
+  heavyinf: { weapon: 'axe', helm: 'band' },   // Baltacı: two-handed axe, no shield, a red headband and a feather
   crossbow: { weapon: 'xbow', helm: 'steel' },
-  longbow: { weapon: 'longbow', helm: 'hood', legs: 0x3d5a2e },   // Tirendaz: a bow as tall as himself
-  sharpshooter: { weapon: 'bow', helm: 'veil', falcon: 1, legs: 0x4a5236 },   // Çakır Göz: veiled, a falcon on the shoulder
-  bayonet: { weapon: 'pike', shield: 'tower', helm: 'sivri', legs: 0x22324f },   // Kargı Başı: long pike, tall shield
-  guardsman: { armor: 1, weapon: 'mace', shield: 1, helm: 'bostanci', legs: 0x5a1f1f, big: 1.1 },   // Bostancı: tall red cap, gürz
-  // (2026-12-13, Turkish names) the Yeniçeri wears the white börk, the Mehmetçik the fur kalpak, the Serdengeçti,
-  // Sipahi and Silahtar the pointed turbaned helmet (sivri miğfer) from the Middle Ages on (see makeHuman's head styles)
+  longbow: { weapon: 'longbow', helm: 'hood', legs: 0x3d5a2e },   // Usta Okçu: a bow as tall as himself
+  sharpshooter: { weapon: 'bow', helm: 'veil', falcon: 1, legs: 0x4a5236 },   // Keskin Nişancı: veiled, a falcon on the shoulder
+  bayonet: { weapon: 'pike', shield: 'tower', helm: 'sivri', legs: 0x22324f },   // Ağır Mızrakçı: long pike, tall shield
+  guardsman: { armor: 1, weapon: 'mace', shield: 1, helm: 'bostanci', legs: 0x5a1f1f, big: 1.1 },   // Muhafız: tall red cap, gürz
+  // (2026-12-13, Turkish names) the Yeniçeri wears the white börk, the Mehmetçik the fur kalpak, the Baltacı,
+  // Zırhlı Atlı and Silahtar the pointed turbaned helmet (sivri miğfer) from the Middle Ages on (see makeHuman's head styles)
   musketeer: { kaftan: 1, weapon: 'bow', helm: 'bork' },
-  rifleman: { weapon: 'bow', helm: 'wolf', legs: 0x2f3540 },   // Gökbörü Okçusu: a wolf-pelt hood
+  rifleman: { weapon: 'bow', helm: 'wolf', legs: 0x2f3540 },   // Bozkurt Okçusu: a wolf-pelt hood
   lightcav: { cav: 1, weapon: 'spear', helm: 'cap', pennant: 1, coat: 0x8a5a35 },   // Akıncı: light, a pennant on the lance
   knight: { cav: 1, armor: 1, weapon: 'spear', shield: 1, helm: 'sivri', plume: 1, coat: 0x54453a, barding: 1 },
   cuirassier: { cav: 1, armor: 1, weapon: 'sword', helm: 'sivri', coat: 0x2a2420, barding: 1, tug: 1 },   // Kapıkulu: armoured horse, a horse-tail tuğ
   healer: { healer: 1 },
   // (owner 2026-12-14) the temple's shaman warriors and the melee / mounted Yeniçeri
-  karakam: { robe: 1, weapon: 'staff', helm: 'kamcap', fringe: 1, legs: 0x2b2a30 },   // Kara Kam: a fringed shaman cap over the eyes, a staff with a spirit fire
-  baksi: { robe: 1, weapon: 'drum', helm: 'kamcap', legs: 0x5a3a22 },   // Baksı: a big frame drum and its stick
+  karakam: { robe: 1, weapon: 'staff', helm: 'kamcap', fringe: 1, legs: 0x2b2a30 },   // Ateş Şamanı: a fringed shaman cap over the eyes, a staff with a spirit fire
+  baksi: { robe: 1, weapon: 'drum', helm: 'kamcap', legs: 0x5a3a22 },   // Davulcu Şaman: a big frame drum and its stick
   yeniceri: { kaftan: 1, weapon: 'sword', shield: 1, helm: 'bork', legs: 0x7a1f1a },
   atliyeniceri: { cav: 1, kaftan: 1, weapon: 'sword', helm: 'bork', coat: 0x6b4a2e },
   // Turkish myth / steppe units (2026-12-13); the Bozkurt has its own quadruped (makeBozkurt, rig 'deer')
   atliokcu: { cav: 1, weapon: 'bow', helm: 'steppe', coat: 0xc9a06a },
-  // titans (2026-12-13) stand well above every soldier
-  tepegoz: { tepegoz: 1, big: 2.3 },
-  sahmaran: { sahmaran: 1, big: 1.8 },
-  evren: { evren: 1, big: 2.5 },
+  // (owner 2026-12-22) the soldiers only one people has (src/sim/kut.js CIVS)
+  borulu: { weapon: 'sword', shield: 1, helm: 'wolf', legs: 0x2f3540 },
+  alpatli: { cav: 1, armor: 1, weapon: 'spear', helm: 'sivri', plume: 1, tug: 1, coat: 0xb9b2a4 },
+  katafrakt: { cav: 1, armor: 1, weapon: 'spear', shield: 1, helm: 'sivri', plume: 1, coat: 0x8b8f98, barding: 1 },
+  rumatesi: { robe: 1, weapon: 'staff', helm: 'steel', legs: 0x4a2a22 },
+  seriarbalet: { weapon: 'xbow', helm: 'steel', legs: 0x5a1f1f },
+  atesmizrak: { armor: 1, weapon: 'spear', helm: 'steel', legs: 0x5a1f1f },
+  olumsuz: { armor: 1, weapon: 'spear', shield: 'tower', helm: 'sivri', legs: 0x3a2350 },
+  savasfili: { cav: 1, armor: 1, weapon: 'spear', helm: 'sivri', coat: 0x77716c, barding: 1, big: 1.25 },
+  berserker: { weapon: 'axe', helm: 'wolf', legs: 0x4a3a2a },
+  huskarl: { armor: 1, weapon: 'axe', shield: 1, helm: 'steel', legs: 0x34404a },
+  // titans stand above houses and trees (owner 2026-12-22: "titanların ... kadar büyük ve kudretli olması lazım")
+  tepegoz: { tepegoz: 1, big: 4.6 },
+  tugrul: { tugrul: 1, big: 3.4 },
+  evren: { evren: 1, big: 3.7 },
+  // (owner 2026-12-22) the two serpents of the under-world and their caves (src/sim/lair.js)
+  abra: { myth: 1, big: 2.5 }, yutpa: { myth: 1, big: 3 }, 'magara:abra': { myth: 1, big: CAVE_S }, 'magara:yutpa': { myth: 1, big: CAVE_S },
 };
 const CARRY_M = { wood: MT.wood, food: MT.red, stone: MT.stone, gold: MT.gold, bor: MINE_BOR };
 
@@ -2349,7 +2397,7 @@ function makeHuman(g, color, k, P, age) {
   const AR = Math.max(0, Math.min(4, age | 0)), V = !!k.villager;
   if (k.healer) return makeHealer(g, color, P, AR);
   if (k.tepegoz) return makeTepegoz(g, color, P, AR);
-  if (k.sahmaran) return makeSahmaran(g, color, P, AR);
+  if (k.tugrul) return makeTugrul(g, color, P, AR);
   if (k.evren) return makeEvren(g, color, P, AR);
   // (2026-12-13, Turkish myth: no gunpowder uniforms) people dress as in the Ergenekon Age (2) in the last two ages too;
   // the Turkish head styles below still follow the real age (AR)
@@ -2400,19 +2448,19 @@ function makeHuman(g, color, k, P, age) {
     if (k.helm === 'band' || k.helm === 'bostanci' || k.helm === 'wolf' || k.helm === 'veil' || k.helm === 'kamcap') hs = k.helm;
     if (k.helm === 'bork') hs = 'bork';   // every Yeniçeri wears the börk, whatever the age
   }
-  if (hs === 'kamcap') {   // shaman cap: dark felt, owl feathers standing up, for the Kara Kam a fringe hanging over the eyes
+  if (hs === 'kamcap') {   // shaman cap: dark felt, owl feathers standing up, for the Ateş Şamanı a fringe hanging over the eyes
     cy(P.head, UG.dark, .105, .08, 0, .11, 0); cn(P.head, UG.dark, .1, .1, 0, .19, 0);
     for (const x of [-.05, 0, .05]) bx(P.head, MT.white, .022, .16, .02, x, .22, -.03).rotation.z = x * 4;
     if (k.fringe) for (const x of [-.06, -.02, .02, .06]) bx(P.head, UG.dark, .025, .07, .015, x, .05, .09);
-  } else if (hs === 'band') {   // Serdengeçti: a red headband, a white feather standing up at the back
+  } else if (hs === 'band') {   // Baltacı: a red headband, a white feather standing up at the back
     cy(P.head, UG.red, .1, .045, 0, .11, 0); bx(P.head, MT.white, .025, .17, .03, 0, .17, -.07).rotation.x = -.35;
-  } else if (hs === 'bostanci') {   // Bostancı: the tall red felt cap with a gold band
+  } else if (hs === 'bostanci') {   // Muhafız: the tall red felt cap with a gold band
     cy(P.head, UG.red, .1, .06, 0, .12, 0); cn(P.head, UG.red, .09, .32, 0, .17, -.01); cy(P.head, MT.gold, .102, .02, 0, .16, 0);
   } else if (hs === 'wolf') {   // Gökbörü: a grey wolf pelt over the head, ears up, the snout over the brow
     mk(G.dome, P.head, UG.wolf, .21, .17, .21, 0, .1, 0); bx(P.head, UG.wolf, .07, .05, .1, 0, .17, .08);
     cn(P.head, UG.wolf, .03, .08, .05, .2, -.01); cn(P.head, UG.wolf, .03, .08, -.05, .2, -.01);
     bx(P.head, UG.wolf, .12, .2, .04, 0, -.04, -.1);   // the pelt down the back
-  } else if (hs === 'veil') {   // Çakır Göz: a dark hood and a veil under the eyes
+  } else if (hs === 'veil') {   // Keskin Nişancı: a dark hood and a veil under the eyes
     bx(P.head, UG.dark, .19, .09, .19, 0, .12, -.01); bx(P.head, UG.dark, .19, .16, .04, 0, 0, -.09); bx(P.head, UG.dark, .17, .055, .02, 0, .03, .088);
   } else if (hs === 'steppe') {   // horse archer: a pointed felt cap in the owner's colour over a fur brim
     cy(P.head, XM.fur, .11, .06, 0, .12, 0); cn(P.head, cloth, .095, .2, 0, .17, 0);
@@ -2445,43 +2493,81 @@ function makeHuman(g, color, k, P, age) {
   else { bx(P.armL, armM, .085, .32, .085, 0, -.32, 0); bx(P.armL, MT.skin, .07, .06, .07, 0, -.36, 0); bx(P.armR, armM, .085, .32, .085, 0, -.32, 0); bx(P.armR, MT.skin, .07, .06, .07, 0, -.36, 0); }
   if (!V && A === 1) { bx(P.armL, MT.bronze, .095, .08, .095, 0, -.3, 0); bx(P.armR, MT.bronze, .095, .08, .095, 0, -.3, 0); }
   if (A === 4 && !V) { bx(P.armL, MT.white, .095, .04, .095, 0, -.31, 0); bx(P.armR, MT.white, .095, .04, .095, 0, -.31, 0); }
+  humanGear(P, k, A, V, cloth, null);
+}
+// what a figure carries: weapon, shield, quiver, tools. M: the generated model whose hands it has to lie in (null: the box
+// figure, whose hands are at y -.34). The tools stay straight under the arm's pivot, the shader's role 7 needs that.
+function humanGear(P, k, A, V, cloth, M) {
+  const hx = M ? M.hand[0] : 0, hy = M ? M.hand[1] + .35 : 0, hz = M ? M.hand[2] : 0, bz = M ? M.back : -.09;
+  const aR = M ? piv(P.armR, hx, hy, hz) : P.armR, aL = M ? piv(P.armL, -hx, hy, hz) : P.armL, sL = M ? piv(P.armL, -hx + .035, hy + .04, hz) : P.armL;
+  // (a generated figure's elbow and wrist move: his shafts point forward from the hanging fist, see src/render/gait.js)
+  const shaft = (tip, at) => { if (!M) return aR; const h = piv(P.armR, M.hand[0], M.hand[1], M.hand[2]); h.rotation.x = tip * PI / 2; return piv(h, 0, at, -.03); };
+  P.grip = { spear: 'long', pike: 'pike', staff: 'staff', axe: 'heavy', bow: 'bow', longbow: 'bow', xbow: 'gun', gun: 'gun' }[k.weapon] || 'blade'; P.shieldU = k.shield ? 1 : 0;
+  const sR = k.weapon === 'spear' ? shaft(-1, .2) : k.weapon === 'pike' ? shaft(1, 0) : k.weapon === 'staff' ? shaft(1, .05) : k.weapon === 'axe' ? shaft(1, .4) : k.weapon === 'mace' ? shaft(1, .3) : aR;
   const w = k.weapon, wm = A === 0 ? MT.stone : A === 1 ? MT.bronze : MT.steel;
-  if (w === 'spear') { cy(P.armR, MT.wood, .014, 1.2, 0, -.9, .03); cn(P.armR, wm, .03, .14, 0, -.9, .03).rotation.x = PI; if (A >= 3) bx(P.armR, cloth, .02, .08, .1, 0, -.72, .08); }
-  else if (w === 'sword') { bx(P.armR, wm, A === 0 ? .04 : .025, .05, A === 0 ? .36 : .46, 0, -.36, A === 0 ? .22 : .27); bx(P.armR, A === 0 ? MT.wood : A >= 3 ? MT.gold : MT.bronze, .12, .03, .03, 0, -.35, .05); }
-  else if (w === 'bow') { mk(G.bow, P.armL, MT.wood, 1.3, 1.3, 1.3, 0, -.34, 0); P.bow = 1; bx(P.torso, MT.leather, .08, .28, .06, -.06, .08, -.12); }
-  else if (w === 'staff') { cy(P.armR, MT.wood, .016, 1.15, 0, -.6, .03); mk(BG.sph, P.armR, UG.fire, .11, .13, .11, 0, .6, .03); }   // Kara Kam: spirit fire on the staff
-  else if (w === 'drum') { mk(G.wheel, P.armL, XM.hide, .06, .42, .42, .08, -.3, .04); mk(G.wheel, P.armL, MT.dwood, .07, .44, .44, .078, -.3, .04); cy(P.armR, MT.wood, .013, .32, 0, -.56, .06); }   // Baksı: frame drum, stick
-  else if (w === 'axe') { cy(P.armR, MT.wood, .018, 1.05, 0, -.75, .03); bx(P.armR, wm, .025, .26, .22, 0, .02, .14); bx(P.armR, wm, .025, .07, .08, 0, .1, -.07); }   // two-handed axe held up, a broad blade over the shoulder
-  else if (w === 'mace') { cy(P.armR, MT.wood, .02, .62, 0, -.42, .03); mk(BG.sph, P.armR, MT.steel, .17, .17, .17, 0, .22, .03); cy(P.armR, MT.gold, .035, .035, 0, .1, .03); }   // gürz held up, its ball over the shoulder
-  else if (w === 'pike') { cy(P.armR, MT.wood, .016, 1.75, 0, -.5, .03); cn(P.armR, wm, .035, .2, 0, 1.25, .03); }   // a pike standing well over his head
-  else if (w === 'longbow') { mk(G.bow, P.armL, MT.wood, 1.9, 1.9, 1.9, 0, -.34, 0); P.bow = 1; bx(P.torso, MT.leather, .08, .32, .06, -.06, .06, -.12); }
-  else if (w === 'xbow') { bx(P.armR, MT.wood, .04, .42, .05, 0, -.72, 0); bx(P.armR, MT.steel, .34, .03, .03, 0, -.7, 0); P.gun = 1; }
-  else if (w === 'gun') { bx(P.armR, MT.wood, .04, .3, .05, 0, -.5, 0); cy(P.armR, MT.iron, .014, .42, 0, -.9, 0); if (A >= 4) cn(P.armR, MT.steel, .012, .12, 0, -.9, 0).rotation.x = PI; P.gun = 1; }
-  if (k.shield === 'tower') { bx(P.armL, MT.wood, .035, .55, .3, .07, -.6, .02); bx(P.armL, cloth, .04, .45, .22, .072, -.55, .02); bx(P.armL, MT.steel, .045, .06, .3, .074, -.36, .02); }
+  if (w === 'spear') { cy(sR, MT.wood, .014, 1.2, 0, -.9, .03); cn(sR, wm, .03, .14, 0, -.9, .03).rotation.x = PI; if (A >= 3) bx(sR, cloth, .02, .08, .1, 0, -.72, .08); }
+  else if (w === 'sword') { bx(aR, wm, A === 0 ? .04 : .025, .05, A === 0 ? .36 : .46, 0, -.36, A === 0 ? .22 : .27); bx(aR, A === 0 ? MT.wood : A >= 3 ? MT.gold : MT.bronze, .12, .03, .03, 0, -.35, .05); }
+  else if (w === 'bow') { mk(G.bow, aL, MT.wood, 1.3, 1.3, 1.3, 0, -.34, 0); P.bow = 1; bx(P.torso, MT.leather, .08, .28, .06, -.06, .08, bz - .03); }
+  else if (w === 'staff') { cy(sR, MT.wood, .016, 1.15, 0, -.6, .03); mk(BG.sph, sR, UG.fire, .11, .13, .11, 0, .6, .03); }   // Ateş Şamanı: spirit fire on the staff
+  else if (w === 'drum') { mk(G.wheel, aL, XM.hide, .06, .42, .42, .08, -.3, .04); mk(G.wheel, aL, MT.dwood, .07, .44, .44, .078, -.3, .04); cy(aR, MT.wood, .013, .32, 0, -.56, .06); }   // Davulcu Şaman: frame drum, stick
+  else if (w === 'axe') { cy(sR, MT.wood, .018, 1.05, 0, -.75, .03); bx(sR, wm, .025, .26, .22, 0, .02, .14); bx(sR, wm, .025, .07, .08, 0, .1, -.07); }   // two-handed axe held up, a broad blade over the shoulder
+  else if (w === 'mace') { cy(sR, MT.wood, .02, .62, 0, -.42, .03); mk(BG.sph, sR, MT.steel, .17, .17, .17, 0, .22, .03); cy(sR, MT.gold, .035, .035, 0, .1, .03); }   // gürz held up, its ball over the shoulder
+  else if (w === 'pike') { cy(sR, MT.wood, .016, 1.75, 0, -.5, .03); cn(sR, wm, .035, .2, 0, 1.25, .03); }   // a pike standing well over his head
+  else if (w === 'longbow') { mk(G.bow, aL, MT.wood, 1.9, 1.9, 1.9, 0, -.34, 0); P.bow = 1; bx(P.torso, MT.leather, .08, .32, .06, -.06, .06, bz - .03); }
+  else if (w === 'xbow') { bx(aR, MT.wood, .04, .42, .05, 0, -.72, 0); bx(aR, MT.steel, .34, .03, .03, 0, -.7, 0); P.gun = 1; }
+  else if (w === 'gun') { bx(aR, MT.wood, .04, .3, .05, 0, -.5, 0); cy(aR, MT.iron, .014, .42, 0, -.9, 0); if (A >= 4) cn(aR, MT.steel, .012, .12, 0, -.9, 0).rotation.x = PI; P.gun = 1; }
+  if (k.shield === 'tower') { bx(sL, MT.wood, .035, .55, .3, .07, -.6, .02); bx(sL, cloth, .04, .45, .22, .072, -.55, .02); bx(sL, MT.steel, .045, .06, .3, .074, -.36, .02); }
   else if (k.shield) {
-    if (A === 0) { mk(G.wheel, P.armL, MT.dwood, .03, .3, .3, .07, -.24, .02); bx(P.armL, XM.hide, .035, .14, .14, .072, -.31, .02); }
-    else if (A === 1) { mk(G.wheel, P.armL, MT.bronze, .03, .34, .34, .07, -.24, .02); mk(G.wheel, P.armL, cloth, .036, .25, .25, .07, -.24, .02); sp(P.armL, MT.bronze, .035, .09, -.24, .02); }
-    else if (A === 2) { bx(P.armL, MT.wood, .035, .3, .26, .065, -.36, .02); bx(P.armL, MT.wood, .035, .08, .15, .065, -.43, .02); bx(P.armL, cloth, .04, .2, .2, .07, -.31, .02); bx(P.armL, MT.white, .05, .2, .04, .07, -.31, .02); }
-    else if (A === 3) { mk(G.wheel, P.armL, MT.steel, .03, .22, .22, .07, -.26, .02); sp(P.armL, MT.gold, .03, .085, -.26, .02); }
+    if (A === 0) { mk(G.wheel, sL, MT.dwood, .03, .3, .3, .07, -.24, .02); bx(sL, XM.hide, .035, .14, .14, .072, -.31, .02); }
+    else if (A === 1) { mk(G.wheel, sL, MT.bronze, .03, .34, .34, .07, -.24, .02); mk(G.wheel, sL, cloth, .036, .25, .25, .07, -.24, .02); sp(sL, MT.bronze, .035, .09, -.24, .02); }
+    else if (A === 2) { bx(sL, MT.wood, .035, .3, .26, .065, -.36, .02); bx(sL, MT.wood, .035, .08, .15, .065, -.43, .02); bx(sL, cloth, .04, .2, .2, .07, -.31, .02); bx(sL, MT.white, .05, .2, .04, .07, -.31, .02); }
+    else if (A === 3) { mk(G.wheel, sL, MT.steel, .03, .22, .22, .07, -.26, .02); sp(sL, MT.gold, .03, .085, -.26, .02); }
   }
-  if (k.falcon) { mk(BG.sph, P.torso, UG.falcon, .13, .15, .16, .21, .5, 0); mk(BG.sph, P.torso, UG.falcon, .08, .08, .08, .21, .6, .03); bx(P.torso, MT.gold, .02, .02, .04, .21, .59, .07); bx(P.torso, UG.falcon, .2, .03, .1, .21, .5, -.04); }   // Çakır Göz's falcon
-  if (k.pennant) bx(P.armR, cloth, .012, .1, .18, 0, .14, -.09);   // Akıncı: a pennant near the lance's butt, flying back
-  if (k.tug) { cy(P.torso, MT.wood, .012, .75, 0, .05, -.13); mk(G.cone, P.torso, MT.white, .1, .26, .1, 0, .54, -.13); sp(P.torso, MT.gold, .03, 0, .82, -.13); }   // Kapıkulu: the horse-tail tuğ on the back
+  if (k.falcon) { const T = M ? piv(P.torso, 0, -.2, 0) : P.torso; mk(BG.sph, T, UG.falcon, .13, .15, .16, .21, .5, 0); mk(BG.sph, T, UG.falcon, .08, .08, .08, .21, .6, .03); bx(T, MT.gold, .02, .02, .04, .21, .59, .07); bx(T, UG.falcon, .2, .03, .1, .21, .5, -.04); }   // Keskin Nişancı's falcon
+  if (k.pennant) bx(sR, cloth, .012, .1, .18, 0, .14, -.09);   // Akıncı: a pennant near the lance's butt, flying back
+  if (k.tug) { cy(P.torso, MT.wood, .012, .75, 0, .05, bz - .04); mk(G.cone, P.torso, MT.white, .1, .26, .1, 0, .54, bz - .04); sp(P.torso, MT.gold, .03, 0, .82, bz - .04); }   // Kapıkulu: the horse-tail tuğ on the back
   if (V) {
     P.tools = {};
     const names = ['axe', 'pick', 'hoe', 'hammer'];
     const hm = A === 0 ? MT.stone : A === 1 ? MT.bronze : null;
     for (let i = 0; i < 4; i++) {
-      const tg = piv(P.armR, 0, -.34, 0); tg.visible = false; P.tools[names[i]] = tg;
-      bx(tg, A === 0 ? MT.dwood : MT.wood, .028, .028, .42, 0, -.014, .2);
-      if (i === 0) bx(tg, hm || MT.steel, .025, .14, .1, 0, -.1, .36);
-      else if (i === 1) bx(tg, hm || MT.iron, .03, .32, .04, 0, -.16, .4);
-      else if (i === 2) bx(tg, hm || MT.iron, .13, .1, .025, 0, -.1, .41);
-      else bx(tg, hm || MT.iron, .09, .09, .15, 0, -.045, .36);
+      const tg = piv(P.armR, 0, -.34, 0); tg.visible = false; P.tools[names[i]] = tg; const th = M ? piv(tg, M.hand[0], M.hand[1] + .34, M.hand[2]) : tg;
+      bx(th, A === 0 ? MT.dwood : MT.wood, .028, .028, .42, 0, -.014, .2);
+      if (i === 0) bx(th, hm || MT.steel, .025, .14, .1, 0, -.1, .36);
+      else if (i === 1) bx(th, hm || MT.iron, .03, .32, .04, 0, -.16, .4);
+      else if (i === 2) bx(th, hm || MT.iron, .13, .1, .025, 0, -.1, .41);
+      else bx(th, hm || MT.iron, .09, .09, .15, 0, -.045, .36);
     }
-    P.bundle = bx(P.torso, MT.wood, .24, .22, .14, 0, .1, -.16); P.bundle.visible = false; P.bundle.userData.dyn = 1; // material swapped per load
-    if (k.spec) specGear(P, k.spec, A);
+    P.bundle = bx(P.torso, MT.wood, .24, .22, .14, 0, .1, bz - .07); P.bundle.visible = false; P.bundle.userData.dyn = 1; // material swapped per load
+    if (k.spec) specGear(M ? { torso: piv(P.torso, 0, 0, bz + .09) } : P, k.spec, A);
   }
+}
+// A generated figure (src/render/unit-models.js) on the same pivots as makeHuman's. `base`: what stands still under him (the
+// coil of a snake queen, the body of a dragon); a part the model lacks leaves its pivot empty.
+const GU_TINT = new Map();
+function guTint(id, color) {
+  const key = id + '|' + color; let m = GU_TINT.get(key);
+  if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness: .82, metalness: 0 }); m.userData.gu = id; GU_TINT.set(key, m); }
+  return m;
+}
+const P0 = (v) => v.P || {};
+const flies = (type, P) => (P && P.hl ? false : P && P.m ? !!P.fly : type === 'evren' || type === 'tugrul');
+const CLUB = new Set(['tepegoz', 'sasani-tepegoz']);
+function makeModelHuman(g, color, k, P, age, M) {
+  const A = Math.max(0, Math.min(2, age | 0)), cloth = mat(color, .85, 0), tint = guTint(M.id, color);
+  const put = (n, to, x, y, z) => {
+    const q = M.parts[n], o = n === 'base' ? to : piv(to, q ? q.p[0] : x, q ? q.p[1] : y, q ? q.p[2] : z);
+    if (q) { const m = new THREE.Mesh(q.geo, tint); m.castShadow = m.receiveShadow = true; o.add(m); }
+    return o;
+  };
+  put('base', g);
+  P.legL = put('legL', g, .06, .38, 0); P.legR = put('legR', g, -.06, .38, 0);
+  P.torso = put('torso', g, 0, .38, 0); P.head = put('head', P.torso, 0, .3, 0);
+  P.armL = put('armL', P.torso, .2, .25, 0); P.armR = put('armR', P.torso, -.2, .25, 0);
+  P.gu = M.id;
+  if (k.healer) healerStaff(piv(P.armR, M.hand[0], M.hand[1] + .33, M.hand[2] - .03), P, Math.max(0, Math.min(4, age | 0)));
+  else if (k.tepegoz) { if (CLUB.has(M.id)) giantClub(piv(P.armR, M.hand[0], M.hand[1] + .4, M.hand[2]), A); P.grip = 'club'; }
+  else if (!k.evren && !k.tugrul) humanGear(P, k, A, !!k.villager, cloth, M);
 }
 // Büyücü (healer): a woman in a long hooded robe in the owner's colour with a staff topped by a glowing orb. Same rig
 // as makeHuman (legL/legR/torso/head/armL/armR) so _animHuman drives her; the legs are only feet under the hem.
@@ -2521,7 +2607,10 @@ function makeHealer(g, color, P, A) {
   P.armL = piv(P.torso, .165, .3, 0); bx(P.armL, sl, .08, .3, .08, 0, -.3, 0); bx(P.armL, cuff, .1, .07, .1, 0, -.3, 0); bx(P.armL, MT.skin, .06, .06, .06, 0, -.35, 0);
   P.armR = piv(P.torso, -.165, .3, 0); bx(P.armR, sl, .08, .3, .08, 0, -.3, 0); bx(P.armR, cuff, .1, .07, .1, 0, -.3, 0); bx(P.armR, MT.skin, .06, .06, .06, 0, -.35, 0);
   // the staff in her right hand: tilted against the arm's resting angle (-.3, see _animHuman) so it stands upright
-  const st = piv(P.armR, 0, -.33, .03); st.rotation.x = .3;
+  healerStaff(P.armR, P, A);
+}
+function healerStaff(arm, P, A) {
+  const st = piv(arm, 0, -.33, .03); st.rotation.x = P.gu ? PI / 2 : .3; P.grip = 'staff';
   cy(st, A === 0 ? MT.dwood : MT.wood, .016, 1.0, 0, -.32, 0);
   const cm = [XM.bone, MT.bronze, MT.dwood, MT.gold, MT.steel][A];
   cy(st, cm, .03, .04, 0, .64, 0);
@@ -2535,7 +2624,7 @@ function makeHealer(g, color, P, A) {
 // ---- Turkish myth units (2026-12-13). Same rig as makeHuman (legL/legR/torso/head/armL/armR, no rest rotation on
 // those pivots) so _animHuman drives them and the GPU pose path takes them; everything else hangs static under them.
 const TM = {
-  giant: mat(0xb08462, .85), venom: mat(0x9cff5a, .35, 0, 0x3fae1a), snake: mat(0x3f6e34, .55, .1),
+  giant: mat(0xb08462, .85), eagle: mat(0x6b4526, .9), eagleD: mat(0x3a2415, .9), eagleL: mat(0xe9dfc8, .9),
   belly: mat(0xd8c27a, .7), spot: mat(0xc9a83a, .5, .2), hairD: mat(0x1e1a16, .9),
   wolf: mat(0x8d949c, .95), wolfD: mat(0x4a4f57, .95), wolfL: mat(0xcdd0d4, .95), amber: mat(0xffc83a, .4, 0, 0x664000),
   dragon: mat(0xa8231c, .7), dragonD: mat(0x5a1410, .8), fire: mat(0xff7a1a, .5, 0, 0x8a3000),
@@ -2567,44 +2656,46 @@ function makeTepegoz(g, color, P, A) {
   P.armR = piv(P.torso, -.25, .36, 0); bx(P.armR, skin, .11, .36, .11, 0, -.36, 0); bx(P.armR, skin, .1, .08, .1, 0, -.42, 0);
   if (A >= 1) { bx(P.armL, band, .13, .07, .13, 0, -.3, 0); bx(P.armR, band, .13, .07, .13, 0, -.3, 0); }
   // the club, held forward like the swordsman's blade: a shaft and a thick knotted head, studded from the Middle Ages
-  bx(P.armR, MT.dwood, .05, .05, .55, 0, -.4, .25);
-  bx(P.armR, MT.dwood, .12, .12, .22, 0, -.44, .5);
-  if (A >= 2) for (const [x, y] of [[.065, -.38], [-.065, -.38], [0, -.31]]) sp(P.armR, MT.iron, .022, x, y, .55);
+  giantClub(P.armR, A);
 }
-// Şahmaran (queen of the snakes): a crowned woman rising from a coiled serpent body, poison light in her hand.
-// Her legs are empty pivots (the rig needs them; the coil does not walk).
-function makeSahmaran(g, color, P, A) {
-  const cloth = mat(color, .85, 0), sn = TM.snake, trim = [XM.bone, MT.bronze, MT.bronze, MT.gold, MT.gold][A];
-  // the coil (static), wide at the ground, and a tail curling out behind
-  cy(g, sn, .3, .1, 0, 0, 0); cy(g, TM.belly, .27, .02, 0, .1, 0);
-  cy(g, sn, .24, .1, 0, .1, 0); cy(g, sn, .17, .16, 0, .2, 0);
-  for (let i = 0; i < 6; i++) { const a = i * 1.05; sp(g, TM.spot, .03, Math.cos(a) * .29, .06, Math.sin(a) * .29); sp(g, TM.spot, .025, Math.cos(a + .5) * .23, .16, Math.sin(a + .5) * .23); }
-  bx(g, sn, .1, .08, .22, .16, 0, -.36).rotation.y = .5;
-  bx(g, sn, .08, .07, .18, .3, 0, -.5).rotation.y = 1.1;
-  cn(g, sn, .035, .16, .4, .035, -.56).rotation.z = -PI / 2;
-  P.legL = piv(g, .06, .38, 0); P.legR = piv(g, -.06, .38, 0);
+// a young tree torn out of the ground: a gnarled stem that thickens to a knotty head, iron bands and spikes round it
+const CLUB_G = (() => {
+  const g = new THREE.CylinderGeometry(1, 1, 1, 9, 9).translate(0, .5, 0), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), cap = Math.hypot(p.getX(i), p.getZ(i)) < .5;
+    const r = (y < .5 ? .034 + y * .03 : .05 + Math.sin(Math.min(1, (y - .5) / .5) * 2.5) * .062) * (1 + .14 * Math.sin(a * 3 + y * 9) + .09 * Math.sin(a * 2 - y * 17));
+    p.setXYZ(i, cap ? 0 : Math.cos(a) * r + Math.sin(y * 6) * .008, y * .78 - .1 + (cap && y > .5 ? .03 : 0), cap ? 0 : Math.sin(a) * r);
+  }
+  g.computeVertexNormals(); g.rotateX(PI / 2); return g;
+})();
+function giantClub(arm, A) {
+  mk(CLUB_G, arm, MT.dwood, 1, 1, 1, 0, -.4, 0);
+  for (const z of [.33, .6]) { const b = mk(G.cyl, arm, MT.iron, z > .5 ? .2 : .145, .03, z > .5 ? .2 : .145, 0, -.4, z); b.rotation.x = PI / 2; }
+  for (let i = 0; i < 10; i++) { const a = i * 2.4, z = .4 + (i % 5) * .055; const k = mk(G.cone, arm, A >= 1 ? MT.iron : XM.bone, .032, .075, .032, Math.cos(a) * .095, -.4 + Math.sin(a) * .095, z); k.rotation.z = a - PI / 2; }
+}
+// Tuğrul (the two-headed sky eagle of the old Turks' banners): drawn from plain shapes until his own model is there. His
+// wings are the rig's arms, his talons its legs.
+function makeTugrul(g, color, P, A) {
+  const cloth = mat(color, .85, 0), f = TM.eagle, dk = TM.eagleD, gold = [XM.bone, MT.bronze, MT.bronze, MT.gold, MT.gold][A];
+  for (const [n, x] of [['legL', .08], ['legR', -.08]]) { P[n] = piv(g, x, .38, 0); cn(P[n], f, .07, .2, 0, -.2, 0).rotation.x = PI; for (const a of [-.4, 0, .4]) bx(P[n], TM.amber, .025, .03, .13, a * .09, -.38, .06).rotation.y = a; }
   P.torso = piv(g, 0, .38, 0);
-  bx(P.torso, sn, .25, .12, .16, 0, -.06, 0);                       // scales up to the waist
-  bx(P.torso, MT.skin, .23, .34, .14, 0, 0, 0);
-  bx(P.torso, cloth, .25, .15, .16, 0, .15, 0);                     // owner-colour bodice
-  bx(P.torso, trim, .26, .03, .17, 0, .1, 0);                    // jewelled belt
-  sp(P.torso, trim, .03, 0, .29, .075);                             // necklace
-  // two small serpents rising from her shoulders
-  for (const x of [.14, -.14]) { bx(P.torso, sn, .04, .22, .04, x, .3, -.05); sp(P.torso, sn, .04, x, .54, -.03); sp(P.torso, TM.venom, .012, x, .55, .005); }
-  P.head = piv(P.torso, 0, .36, 0);
-  bx(P.head, MT.skin, .15, .16, .15, 0, 0, 0);
-  bx(P.head, TM.hairD, .18, .05, .18, 0, .14, -.005);
-  bx(P.head, TM.hairD, .17, .3, .05, 0, -.16, -.08);                // long black hair down the back
-  bx(P.head, MT.black, .025, .02, .01, .035, .08, .076); bx(P.head, MT.black, .025, .02, .01, -.035, .08, .076);
-  cy(P.head, MT.gold, .085, .04, 0, .16, 0);                         // crown
-  for (let i = 0; i < 5; i++) { const a = i * 1.2566; cn(P.head, MT.gold, .016, .07, Math.sin(a) * .08, .2, Math.cos(a) * .08); }
-  sp(P.head, TM.venom, .02, 0, .18, .088);
-  P.armL = piv(P.torso, .165, .3, 0); bx(P.armL, MT.skin, .07, .3, .07, 0, -.3, 0); bx(P.armL, trim, .09, .04, .09, 0, -.26, 0);
-  P.armR = piv(P.torso, -.165, .3, 0); bx(P.armR, MT.skin, .07, .3, .07, 0, -.3, 0); bx(P.armR, trim, .09, .04, .09, 0, -.26, 0);
-  sp(P.armR, TM.venom, .05, 0, -.4, .04);                            // the poison light she throws
+  mk(BG.sph, P.torso, f, .36, .5, .34, 0, .12, 0); mk(BG.sph, P.torso, cloth, .27, .3, .1, 0, .12, .14);   // the breast shield in the owner's colour
+  for (let i = -2; i < 3; i++) bx(P.torso, i ? f : dk, .08, .03, .42, i * .06, -.12, -.3).rotation.set(-.35, i * .16, 0);   // tail fan
+  cy(P.torso, gold, .1, .03, 0, .33, .02);
+  P.head = piv(P.torso, 0, .34, .04);
+  for (const x of [.1, -.1]) {
+    const n = piv(P.head, x * .5, 0, 0); n.rotation.z = x * -3.4;
+    cy(n, f, .055, .2, 0, 0, 0); mk(BG.sph, n, TM.eagleL, .15, .15, .17, 0, .24, .02);
+    cn(n, TM.amber, .035, .12, 0, .22, .1).rotation.x = 1.9; for (const e of [.04, -.04]) sp(n, MT.black, .014, e, .27, .085); cn(n, dk, .03, .1, 0, .3, -.03).rotation.x = -.7;
+  }
+  for (const [n, sd] of [['armL', 1], ['armR', -1]]) {
+    P[n] = piv(P.torso, sd * .14, .26, -.02);
+    for (let i = 0; i < 6; i++) { const q = bx(P[n], i % 2 ? f : dk, .5 - i * .03, .025, .11, sd * (.26 + i * .03), .02 + i * .012, .1 - i * .085); q.rotation.set(0, sd * i * .1, sd * .22); }
+    bx(P[n], TM.eagleL, .5, .05, .07, sd * .25, .02, .14).rotation.z = sd * .22;
+  }
 }
 // Evren (the dragon serpent of Turkish myth, coiled around the sky): a scaled coil and tail on the ground, a long
-// neck rising from it, owner-colour wings, a horned head with fire in its jaws. Pivots as the Şahmaran's (legs empty).
+// neck rising from it, owner-colour wings, a horned head with fire in its jaws. The legs are empty pivots (the rig needs them).
 function makeEvren(g, color, P, A) {
   const cloth = mat(color, .85, 0), ev = TM.evren, dk = TM.evrenD, gb = TM.evrenB, trim = [XM.bone, MT.bronze, MT.bronze, MT.gold, MT.gold][A];
   cy(g, ev, .34, .12, 0, 0, 0); cy(g, gb, .31, .02, 0, .12, 0); cy(g, ev, .27, .12, 0, .12, 0); cy(g, ev, .19, .14, 0, .23, 0);
@@ -2666,6 +2757,36 @@ function makeBozkurt(g, color, P, A, sc) {
   P.wolfU = 1;
   if (sc) P.hbody.scale.setScalar(sc);
 }
+// a generated beast (tools/make-units.py, mode quad) on the same pivots: its blue cloth or collar takes the given colour
+function makeModelQuad(g, color, P, M, sc) {
+  const tint = guTint(M.id, color), put = (n, to) => {
+    const q = M.parts[n], o = piv(to, q.p[0], q.p[1], q.p[2]), m = new THREE.Mesh(q.geo, tint); m.castShadow = m.receiveShadow = true; o.add(m); return o;
+  };
+  P.gq = M.id; P.hbody = put('hbody', g); P.hhead = put('hhead', P.hbody); P.hl = [0, 1, 2, 3].map(i => put('hl' + i, P.hbody));
+  if (sc) P.hbody.scale.setScalar(sc);
+}
+// a beast of tools/make-beasts.py: every node of its file on its own pivot (P.m by name), the chains _animMyth moves
+function makeModelMyth(g, color, P, M) {
+  const tint = guTint(M.id, color), m = P.m = {}; P.r0 = {}; P.neck = []; P.tail = []; P.kind = M.kind; P.fly = M.fly;
+  for (const q of M.nodes) {
+    const o = m[q.n] = piv(q.a ? m[q.a] : g, q.p[0], q.p[1], q.p[2]), G = q.g && M.parts[q.g];
+    o.rotation.set(q.r[0], q.r[1], q.r[2]); o.scale.setScalar(q.s || 1); P.r0[q.n] = q.r;
+    if (G) { const c = new THREE.Mesh(G.geo, tint); c.castShadow = c.receiveShadow = true; o.add(c); }
+    const t = /^(n|t)(\d+)([a-e]?)$/.exec(q.n);
+    if (t) { if (t[1] === 't') P.tail.push(q.n); else { const k = t[3] ? t[3].charCodeAt(0) - 97 : 0; (P.neck[k] || (P.neck[k] = [])).push(q.n); } }
+  }
+}
+// until its model is there (or with ?birim=eski): a serpent of balls, a cave of rocks
+function makeMythBox(g, type, color, P) {
+  if (type.startsWith('magara')) {
+    for (let i = 0; i < 11; i++) { const a = i / 10 * 4.6 - .73 + PI / 2 + .2; mk(G.rock, g, MT.stone, 1.1, 1.3 + (i % 3) * .3, 1.1, Math.cos(a + 1.1) * .95, .3 + (i % 2) * .2, Math.sin(a + 1.1) * .95 - .2); }
+    mk(G.rock, g, MT.stone, 1.9, 1.2, 1.7, 0, 1.1, -.3); return;
+  }
+  const f = type === 'abra' ? TM.evren : TM.dragonD;
+  for (let i = 0; i < 12; i++) sp(g, f, .13 - i * .008, Math.sin(i * .8) * .16, .13, -i * .17);
+  for (let i = 0; i < 4; i++) sp(g, f, .11, 0, .2 + i * .13, .08 + i * .04);
+  bx(g, f, .2, .14, .3, 0, .62, .3); for (const x of [.07, -.07]) bx(g, TM.amber, .04, .03, .02, x, .7, .45);
+}
 const SCULPT_HORSE = (() => { try { return !/[?&]at=eski\b/.test(location.search); } catch (e) { return true; } })();
 function makeHorse(g, coatHex, P, sc) {
   const m = mat(coatHex, .9), dk = mat(0x241a12, .9);
@@ -2726,16 +2847,17 @@ function makeWheels(g, P, r, hw, z1, z2, age) {
     P.wheels.push(w);
   }
 }
-const USCALE = 1.25;
-function makeUnit(type, color, age) {
+const USCALE = 1.25, HORSE = 1.38;
+function makeUnit(type, color, age, civ, eid) {
+  const gu = unitModel(unitModelId(type, civ, eid));
   const A = Math.max(0, Math.min(4, age | 0));
   try {
-    const u = makeUnitRaw(type, color, A);
+    const u = makeUnitRaw(type, color, A, gu);
     if (u.P.glb) return u;   // (a generated ship model: its own textured mesh, drawn as it is)
-    try { bakeUnit(u, type + '|' + A + '|' + color); return u; }
+    try { bakeUnit(u, type + '|' + A + '|' + color + (gu ? '|' + gu.id : '') + (u.P.gh ? '|at' : u.P.gw ? '|kurt' : '')); return u; }
     catch (err) {
       if (!_ubakeWarned) { _ubakeWarned = true; console.warn('[entities] unit bake failed, drawing unmerged:', type, A, err); }
-      return makeUnitRaw(type, color, A);
+      return makeUnitRaw(type, color, A);   // (the box figure: drawn unbaked, a generated one needs the baked material)
     }
   }
   catch (err) {
@@ -2748,20 +2870,34 @@ function makeUnit(type, color, age) {
     }
   }
 }
-function makeUnitRaw(type, color, age) {
+function makeUnitRaw(type, color, age, gu) {
   const legacy = age < 0, A = legacy ? 2 : age;
   const root = new THREE.Group(), inner = new THREE.Group(); root.add(inner);
   const P = {}; let rig = 'human', h = .8, pw = .5, pd = .5;
+  if (type === 'kraken') { const r = makeKraken(inner, P, unitModel('kraken-govde'), unitModel('kraken-kol'), guFow); return { root, inner, P, rig: 'kraken', h: r.h, pw: r.pw, pd: r.pd }; }
+  if (type === 'magara:kraken') {   // (the wreck of the treasure ship: one still model)
+    P.glb = 1; if (gu) { const o = new THREE.Mesh(gu.parts.body.geo, skinMat(gu.id, color)); o.scale.setScalar(6.4 / gu.h); o.castShadow = o.receiveShadow = true; inner.add(o); P.m = {}; }
+    return { root, inner, P, rig: 'wreck', h: 4.5, pw: 5, pd: 5 };
+  }
+  if (gu && gu.kind === 'snake') { const s = type === 'yutpa' ? 1.2 : 1; makeSerpent(inner, P, gu, guTint(gu.id, color), s); return { root, inner, P, rig: 'myth', h: gu.h * s, pw: 2.6 * s, pd: 2.6 * s }; }   // (the guardians of the caves)
   const cloth = mat(color, .85, 0);
   const k = KIT[type];
   if (k && !k.cav) {
-    makeHuman(inner, color, k, P, A); inner.scale.setScalar(.72);
+    if (gu && gu.bones) { rig = 'myth'; makeFlyer(inner, P, gu, skinMat(gu.id, color)); h = gu.h * .72; pw = .75; pd = 1.2; }
+    else if (gu && gu.nodes) { rig = 'myth'; makeModelMyth(inner, color, P, gu); h = gu.h * .72; pw = gu.kind === 'cave' ? 2.3 : .75; pd = gu.kind === 'cave' ? 2 : 1.2; }
+    else if (gu && gu.parts.hbody) { rig = 'deer'; makeModelQuad(inner, color, P, gu); P.wolfU = 1; h = gu.h * .72; pw = .75; pd = 1.2; }   // (a titan on four legs: the Chimera, the nine-tailed fox)
+    else if (k.myth) { rig = 'myth'; makeMythBox(inner, type, color, P); h = .6; }
+    else if (gu) { makeModelHuman(inner, color, k, P, A, gu); h = gu.h * .72; } else makeHuman(inner, color, k, P, A);
+    inner.scale.setScalar(.72);
     if (k.big) { inner.scale.multiplyScalar(k.big); h *= k.big; pw *= k.big; pd *= k.big; P.big = k.big; }   // (Tepegöz)
   }
   else if (k && k.cav) {
-    rig = 'cav'; h = 1.25; pw = .6; pd = 1.0;
-    makeHorse(inner, k.coat, P);
-    if (A === 0) { bx(P.hbody, MT.leather, .31, .03, .05, 0, .78, .1); }
+    rig = 'cav'; h = 1.45; pw = .7; pd = 1.3;
+    const hm = unitModel(unitModelId('at')); P.gh = hm ? 1 : 0;
+    if (hm) makeModelQuad(inner, color, P, hm);   // (its saddle and cloth are on it)
+    else makeHorse(inner, k.coat, P);
+    if (hm) { if (k.barding && A >= 2) { bx(P.hhead, MT.steel, .15, .1, .2, 0, .02, .2); bx(P.hbody, MT.steel, .24, .2, .06, 0, .5, .44); } }
+    else if (A === 0) { bx(P.hbody, MT.leather, .31, .03, .05, 0, .78, .1); }
     else if (A === 1) { bx(P.hbody, cloth, .32, .05, .36, 0, .78, -.02); bx(P.hbody, MT.bronze, .16, .03, .05, 0, 1.0, .7); }
     else if (A === 2) {
       if (k.barding) { bx(P.hbody, cloth, .33, .3, .6, 0, .44, -.05); bx(P.hbody, MT.steel, .17, .1, .2, 0, .98, .6); bx(P.hbody, MT.steel, .2, .2, .1, 0, .6, .42); }
@@ -2772,9 +2908,13 @@ function makeUnitRaw(type, color, age) {
       if (k.barding && A === 3) bx(P.hbody, MT.steel, .17, .1, .2, 0, .98, .6);
       if (A === 4) bx(P.hbody, MT.canvas, .3, .09, .1, 0, .82, -.24);
     }
-    const r = piv(P.hbody, 0, .42, -.02); makeHuman(r, color, k, P, A);
-    P.legL.rotation.set(-1.1, 0, .45); P.legR.rotation.set(-1.1, 0, -.45);
-    inner.scale.setScalar(.72);
+    // the horse stands well above a man on foot; its rider is as big as the men who walk, his hips on the saddle
+    const r = piv(P.hbody, 0, 0, -.07); r.scale.setScalar(1 / HORSE);
+    if (gu) makeModelHuman(r, color, k, P, A, gu); else makeHuman(r, color, k, P, A);
+    r.position.y = (hm ? .885 : .82) - P.legL.position.y / HORSE;
+    if (gu) { for (const [leg, side] of [[P.legL, 1], [P.legR, -1]]) { const m = leg.children.find(c => c.isMesh); if (m) m.geometry = seatLeg(m.geometry, leg.position.y, side); leg.rotation.set(-.98, 0, side * .62); } }
+    else { P.legL.rotation.set(-1.1, 0, .45); P.legR.rotation.set(-1.1, 0, -.45); }
+    inner.scale.setScalar(.72 * HORSE);
   } else if (type === 'ram') {
     // (friends' notes 2026-12-14: new siege designs) a ram under a roof of wet felt on wooden ribs; an iron ram's head on the log
     rig = 'ram'; h = .9; pw = .8; pd = 1.3;
@@ -2818,7 +2958,7 @@ function makeUnitRaw(type, color, age) {
     P.arm.rotation.x = -.4;
     if (big) { inner.scale.setScalar(1.2); h *= 1.2; pw *= 1.2; pd *= 1.2; }
   } else if (type === 'cannon') {
-    // Çark Yayı: a giant bow on a wheeled stock, drawn by a winch at the back (P.arm turns it when it shoots)
+    // Dev Yay: a giant bow on a wheeled stock, drawn by a winch at the back (P.arm turns it when it shoots)
     rig = 'catapult'; h = .9; pw = .9; pd = 1.3;
     makeWheels(inner, P, .17, .36, .38, -.38, A);
     bx(inner, MT.wood, .5, .08, 1.0, 0, .2, 0);
@@ -2838,16 +2978,16 @@ function makeUnitRaw(type, color, age) {
     const r = makeSeaUnit(type, color, A, root, inner, P); rig = r.rig; h = r.h; pw = r.pw; pd = r.pd;
   } else if (type === 'deer') {
     rig = 'deer'; h = .6; pw = .85; pd = 1.0;
-    makeHorse(inner, 0xa5713f, P, .5);
+    if (gu) makeModelQuad(inner, 0x8a6a48, P, gu, .84); else makeHorse(inner, 0xa5713f, P, .5);   // (a stag, h with its antlers)
   } else if (type === 'bozkurt') {   // (a unit: the deer rig walks it, Game sets e.anim; see the deer case in _animUnit)
     rig = 'deer'; h = .75; pw = .85; pd = 1.1;
-    makeBozkurt(inner, color, P, A, .72);
+    if (gu) { makeModelQuad(inner, color, P, gu, .66); P.wolfU = 1; } else makeBozkurt(inner, color, P, A, .72);
   } else if (type === 'wolf') {   // (the wild predators reuse the deer rig: same quadruped, other size and coat)
     rig = 'deer'; h = .5; pw = .8; pd = .95;
-    makeHorse(inner, 0x6e6964, P, .4);
+    if (gu) makeModelQuad(inner, 0x57534e, P, gu, .54); else { const wm = unitModel(unitModelId('bozkurt')); P.gw = wm ? 1 : 0; if (wm) makeModelQuad(inner, 0x57534e, P, wm, .5); else makeHorse(inner, 0x6e6964, P, .4); }   // (the wild one: its collar in the colour of its fur)
   } else if (type === 'bear') {
     rig = 'deer'; h = .8; pw = .95; pd = 1.15;
-    makeBear(inner, P, .75);
+    if (gu) makeModelQuad(inner, 0x5a4632, P, gu, .68); else makeBear(inner, P, .75);
   } else { makeHuman(inner, color, KIT.villager, P, A); inner.scale.setScalar(.72); }
   inner.scale.multiplyScalar(USCALE); h *= USCALE; pw *= USCALE; pd *= USCALE;
   P.spear = !!(k && k.weapon === 'spear');
@@ -2867,35 +3007,77 @@ const UMAT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, met
 // angles the CPU computed (same Euler formulas as three's XYZ makeRotationFromEuler, x or y only). iSeg.w = role + 1, so
 // a geometry drawn without the attribute (default (0,0,0,1)) and every CPU-path instance (role 0) stay untouched.
 const POSE_GLSL = `
-attribute vec4 iSeg; attribute vec4 iPA; attribute vec4 iPB;
+attribute vec4 iSeg; attribute vec4 iPA; attribute vec4 iPB; attribute vec4 iPC; attribute vec2 guv;
 mat4 uPrX(float a) { float c = cos(a), s = sin(a); return mat4(1., 0., 0., 0., 0., c, s, 0., 0., -s, c, 0., 0., 0., 0., 1.); }
 mat4 uPrY(float a) { float c = cos(a), s = sin(a); return mat4(c, 0., -s, 0., 0., 1., 0., 0., s, 0., c, 0., 0., 0., 0., 1.); }
 mat4 uPT(vec3 p) { return mat4(1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., p.x, p.y, p.z, 1.); }
+// a joint at height y0 of a limb: what lies under it turns by a, the skin round it follows softly
+mat4 uJoint(float y0, float a, float w) { return uPT(vec3(0., y0, 0.)) * uPrX(a * w) * uPT(vec3(0., -y0, 0.)); }
+float uUnder(float y0, float soft) { return 1. - smoothstep(y0 - soft, y0 + soft, position.y); }
 mat4 uPose() {
   int role = int(iSeg.w + .5) - 1; vec3 pv = iSeg.xyz;
   if (role <= 0) return mat4(1.);
-  if (role == 1) return uPT(pv) * uPrX(iPB.z);
-  if (role == 2) return uPT(pv) * uPrX(iPB.w);
-  mat4 T = uPT(vec3(0., iPA.w, 0.)) * uPrX(iPA.z);
+  if (role == 1) return uPT(pv) * uPrX(iPB.z) * uJoint(-pv.y * .5, iPC.x, uUnder(-pv.y * .5, .06));
+  if (role == 2) return uPT(pv) * uPrX(iPB.w) * uJoint(-pv.y * .5, iPC.y, uUnder(-pv.y * .5, .06));
+  float qE = floor(iPC.z), qT = floor(iPC.w), eL = qE / 256., eR = (iPC.z - qE) * 4., tw = qT / 256. - 2., wr = (iPC.w - qT) * 8. - 4.;   // (src/render/gait.js: bends)
+  float gear = guv.x < .5 ? 1. : 0.;   // a weapon, a shield, a tool: goes with the forearm as a whole
+  mat4 T = uPT(vec3(0., iPA.w, 0.)) * uPrY(tw) * uPrX(iPA.z);
   if (role == 3) return T;
   if (role == 4) return T * uPT(pv) * uPrY(iPB.x);
-  if (role == 5) return T * uPT(pv) * uPrX(iPA.x);
-  mat4 A = T * uPT(vec3(pv.x, pv.y, iPB.y)) * uPrX(iPA.y);
+  float under = max(gear, uUnder(-.215, .05));
+  if (role == 5) return T * uPT(pv) * uPrX(iPA.x) * uJoint(-.215, -eL, under);
+  mat4 A = T * uPT(vec3(pv.x, pv.y, iPB.y)) * uPrX(iPA.y) * uJoint(-.215, -eR, under) * uJoint(-.42, -wr, gear);
   return role == 6 ? A : A * uPT(vec3(0., -.34, 0.));
 }
 `;
-UMAT.onBeforeCompile = (sh) => {
+const umatPatch = (gu) => (sh) => {
+  if (gu) sh.uniforms.guMap = { value: gu.tex };
   sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute vec2 rm;\nattribute vec3 emi;\nvarying vec2 vRM;\nvarying vec3 vEmi;' + POSE_GLSL)
+    .replace('#include <common>', '#include <common>\nattribute vec2 rm;\nattribute vec3 emi;\nvarying vec2 vRM;\nvarying vec3 vEmi;' + (gu ? '\nvarying vec2 vGuv;' : '') + POSE_GLSL)
     .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nmat4 uL = uPose(); objectNormal = mat3(uL) * objectNormal;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = rm; vEmi = emi; transformed = (uL * vec4(transformed, 1.)).xyz;');
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = rm; vEmi = emi;' + (gu ? ' vGuv = guv;' : '') + ' transformed = (uL * vec4(transformed, 1.)).xyz;');
   sh.fragmentShader = sh.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec2 vRM;\nvarying vec3 vEmi;')
+    .replace('#include <common>', '#include <common>\nvarying vec2 vRM;\nvarying vec3 vEmi;' + (gu ? '\nvarying vec2 vGuv;\nuniform sampler2D guMap;' : ''))
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;')
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;')
     .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = vEmi;');
+  // a generated figure: guv = 1 + its place in the picture (0: a weapon or a tool, plain vertex colour). The picture's
+  // saturated blue is cloth in the owner's colour (vColor), as light and dark as it was painted
+  if (gu) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `
+    vec3 guT = texture2D(guMap, max(vGuv - 1., 0.)).rgb;
+    if (vGuv.x > .5) {
+      vec3 q = sqrt(guT); float m = smoothstep(.06, .15, q.b - max(q.r, q.g));
+      diffuseColor.rgb *= mix(guT * 1.12, vColor * clamp(q.b * q.b * 2.6, .3, 1.5) + .02, m);
+    } else diffuseColor.rgb *= vColor;`);
 };
+UMAT.onBeforeCompile = umatPatch(null);
 UMAT.customProgramCacheKey = () => 'unitRM2';
+UMAT.userData.umat = 1;
+const GU_UMAT = new Map(); let guFow = null;
+function guUMat(id) {
+  let m = GU_UMAT.get(id); if (m) return m;
+  m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true });
+  m.onBeforeCompile = umatPatch(unitModel(id)); m.customProgramCacheKey = () => 'unitGU1'; m.userData.umat = 1;
+  if (guFow) guFow(m);
+  GU_UMAT.set(id, m); return m;
+}
+// the skin of a flying titan (flight.js): the picture as it is, its saturated blue cloth in the owner's colour
+const SKIN_M = new Map();
+function skinMat(id, color) {
+  const key = id + '|' + color; let m = SKIN_M.get(key); if (m) return m;
+  const tex = unitModel(id).tex, team = new THREE.Color(color);
+  m = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex, roughness: .78, metalness: 0, emissive: 0xffffff, emissiveIntensity: .16 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTeam = { value: team };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTeam;').replace('#include <map_fragment>', `
+    vec3 guT = texture2D(map, vMapUv).rgb, guQ = sqrt(guT); float guB = smoothstep(.08, .17, guQ.b - max(guQ.r, guQ.g));
+    diffuseColor.rgb *= mix(guT * 1.14, uTeam * clamp(guQ.b * guQ.b * 2.6, .3, 1.5) + .02, guB);`)
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= diffuseColor.rgb;');   // (light thrown up from the grass: the underside of a wing is dark, not black)
+  };
+  m.customProgramCacheKey = () => 'unitSkin2';
+  if (guFow) guFow(m);
+  SKIN_M.set(key, m); return m;
+}
 // (2026-12-14, owner: "karakterlere bile doku") a fine woven cloth over the people, in their own space so it rides with
 // them (a world-space pattern would slide over a walking unit); no-op with ?doku=0
 // (scale 5 with a bump: the weave was far finer than a unit's pixels and speckled them like camouflage; now soft folds)
@@ -2973,12 +3155,16 @@ function partGeo(p) {
 // parts [{ geo, mat, rel }] -> one non-indexed geometry (position, normal, color, rm, emi) in the segment's space
 function segGeo(parts) {
   let n = 0;
-  for (const p of parts) { const g = partGeo(p); n += g.index ? g.index.count : g.attributes.position.count; }
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), rm = new Float32Array(n * 2), emi = new Float32Array(n * 3);
+  // (a generated part keeps its own shared vertices: the whole segment is then an indexed geometry)
+  const guP = (p) => p.mat.userData.gu && p.geo.userData.gu, anyGu = parts.some(guP), idx = anyGu ? [] : null;
+  for (const p of parts) { const g = partGeo(p); n += g.index && !guP(p) ? g.index.count : g.attributes.position.count; }
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), rm = new Float32Array(n * 2), emi = new Float32Array(n * 3), guv = anyGu ? new Float32Array(n * 2) : null;
   let o = 0;
   for (const p of parts) {
-    const g = partGeo(p), P = g.attributes.position, N = g.attributes.normal, I = g.index, m = p.rel, mt = p.mat;
-    const cnt = I ? I.count : P.count, flip = m.determinant() < 0;
+    const g = partGeo(p), P = g.attributes.position, N = g.attributes.normal, gu = guP(p), I = gu ? null : g.index, m = p.rel, mt = p.mat;
+    if (gu) { const S = g.index; for (let i = 0; i < S.count; i++) idx.push(o + S.getX(i)); guv.set(Array.from(g.attributes.uv.array, x => x + 1), o * 2); }
+    else if (idx) for (let i = 0, c = I ? I.count : P.count; i < c; i++) idx.push(o + i);
+    const cnt = I ? I.count : P.count, flip = !gu && m.determinant() < 0;
     _bnm.getNormalMatrix(m);
     const cr = mt.color ? mt.color.r : 1, cg = mt.color ? mt.color.g : 1, cb = mt.color ? mt.color.b : 1;
     const r = mt.roughness != null ? mt.roughness : 1, me = mt.metalness || 0;
@@ -2986,7 +3172,7 @@ function segGeo(parts) {
     if (!g.boundingBox) g.computeBoundingBox();
     const bb = g.boundingBox, hx = (bb.max.x - bb.min.x) / 2, hy = (bb.max.y - bb.min.y) / 2, hz = (bb.max.z - bb.min.z) / 2;
     const ccx = (bb.max.x + bb.min.x) / 2, ccy = (bb.max.y + bb.min.y) / 2, ccz = (bb.max.z + bb.min.z) / 2;
-    const soft = ORG_ON && P.count < 400 && hx > 1e-4 && hy > 1e-4 && hz > 1e-4 ? UORG.soft : 0, grad = ORG_ON && hy > 1e-4;
+    const soft = ORG_ON && !gu && P.count < 400 && hx > 1e-4 && hy > 1e-4 && hz > 1e-4 ? UORG.soft : 0, grad = ORG_ON && !gu && hy > 1e-4;
     if (mt.emissive) _bc.copy(mt.emissive).multiplyScalar(mt.emissiveIntensity != null ? mt.emissiveIntensity : 1); else _bc.setRGB(0, 0, 0);
     for (let i = 0; i < cnt; i++) {
       // a mirrored part flips its winding when baked (three flips the front face per object instead)
@@ -3011,6 +3197,7 @@ function segGeo(parts) {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setAttribute('rm', new THREE.BufferAttribute(rm, 2));
   geo.setAttribute('emi', new THREE.BufferAttribute(emi, 3));
+  if (guv) { geo.setAttribute('guv', new THREE.BufferAttribute(guv, 2)); geo.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1)); }
   geo.computeBoundingSphere();
   return geo;
 }
@@ -3088,7 +3275,8 @@ function bakeUnit(u, key) {
       }
       else { if (c.sigs[gi] !== sig) throw new Error('unit bake cache mismatch ' + key); geo = c.geos[gi]; }
       gi++;
-      const mesh = new THREE.Mesh(geo, gr.um ? UMAT : gr.mat);
+      const gp = gr.um && gr.parts.find(p => p.mat.userData.gu);
+      const mesh = new THREE.Mesh(geo, gp ? guUMat(gp.mat.userData.gu) : gr.um ? UMAT : gr.mat);
       mesh.castShadow = gr.cast; mesh.receiveShadow = gr.recv;
       C.add(mesh);
     }
@@ -3122,7 +3310,7 @@ function groupMaxY(grp) {
   return my;
 }
 const _hits = [];
-const _fm = new THREE.Matrix4(), _fs = new THREE.Sphere(new THREE.Vector3(), 2.5), _ss = new THREE.Sphere(new THREE.Vector3(), 6.5), _ps = new THREE.Sphere(new THREE.Vector3(), 6);
+const _fm = new THREE.Matrix4(), _fs = new THREE.Sphere(new THREE.Vector3(), 2.5), _ss = new THREE.Sphere(new THREE.Vector3(), 6.5), _ks = new THREE.Sphere(new THREE.Vector3(), 22), _ps = new THREE.Sphere(new THREE.Vector3(), 6);
 const _bcBox = new THREE.Box3(), _bcPt = new THREE.Vector3();
 const B_MACRO = 64;   // spatial chunk size (tiles) for direct-rendered (unbatched) buildings
 // (perf 2026-12-11, weak PCs) the parts of an instanced unit compose their local matrix straight from position /
@@ -3148,6 +3336,7 @@ const _noop = () => {};
 // (GPU_POSE) tag the slots of a human / cav unit with what the vertex shader needs: anchor node (its world matrix goes
 // into the instance matrix), pivot + role, and the node whose rotation.x is the slot's own angle. Returns null (the CPU
 // path) unless the rig is exactly what uPose() assumes: no rest rotation or scale on the animated pivots, the usual tree.
+const clampN = (x, a, b) => x < a ? a : x > b ? b : x, NO_ARMS = new Float32Array(4);
 function gpuPoseSetup(u, slots) {
   if (u.rig !== 'human' && u.rig !== 'cav') return null;
   const P = u.P, root = u.root, inner = u.inner, T = P.torso;
@@ -3177,7 +3366,7 @@ function gpuPoseSetup(u, slots) {
   for (const s of slots) {
     const p = s.p; s.ang = null;
     if (p === root || p === inner || (cav && p === P.hbody)) { s.a = p; s.sg = S0; }
-    else if (cav && (p === P.hhead || P.hl.indexOf(p) >= 0)) { s.a = P.hbody; s.sg = sg(p, 1); s.ang = p; }
+    else if (cav && (p === P.hhead || P.hl.indexOf(p) >= 0)) { s.a = P.hbody; s.sg = sg(p, 1); s.ang = p; s.leg = P.hl.indexOf(p); }
     else if (p === P.legL || p === P.legR) { if (cav) { s.a = p; s.sg = S0; } else { s.a = inner; s.sg = sg(p, 1); s.ang = p; } }
     else if (p === T) { s.a = ta; s.sg = sg(p, 3); }
     else if (p === P.head) { s.a = ta; s.sg = sg(p, 4); }
@@ -3192,7 +3381,7 @@ function gpuPoseSetup(u, slots) {
     const cache = UGEO.get(u.ukey);
     if (cache && body.length && body.every(s => s.a === inner && s.p.visible && s.g.userData.cast && s.g.userData.recv)) {
       if (!cache.body) cache.body = humanGeometry(body, P);
-      gp.body = cache.body;
+      gp.body = cache.body; gp.mat = (body.find(s => s.u && s.u !== UMAT) || body[0]).u || UMAT;
       gp.tools = slots.filter(s => tools.has(s.p));
     }
   }
@@ -3205,16 +3394,21 @@ function gpuPoseSetup(u, slots) {
 function humanGeometry(slots, P) {
   const g = new THREE.BufferGeometry();
   const n = slots.reduce((sum, s) => sum + s.g.attributes.position.count, 0);
-  for (const name of Object.keys(slots[0].g.attributes)) {
-    const size = slots[0].g.attributes[name].itemSize;
+  const names = new Map(); for (const s of slots) for (const name in s.g.attributes) names.set(name, s.g.attributes[name].itemSize);
+  for (const [name, size] of names) {
     const dst = new Float32Array(n * size);
     let offset = 0;
     for (const s of slots) {
-      const src = s.g.attributes[name].array;
-      dst.set(src, offset);
-      offset += src.length;
+      const src = s.g.attributes[name];
+      if (src) dst.set(src.array, offset);   // (a segment without generated parts has no guv: zeros, plain colour)
+      offset += s.g.attributes.position.count * size;
     }
     g.setAttribute(name, new THREE.BufferAttribute(dst, size));
+  }
+  if (slots.some(s => s.g.index)) {
+    const idx = []; let base = 0;
+    for (const s of slots) { const I = s.g.index, c = s.g.attributes.position.count; if (I) for (let i = 0; i < I.count; i++) idx.push(base + I.getX(i)); else for (let i = 0; i < c; i++) idx.push(base + i); base += c; }
+    g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
   }
   const seg = new Float32Array(n * 4);
   let offset = 0;
@@ -3258,8 +3452,8 @@ class IBatch {
   constructor(scene, geo, mat, order, cast, recv, colors) {
     this.scene = scene; this.geo = geo; this.mat = mat; this.order = order; this.cast = cast; this.recv = recv; this.colors = !!colors;
     this.cap = 0; this.n = 0; this.idle = 0; this.disposed = false; this.mesh = null; this.arr = null; this.carr = null;
-    this.pose = mat === UMAT; this.ex = null; this.exB = null;
-    if (this.pose) { const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.index = geo.index; g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox; this.geo = g; this.srcGeo = geo; }
+    this.pose = !!mat.userData.umat; this.ex = null; this.exB = null;
+    if (this.pose) { const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.index = geo.index; g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox; this.geo = g; this.srcGeo = geo; this.lod = withLod(geo); if (this.lod) { g.setIndex(this.lod.index); g.setDrawRange(0, this.lod.full); } }
     this._grow();
   }
   _grow() {
@@ -3267,12 +3461,14 @@ class IBatch {
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     let exB = null;
     if (this.pose) {
-      exB = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * 12), 12, 1); exB.setUsage(THREE.DynamicDrawUsage);
+      exB = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * 16), 16, 1); exB.setUsage(THREE.DynamicDrawUsage);
       if (!this.srcGeo.attributes.iSeg) this.geo.setAttribute('iSeg', new THREE.InterleavedBufferAttribute(exB, 4, 0));
       this.geo.setAttribute('iPA', new THREE.InterleavedBufferAttribute(exB, 4, 4));
       this.geo.setAttribute('iPB', new THREE.InterleavedBufferAttribute(exB, 4, 8));
+      this.geo.setAttribute('iPC', new THREE.InterleavedBufferAttribute(exB, 4, 12));
       m.customDepthMaterial = UMAT_DEPTH;
     }
+    if (this.lod) useLod(m, this.lod);
     if (this.colors) { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); }
     m.frustumCulled = false;   // only on-screen things are pushed
     m.castShadow = this.cast; m.receiveShadow = this.recv; m.renderOrder = this.order;
@@ -3281,7 +3477,7 @@ class IBatch {
     if (this.mesh) {
       m.instanceMatrix.array.set(this.arr.subarray(0, this.n * 16));
       if (this.colors) m.instanceColor.array.set(this.carr.subarray(0, this.n * 3));
-      if (exB) exB.array.set(this.ex.subarray(0, this.n * 12));
+      if (exB) exB.array.set(this.ex.subarray(0, this.n * 16));
       this.scene.remove(this.mesh); this.mesh.dispose();
     }
     if (exB) { this.exB = exB; this.ex = exB.array; }
@@ -3298,17 +3494,17 @@ class IBatch {
     if (this.n >= this.cap) this._grow();
     this._copyMatrix(el);
     if (col) { const o = this.n * 3; this.carr[o] = col.r; this.carr[o + 1] = col.g; this.carr[o + 2] = col.b; }
-    if (this.pose) this.ex[this.n * 12 + 3] = 1;   // role 0: the matrix is the segment's own world matrix
+    if (this.pose) this.ex[this.n * 16 + 3] = 1;   // role 0: the matrix is the segment's own world matrix
     this.n++;
   }
   // a GPU-posed segment: anchor world matrix + slot data (pivot, role + 1) + the unit's pose A / B, and the slot's angle
-  pushP(el, sg, pa, pb0, pb1, ang, right = 0) {
+  pushP(el, sg, pa, pb0, pb1, ang, right = 0, kl = 0, kr = 0, arms = 0, turn = 512.5) {
     if (this.n >= this.cap) this._grow();
     this._copyMatrix(el);
-    const x = this.ex, o = this.n * 12;
+    const x = this.ex, o = this.n * 16;
     if (sg) { x[o] = sg[0]; x[o + 1] = sg[1]; x[o + 2] = sg[2]; x[o + 3] = sg[3]; }
     x[o + 4] = pa[0]; x[o + 5] = pa[1]; x[o + 6] = pa[2]; x[o + 7] = pa[3];
-    x[o + 8] = pb0; x[o + 9] = pb1; x[o + 10] = ang; x[o + 11] = right;
+    x[o + 8] = pb0; x[o + 9] = pb1; x[o + 10] = ang; x[o + 11] = right; x[o + 12] = kl; x[o + 13] = kr; x[o + 14] = arms; x[o + 15] = turn;
     this.n++;
   }
   // returns true once it has been empty long enough to be dropped
@@ -3316,9 +3512,10 @@ class IBatch {
     const m = this.mesh; m.count = this.n;
     if (this.n) {
       this.idle = 0; m.visible = true;
+      if (this.lod) { const a = this.arr; pickLod(m, this.lod, Math.hypot(a[0], a[1], a[2])); }
       if (m.instanceMatrix.clearUpdateRanges) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, this.n * 16); }
       m.instanceMatrix.needsUpdate = true;
-      if (this.exB) { if (this.exB.clearUpdateRanges) { this.exB.clearUpdateRanges(); this.exB.addUpdateRange(0, this.n * 12); } this.exB.needsUpdate = true; }
+      if (this.exB) { if (this.exB.clearUpdateRanges) { this.exB.clearUpdateRanges(); this.exB.addUpdateRange(0, this.n * 16); } this.exB.needsUpdate = true; }
       if (this.colors) {
         if (m.instanceColor.clearUpdateRanges) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, this.n * 3); }
         m.instanceColor.needsUpdate = true;
@@ -3345,9 +3542,10 @@ export class EntityView {
     // (owner 2026-12-11: mines stayed bright in the dark) the shared mine materials take the fog-of-war shade too, once
     if (this.ctx.renderer && !MINE_ROCK.userData.fow) { MINE_ROCK.userData.fow = MINE_GOLD.userData.fow = 1; this.ctx.renderer.patchMaterial(MINE_ROCK); this.ctx.renderer.patchMaterial(MINE_GOLD);
       const R = this.ctx.renderer, fow = (m) => { if (m && !m.userData.fow && !m.transparent) { m.userData.fow = 1; R.patchMaterial(m); } };
-      for (const k in MT) fow(MT[k]); fow(UMAT); fow(CROP_MAT); fow(CROP_MAT_VC);
+      for (const k in MT) fow(MT[k]); fow(UMAT); guFow = fow; for (const m of GU_UMAT.values()) fow(m); for (const m of SKIN_M.values()) fow(m); fow(CROP_MAT); fow(CROP_MAT_VC);
       setFowPatch((m) => R.patchMaterial(m));
     }
+    preloadUnitModels();
     this.views = new Map(); this.proxies = []; this.selected = new Set();
     this.frame = 0; this.t = 0;
     this.projs = new Map();
@@ -3379,7 +3577,7 @@ export class EntityView {
     this._statRes = [];
     if (game && game.entities) {
       for (const e of game.entities.values()) {
-        if (e.kind === 'resource' && e.type !== 'tree' && e.type !== 'deer' && e.type !== 'wolf' && e.type !== 'bear') this._statRes.push(e);
+        if (e.kind === 'resource' && e.type !== 'tree' && !BEAST[e.type]) this._statRes.push(e);
       }
     }
     this._subs = [];
@@ -3399,7 +3597,7 @@ export class EntityView {
         on('spawn', (d) => {
           const e = d && d.e; if (!e) return;
           if (isLinkB(e)) this._linksVer++;
-          else if (e.kind === 'resource' && e.type !== 'tree' && e.type !== 'deer' && e.type !== 'wolf' && e.type !== 'bear') this._statRes.push(e);
+          else if (e.kind === 'resource' && e.type !== 'tree' && !BEAST[e.type]) this._statRes.push(e);
         });
         on('remove', (d) => { if (isLinkB(d && d.e)) this._linksVer++; });
         on('death', (d) => { if (isLinkB(d && d.e)) this._linksVer++; });
@@ -3525,17 +3723,18 @@ export class EntityView {
   _buildUnitMesh(v, e, age) {
     if (v.root) { this._detachRoot(v); releaseUnit(v.ukey); v.ukey = null; const i = this.proxies.indexOf(v.proxy); if (i >= 0) this.proxies.splice(i, 1); v.ring = null; v.ringB = null; v.carryB = null; }
     v.age = age; v.utype = e.type;
-    const u = makeUnit(e.type, this._color(e.owner), age);
+    const lair = e.kind === 'lair', own = lair ? e.holder : e.owner; if (lair) v.holder = e.holder;
+    const civ = this._civ(own), u = makeUnit(lair ? 'magara:' + e.type : e.type, lair && own < 0 ? 0x8d8a80  : this._color(own), age, civ, e.id); v.gv = unitModelsVersion(); v.gid = u.P.gu || '';
     v.root = u.root; v.inner = u.inner; v.P = u.P; v.rig = u.rig; v.h = u.h; v.ukey = u.ukey || null;
     v.root.userData.id = e.id;
     v.tool = ''; v.carry = ''; v.carryM = null; v.az0 = undefined;
     // instanced drawing: a merged segment mesh sits at its segment's origin, so it is replaced by a slot
     // { p: segment node, g: geometry } and _emit() copies the segment's world matrix into the geometry's batch
     v.slots = null; v.noScene = false; v.gp = null;
-    if (INSTANCED && u.ukey) {
+    if (INSTANCED && u.ukey && !u.P.skin) {
       const ms = [];
-      u.root.traverse(o => { if (o.isMesh && o.material === UMAT) ms.push(o); });
-      v.slots = ms.map(o => { const p = o.parent; p.remove(o); return { p, g: o.geometry }; });
+      u.root.traverse(o => { if (o.isMesh && o.material.userData && o.material.userData.umat) ms.push(o); });
+      v.slots = ms.map(o => { const p = o.parent; p.remove(o); return { p, g: o.geometry, u: o.material }; });
       u.root.matrixWorldAutoUpdate = false;
       if (u.P.bundle) u.P.bundle.material = HIDE_M;
       // (perf) its parts are only ever composed by updVisMat -> fastLocal, from their Euler angles
@@ -3572,7 +3771,7 @@ export class EntityView {
         v.noScene = !hasDirect;
       }
     }
-    this._proxy(v, u.pw, Math.max(u.h, .75), u.pd);
+    this._proxy(v, u.pw, Math.max(u.h, .75) + (flies(e.type, u.P) ? 2.4 : 0), u.pd);
     v.root.visible = v.vis !== false;
     if (!v.noScene) { this.scene.add(v.root); v.inScene = true; }
   }
@@ -3584,6 +3783,12 @@ export class EntityView {
     // no color for this slot (e.g. a palette shorter than the player count): derive a stable hue from the id
     return _cc.setHSL(((owner | 0) * 0.137 + 0.58) % 1, 0.7, 0.5).getHex();
   }
+  // where a titan's breath leaves its (first) mouth, on screen now; null: not drawn
+  mouthOf(id, out) {
+    const v = this.views.get(id), m = v && v.P && v.P.m, h = m && (m.head || m.headb || m.heada); if (!h || v.vis === false || v.culled) return null;
+    return out.set(0, -.02, .3).applyMatrix4(h.matrixWorld);
+  }
+  _civ(owner) { const p = this.game.players[owner]; return p ? p.civ || '' : ''; }
   _age(owner) { const p = this.game.players[owner]; return p ? (p.age | 0) : 0; }
   // local player id (multiplayer: game.me, single-player: 0), read fresh every call
   _me() { const g = this.game; return g && g.me != null ? g.me : 0; }
@@ -3624,6 +3829,7 @@ export class EntityView {
     const bs = (BUILDINGS[e.type] && BUILDINGS[e.type].baseSize) || e.size || 1;
     v.bs = bs; v.k = (e.size || bs) / bs;
     v.root = makeBuilding(e.type, bs, v.age, this._color(e.owner), v.mask | 0, (e.tx | 0) * 92821 + (e.tz | 0) * 68917);   // (seed: wall logs vary per tile)
+    if (v.root.userData.roof) addSancak(v.root.userData.roof, e.type, bs, this._color(e.owner), this._civ(e.owner), v.age);   // (the banner of the owner's people)
     if (v.k !== 1) {
       v.root.scale.setScalar(v.k);
       if (v.root.userData.dockM) { v.root.userData.dockM.scale.divideScalar(v.k); v.root.userData.dockM.position.y /= v.k; }
@@ -3670,7 +3876,7 @@ export class EntityView {
       const R = this.ctx.renderer, s = e.size || 1;
       if (R && R._patchTerrain && e.tx != null) R._patchTerrain({ x0: e.tx - 7, z0: e.tz - 7, x1: e.tx + s + 7, z1: e.tz + s + 7 });   // (with the bank around the pad)
     }
-    else if (e.kind === 'unit' || e.type === 'deer' || e.type === 'wolf' || e.type === 'bear') {
+    else if (e.kind === 'unit' || e.kind === 'lair' || BEAST[e.type]) {
       this._buildUnitMesh(v, e, e.kind === 'unit' ? this._age(e.owner) : 0);
     } else {
       v.root = makeResource(e); v.root.userData.id = e.id; v.h = .7;
@@ -3715,7 +3921,7 @@ export class EntityView {
       v.ring = new THREE.Mesh((b || (v.P && v.P.ringE)) ? GLOW_G : G.ring, m);
       if (b) { const sz = (e.size || 1) * 1.35; v.ring.scale.set(sz, 1, sz); v.ringGlow = sz; }
       // (a building's ring is a child of the model root, which is scaled by v.k: undo that so the outline sits on the footprint)
-      const s = b ? 1 / (v.k || 1) : v.rig === 'human' ? .75 * USCALE * ((v.P && v.P.big) || 1) : v.rig ? 1.25 * USCALE : 1.2;
+      const s = b ? 1 / (v.k || 1) : v.rig === 'human' ? .75 * USCALE * ((v.P && v.P.big) || 1) : v.rig === 'myth' ? (e.kind === 'lair' ? 5.4 : .8 * USCALE * ((v.P && v.P.big) || 1)) : v.rig === 'kraken' || v.rig === 'wreck' ? 4.6 : v.rig ? 1.25 * USCALE : 1.2;
       v.ringS = s; v.ring.position.y = b ? .14 : .1; v.ring.renderOrder = 5;
       if (v.slots) v.ring.layers.set(1);   // instanced unit: drawn by the ring batch (_emit), no camera renders layer 1
       v.root.add(v.ring);
@@ -3876,6 +4082,7 @@ export class EntityView {
         v.glbv = glbVersion(); v._glbPart = false;
       }
     }
+    else if (v.root.userData.live && v.root.userData.live.userData.wait && flockReady()) { v.quiet = true; this._buildBuildingMesh(v, e, age); }   // (the pasture's animals arrived)
     const root = v.root, U = root.userData;
     if (v.pop > 0) this._pop(v, dt);
     if (root.position.x !== e.x || root.position.y !== y || root.position.z !== e.z) {
@@ -4015,33 +4222,8 @@ export class EntityView {
     }
   }
 
-  _animHuman(v, e, t, gt, riding) {
-    const P = v.P, a = e.anim;
-    let ll = 0, rl = 0, la = 0, ra = 0, lean = 0, bob = 0, hy = 0, tool = '', thrust = 0;
-    if (a === 'walk') {
-      const s = Math.sin(t * 10);
-      ll = s * .7; rl = -s * .7; la = -s * .5; ra = s * .5; bob = Math.abs(s) * .035;
-      if (P.gun) ra = -.7; if (P.bow) la = -.5;
-      if (P.staff) { ra = -.3 + s * .12; ll *= .5; rl *= .5; }   /* healer: short steps under the robe, staff held upright */
-    } else if (a === 'chop' || a === 'mine' || a === 'build' || a === 'farm' || a === 'forage') {
-      const s = Math.sin(t * 7.5);
-      if (a === 'forage') { ra = -.9 + s * .4; la = -.9 - s * .4; lean = .75; }
-      else if (a === 'farm') { ra = -1.0 + s * .6; la = -.7 + s * .4; lean = .45 + s * .12; tool = 'hoe'; }
-      else { ra = -1.6 + s * 1.05; la = -.5 + s * .2; lean = .18 + s * .14; tool = a === 'chop' ? 'axe' : a === 'mine' ? 'pick' : 'hammer'; }
-    } else if (a === 'attack') {
-      const k = gt - (e.attackT == null ? -9 : e.attackT);
-      if (P.bow) { la = -1.5; ra = k >= 0 && k < .25 ? -1.5 : -1.1 - Math.min(.4, Math.max(0, k - .25) * .6); }
-      else if (P.gun) { la = -1.25; ra = -1.5; if (k >= 0 && k < .25) { ra -= (.25 - k) * 2; lean = -(.25 - k) * .5; } }
-      else if (P.spear) { ra = -1.35; la = -.6; if (k >= 0 && k < .34) { const p = k / .34; thrust = Math.sin(p * PI); ra = -1.5; lean = thrust * .32; la = -.9; } }
-      else if (k >= 0 && k < .38) { const p = k / .38; ra = -2.5 + p * 2.3; lean = Math.sin(p * PI) * .3; la = -.5; }
-      else { ra = -1.0 + Math.sin(t * 3) * .08; la = -.5; }
-    } else {
-      bob = Math.sin(t * 2) * .008; hy = Math.sin(t * .55) * .5;
-      la = Math.sin(t * 1.3) * .05; ra = P.gun ? -.75 : P.staff ? -.3 + la : -la;
-    }
-    if (!riding) { P.legL.rotation.x = ll; P.legR.rotation.x = rl; P.torso.position.y = .38 + bob; }
-    P.armL.rotation.x = la; P.armR.rotation.x = ra; P.torso.rotation.x = lean; P.head.rotation.y = hy;
-    if (P.spear) { if (v.az0 === undefined) v.az0 = P.armR.position.z; P.armR.position.z = v.az0 + thrust * .3; }
+  _animHuman(v, e, t, gt, riding, dt, ox, oz) {
+    const P = v.P, tool = animPeople(v, e, t, gt, dt, ox, oz, riding, (UNITS[e.type] || {}).rof || 1.5);
     if (P.tools) {
       if (tool !== v.tool) { if (v.tool) P.tools[v.tool].visible = false; if (tool) P.tools[tool].visible = true; v.tool = tool; }
       const c = e.carry && e.carry.amount > 0 ? e.carry.type : '';
@@ -4054,26 +4236,51 @@ export class EntityView {
     }
   }
 
-  // gp / amp (deer): a gait phase and leg swing that follow the drawn speed; others step at a fixed pace
-  _animHorse(v, e, t, walking, gp, amp) {
-    const hl = v.P.hl;
-    if (walking) {
-      const ph = gp === undefined ? t * 11 : gp, A = amp === undefined ? .7 : amp;
-      const s = Math.sin(ph), c = Math.cos(ph);
-      hl[0].rotation.x = s * A; hl[3].rotation.x = s * A; hl[1].rotation.x = -s * A; hl[2].rotation.x = -s * A;
-      v.P.hbody.position.y = Math.abs(c) * .04 * A / .7; v.P.hhead.rotation.x = s * .08;
-    } else {
-      hl[0].rotation.x = hl[1].rotation.x = hl[2].rotation.x = hl[3].rotation.x = 0;
-      v.P.hbody.position.y = 0; v.P.hhead.rotation.x = Math.sin(t * .7) * .12 + (v.rig === 'deer' && !v.P.wolfU && Math.sin(t * .23) > .3 ? .8 : 0);
+  // the beasts of tools/make-beasts.py: wings beat (the outer half a little later), the tail runs a wave, the necks sway each
+  // in its own time and strike with open jaws; a serpent lies in a coil until it moves. q: seconds since its last blow,
+  // on: 1 alive .. 0 dead
+  _animMyth(v, e, t, dt, mv, q, on) {
+    const P = v.P, m = P.m; if (!m) return;
+    const r0 = P.r0, hit = q >= 0 && q < .9 ? Math.sin(Math.min(1, q / .9) * PI) : 0, snake = P.kind === 'dragon' && !m.wL && P.neck.length === 1;
+    v.mk = (v.mk || 0) + ((mv ? 1 : 0) - (v.mk || 0)) * Math.min(1, dt * 1.6); const k = v.mk;
+    v.wph = (v.wph || 0) + dt * (P.kind === 'bird' ? 3.0 + k * 1.6 : 2.4 + k * 1.5);
+    if (m.wL) {
+      const a = Math.sin(v.wph), b = Math.sin(v.wph - 1), A = (P.kind === 'bird' ? .5 : .46) * on;
+      m.wL.rotation.z = r0.wL[2] + a * A; m.wR.rotation.z = r0.wR[2] - a * A; m.xL.rotation.z = r0.xL[2] + b * A * .85; m.xR.rotation.z = r0.xR[2] - b * A * .85;
+      m.wL.rotation.y = -(m.wR.rotation.y = -k * .12 * on);
+    }
+    const T = P.tail, n = T.length;
+    if (snake) {   // lying: a coil round itself; moving: a wave that runs down the body
+      const c = (1 - k) * on * .40, w = k * on * .52;
+      for (let i = 0; i < n; i++) m[T[i]].rotation.y = c * (i < 2 ? .5 : 1) + w * Math.sin(t * 5.2 - i * .72) + (1 - k) * on * .025 * Math.sin(t * .9 - i * .6);
+      m.chest.rotation.y = w * .3 * Math.sin(t * 5.2 + .7);
+    } else for (let i = 0; i < n; i++) { const r = m[T[i]].rotation, z = r0[T[i]]; r.y = z[1] + on * (.05 + .05 * k) * Math.sin(t * (1.1 + k) - i * .5); r.x = z[0] + on * .035 * Math.sin(t * 1.3 - i * .55); }
+    const body = m.chest || m.body;
+    if (!P.fly && !snake) { body.rotation.z = k * .05 * Math.sin(t * 5); body.rotation.y = k * .09 * Math.sin(t * 5 + 1); body.position.y = (v.by0 === undefined ? (v.by0 = body.position.y) : v.by0) + k * .025 * Math.abs(Math.cos(t * 5)); }
+    if (m.fan) { m.fan.rotation.x = r0.fan[0] + .1 * Math.sin(t * 1.4) * on - hit * .3; }
+    for (let h = 0; h < P.neck.length; h++) {
+      const N = P.neck[h], s = P.neck.length > 1 ? String.fromCharCode(97 + h) : '', o = h * 1.9, H = m['head' + s], J = m['jaw' + s];
+      const hk = P.neck.length > 1 ? (q >= 0 && q < .9 ? Math.max(0, Math.sin(Math.min(1, Math.max(0, q - h * .06) / .7) * PI)) : 0) : hit;   // (many heads strike one after the other)
+      for (let i = 0; i < N.length; i++) { const r = m[N[i]].rotation, z = r0[N[i]]; r.y = z[1] + on * .06 * Math.sin(t * .9 + o - i * .5); r.x = z[0] + on * .04 * Math.sin(t * 1.2 + o - i * .6) + (i === 0 ? .55 : i === N.length - 1 ? -.1 : .06) * hk; }
+      if (H) { const z = r0['head' + s]; H.rotation.x = z[0] + on * .05 * Math.sin(t * 1.1 + o + 1) - .28 * hk; H.rotation.y = z[1] + on * .12 * Math.sin(t * .55 + o); }
+      if (J) J.rotation.x = r0['jaw' + s][0] + on * (.05 + .05 * Math.sin(t * .8 + o)) + .5 * hk + (1 - on) * .25;
     }
   }
-
+  // a serpents' cave: it stands still; the banner of whoever holds it goes up on its top and blows
+  _animLair(v, e, t, dt) {
+    const m = v.P.m; if (!m || !m.pole) return;
+    const up = e.holder >= 0 || e.by >= 0, f = e.holder >= 0 ? 1 : Math.max(.12, Math.min(1, (e.cap || 0) / 30));
+    m.pole.visible = up; v.flagH = (v.flagH || 0) + (f - (v.flagH || 0)) * Math.min(1, dt * 3);
+    m.flag.visible = up; m.flag.position.y = (v.flagH - 1) * .55; m.flag.rotation.y = Math.sin(t * 1.3) * .22 + Math.sin(t * 2.9) * .08; m.pole.rotation.z = Math.sin(t * 1.1) * .015;
+  }
   _updUnit(v, e, dt, time, gt) {
     if (e.kind === 'unit' && !e.dead) {
       const age = this._vage(v, e);
       if (age !== v.age || v.utype !== e.type) { this._buildUnitMesh(v, e, age); v.pop = .5; }
+      else if (v.gv !== unitModelsVersion()) { v.gv = unitModelsVersion(); const id = unitModelId(e.type, this._civ(e.owner), e.id); if ((id && id !== v.gid && unitModel(id)) || (v.rig === 'cav' && !P0(v).gh && unitModelId('at') && unitModel('at'))) this._buildUnitMesh(v, e, age); }   // (its generated figure arrived)
       else if (v.rig === 'ship' && !v.P.glb && SEA_UNITS[e.type] && shipModelReady(e.type)) this._buildUnitMesh(v, e, age);   // (its generated model arrived)   // (type: a final-form upgrade)
     }
+    else if (e.kind === 'lair' ? e.holder !== v.holder || (v.gv !== unitModelsVersion() && !v.P.m) : v.gv !== unitModelsVersion() && !v.P.m && (e.type === 'abra' || e.type === 'yutpa' || e.type === 'kraken' || (!v.P.gq && (e.type === 'deer' || e.type === 'wolf' || e.type === 'bear')))) this._buildUnitMesh(v, e, 0);
     if (v.pop > 0) this._pop(v, dt);
     const map = this.game.map, k = 1 - Math.exp(-32 * dt);
     const dx = e.x - v.x, dz = e.z - v.z, ox = v.x, oz = v.z, snap = dx * dx + dz * dz > 9;
@@ -4082,33 +4289,44 @@ export class EntityView {
       // (owner 2026-12-11: "gemiler bir anda duramaz", "geri gitmesi mantıksız") view only: the hull trails its sim spot a
       // little and eases onto it, so a stop is a glide that only slows down, never passes the spot or backs up
       const ks = 1 - Math.exp(-3 * dt); v.x += dx * ks; v.z += dz * ks;
-    } else { v.x += dx * k; v.z += dz * k; }
+    } else if (v.P && v.P.skin && !e.dead) { const ks = 1 - Math.exp(-4.5 * dt); v.x += dx * ks; v.z += dz * ks; }   // (a heavy flyer gathers way and loses it slowly)
+    else { v.x += dx * k; v.z += dz * k; }
     let dr = (e.rot || 0) - v.rot;
     while (dr > PI) dr -= PI * 2; while (dr < -PI) dr += PI * 2;
-    v.rot += dr * (1 - Math.exp(-(v.P && v.P.ship ? 3.2 : 24) * dt));   // (ships swing round slowly, like a heavy hull: view only)
+    const turn = dr * (1 - Math.exp(-(v.P && v.P.ship ? 3.2 : v.P && (v.P.skin || v.P.kraken) ? 3.4 : 24) * dt)); v.rot += turn;   // (ships swing round slowly, like a heavy hull: view only)
     const y = map.heightAt(v.x, v.z);
     const root = v.root, inner = v.inner, P = v.P, t = time + v.phase;
     root.position.set(v.x, y, v.z); root.rotation.y = v.rot;
+    if (v.rig === 'cav') {   // riders pass each other on the sword's side instead of meeting head to head
+      const near = e.anim === 'attack' && !(UNITS[e.type].range > 0) ? 1 : 0; v.side = (v.side || 0) + (near - (v.side || 0)) * Math.min(1, dt * 5);
+      if (v.side > .01) { root.rotation.y += v.side * .6; root.position.x += Math.cos(v.rot) * v.side * .3; root.position.z -= Math.sin(v.rot) * v.side * .3; }
+    }
+    if (v.rig === 'wreck') { root.position.y = 0; inner.rotation.z = .02 * Math.sin(t * .5); return 0; }
+    if (v.rig === 'kraken') { root.position.y = 0; animKraken(this, v, e, dt, t, gt); return 0; }
+    if (e.kind === 'lair') { this._animLair(v, e, t, dt); return y; }
     if (v.rig === 'ship') { try { return seaAnimUnit(this, v, e, dt, t, gt, y); } catch (err) { return y; } }
-    if (e.kind === 'resource' && e.alive === false && !e.dead) { inner.rotation.z = PI / 2; inner.position.y = .12; return y; }   // a hunted animal's carcass lies on its side
+    if (e.kind === 'resource' && e.alive === false && !e.dead && v.rig !== 'myth') { inner.rotation.z = PI / 2; inner.position.y = .12; return y; }   // a hunted animal's carcass lies on its side
     if (e.dead || e.anim === 'die') {
       const d = Math.max(0, gt - (e.deathTime == null ? gt : e.deathTime)), p = Math.min(1, d / .5);
-      if (v.rig === 'human') { inner.rotation.x = -PI / 2 * p; inner.position.y = .08 * p - (d > 2 ? (d - 2) * .22 : 0); }
-      else { inner.rotation.z = PI / 2 * p * (v.rig === 'cav' || v.rig === 'deer' || v.rig === 'cart' ? 1 : .35); inner.position.y = .12 * p - (d > 2 && e.kind !== 'resource' ? (d - 2) * .3 : 0); }   // (a predator carcass stays lying until hunted out)
+      if (P.snake) { animSerpent(v, P, t, dt, 9, 9, 1 - Math.min(1, d / 1.6), this._gy); inner.position.y = d > 2 && e.kind !== 'resource' ? (d - 2) * -.5 : 0; }
+      else if (v.rig === 'myth') {   // it comes down from the sky, rolls over and lies there
+        const f = 1 - p * p; inner.rotation.z = p * (P.fly ? .5 : 1.25); inner.rotation.x = P.fly ? .25 * p : 0; inner.position.y = (v.fly || 0) * f - (P.fly ? .25 * p * (P.big || 1) : -.1 * p) - (d > 2 && e.kind !== 'resource' ? (d - 2) * .5 : 0);
+        if (P.skin) animFlyer(v, P, t, dt, 9, 9, 0, 0, 1 - p); else this._animMyth(v, e, 0, dt, false, 9, 1 - p);
+      }
+      else if (v.rig === 'human' && fallPeople(v, d, dt, false)) { if (d > 2) inner.position.y -= (d - 2) * .22; }
+      else if (v.rig === 'human') { inner.rotation.x = -PI / 2 * p; inner.position.y = .08 * p - (d > 2 ? (d - 2) * .22 : 0); }
+      else { if (v.rig === 'cav') fallPeople(v, d, dt, true); if (v.lb) for (let i = 0; i < 4; i++) { v.lb[i] += (.9 - v.lb[i]) * Math.min(1, dt * 9); P.hl[i].rotation.x += ((i < 2 ? -.6 : .35) - P.hl[i].rotation.x) * Math.min(1, dt * 9); }
+        inner.rotation.z = PI / 2 * p * (v.rig === 'cav' || v.rig === 'deer' || v.rig === 'cart' ? 1 : .35); inner.position.y = .12 * p - (d > 2 && e.kind !== 'resource' ? (d - 2) * .3 : 0); }   // (a predator carcass stays lying until hunted out)
       return y;
     }
     const walking = e.anim === 'walk';
     switch (v.rig) {
-      case 'human': this._animHuman(v, e, t, gt, false); break;
-      case 'cav': this._animHorse(v, e, t, walking); this._animHuman(v, e, t, gt, true); break;
+      case 'human': this._animHuman(v, e, t, gt, false, dt, snap ? v.x : ox, snap ? v.z : oz); break;
+      case 'cav': animFourLegs(v, t, dt, snap ? v.x : ox, snap ? v.z : oz, 1.1, false); this._animHuman(v, e, t, gt, true, dt, ox, oz); break;
       case 'deer': {
         // the sim moves deer without an anim state (they are resources, e.anim stays unset): walk while the drawn
         // position moves, with stride rate and swing following the speed (slow wander vs a flight from a hunter)
-        const sp = snap || !(dt > 0) ? 0 : Math.hypot(v.x - ox, v.z - oz) / dt;
-        v.spd = (v.spd || 0) + (sp - (v.spd || 0)) * Math.min(1, dt * 8);
-        const mv = v.spd > .12;
-        if (mv) v.gph = (v.gph || 0) + dt * Math.min(16, 5 + v.spd * 5);
-        this._animHorse(v, e, t, mv, v.gph, .4 + .3 * Math.min(1, v.spd / 2));
+        animFourLegs(v, t, dt, snap ? v.x : ox, snap ? v.z : oz, .9 * inner.scale.y * P.hbody.scale.x, !P.wolfU);
         // a Bozkurt biting: lunge forward with the head down, then pull back
         if (P.wolfU) {
           const q = gt - (e.attackT == null ? -9 : e.attackT);
@@ -4117,7 +4335,16 @@ export class EntityView {
         }
         break;
       }
-      case 'cart': this._animHorse(v, e, t, walking); break;
+      case 'myth': {
+        if (P.skin) {
+          const q = gt - (e.attackT == null ? -9 : e.attackT), rof = (UNITS[e.type] || {}).rof || (P.snake ? 1.8 : 2), d = dt > 0 && !snap ? Math.hypot(v.x - ox, v.z - oz) / dt : 0;
+          if (P.snake) { animSerpent(v, P, t, dt, q, e.anim === 'attack' ? Math.max(0, rof - q) : 9, 1, this._gy); break; }
+          v.heave = animFlyer(v, P, t, dt, q, e.anim === 'attack' ? Math.max(0, rof - q) : 9, d, dt > 0 ? turn / dt : 0, 1); break;
+        }
+        let mv = walking; if (e.kind === 'resource') { const sp = snap || !(dt > 0) ? 0 : Math.hypot(v.x - ox, v.z - oz) / dt; v.spd = (v.spd || 0) + (sp - (v.spd || 0)) * Math.min(1, dt * 8); mv = v.spd > .12; }
+        this._animMyth(v, e, t, dt, mv, gt - (e.attackT == null ? -9 : e.attackT), 1); break;
+      }
+      case 'cart': animFourLegs(v, t, dt, ox, oz, .6, false); break;
       case 'ram': {
         const q = gt - (e.attackT == null ? -9 : e.attackT);
         P.log.position.z = e.anim === 'attack' && q >= 0 && q < .5 ? Math.sin(q / .5 * PI) * .35 - .1 : 0; break;
@@ -4133,7 +4360,7 @@ export class EntityView {
     }
     const fx = this.fx;
     if (fx) {
-      if (walking && v.rig !== 'human' && v.rig !== 'deer' && fx.puff) {
+      if (walking && v.rig !== 'human' && v.rig !== 'deer' && fx.puff && !P.fly) {
         v.dustT = (v.dustT || 0) - dt;
         if (v.dustT <= 0) { v.dustT = .22 + Math.random() * .12; fx.puff(v.x - Math.sin(v.rot) * .35, y, v.z - Math.cos(v.rot) * .35); }
       }
@@ -4150,10 +4377,11 @@ export class EntityView {
     // (2026-12-13, owner: "Evren biraz uçsun") the Evren dragon flies: it rises after it is trained, glides above
     // the ground with a slow heave (stronger while it moves) and swoops down a little as it breathes fire. View only:
     // the sim still has it on the ground (hits, paths, selection), and the shadow stays below it
-    if (e.type === 'evren') {
+    if (flies(e.type, P)) {
       v.flyK = Math.min(1, (v.flyK || 0) + dt * .6);
+      if (P.skin) { v.fly = inner.position.y = v.flyK * (2.7 + v.heave); return y; }
       const q = gt - (e.attackT == null ? -9 : e.attackT), dive = e.anim === 'attack' && q >= 0 && q < .8 ? Math.sin(q / .8 * PI) * .7 : 0;
-      const lift = v.flyK * (2.4 + Math.sin(t * 1.7) * (walking ? .35 : .2) - dive);
+      const wave = P.m ? -Math.cos(v.wph || 0) * .22 : Math.sin(t * 1.7) * (walking ? .35 : .2), lift = v.flyK * (2.4 + wave - dive);   // (it rises on the down stroke)
       // (the rig may or may not have written its own y / tilt this frame: what we set last time is not added to again)
       const ip = inner.position, ir = inner.rotation;
       if (v._flySetY === undefined || ip.y !== v._flySetY) v._flyBaseY = ip.y;
@@ -4185,11 +4413,13 @@ export class EntityView {
           if (!b) { b = new IBatch(this.scene, s.g, s.m, s.order || 0, s.cast, s.recv); b._k = s.k; this._glbB.set(s.k, b); }
         } else {
           b = this._ib.get(s.g);
-          if (!b) { b = new IBatch(this.scene, s.g, UMAT, 0, s.g.userData.cast !== false, s.g.userData.recv !== false); b._k = s.g; this._ib.set(s.g, b); }
+          if (!b) { b = new IBatch(this.scene, s.g, s.u || UMAT, 0, s.g.userData.cast !== false, s.g.userData.recv !== false); b._k = s.g; this._ib.set(s.g, b); }
         }
         s.b = b;
       }
-      b.push(s.p.matrixWorld.elements);
+      if (v.lb && s.leg === undefined) { s.leg = v.P.gq && v.P.hl ? v.P.hl.indexOf(s.p) : -1; if (s.leg >= 0) s.sg = new Float32Array([s.p.position.x, s.p.position.y, s.p.position.z, 2]); }
+      if (s.leg >= 0 && b.pose) b.pushP(s.p.parent.matrixWorld.elements, s.sg, NO_ARMS, 0, 0, s.p.rotation._x, 0, v.lb[s.leg]);
+      else b.push(s.p.matrixWorld.elements);
     }
     this._emitExtra(v);
   }
@@ -4210,17 +4440,18 @@ export class EntityView {
     }
     const pa = gp.pa, T = P.torso;
     pa[0] = P.armL.rotation._x; pa[1] = P.armR.rotation._x; pa[2] = T.rotation._x; pa[3] = T.position.y;
-    const hy = P.head.rotation._y, az = P.armR.position.z;
+    const hy = P.head.rotation._y, az = P.armR.position.z, B = P.gu && v.bn, lb = P.gq && v.lb;
+    const arms = B ? Math.floor(clampN(B[2], 0, 3.9) * 256) + clampN(B[3], 0, 3.9) / 4 : 0, turn = B ? Math.floor((clampN(B[4], -1.9, 1.9) + 2) * 256) + (clampN(B[5], -3.9, 3.9) + 4) / 8 : 512.5;
     const body = gp.body && P.legL.visible && P.legR.visible && T.visible && P.head.visible && P.armL.visible && P.armR.visible;
     const sl = body ? gp.tools : v.slots;
     if (body) {
       let b = gp.batch;
       if (!b || b.disposed) {
         b = this._ib.get(gp.body);
-        if (!b) { b = new IBatch(this.scene, gp.body, UMAT, 0, true, true); b._k = gp.body; this._ib.set(gp.body, b); }
+        if (!b) { b = new IBatch(this.scene, gp.body, gp.mat, 0, true, true); b._k = gp.body; this._ib.set(gp.body, b); }
         gp.batch = b;
       }
-      b.pushP(inner.matrixWorld.elements, null, pa, hy, az, P.legL.rotation._x, P.legR.rotation._x);
+      b.pushP(inner.matrixWorld.elements, null, pa, hy, az, P.legL.rotation._x, P.legR.rotation._x, B ? B[0] : 0, B ? B[1] : 0, arms, turn);
     }
     outer: for (let i = 0; i < sl.length; i++) {
       const s = sl[i];
@@ -4228,10 +4459,10 @@ export class EntityView {
       let b = s.b;
       if (!b || b.disposed) {
         b = this._ib.get(s.g);
-        if (!b) { b = new IBatch(this.scene, s.g, UMAT, 0, s.g.userData.cast !== false, s.g.userData.recv !== false); b._k = s.g; this._ib.set(s.g, b); }
+        if (!b) { b = new IBatch(this.scene, s.g, s.u || UMAT, 0, s.g.userData.cast !== false, s.g.userData.recv !== false); b._k = s.g; this._ib.set(s.g, b); }
         s.b = b;
       }
-      b.pushP(s.a.matrixWorld.elements, s.sg, pa, hy, az, s.ang ? s.ang.rotation._x : 0);
+      b.pushP(s.a.matrixWorld.elements, s.sg, pa, hy, az, s.ang ? s.ang.rotation._x : 0, 0, s.leg >= 0 ? lb ? lb[s.leg] : 0 : s.ang === P.legL && B ? B[0] : s.ang === P.legR && B ? B[1] : 0, 0, arms, turn);
     }
     const bu = v.carryM && P.bundle;
     if (bu && bu.visible) {   // the carried load: its world matrix through the torso, on the CPU (carriers only)
@@ -4366,8 +4597,8 @@ export class EntityView {
       // off-screen (with a margin for shadows): no animation and no matrix updates; every pose is a function of
       // time, so it snaps to the right one on the first frame back in view
       if (fr) {
-        const sp = v.rig === 'ship' ? _ss : _fs;
-        sp.center.set(e.x, v.rig === 'ship' ? .5 : map.heightAt(e.x, e.z) + .5, e.z);
+        const sp = v.rig === 'kraken' ? _ks : v.rig === 'ship' || v.rig === 'wreck' || v.rig === 'myth' || (v.P && v.P.big > 2) ? _ss : _fs;   // (a titan or a cave reaches as far as a ship)
+        sp.center.set(e.x, v.rig === 'ship' || v.rig === 'wreck' || v.rig === 'kraken' ? .5 : map.heightAt(e.x, e.z) + .5, e.z);
         if (!fr.intersectsSphere(sp)) {
           v.x = e.x; v.z = e.z; v.rot = e.rot || 0;
           if (v.P && v.rig === 'ship') { v.P.lx = e.x; v.P.lz = e.z; }
@@ -4424,7 +4655,7 @@ export class EntityView {
           !sel && !(v.ring && v.ring.visible) &&
           !v.cons && v.moveBuildT == null && !(v.repRig && v.repRig.visible) && !(v.repT > 0) && !(v.pop > 0) &&
           !v.damaged && e.hp === e.maxHp &&
-          (e.type !== 'farm' || this._farmSame(v, e)) && !U.spin && (!U.live || v._liveOn) &&
+          (e.type !== 'farm' || this._farmSame(v, e)) && !U.spin && (!U.live || (v._liveOn && !U.live.userData.wait)) &&
           (fogd || v.ry === bYaw(e.type, e.rot)) &&
           !this._waves.has(e.owner) &&
           (fogd || v.age === this._age(e.owner))
@@ -4442,7 +4673,7 @@ export class EntityView {
         );
       }
     }
-    const showHp = vis && !e.dead && e.maxHp > 0 && !(e.kind === 'building' && fogd) && (sel ? e.kind !== 'resource' || !!e.alive || !!e.live : ((e.kind !== 'resource' || e.live) && e.hp < e.maxHp));
+    const showHp = vis && !e.dead && e.maxHp > 0 && e.kind !== 'lair' && !(e.kind === 'building' && fogd) && (sel ? e.kind !== 'resource' || !!e.alive || !!e.live : ((e.kind !== 'resource' || e.live) && e.hp < e.maxHp));
     if (showHp) this._hp(v, e, true, y);
     if (v.slots && v.root.visible) this._emit(v);
   }
@@ -4456,6 +4687,7 @@ export class EntityView {
     const R = this.ctx.renderer, cam = R && R.camera;
     if (cam) { const me = cam.matrixWorld.elements; this._rx = me[0]; this._ry = me[1]; this._rz = me[2]; } else { this._rx = 1; this._ry = 0; this._rz = 0; }
     this._camQ = cam ? cam.quaternion : _hq;
+    if (cam && R._c) { LOD.px = R._h * R.renderer.getPixelRatio() * .5 / Math.tan(cam.fov * Math.PI / 360) / Math.max(6, R._c.dist); LOD.near = R.tier === 'high' ? 22 : R.tier === 'low' ? 40 : 28; }
     const fr = camFr || (cam ? this._frustum.setFromProjectionMatrix(_fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)) : null);
     if (shFr === undefined && R && R.sun && R.sun.castShadow && R.renderer && R.renderer.shadowMap.enabled) {
       R.sun.updateMatrixWorld(); R.sun.shadow.updateMatrices(R.sun); shFr = R.sun.shadow.getFrustum();
@@ -4512,6 +4744,7 @@ export class EntityView {
         }
       }
       if (game.units) for (let i = 0; i < game.units.length; i++) this._stepEnt(game.units[i], dt, f, tm, gt, map, fr, shFr, meId, tVer, fogVer, rev, spec, batchOn);
+      if (game.lairs) for (let i = 0; i < game.lairs.length; i++) this._stepEnt(game.lairs[i], dt, f, tm, gt, map, fr, shFr, meId, tVer, fogVer, rev, spec, batchOn);
       if (game.deer) for (let i = 0; i < game.deer.length; i++) this._stepEnt(game.deer[i], dt, f, tm, gt, map, fr, shFr, meId, tVer, fogVer, rev, spec, batchOn);
       const sr = this._statRes, views = this.views;
       for (let i = sr.length - 1; i >= 0; i--) {
@@ -4633,7 +4866,7 @@ export class EntityView {
       if ((L && L.get(k1) === e.owner) || (extra && extra.has(k1))) m |= 2;
       if ((L && L.get(k2) === e.owner) || (extra && extra.has(k2))) m |= 4;
       if ((L && L.get(k3) === e.owner) || (extra && extra.has(k3))) m |= 8;
-      return m;
+      return m | ((e.tx + h) & 1 ? 4096 : 0) | ((e.tz + h) & 1 ? 8192 : 0);
     }
     const N = this.game.map.size, L = this._links; let m = 0;
     const gateAt = (gx, gz, owner, rot) => {
@@ -4670,6 +4903,14 @@ export class EntityView {
       if (e.type === 'gate') {
         const sameAxis = !e.rot || (e.rot === 2 ? (i === 0 || i === 2) : (i === 1 || i === 3));
         if (sameAxis && gateAt(x, z, e.owner, e.rot | 0)) m |= 32 << i;
+      }
+    }
+    if (e.type === 'wall') {   // (its half of a bay, and which corners of a stepped line go without a tower: see surWall)
+      m |= (e.tx & 1 ? 4096 : 0) | (e.tz & 1 ? 8192 : 0); const c = m & 15;
+      if (c === 3 || c === 6 || c === 9 || c === 12) {
+        const on = (x, z) => { const k = z * N + x; return !!((L && L.get(k) === e.owner) || (extra && extra.has(k))); }, bend = (x, z) => { const a = on(x, z - 1), b = on(x + 1, z), d = on(x, z + 1), f = on(x - 1, z); return a !== d && b !== f; };
+        let near = 0; for (let i = 0; i < 4; i++) if (c & (1 << i) && bend(e.tx + WDIR[i][0], e.tz + WDIR[i][1])) near++;
+        if (near && (((c === 3 || c === 12 ? e.tx + e.tz : e.tx - e.tz) % 6) + 6) % 6) m |= 16384;
       }
     }
     if (e.type === 'gate') {

@@ -112,7 +112,7 @@ console.log('Town bell');
   ok(vils.slice(1, 6).every(u => u.garrisoned === tcA.id), 'sheltered villagers entered INSIDE the Town Center');
   ok(Array.isArray(tcA.garrison) && vils.slice(1, 6).every(u => tcA.garrison.includes(u.id)), 'Town Center garrison list contains the sheltered villagers');
   // garrisoned villager cannot be targeted or damaged by enemy
-  const foeSp = A2.unitsOf(1).find(u => u.type === 'spearman');
+  const foeSp = A2.unitsOf(1).find(u => u.type === 'kumandan');
   const hpBefore = vils[1].hp;
   ok(!A2.execCommand(1, 'cmdAttack', [[foeSp.id], vils[1].id]), 'enemy cannot cmdAttack a garrisoned villager');
   A2._applyDamage(vils[1], 30, foeSp, null);

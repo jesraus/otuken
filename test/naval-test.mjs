@@ -63,7 +63,7 @@ ok(g.train(dockId, 'transport') && g.train(dockId, 'galley'), 'train transport +
 run(g, 70);
 const tr = g.unitsOf(0).find(u => u.type === 'transport');
 ok(tr && g._navWater(tr.x | 0, tr.z | 0), 'transport on water');
-const land = g.unitsOf(0).filter(u => !u.naval && u.type === 'villager').slice(0, 3).concat(g.unitsOf(0).filter(u => u.type === 'spearman')).slice(0, 4);
+const land = g.unitsOf(0).filter(u => !u.naval && u.type === 'villager').slice(0, 3).concat(g.unitsOf(0).filter(u => u.type === 'kumandan')).slice(0, 4);
 ok(land.length === 4, '4 land units');
 ok(g.cmdBoard(land.map(u => u.id), tr.id), 'cmdBoard');
 for (let s = 0; s < 90 && (tr.cargo || []).length < 4; s++) run(g, 1);
@@ -95,7 +95,7 @@ g.cmdAttack([gal.id], eg.id);
 for (let s = 0; s < 120 && !gal.dead && !eg.dead; s++) run(g, 1);
 ok(gal.dead || eg.dead, 'one galley sank');
 // melee cannot attack ships
-const sp = g.unitsOf(0).find(u => u.type === 'spearman');
+const sp = g.unitsOf(0).find(u => u.type === 'kumandan');
 ok(!sp || eg.dead || !g.cmdAttack([sp.id], eg.id), 'melee cannot attack ships');
 const s3 = g.serialize(); const g3 = Game.deserialize(s3); run(g3, 10);
 ok(true, 'final save/load runs');

@@ -1,0 +1,61 @@
+@charset "utf-8";
+/* the age-up choice, the powers' buttons and the civilization picker (src/ui/kut-ui.js) */
+.kut-ov { position: absolute; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; pointer-events: auto; background: radial-gradient(ellipse at center, rgba(6,12,24,.62), rgba(4,8,16,.86)); animation: kutIn .18s ease-out; }
+.kut-box { width: min(1080px, 100%); max-height: 100%; overflow: auto; text-align: center; color: #eae4d7; }
+.kut-kicker { color: #8fd8d4; font-weight: 600; }
+.kut-title { margin: 2px 0 4px; font: 600 clamp(26px, 3.4vw, 40px)/1.15 var(--br-caps); color: #d4c9b0; }
+.kut-sub { margin: 0 auto 16px; max-width: 60ch; color: #c9d2de; }
+.kut-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.kut-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 12px 16px; border: 2px solid #485964; border-radius: 12px; background: linear-gradient(#15233c, #0b1526); color: inherit; font: inherit; cursor: pointer; transition: transform .16s, border-color .16s, opacity .16s, box-shadow .16s; animation: kutCard .34s cubic-bezier(.2,.8,.3,1) both; animation-delay: calc(var(--i) * 55ms); }
+.kut-card:hover { transform: translateY(-4px); border-color: #7b92a0; }
+.kut-card:focus-visible, .kut-power:focus-visible, .civ-b:focus-visible { outline: 3px solid #8fd8d4; outline-offset: 2px; }
+.kut-card.on { border-color: #a9b8c1; box-shadow: 0 0 0 2px #a9b8c1, 0 10px 34px rgba(146, 164, 176, .28); transform: translateY(-4px); }
+.kut-card.dim { opacity: .62; }
+.kut-art { width: 100%; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: radial-gradient(circle at 50% 35%, #2b4a78, #0e1a30); }
+.kut-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kut-who { margin-top: 6px; color: #8fd8d4; font-size: 13px; }
+.kut-name { font: 600 19px/1.2 var(--br-caps); color: #e0d8c6; }
+.kut-desc { font-size: 14px; line-height: 1.4; color: #dfe5ec; }
+.kut-badge, .kut-key { position: absolute; top: 16px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(8,16,30,.86); font-style: normal; }
+.kut-badge { right: 18px; } .kut-key { left: 18px; font-weight: 700; font-size: 13px; color: #d4c9b0; }
+.kut-badge .gi { width: 20px; height: 20px; }
+.kut-foot { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
+.kut-foot button { min-width: 190px; }
+.kut-foot button:disabled { opacity: .55; cursor: default; }
+.kut-powers { position: absolute; right: 14px; top: 38%; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; z-index: 6; }
+.kut-power { width: 58px; height: 58px; padding: 0; border: 2px solid #7b92a0; border-radius: 50%; overflow: hidden; background: #0b1526; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.45); transition: transform .14s; }
+.kut-power:hover { transform: scale(1.08); }
+.kut-power .kut-art { border-radius: 50%; height: 100%; }
+.civ-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.civ-b { padding: 8px 6px; border: 1px solid #4a5f80; border-radius: 8px; background: #12203a; color: #dfe5ec; font: inherit; cursor: pointer; }
+.civ-b:hover { border-color: #7b92a0; } .civ-b.on { border-color: #a9b8c1; background: #23406b; color: #eeeae0; }
+.civ-info { min-height: 5.6em; margin: 8px 2px 0; font-size: 14px; line-height: 1.4; color: #c9d2de; }
+.civ-info dl { margin: 3px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 1px 12px; } .civ-info dt { opacity: .75; } .civ-info dd { margin: 0; } .civ-info dd :is(svg, img) { width: 1.25em; height: 1.25em; margin: 0 4px 0 0; vertical-align: -.25em; }
+.civ-info b { color: #d4c9b0; }
+@keyframes kutIn { from { opacity: 0; } }
+@keyframes kutCard { from { opacity: 0; transform: translateY(26px); } }
+@media (max-width: 760px) { .kut-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .kut-art { aspect-ratio: 16/10; } }
+@media (prefers-reduced-motion: reduce) { .kut-ov, .kut-card { animation: none; } .kut-card, .kut-power { transition: none; } }
+/* battle tactics over the command card and the caves on the selection panel (src/ui/war-ui.js) */
+.tac-bar { position: absolute; right: 0; bottom: calc(100% + 8px); display: flex; align-items: center; gap: 5px; padding: 6px 8px; border: 1px solid #41505a; border-radius: 10px; background: rgba(10,18,34,.88); pointer-events: auto; }
+.tac-h { padding: 0 4px 0 2px; font-weight: 700; font-size: 13px; color: #d4c9b0; }
+.tac-b { position: relative; width: 44px; height: 44px; padding: 2px; border: 1px solid #637a89; border-radius: 8px; background: linear-gradient(#22365a, #13213b); cursor: pointer; color: #d4c9b0; }
+.tac-b svg { width: 100%; height: 100%; display: block; }
+.tac-b:hover { border-color: #a9b8c1; background: linear-gradient(#2d487a, #1a2d50); } .tac-b:focus-visible { outline: 3px solid #8fd8d4; outline-offset: 1px; }
+.tac-t { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 1px; border-radius: 0 0 7px 7px; background: rgba(6,11,22,.82); font: 700 10.5px/13px var(--ui-font, inherit); font-style: normal; text-align: center; color: #e0d8c5; } .tac-t:empty { display: none; }
+.tac-lock { display: none !important; position: absolute; right: 2px; top: 2px; width: 14px !important; height: 14px !important; }
+.tac-b[data-st=tech] > svg:first-child, .tac-b[data-st=men] > svg:first-child, .tac-b[data-st=wait] > svg:first-child { opacity: .42; }
+.tac-b[data-st=tech] .tac-lock { display: block !important; } .tac-b:not([data-st=ok]):not([data-st=on]) { border-color: #4a5f80; }
+.tac-b[data-st=on] { border-color: #b2bfc7; box-shadow: 0 0 0 1px #b2bfc7, 0 0 12px rgba(154, 171, 182, .55); } .tac-b[data-st=on] .tac-t { color: #e3dccc; }
+.tac-need { margin-top: 6px; color: #d4c9b0; } .tac-have { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 4px; } .tac-have .ok, .lair-ok { color: #9fe0a0; } .tac-have .no, .lair-no { color: #ded5c1; } .tac-bad { margin-top: 5px; color: #ded5c1; }
+.selpanel .stats :is(.lair-ok, .lair-no, .lair-hint) { flex-basis: 100%; } .selpanel .stats .lair-hint { opacity: .8; }
+@media (max-width: 760px) { .tac-h { display: none; } .tac-b { width: 38px; height: 38px; } }
+.selpanel.lair { width: auto; min-width: 430px; } .selpanel.lair .stats span { white-space: nowrap; } .selpanel.lair :is(.seldesc, .selname small) { display: none; } .selpanel.lair .stats { display: block; }
+.lair-gain { display: flex; flex-wrap: wrap; gap: 2px 18px; } .lair-gain .gi { width: 16px; height: 16px; vertical-align: -3px; }
+.lair-need { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; margin-top: 3px; line-height: 1.3; } .lair-need .lair-hint { opacity: .75; }
+.herobtn { position: relative; } .herobtn s { position: absolute; left: 5px; right: 5px; bottom: 3px; height: 3px; border-radius: 2px; background: #0009; overflow: hidden; } .herobtn s i { display: block; height: 100%; background: #6fd16b; }
+.herobtn.rest { filter: saturate(.35); } .herobtn.rest s i { background: #277e89; }
+/* the small banner of a people: cloth, two gold hems, the emblem, a swallow-tailed lower edge */
+.civ-flag { position: relative; display: inline-block; flex: none; width: 45px; height: 30px; background: url(../../assets/ui/bayrak.webp) var(--fx) var(--fy) / 300% 200% no-repeat; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
+.civ-flag.owned::before { content: ''; position: absolute; left: 1px; top: 1px; bottom: 1px; width: 13%; background: var(--fc); opacity: .9; box-shadow: 1px 0 0 #e9c56b; }
+.civ-b { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-align: center; } .civ-b .civ-flag { width: 90px; height: 60px; }

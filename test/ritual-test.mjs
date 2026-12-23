@@ -1,0 +1,28 @@
+// the titan ritual (src/sim/rites.js, owner 2026-12-23). node test/ritual-test.mjs
+import { Game } from '../src/sim/game.js';
+import { RITE_S, RITE_TICKS, ritualReady } from '../src/sim/rites.js';
+import { TITANS } from '../src/sim/kut.js';
+let bad = 0; const ok = (c, t) => { console.log((c ? 'ok   ' : 'FAIL ') + t); if (!c) bad++; };
+const run = (g, s) => { for (let i = 0; i < Math.round(s * 10); i++) g.update(.1); };
+const g = new Game({ seed: 7, enemies: 1, mapSize: 128, mapType: 'plains', difficulty: 'easy', startRes: 'high' }); g.ais.length = 0;
+const p = g.players[0], log = []; for (const n of ['ritual-start', 'ritual-stop', 'ritual-done', 'titan-rise']) g.events.on(n, (e) => log.push([n, e]));
+const put = (t) => { for (let r = 8; r < 45; r++) for (let a = 0; a < 24; a++) { const x = Math.round(p.startX + r * Math.cos(a / 24 * 6.283)), z = Math.round(p.startZ + r * Math.sin(a / 24 * 6.283)); if (g.canPlace(t, x, z, 0)) return g._addBuilding(t, 0, x, z, true); } };
+p.age = 4; p.popCap = 800; const rich = () => { for (const k in p.res) p.res[k] = 9000; }; rich();
+g._popCap = () => {}; const temple = put('temple'), gate = put('otuken');
+ok(!g.train(gate.id, 'tepegoz'), 'no titan without a ritual');
+ok(g.train(temple.id, 'ayinci'), 'the ritualist is trained at the temple'); run(g, 60);
+const h = g.units.find(u => u.type === 'ayinci'); ok(!!h, 'he is there');
+ok(!g.execCommand(1, 'cmdRitual', [[h.id], gate.id]) && g.execCommand(0, 'cmdRitual', [[h.id], gate.id]), 'only the owner orders him');
+let s = 0; while (!gate.ritualBy && s++ < 60) run(g, 1); ok(gate.ritualBy === h.id && gate.ritualMax === RITE_TICKS, `he walks there and begins (${s} s)`);
+run(g, 20); const half = gate.ritual; ok(half > 350 && half < 450, 'a third after 20 s: ' + Math.round(half));
+const l = Game.deserialize(g.serialize()); l.ais.length = 0; ok(l.hash() === g.hash(), 'saved in the middle of it'); run(l, 10); run(g, 10); ok(l.hash() === g.hash(), 'and goes on alike');
+g.cmdMove([h.id], h.x + 8, h.z + 4); run(g, 10); ok(!gate.ritualBy && gate.ritual > 0 && gate.ritual < half + 200, 'he leaves: it stops and falls back slowly: ' + Math.round(gate.ritual)); ok(log.some(e => e[0] === 'ritual-stop'), 'ritual-stop is told');
+const at = gate.ritual; g.cmdRitual([h.id], gate.id); s = 0; while (!ritualReady(gate) && s++ < RITE_S + 30) run(g, 1);
+ok(ritualReady(gate) && s < RITE_S + 5, `sent back he goes on from there (${Math.round(at)} ticks, ${s} s more)`); ok(log.filter(e => e[0] === 'ritual-done').length === 1 && !gate.ritualBy, 'ritual-done once');
+run(g, 30); ok(ritualReady(gate), 'the finished ritual waits'); ok(!g.cmdRitual([h.id], gate.id), 'no second one on top');
+rich(); ok(g.train(gate.id, 'tepegoz') && !gate.ritualMax, 'one titan may be called'); ok(!g.train(gate.id, 'tepegoz'), 'only one');
+g.cancelQueue(gate.id, 0); ok(ritualReady(gate) && !gate.queue.length, 'called off: the ritual is given back');
+g.train(gate.id, 'tepegoz'); run(g, 60); ok(g.titanCount(0) === 1 && !gate.queue.length, 'he comes out'); const e = log.find(x => x[0] === 'titan-rise'); ok(e && e[1].type === 'tepegoz' && e[1].owner === 0 && e[1].x === gate.x, 'titan-rise is told');
+g.cmdRitual([h.id], gate.id); run(g, 15); ok(gate.ritualBy === h.id, 'a new ritual'); g._kill(h, null); run(g, 60); ok(!gate.ritualMax && !gate.ritual, 'he falls: it fades to nothing');
+ok(Object.values(TITANS).every(t => t.ayinci && t.ayinci.length === 2), 'every people has its own holy man');
+console.log(bad ? bad + ' FAILED' : 'ALL OK'); process.exit(bad ? 1 : 0);

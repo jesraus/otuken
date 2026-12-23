@@ -10,7 +10,7 @@
 //    A selected own / allied healer (Büyücü) shows her healing circle round her.
 import * as THREE from 'three';
 import { BUILDINGS, UNITS } from '../data.js';
-import { effectiveRange, HEALER_R, healerStats, MOVE_RANGE } from '../sim/game.js';
+import { buildingRange, effectiveRange, HEALER_R, healerStats, MOVE_RANGE } from '../sim/game.js';
 
 const MAX_Q = 1600;          // quads per ribbon mesh (rally / waypoints)
 const MAX_MARK = 96;         // waypoint markers
@@ -151,7 +151,7 @@ export class OrderLines {
     // (owner 2026-11-24: "the extra dashed lines on the temple and the town center are not needed") no outline for those two
     if (e.type === 'temple' || e.type === 'towncenter' || !(d.atk > 0)) return false;
     const p = game.players && game.players[e.owner];
-    const R = effectiveRange('building', e.type, p), h = (e.size || 1) / 2, pts = [];
+    const R = buildingRange(e, p), h = (e.size || 1) / 2, pts = [];
     for (const [cx, cz, a0] of [[h, h, 0], [-h, h, 0.5], [-h, -h, 1], [h, -h, 1.5]]) for (let i = 0; i <= 12; i++) { const a = (a0 + i / 24) * Math.PI; pts.push([e.x + cx + Math.cos(a) * R, e.z + cz + Math.sin(a) * R]); }
     this._loop(this.rAtk, pts, hf); return true;
   }

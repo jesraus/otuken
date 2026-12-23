@@ -24,7 +24,7 @@ const srv = await new Promise((resolve, reject) => {
 });
 const status = async (u) => { const r = await fetch(base + u); await r.arrayBuffer(); return r.status; };
 try {
-  for (const u of ['/', '/index.html', '/style.css', '/manifest.webmanifest', '/favicon.ico', '/favicon.svg', '/favicon-32.png', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/src/main.js', '/src/ui/menu2.css', '/assets/LICENSE.md']) {
+  for (const u of ['/', '/index.html', '/style.css', '/manifest.webmanifest', '/favicon.ico', '/favicon-32.png', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/src/main.js', '/src/ui/menu2.css', '/assets/LICENSE.md']) {
     ok(await status(u) === 200, 'served: ' + u);
   }
   ok(await status('/src/nope.js') === 404, 'a missing file under src/ is a 404');

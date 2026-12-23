@@ -229,6 +229,26 @@ function snarl(out, t0, r, { dur = 0.55, f = 120 } = {}) {
   }, r);
   noiseBand(out, t0 + dur * 0.8, 0.08, { fc: () => 2600, q: 0.9, amp: (t) => 1.6 * Math.exp(-t / 0.012) }, r);   // the jaws snapping
 }
+// a titan's roar: the voice an octave under a man's, a throat like a cave, and the ground humming with it
+function titan(out, t0, r, { dur = 2.2, f = 40, form = 0.66, rough = 0.85 } = {}) {
+  roar(out, t0, r, { dur, f, form, rough, amp: 1 });
+  voice(out, t0 + 0.03, dur, { f0: (t) => f * 1.5 * curve([[0, 0.8], [0.35, 1.1], [dur, 0.7]], t), amp: (t) => 0.5 * curve([[0, 0], [0.25, 1], [dur * 0.7, 0.8], [dur, 0]], t) * (0.6 + 0.4 * Math.abs(Math.sin(TAU * 9 * t))), formants: [[260, 160, 1], [620, 240, 0.6]], floor: 0.1, tilt: 0.6, maxF: 2600, jitter: 0.04, sub: 0.9, noise: 0.5, noiseF: 420, noiseQ: 0.7, drive: 3 }, r);
+  noiseBand(out, t0, dur, { type: 'lp', fc: () => 95, q: 0.9, amp: (t) => 4.5 * curve([[0, 0], [0.2, 1], [dur * 0.7, 0.8], [dur, 0]], t) }, r);
+}
+// a giant's growl with a shut mouth: slow, throaty pulses
+function growl(out, t0, r, { dur = 1.1, f = 38, pulse = 17 } = {}) {
+  voice(out, t0, dur, { f0: (t) => f * curve([[0, 1.1], [dur * 0.4, 1], [dur, 0.78]], t), amp: (t) => curve([[0, 0], [0.09, 1], [dur * 0.7, 0.8], [dur, 0]], t) * (0.45 + 0.55 * Math.pow(Math.abs(Math.sin(TAU * pulse / 2 * t)), 0.6)), formants: [[210, 130, 1], [480, 200, 0.5], [1100, 350, 0.12]], floor: 0.07, tilt: 0.7, maxF: 2400, jitter: 0.04, sub: 0.9, noise: 0.45, noiseF: 340, noiseQ: 0.8, drive: 3 }, r);
+  noiseBand(out, t0, dur, { type: 'lp', fc: () => 85, q: 0.9, amp: (t) => 3 * curve([[0, 0], [0.1, 1], [dur, 0]], t) }, r);
+}
+// an eagle as big as a hill: the scream comes down low, with a roar's chest under it
+function eagle(out, t0, r, { dur = 1.5, f = 300 } = {}) {
+  voice(out, t0, dur, { f0: (t) => f * curve([[0, 0.75], [0.12, 1.35], [dur * 0.5, 1.1], [dur, 0.6]], t), amp: (t) => 0.55 * curve([[0, 0], [0.05, 1], [dur * 0.6, 0.7], [dur, 0]], t) * (0.7 + 0.3 * Math.sin(TAU * 27 * t)), formants: [[900, 500, 1], [1900, 700, 0.5]], floor: 0.05, tilt: 0.8, maxF: 4800, jitter: 0.03, sub: 0.6, noise: 0.35, noiseF: 1500, drive: 2.6 }, r);
+  titan(out, t0, r, { dur: dur * 0.95, f: 52, form: 0.8, rough: 0.6 });
+}
+function thunder(out, r, dur) {
+  noiseBand(out, 0, 0.22, { fc: (t) => 2600 - 7000 * t, q: 0.5, amp: (t) => 2.2 * Math.exp(-t / 0.05), crackle: 300 }, r);
+  noiseBand(out, 0.02, dur, { type: 'lp', fc: (t) => curve([[0, 900], [0.3, 260], [dur, 110]], t), q: 0.8, amp: (t) => 3 * curve([[0, 0], [0.03, 1], [0.3, 0.6], [dur, 0]], t) * (0.7 + 0.3 * Math.sin(TAU * 6.3 * t)), crackle: 30 }, r);
+}
 function roar(out, t0, r, { dur = 1.9, f = 72, form = 1, amp = 1, rough = 0.7 } = {}) {
   voice(out, t0, dur, {
     f0: (t) => curve([[0, f * 0.85], [0.3, f * 1.15], [dur * 0.6, f], [dur, f * 0.75]], t),
@@ -311,12 +331,13 @@ const SFX = {
     reverb(o, 0.2);
   } },
   // Tepegöz: the one-eyed giant's roar
-  tepegoz_roar1: { len: 2.4, peak: -2, mean: -16.5, render(o, r) { roar(o, 0, r, { dur: 1.9, f: 70 }); reverb(o, 0.3, { room: 0.86 }); } },
-  tepegoz_roar2: { len: 2.2, peak: -2, mean: -16.5, render(o, r) { roar(o, 0, r, { dur: 1.6, f: 82, form: 0.9 }); reverb(o, 0.3, { room: 0.86 }); } },
+  // (owner 2026-12-22: "titanların sesleri çok kalın olsun": an octave down, a chest as big as a house)
+  tepegoz_roar1: { len: 3.0, peak: -2, mean: -16, render(o, r) { titan(o, 0, r, { dur: 2.3, f: 40 }); reverb(o, 0.32, { room: 0.89 }); } },
+  tepegoz_roar2: { len: 2.7, peak: -2, mean: -16, render(o, r) { titan(o, 0, r, { dur: 1.9, f: 46, form: 0.62 }); reverb(o, 0.32, { room: 0.89 }); } },
   // Evren: the dragon-serpent - a lower roar with a screech in it, and its breath of fire
-  evren_roar1: { len: 2.8, peak: -2, mean: -16.5, render(o, r) {
-    roar(o, 0, r, { dur: 2.2, f: 56, form: 0.85, rough: 0.9 });
-    voice(o, 0.15, 1.8, { f0: (t) => curve([[0, 300], [0.5, 430], [1.8, 340]], t), amp: (t) => 0.25 * curve([[0, 0], [0.3, 1], [1.4, 0.8], [1.8, 0]], t), formants: [[2400, 900, 1], [3300, 700, 0.5]], floor: 0.05, tilt: 0.8, maxF: 6000, jitter: 0.02, drive: 3 }, r);
+  evren_roar1: { len: 3.4, peak: -2, mean: -16, render(o, r) {
+    titan(o, 0, r, { dur: 2.7, f: 34, form: 0.58, rough: 0.9 });
+    voice(o, 0.15, 1.8, { f0: (t) => curve([[0, 300], [0.5, 430], [1.8, 340]], t), amp: (t) => 0.1 * curve([[0, 0], [0.3, 1], [1.4, 0.8], [1.8, 0]], t), formants: [[1500, 700, 1], [2200, 700, 0.4]], floor: 0.05, tilt: 0.8, maxF: 6000, jitter: 0.02, drive: 3 }, r);
     noiseBand(o, 0.2, 1.8, { fc: (t) => 1800 + 600 * t, q: 0.6, amp: (t) => 0.22 * curve([[0, 0], [0.5, 1], [1.8, 0]], t) }, r);
     reverb(o, 0.32, { room: 0.88 });
   } },
@@ -330,30 +351,22 @@ const SFX = {
     noiseBand(o, 0, 1.1, { type: 'lp', fc: () => 120, q: 0.8, amp: (t) => 3 * curve([[0, 0], [0.12, 1], [1.1, 0]], t) }, r);
     reverb(o, 0.22);
   } },
-  // Şahmaran: a hiss kept below ~5 kHz (no sharp top), with an eerie sung glide under it (the serpent queen's voice)
-  sahmaran_hiss1: { len: 1.8, peak: -6, mean: -22, render(o, r) {
+  // Abra and Yutpa, the serpents of the caves: a hiss kept below ~5 kHz (no sharp top), with a low breath under it
+  serpent_hiss1: { len: 1.8, peak: -6, mean: -22, render(o, r) {
     noiseBand(o, 0, 1.2, { fc: (t) => 2600 + 500 * t, q: 1.4, amp: (t) => curve([[0, 0], [0.12, 1], [0.8, 0.8], [1.2, 0]], t) * (0.7 + 0.3 * Math.sin(TAU * 16 * t)) }, r);
-    voice(o, 0.15, 1.4, { f0: (t) => curve([[0, 520], [0.5, 470], [1.4, 390]], t), amp: (t) => 0.5 * curve([[0, 0], [0.3, 1], [1.0, 0.8], [1.4, 0]], t), formants: [[400, 150, 1], [900, 200, 0.4]], floor: 0.01, tilt: 1.4, maxF: 3000, vib: 0.012, vibF: 6 }, r);
+    voice(o, 0.15, 1.4, { f0: (t) => curve([[0, 62], [0.5, 54], [1.4, 46]], t), sub: 0.7, amp: (t) => 0.9 * curve([[0, 0], [0.3, 1], [1.0, 0.8], [1.4, 0]], t), formants: [[400, 150, 1], [900, 200, 0.4]], floor: 0.01, tilt: 1.4, maxF: 3000, vib: 0.012, vibF: 6 }, r);
     filt(o, 'lp', 5200, 0.7); reverb(o, 0.3);
   } },
-  sahmaran_hiss2: { len: 1.4, peak: -6, mean: -22, render(o, r) {
+  serpent_hiss2: { len: 1.4, peak: -6, mean: -22, render(o, r) {
     noiseBand(o, 0, 1.0, { fc: (t) => 2900 - 400 * t, q: 1.3, amp: (t) => curve([[0, 0], [0.08, 1], [0.5, 0.9], [1.0, 0]], t) * (0.75 + 0.25 * Math.sin(TAU * 21 * t)) }, r);
     filt(o, 'lp', 5200, 0.7); reverb(o, 0.25);
   } },
-  // her poison bolt: a short hiss and a rising shimmer
-  sahmaran_spit1: { len: 0.9, peak: -5, mean: -21, render(o, r) {
-    noiseBand(o, 0, 0.35, { fc: () => 2800, q: 1.2, amp: (t) => curve([[0, 0], [0.03, 1], [0.35, 0]], t) }, r);
-    voice(o, 0.05, 0.5, { f0: (t) => 700 * Math.pow(2, t * 2), amp: (t) => 0.25 * curve([[0, 0], [0.05, 1], [0.5, 0]], t), formants: [[1500, 3000, 1]], floor: 0.02, tilt: 1.5, maxF: 5000, vib: 0.03, vibF: 23 }, r);
-    filt(o, 'lp', 5200, 0.7); reverb(o, 0.25);
-  } },
-  sahmaran_spit2: { len: 0.9, peak: -5, mean: -21, render(o, r) {
-    noiseBand(o, 0, 0.3, { fc: () => 2400, q: 1.2, amp: (t) => curve([[0, 0], [0.02, 1], [0.3, 0]], t) }, r);
-    voice(o, 0.04, 0.45, { f0: (t) => 600 * Math.pow(2, t * 2.4), amp: (t) => 0.25 * curve([[0, 0], [0.05, 1], [0.45, 0]], t), formants: [[1400, 3000, 1]], floor: 0.02, tilt: 1.5, maxF: 5000, vib: 0.03, vibF: 19 }, r);
-    filt(o, 'lp', 5200, 0.7); reverb(o, 0.25);
-  } },
-  sahmaran_death1: { len: 3.0, peak: -3, mean: -19, render(o, r) {
+  // Tuğrul's thunderbolt: the crack, then the thunder rolling away
+  tugrul_bolt1: { len: 1.8, peak: -3, mean: -19, limit: 1, render(o, r) { thunder(o, r, 1.3); reverb(o, 0.28, { room: 0.88 }); } },
+  tugrul_bolt2: { len: 1.6, peak: -3, mean: -19, limit: 1, render(o, r) { thunder(o, r, 1.0); reverb(o, 0.26, { room: 0.88 }); } },
+  serpent_death1: { len: 3.0, peak: -3, mean: -19, render(o, r) {
     noiseBand(o, 0, 2.2, { fc: (t) => 2800 - 900 * t / 2.2, q: 1.2, amp: (t) => curve([[0, 0], [0.1, 1], [2.2, 0]], t) }, r);
-    voice(o, 0, 2.4, { f0: (t) => 560 * Math.pow(0.5, t / 2.4), amp: (t) => 0.6 * curve([[0, 0], [0.15, 1], [2.4, 0]], t), formants: [[450, 180, 1], [950, 220, 0.4]], floor: 0.01, tilt: 1.4, maxF: 3000, vib: 0.02, vibF: 5 }, r);
+    voice(o, 0, 2.4, { f0: (t) => 95 * Math.pow(0.5, t / 2.4), sub: 0.7, amp: (t) => 1.1 * curve([[0, 0], [0.15, 1], [2.4, 0]], t), formants: [[450, 180, 1], [950, 220, 0.4]], floor: 0.01, tilt: 1.4, maxF: 3000, vib: 0.02, vibF: 5 }, r);
     filt(o, 'lp', 5200, 0.7); reverb(o, 0.35, { room: 0.87 });
   } },
   // a titan falls: a roar that sinks, and the ground shaking
@@ -363,6 +376,12 @@ const SFX = {
     noiseBand(o, 1.6, 1.8, { type: 'lp', fc: () => 220, q: 0.7, amp: (t) => 2.2 * Math.exp(-t / 0.5) }, r);
     reverb(o, 0.35, { room: 0.88 });
   } },
+  // Tepegöz sent off to walk: he only growls
+  tepegoz_growl1: { len: 1.7, peak: -3, mean: -17, render(o, r) { growl(o, 0, r, { dur: 1.15, f: 38, pulse: 16 }); reverb(o, 0.24, { room: 0.86 }); } },
+  tepegoz_growl2: { len: 1.9, peak: -3, mean: -17, render(o, r) { growl(o, 0, r, { dur: 0.5, f: 44, pulse: 19 }); growl(o, 0.45, r, { dur: 0.95, f: 36, pulse: 14 }); reverb(o, 0.24, { room: 0.86 }); } },
+  // Tuğrul, the two-headed eagle: two throats, one a little higher
+  tugrul_cry1: { len: 2.6, peak: -3, mean: -17.5, render(o, r) { eagle(o, 0, r, { dur: 1.6, f: 290 }); eagle(o, 0.18, r, { dur: 1.5, f: 350 }); reverb(o, 0.34, { room: 0.89 }); } },
+  tugrul_cry2: { len: 2.2, peak: -3, mean: -17.5, render(o, r) { eagle(o, 0, r, { dur: 1.2, f: 330 }); eagle(o, 0.1, r, { dur: 1.2, f: 270 }); reverb(o, 0.34, { room: 0.89 }); } },
 };
 
 // ---------- the music ----------
@@ -445,6 +464,124 @@ function battleTrack() {
   kopuzBody(kop);
   filt(drm, 'hp', 38); return mixLoop([[drm, 0.34, 0.9], [kop, 0.8, 1], [hrn, 0.55, 0.85], [thr, 0.5, 0.8]], LOOP, TAIL, 0.22);
 }
+// "Ötüken Akını" (owner 2026-12-22: a dombra piece in the spirit of the Kazakh ethno-folk bands, but ours): an original tune
+// in D minor over the gallop of the steppe (a beat = one long and two short strokes). Two dombras, a bowed kılkopuz, a
+// low string, kös and davul, throat singing and a men's choir. akin() is the menu's piece (it starts alone and grows),
+// cenk() the battle's: faster, the whole band from the first bar.
+const TUNE = {
+  A: [62, 62, 65, 64, 65, 67, 69, 67, 69, 72, 70, 69, 67, 69, 65, 65, 67, 67, 70, 69, 67, 65, 64, 65, 62, 64, 65, 64, 62, 62, 57, 62],
+  B: [69, 69, 74, 72, 74, 72, 70, 69, 70, 70, 72, 70, 69, 67, 69, 69, 67, 69, 70, 69, 67, 65, 67, 65, 64, 65, 67, 64, 62, 62, 62, 62],
+  C: [74, 74, 77, 76, 74, 72, 74, 74, 72, 72, 74, 72, 70, 69, 70, 70, 69, 70, 72, 70, 69, 67, 65, 67, 69, 65, 64, 65, 62, 62, 57, 62],
+};
+const BASS = { A: [50, 53, 50, 48, 46, 48, 45, 50], B: [50, 46, 48, 45, 46, 48, 45, 50], C: [50, 50, 48, 46, 46, 48, 45, 50] };
+function steppe(o) {
+  const r = rng(o.seed), Q = 60 / o.bpm, S = Q / 4, BAR = 4 * Q, BARS = o.plan.length * 8, LOOP = BARS * BAR, TAIL = 4, N = Math.ceil((LOOP + TAIL) * SR);
+  const T = {}; for (const k of ['d1', 'd2', 'kob', 'bas', 'low', 'top', 'thr', 'cho']) T[k] = new Float32Array(N);
+  const hum = (w) => (r() - 0.5) * w;
+  // a stroke over both strings: down (the low one first) or up; the open string rings under the tune
+  const strum = (x, t, m, amp, up, det) => {
+    const f = mtof(m) * det, g = mtof(m > 66 ? 57 : 50) * det, d = up ? -0.004 : 0.006;
+    pluck(x, t + (up ? 0 : d), f, amp, r, { t60: 0.95, bright: up ? 0.82 : 0.66, pick: up ? 0.13 : 0.2, dur: 0.9 });
+    pluck(x, t + (up ? 0.004 : 0), g, amp * 0.5, r, { t60: 1.1, bright: 0.5, dur: 0.9 });
+  };
+  const dombra = (b0, notes, amp, both, from = 0) => {
+    for (let i = from; i < 32; i++) {
+      const m = notes[i], nx = notes[(i + 1) % 32], t = (b0 * 4 + i) * Q, ac = i % 4 === 0 ? 1.12 : i % 2 ? 0.88 : 1;
+      const mid = i % 8 === 7 ? nx : m;   // (the last short stroke of a phrase leads on to the next note)
+      for (const [k, q, up, a] of [[0, m, false, 1], [2, m, true, 0.5], [3, mid, false, 0.62]]) {
+        strum(T.d1, t + k * S + hum(0.008), q, amp * a * ac * (0.92 + r() * 0.16), up, 1);
+        if (both) strum(T.d2, t + k * S + 0.011 + hum(0.012), k ? q : q - (both > 1 ? 12 : 0), amp * 0.8 * a * ac * (0.9 + r() * 0.2), up, 1.0025);
+      }
+      if (i % 16 === 14) strum(T.d1, t + S + hum(0.004), m, amp * 0.35, true, 1);   // (a quick turn before the phrase ends)
+    }
+  };
+  // long bowed notes: the tune, one note a half bar, sliding into each other
+  const bowed = (x, b0, notes, amp, oct, opt) => {
+    const at = []; for (let i = 0; i < 32; i += 2) at.push([i * Q, notes[i + (i % 8 === 6 ? 1 : 0)] + oct]);
+    const D = 32 * Q, f0 = (t) => { let k = Math.min(at.length - 1, Math.floor(t / (2 * Q))); const f = mtof(at[k][1]), g = k ? mtof(at[k - 1][1]) : f, u = (t - at[k][0]) / opt.slide; return u < 1 ? g + (f - g) * smooth(u) : f; };
+    voice(x, b0 * BAR, D, Object.assign({ f0: (t) => f0(t) * (opt.det || 1), amp: (t) => { const u = (t % (2 * Q)) / (2 * Q); return amp * curve([[0, 0], [0.3, 1], [D - 0.6, 1], [D, 0]], t) * (0.62 + 0.38 * Math.sin(Math.PI * Math.min(1, u * 1.15))); } }, opt), r);
+  };
+  const KOB = { slide: 0.11, formants: [[420, 220, 1], [980, 260, 0.75], [2300, 700, 0.3]], floor: 0.12, tilt: 0.75, maxF: 5200, vib: 0.009, vibF: 5.6, jitter: 0.004, noise: 0.05, noiseF: 2200 };
+  const MEN = { slide: 0.07, formants: [[430, 150, 1], [780, 180, 0.7], [2500, 400, 0.12]], floor: 0.03, tilt: 1.05, maxF: 3600, vib: 0.006, vibF: 4.8, jitter: 0.004, noise: 0.03, noiseF: 900 };
+  const hey = (t, amp) => { for (let k = 0; k < 6; k++) { const f = mtof([50, 50, 57, 57, 62, 50][k]) * (1 + hum(0.03)); voice(T.cho, t + r() * 0.025, 0.36, { f0: (u) => f * (1.06 - 0.3 * u), amp: (u) => amp * curve([[0, 0], [0.035, 1], [0.16, 0.7], [0.36, 0]], u), formants: [[560, 200, 1], [1750, 300, 0.6], [2600, 400, 0.25]], floor: 0.04, tilt: 0.8, maxF: 4500, jitter: 0.01, noise: 0.16, noiseF: 1600, drive: 1.6 }, r); } };
+  o.plan.forEach((sec, si) => {
+    const b0 = si * 8, notes = TUNE[sec.t], bass = BASS[sec.t], t0 = b0 * BAR, lv = sec.lv, last = si === o.plan.length - 1;
+    if (sec.dom !== 0) dombra(b0, notes, 0.5 * (sec.dom || 1), sec.two || 0);
+    else for (let b = 0; b < 8; b++) for (let q = 0; q < 4; q++) for (const [k, a] of [[0, 0.3], [2, 0.12], [3, 0.16]]) strum(T.d1, t0 + b * BAR + q * Q + k * S + hum(0.006), bass[b] + 12, a, k === 2, 1);
+    if (sec.kob) bowed(T.kob, b0, notes, 0.2 * sec.kob, sec.kobOct || 0, KOB);
+    if (sec.cho) for (const [d, oc, a] of [[1, -12, 1], [0.994, -12, 0.8], [1.006, -12, 0.8], [1.002, 0, 0.35]]) bowed(T.cho, b0, notes, 0.12 * sec.cho * a, oc, Object.assign({}, MEN, { det: d }));
+    for (let b = 0; b < 8; b++) {
+      const t = t0 + b * BAR, fill = b === 7 && lv > 0 && !last;
+      if (lv >= 1) for (let q = 0; q < 4; q++) pluck(T.bas, t + q * Q, mtof(bass[b] - 12), q % 2 ? 0.32 : 0.55, r, { t60: 1.3, bright: 0.25, dur: Q * 1.1 });
+      if (lv >= 1) { drum(T.low, t, KOS(50), 0.55 + lv * 0.12, r); if (lv >= 2) drum(T.low, t + 2 * Q, KOS(54), 0.5 + lv * 0.08, r); if (lv >= 3) drum(T.low, t + 3.5 * Q, KOS(52), 0.45, r); }
+      for (let q = 0; q < 4; q++) {
+        if (lv >= 1) drum(T.top, t + q * Q, DUM(q % 2 ? 92 : 82), 0.24 + lv * 0.06, r);
+        if (lv >= 2) { drum(T.top, t + q * Q + 2 * S, TEK(), 0.16 + lv * 0.03, r); drum(T.top, t + q * Q + 3 * S, TEK(), 0.22 + lv * 0.03, r); }
+        if (lv >= 2 && q % 2) jingle(T.top, t + q * Q, 0.1, r, 6);
+      }
+      if (fill) for (let k = 0; k < 8; k++) drum(T.top, t + 2 * Q + k * S, DUM(96 - k * 3), 0.22 + k * 0.05, r);
+    }
+    if (sec.hey) for (const b of [0, 2, 4, 6]) { hey(t0 + b * BAR + 3 * Q, 0.2 * sec.hey); if (b === 6) hey(t0 + 7 * BAR + 2 * Q, 0.24 * sec.hey); }
+    if (sec.thr) voice(T.thr, t0, 8 * BAR, { f0: () => mtof(38), jitter: 0.002, sub: 0.35, amp: (t) => 0.2 * sec.thr * curve([[0, 0], [1.2, 1], [8 * BAR - 1.2, 1], [8 * BAR, 0]], t), whistle: (t) => curve([[0, 16], [BAR, 18], [2 * BAR, 16], [3 * BAR, 12], [4 * BAR, 16], [5 * BAR, 20], [6 * BAR, 18], [7 * BAR, 16], [8 * BAR, 12]], t), wAmp: 3.2, formants: [[420, 160, 1], [1180, 260, 0.6]], maxF: 3200 }, r);
+  });
+  kopuzBody(T.d1); kopuzBody(T.d2); filt(T.low, 'hp', 36); filt(T.bas, 'lp', 900);
+  return mixLoop([[T.d1, 1.05, 0.35], [T.d2, 0.85, 1.5], [T.kob, 0.7, 1.2], [T.bas, 0.4, 0.9], [T.low, 0.17, 0.9], [T.top, 0.3, 0.7], [T.thr, 0.5, 0.9], [T.cho, 0.9, 0.9]], LOOP, TAIL, o.rev);
+}
+const akin = () => steppe({ seed: 4111, bpm: 126, rev: 0.26, plan: [
+  { t: 'A', lv: 0, dom: 1.15 }, { t: 'A', lv: 1, thr: 0.6 }, { t: 'B', lv: 2, two: 1, kob: 0.7 }, { t: 'A', lv: 3, two: 2, hey: 0.8 },
+  { t: 'C', lv: 1, dom: 0, kob: 1, thr: 1 }, { t: 'B', lv: 3, two: 2, cho: 1, hey: 0.6 }, { t: 'C', lv: 3, two: 2, cho: 1, kob: 0.8, hey: 1 }, { t: 'A', lv: 1, two: 1, dom: 0.85, thr: 0.5 }] });
+const cenk = () => steppe({ seed: 5227, bpm: 140, rev: 0.2, plan: [
+  { t: 'A', lv: 3, two: 2, thr: 0.7 }, { t: 'B', lv: 3, two: 2, hey: 1 }, { t: 'C', lv: 2, dom: 0, kob: 1, thr: 1 },
+  { t: 'A', lv: 3, two: 2, cho: 1, hey: 0.8 }, { t: 'C', lv: 3, two: 2, cho: 1, kob: 0.9, hey: 1 }, { t: 'B', lv: 3, two: 2, thr: 0.8 }] });
+// "Ata Ruhu" (owner 2026-12-22: heavy war drums, throat singing and dombra in the lobby, no long intro): our own tune in A
+// minor pentatonic at a slow march (140, felt as 70). It opens on the first drum. Throat singers lead, a men's choir
+// doubles them, dombras and a jaw harp keep the gait, a bowed kılkopuz has the middle.
+const CHANT = {
+  A: [57, 57, 60, 62, 60, 57, 55, 57, 57, 60, 64, 62, 60, 62, 57, 57],
+  B: [64, 64, 62, 60, 62, 64, 67, 64, 62, 60, 62, 57, 60, 55, 57, 57],
+};
+function horde(o) {
+  const r = rng(o.seed), Q = 60 / o.bpm, BAR = 4 * Q, BARS = o.plan.length * 8, LOOP = BARS * BAR, TAIL = 4, N = Math.ceil((LOOP + TAIL) * SR);
+  const T = {}; for (const k of ['d1', 'd2', 'kob', 'low', 'top', 'thr', 'cho', 'jaw']) T[k] = new Float32Array(N);
+  const hum = (w) => (r() - 0.5) * w, WAR = (f) => Object.assign(KOS(f), { noise: 1.1, noiseF: 700, decay: 0.7 }), MID = (f) => Object.assign(DUM(f), { decay: 0.42, noise: 0.8 });
+  const RIFF = [[57, 57, 60, 57, 62, 60, 57, 55], [57, 57, 60, 62, 64, 62, 60, 57], [55, 55, 59, 55, 60, 59, 55, 52], [57, 57, 60, 57, 62, 60, 55, 57]];
+  const sung = (x, t0, notes, amp, oct, opt) => {   // one note a half bar; it slides in and is pushed anew on every syllable
+    const D = 16 * 2 * Q, f0 = (t) => { const k = Math.min(15, Math.floor(t / (2 * Q))), f = mtof(notes[k] + oct), g = k ? mtof(notes[k - 1] + oct) : f * 0.94, u = (t - k * 2 * Q) / 0.09; return (u < 1 ? g + (f - g) * smooth(u) : f) * (opt.det || 1); };
+    voice(x, t0, D, Object.assign({ f0, amp: (t) => { const u = (t % (2 * Q)) / (2 * Q), long = Math.floor(t / (2 * Q)) % 8 > 5; return amp * curve([[0, 0], [0.06, 1], [D - 0.3, 1], [D, 0]], t) * (long ? 0.95 : curve([[0, 0.35], [0.09, 1], [0.7, 0.85], [1, 0.3]], u)); } }, opt), r);
+  };
+  const THROAT = { formants: [[330, 130, 1], [720, 170, 0.75], [1450, 260, 0.3]], floor: 0.06, tilt: 0.75, maxF: 3400, jitter: 0.006, sub: 0.85, noise: 0.1, noiseF: 600, drive: 1.8, wAmp: 2.4 };
+  const MEN = { formants: [[480, 150, 1], [900, 190, 0.7], [2400, 400, 0.12]], floor: 0.03, tilt: 1.0, maxF: 3400, vib: 0.005, vibF: 4.6, jitter: 0.004, noise: 0.03, noiseF: 900 };
+  const KOB = { formants: [[420, 220, 1], [980, 260, 0.75], [2300, 700, 0.3]], floor: 0.12, tilt: 0.75, maxF: 5000, vib: 0.009, vibF: 5.4, jitter: 0.004, noise: 0.05, noiseF: 2200 };
+  const hey = (t, amp) => { for (let k = 0; k < 7; k++) { const f = mtof([45, 45, 52, 52, 57, 45, 40][k]) * (1 + hum(0.03)); voice(T.cho, t + r() * 0.03, 0.42, { f0: (u) => f * (1.05 - 0.28 * u), amp: (u) => amp * curve([[0, 0], [0.035, 1], [0.2, 0.7], [0.42, 0]], u), formants: [[600, 200, 1], [1250, 300, 0.6], [2600, 400, 0.2]], floor: 0.04, tilt: 0.8, maxF: 4200, jitter: 0.01, noise: 0.18, noiseF: 1500, drive: 1.8 }, r); } };
+  o.plan.forEach((c, si) => {
+    const b0 = si * 8, t0 = b0 * BAR, last = si === o.plan.length - 1;
+    for (let b = 0; b < 8; b++) {
+      const t = t0 + b * BAR, rf = RIFF[[0, 1, 0, 3, 2, 1, 0, 3][b]], fill = b % 4 === 3;
+      // the dombra: long - short short, both strings; the second an octave up, a hair later
+      if (c.dom) for (let q = 0; q < 8; q++) for (const [k, a] of q % 2 ? [[0, 0.6], [1, 0.42]] : [[0, 1]]) {
+        const at = t + q * Q / 2 + k * Q / 4 + hum(0.008); pluck(T.d1, at, mtof(rf[q]), 0.5 * c.dom * a * (0.9 + r() * 0.2), r, { t60: 0.9, bright: k ? 0.8 : 0.62, dur: 0.85 }); pluck(T.d1, at + 0.005, mtof(45), 0.3 * c.dom * a, r, { t60: 1.1, bright: 0.45, dur: 0.9 });
+        if (c.two) pluck(T.d2, at + 0.013, mtof(rf[q] + 12) * 1.002, 0.3 * c.dom * a, r, { t60: 0.7, bright: 0.75, dur: 0.7 });
+      }
+      if (c.jaw) for (let q = 0; q < 4; q++) voice(T.jaw, t + q * Q + (q % 2 ? 0 : 0), Q * 0.98, { f0: () => mtof(45), amp: (u) => 0.16 * c.jaw * curve([[0, 0], [0.004, 1], [Q * 0.9, 0.22], [Q * 0.98, 0]], u), formants: [[900, 1400, 1]], floor: 0.1, tilt: 0.5, maxF: 3200, whistle: (u) => [8, 12, 10, 6][(q + b) % 4] + 3 * Math.sin(Math.PI * u / Q), wAmp: 5, jitter: 0.001 }, r);
+      // the war drums: one, the push before three, three; a roll into every fourth bar
+      const L = c.war; if (!L) continue;
+      drum(T.low, t, WAR(44), 1.0 * L, r); drum(T.top, t, MID(92), 0.5 * L, r); drum(T.low, t + 1.5 * Q, WAR(52), 0.55 * L, r); drum(T.low, t + 2 * Q, WAR(47), 0.85 * L, r); drum(T.top, t + 2 * Q, MID(100), 0.42 * L, r);
+      if (L > 0.6) { drum(T.top, t + 3 * Q, MID(118), 0.4 * L, r); drum(T.top, t + 3.5 * Q, MID(112), 0.32 * L, r); for (let q = 0; q < 8; q++) if (q % 2) drum(T.top, t + q * Q / 2, TEK(), 0.16 * L, r); jingle(T.top, t + 2 * Q, 0.1 * L, r, 7); }
+      if (fill && !(last && b === 7)) for (let k = 0; k < 6; k++) drum(T.top, t + (2.5 + k * 0.25) * Q, MID(140 - k * 8), (0.22 + k * 0.07) * L, r);
+      if (c.hey && b % 2 === 1) hey(t + 3 * Q, 0.2 * c.hey);
+    }
+    const n = CHANT[c.t || 'A'], wh = (t) => curve([[0, 8], [BAR, 9], [2 * BAR, 10], [3 * BAR, 8], [4 * BAR, 12], [5 * BAR, 10], [6 * BAR, 9], [7 * BAR, 8], [8 * BAR, 8]], t);
+    if (c.lead) for (const [d, a] of [[1, 1], [1.007, 0.6]]) sung(T.thr, t0, n, 0.3 * c.lead * a, -12, Object.assign({}, THROAT, { det: d, whistle: wh }));
+    if (c.cho) for (const [d, oc, a] of [[1, -12, 1], [0.993, -12, 0.8], [1.006, 0, 0.55]]) sung(T.cho, t0, n, 0.13 * c.cho * a, oc, Object.assign({}, MEN, { det: d }));
+    if (c.kob) sung(T.kob, t0, n, 0.2 * c.kob, 0, KOB);
+    if (c.thr) voice(T.thr, t0, 8 * BAR, { f0: () => mtof(33), jitter: 0.003, sub: 0.6, amp: (t) => 0.2 * c.thr * curve([[0, 0.5], [0.8, 1], [8 * BAR - 0.8, 1], [8 * BAR, 0.5]], t), whistle: (t) => wh(t) * 2, wAmp: 3, formants: [[360, 150, 1], [900, 220, 0.6]], maxF: 2600, drive: 1.4 }, r);
+  });
+  kopuzBody(T.d1); kopuzBody(T.d2); filt(T.low, 'hp', 34);
+  return mixLoop([[T.d1, 0.85, 0.4], [T.d2, 0.6, 1.5], [T.kob, 0.7, 1.2], [T.low, 0.2, 0.9], [T.top, 0.42, 0.8], [T.thr, 1.15, 0.9], [T.cho, 1.05, 0.9], [T.jaw, 0.6, 1.35]], LOOP, TAIL, 0.34);
+}
+const ataRuhu = () => horde({ seed: 6173, bpm: 140, plan: [
+  { war: 0.8, dom: 0.9, thr: 1, jaw: 1 }, { t: 'A', war: 1, dom: 0.8, lead: 1 }, { t: 'A', war: 1, dom: 0.9, two: 1, lead: 1, cho: 0.8, hey: 0.7 }, { t: 'B', war: 0.55, dom: 1, kob: 1, jaw: 0.8, thr: 0.6 },
+  { t: 'B', war: 1, dom: 0.9, two: 1, lead: 0.9, cho: 1 }, { war: 1, thr: 1.1, jaw: 1, hey: 1 }, { t: 'B', war: 1, dom: 1, two: 1, lead: 1, cho: 1, kob: 0.7, hey: 0.8 }, { t: 'A', war: 0.8, dom: 1, lead: 1, thr: 0.5 }] });
 // tracks: [signal, gain, pan (0 left .. 1 right... here: share in the right channel)], a stereo room, the tail folded
 // back onto the head so the loop runs on without a seam
 function mixLoop(tracks, LOOP, TAIL, rev) {
@@ -459,6 +596,9 @@ function mixLoop(tracks, LOOP, TAIL, rev) {
 const MUSIC = {
   'bozkir-kopuz': { make: menuTrack, peak: -0.8, mean: -17.4 },
   'kos-cengi': { make: battleTrack, peak: -0.8, mean: -16.9, hp: -21.5 },
+  'ata-ruhu': { make: ataRuhu, peak: -0.8, mean: -15.8 },
+  'otuken-akini': { make: akin, peak: -0.8, mean: -16.4 },
+  'otuken-cenk': { make: cenk, peak: -0.8, mean: -16.2 },
 };
 
 // ---------- output ----------

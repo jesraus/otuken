@@ -1,0 +1,352 @@
+@charset "utf-8";
+/* Ötüken - "oyma": the carved look of every screen (2026-12-22, owner: the frames, the fonts and how the text sits in
+   them were not good). Linked last, over theme3.css / menu3.css / brand.css / kut.css; every rule starts with
+   html.theme3. Forged bronze edges (assets/ui/panel.webp, drawn for the game), night-blue leather inside, opaque (no blur behind the panels: lighter to draw), Grenze for
+   names and titles, Sofia Sans Semi Condensed for text and numbers (both narrow, all Turkish letters).
+   The bottom of the HUD is one row: every panel stands on the same line and is as tall as the minimap. */
+
+html.theme3 {
+  --serif: "Grenze", Georgia, "Times New Roman", serif;
+  --caps: "Grenze", Georgia, "Times New Roman", serif;
+  --br-caps: "Grenze", Georgia, "Times New Roman", serif;
+  --sans: "Sofia Sans Semi Condensed", "Segoe UI", system-ui, sans-serif;
+  --font: "Sofia Sans Semi Condensed", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji";
+  --ui-font: var(--font);
+  --ink: #eef2f5; --dim: #bcc7d0; --muted: #8b99a7;
+  --gold: #d9cfae; --gold-hi: #f1ead4; --gold2: #8fa2b0; --line: rgba(134, 158, 176, .34);
+  --t3-gold-bg: linear-gradient(180deg, #37a3b0, #1f7f8c 55%, #155a66); --t3-gold-ink: #f3fbfc; --t3-gold-edge: #a9c3cb; --t3-gold-shadow: inset 0 1px 0 rgba(220, 244, 248, .4), 0 1px 3px rgba(0, 0, 0, .5);
+  --oy-frame: url(../../assets/ui/panel.webp);
+  --oy-wood: linear-gradient(180deg, #1b2a40, #101b2c 55%, #0a121f);
+  --oy-well: linear-gradient(180deg, #060a12, #0d1624);
+  --oy-key: linear-gradient(180deg, #2d425e, #1a2a40 55%, #111c2d);
+  --oy-key-hot: linear-gradient(180deg, #2f7f86, #1d5a63 55%, #143f48);
+  --oy-rim: inset 0 1px 0 rgba(214, 228, 238, .26), inset 0 0 0 1px rgba(126, 146, 162, .55), inset 0 -2px 0 rgba(0, 0, 0, .38), 0 0 0 1px #05080e;
+  --oy-rim-hot: inset 0 1px 0 rgba(224, 248, 252, .55), inset 0 0 0 1px #7fcbd6, inset 0 -2px 0 rgba(0, 0, 0, .35), 0 0 0 1px #05080e;
+  --oy-dent: inset 0 2px 5px rgba(0, 0, 0, .75), inset 0 0 0 1px rgba(0, 0, 0, .6), 0 1px 0 rgba(56, 181, 197, .1);
+  --oy-gold: linear-gradient(180deg, #37a3b0, #1f7f8c 55%, #155a66);
+}
+html.theme3 #ui { font-family: var(--font); font-weight: 600; font-size: 15px; font-variant-numeric: lining-nums; }
+
+/* ---------- the plaque ---------- */
+html.theme3 #ui :is(.hud .panel, .tooltip.panel, .overlay > .modal, .toastlog, .gc-modal, .news-modal), html.theme3 #ui .menu > :is(.menu-box, .modal):not(.gate-night):not(.main) {
+  background: none; border: 1px solid transparent; border-radius: 0; box-shadow: none;
+  border-image: var(--oy-frame) 86 fill / 22px stretch; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html.theme3 #ui :is(h1, h2, h3, h4) { font-family: var(--serif); font-weight: 700; letter-spacing: 0; text-transform: none; }
+
+/* ---------- top bar ---------- */
+html.theme3 #ui .hudtop .topbar { padding: 9px 20px 10px; }
+html.theme3 #ui .hud .topbar::before, html.theme3 #ui .hud .topbar::after { content: none; }
+html.theme3 #ui .topbar .tbrow { gap: 6px; padding: 0; background: none; }
+html.theme3 #ui .agebox .n { font: 700 19px/1.25 var(--serif); letter-spacing: .01em; text-transform: none; color: var(--gold-hi); }
+html.theme3 #ui .clock { font: 700 17px/1 var(--sans); color: var(--ink); }
+html.theme3 #ui .topbar .tbtn { width: 36px; height: 34px; }
+html.theme3 #ui .topbar .tbtn.idlebtn { width: auto; min-width: 48px; opacity: 1; }
+html.theme3 #ui .tbtn:not(.on):not(.has) { border: 0; border-radius: 3px; background: var(--oy-key); box-shadow: var(--oy-rim); }
+html.theme3 #ui .tbtn:not(.on):not(.has):hover { background: var(--oy-key-hot); box-shadow: var(--oy-rim-hot); }
+html.theme3 #ui .tbtn:is(.on, .has) { border: 0; border-radius: 3px; background: var(--oy-gold); box-shadow: var(--oy-rim-hot); color: #f3fbfc; }
+html.theme3 #ui .tbtn:is(.on, .has) .gi { fill: #f3fbfc; }
+html.theme3 #ui .scoreboard { padding: 11px 17px 12px; font-size: 15px; }
+
+/* ---------- bottom row: one line, one height ---------- */
+html.theme3 .hud { --row-h: 236px; --bl-x: calc(14px + 736px * var(--bl-z)); }
+html.theme3 #ui .hudbl { bottom: 8px; left: 8px; gap: 6px; width: 736px; }
+html.theme3 #ui .hudbl .blrow { gap: 6px; height: var(--row-h); }
+html.theme3 #ui .hudbl .minimap { padding: 9px; }
+html.theme3 #ui .hudbl .minimap canvas { width: 216px; height: 216px; border-radius: 0; box-shadow: 0 0 0 1px #05080e; }
+html.theme3 #ui .bottom { --bw: 820px; bottom: 8px; gap: 6px; }
+html.theme3 #ui .bottom .selpanel { width: 484px; }
+html.theme3 #ui .bottom :is(.selpanel, .card) { height: var(--row-h); }
+
+/* next age */
+html.theme3 #ui .agepanel { padding: 11px 14px 11px 20px; }
+html.theme3 #ui .agepanel .ot { font: 700 19px/1.25 var(--serif); letter-spacing: .01em; text-transform: none; color: var(--gold-hi); }
+html.theme3 #ui .agepanel .acost { font-size: 16px; font-weight: 700; }
+html.theme3 #ui :is(.agepanel .obar, .hpbar) { height: 9px; border: 0; border-radius: 2px; background: #05080e; box-shadow: var(--oy-dent); overflow: hidden; }
+html.theme3 #ui .agepanel .obar i { background: linear-gradient(180deg, #38b5c5, #247681 60%, #1b575f); }
+html.theme3 #ui .agebtn { border: 0; border-radius: 3px; background: var(--oy-key); box-shadow: var(--oy-rim); }
+html.theme3 #ui .agebtn.ready, html.theme3 #ui .agebtn.ready:hover { border: 0; border-image: none; background: var(--oy-gold); box-shadow: var(--oy-rim-hot); }
+
+/* resources */
+html.theme3 #ui .hudbl .respanel { width: 232px; padding: 12px 15px 11px; }
+html.theme3 #ui .respanel .rtop { padding: 0 0 8px; margin: 0; border-bottom: 1px solid var(--line); }
+html.theme3 #ui .respanel .rtop .res.pop { font-size: 16px; font-weight: 700; letter-spacing: 0; }
+html.theme3 #ui .respanel > .res { padding: 0 2px; font-size: 19px; font-weight: 700; }
+html.theme3 #ui .respanel > .res + .res { border-top: 1px solid rgba(127, 149, 163, .14); }
+html.theme3 #ui .res b { color: var(--ink); } html.theme3 #ui .res.capped b { color: var(--red); }
+
+/* units */
+html.theme3 #ui .hudbl .unitpanel { padding: 12px 13px 11px 15px; }
+html.theme3 #ui .unitpanel .up-head { padding: 0 0 3px; margin: 0 0 6px; border-bottom: 1px solid var(--line); }
+html.theme3 #ui :is(.unitpanel .up-title, .prodpanel .pp-head) { font: 700 20px/1.25 var(--serif); letter-spacing: .01em; text-transform: none; color: var(--gold-hi); }
+html.theme3 #ui .unitpanel .up-list { margin: 0; padding: 0 5px 0 0; background: none; border: 0; box-shadow: none; }
+html.theme3 #ui .unitpanel .up-grp { margin: 5px 0 1px; padding: 4px 8px; border: 0; border-radius: 2px; background: rgba(41, 134, 146, .13); font: 700 15px/1.1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--gold-hi); }
+html.theme3 #ui .unitpanel .up-grp:first-child { margin-top: 0; }
+html.theme3 #ui .unitpanel .up-row, html.theme3 #ui .unitpanel .up-pick { height: 28px; }
+html.theme3 #ui .unitpanel .up-pick { font: 600 16px/1.15 var(--sans); }
+html.theme3 #ui .unitpanel .up-n { font-size: 16px; font-weight: 700; }
+html.theme3 #ui .prodpanel { padding: 12px 15px; }
+
+/* ---------- the chosen one ---------- */
+html.theme3 #ui .selpanel { padding: 15px 17px 13px; gap: 14px; }
+html.theme3 #ui .portrait { flex: 0 0 92px; height: 92px; padding: 0; border: 0; border-radius: 3px; background: var(--oy-well); box-shadow: 0 0 0 2px #05080e, 0 0 0 4px #627987, 0 0 0 5px #05080e, inset 0 0 14px #000; margin: 5px 3px 0 5px; overflow: hidden; }
+html.theme3 #ui .selinfo { gap: 5px; justify-content: flex-start; overflow: hidden; }
+html.theme3 #ui .selinfo > :is(.selname, .hpbar, .hptxt, .stats) { flex: none; } html.theme3 #ui .selinfo:has(.scs) .hptxt { display: none; } html.theme3 #ui .selinfo:has(.scs) .seldesc { -webkit-line-clamp: 2; }
+html.theme3 #ui .selname { font: 700 25px/1.28 var(--serif); margin: -4px 0 -3px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 1px; }
+html.theme3 #ui .selname small { margin-left: 9px; font: 600 15px/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--gold); }
+html.theme3 #ui .hptxt { font-size: 14px; line-height: 1.1; color: var(--dim); }
+html.theme3 #ui .selpanel .stats { gap: 4px 12px; font-size: 14.5px; }
+html.theme3 #ui .scs { gap: 5px; }
+html.theme3 #ui .scs .sc { padding: 4px 7px; border-radius: 2px; background: #080e18; box-shadow: var(--oy-dent); }
+html.theme3 #ui .scs .sc small { font-size: 13px; line-height: 1.05; color: var(--dim); }
+html.theme3 #ui .scs .sc b { font-size: 17px; line-height: 1.05; color: var(--ink); }
+html.theme3 #ui .scs .sc b :is(i, em) { font-size: 13px; margin-left: 3px; }
+html.theme3 #ui .selpanel .scs .sc b i { display: none; }   /* (the units and the second "/ 260" are in the line above and in the tooltip) */
+html.theme3 #ui .seldesc { font-size: 14px; line-height: 1.25; color: var(--dim); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; flex: none; max-height: none; }
+
+/* ---------- command card ---------- */
+html.theme3 #ui .card { padding: 0 17px; gap: 7px; align-content: center; }
+html.theme3 #ui :is(.cmd, .mu, .mg, .qi, .grp, .tac-b) { border: 0 !important; border-radius: 3px; background: var(--oy-key); box-shadow: var(--oy-rim); }
+html.theme3 #ui :is(.cmd, .mu, .mg, .qi, .grp, .tac-b):hover { background: var(--oy-key-hot); box-shadow: var(--oy-rim-hot); }
+html.theme3 #ui .cmd-empty { border: 0; border-radius: 3px; background: #0a111d; box-shadow: var(--oy-dent); opacity: .75; }
+html.theme3 #ui .cmd.active { background: var(--oy-gold) !important; box-shadow: var(--oy-rim-hot), 0 0 10px rgba(151, 169, 180, .45); }
+html.theme3 #ui .cmd .hk { top: 3px; left: 5px; z-index: 1; font: 800 12px/1 var(--sans); color: #efebe2; opacity: 1; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+html.theme3 #ui .cmd.active .hk { color: #efebe2; }
+html.theme3 #ui .cmd.off { opacity: .5; }
+
+/* control groups (owner 2026-12-22: "1den 9 a olan kısım ekranın ortasına denk geliyor"): a column at the left edge, only
+   the groups that hold somebody and one free place while something is chosen */
+html.theme3 #ui .groupbar { left: 8px; right: auto; bottom: auto; top: 46%; transform: translateY(-50%); flex-direction: column; gap: 5px; }
+html.theme3 #ui .grp { width: 60px; height: 44px; justify-content: flex-start; padding: 0 5px 0 4px; gap: 4px; }
+html.theme3 #ui .grp.yok { display: none; }
+html.theme3 #ui .grp .gic { display: block; width: 34px; height: 34px; margin-left: 0; }
+html.theme3 #ui .grp .gic .gi { width: 34px; height: 34px; }
+html.theme3 #ui .grp i { font: 800 12px/1 var(--sans); color: #fff; left: 5px; top: 5px; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+html.theme3 #ui .grp b { margin: 0 0 0 auto; align-self: center; font: 700 13px/1 var(--sans); }
+html.theme3 #ui .grp .gplus { margin: 0 auto; padding-left: 10px; font: 600 20px/1 var(--sans); color: var(--dim); }
+html.theme3 #ui .grp:not(.on) { opacity: .7; }
+html.theme3 #ui .grp.act { background: var(--oy-gold); box-shadow: var(--oy-rim-hot); }
+
+/* many chosen: tiles large enough to know the men */
+html.theme3 #ui .mgrp > b { font: 700 20px/1.2 var(--serif); color: var(--gold-hi); }
+html.theme3 #ui .multi { grid-template-columns: repeat(auto-fill, 46px); grid-auto-rows: 50px; gap: 6px; padding: 2px; }
+html.theme3 #ui .mu { width: 46px; height: 50px; }
+html.theme3 #ui .mu .gi { width: 40px; height: 40px; }
+html.theme3 #ui .mg { height: 38px; padding: 0 8px; gap: 5px; } html.theme3 #ui .mg .gi { width: 28px; height: 28px; } html.theme3 #ui .mg b { font-size: 15px; }
+
+/* battle tactics */
+html.theme3 #ui .tac-bar { padding: 7px 9px; border: 0; border-radius: 3px; background: var(--oy-wood); box-shadow: 0 0 0 1px #05080e, inset 0 0 0 2px #5c727f, inset 0 0 0 3px #05080e; }
+html.theme3 #ui .tac-h { font: 700 17px/1.2 var(--serif); }
+html.theme3 #ui .tac-t { border-radius: 0; font: 700 11.5px/13px var(--sans); }
+
+/* ---------- the blessings of a new age ---------- */
+/* (owner 2026-12-22: "arkaplanı şeffaf olsun kartlar da hafif şeffaf olsun") no panel behind them: the land stays in sight */
+html.theme3 #ui .kut-ov { background: linear-gradient(180deg, rgba(6, 11, 18, .58), rgba(6, 11, 18, .16) 30%, rgba(6, 11, 18, .16) 70%, rgba(6, 11, 18, .5)); }
+html.theme3 #ui .kut-box { width: min(1120px, 100%); padding: 0; border: 0; background: none; color: var(--ink); }
+html.theme3 #ui .kut-kicker { font: 700 18px/1.2 var(--sans); color: #9fe0e6; text-shadow: 0 1px 4px #000, 0 0 12px rgba(0, 0, 0, .8); }
+html.theme3 #ui .kut-title { margin: 0 0 2px; font: 800 clamp(30px, 3.4vw, 44px)/1.3 var(--serif); color: #fff; text-shadow: 0 2px 6px #000, 0 0 18px rgba(0, 0, 0, .7); }
+html.theme3 #ui .kut-sub { margin: 0 auto 18px; font-size: 17px; color: #eef2f5; text-shadow: 0 1px 4px #000, 0 0 10px rgba(0, 0, 0, .8); }
+html.theme3 #ui .kut-cards { gap: 16px; }
+html.theme3 #ui .kut-card { justify-content: flex-start; gap: 3px; padding: 10px 10px 18px; border: 0; border-radius: 10px; background: rgba(9, 16, 25, .7); box-shadow: inset 0 0 0 1px rgba(170, 192, 206, .3); }
+html.theme3 #ui .kut-card:hover { background: rgba(18, 30, 43, .8); box-shadow: inset 0 0 0 1px rgba(190, 212, 224, .55); }
+html.theme3 #ui .kut-card.on { background: rgba(14, 54, 64, .84); box-shadow: inset 0 0 0 3px #45b9c7, 0 10px 28px rgba(0, 0, 0, .45); }
+html.theme3 #ui .kut-card.dim { opacity: .55; }
+html.theme3 #ui .kut-art { aspect-ratio: 3/4; max-height: clamp(110px, calc(100vh / var(--zv, 1) - 372px), 440px); border-radius: 4px; background: none; box-shadow: none; }
+html.theme3 #ui .kut-art img { opacity: .97; }
+html.theme3 #ui .kut-foot button { flex: 0 0 240px; width: 240px; }
+html.theme3 #ui .kut-card.on .kut-art img { opacity: 1; }
+html.theme3 #ui .kut-who { margin-top: 9px; font: 600 15px/1.2 var(--sans); color: #9fe0e6; }
+html.theme3 #ui .kut-name { font: 700 23px/1.3 var(--serif); color: #fff; }
+html.theme3 #ui .kut-desc { font-size: 16px; line-height: 1.35; color: #dbe4ea; padding: 0 4px; }
+html.theme3 #ui .kut-key { top: 18px; left: 18px; width: 30px; height: 30px; border-radius: 50%; background: rgba(8, 14, 22, .78); font: 800 16px/1 var(--sans); color: #fff; }
+html.theme3 #ui .kut-card.on .kut-key { background: #1f7f8c; }
+html.theme3 #ui .kut-card .kut-badge { top: auto; right: auto; bottom: 0; position: relative; order: 1; align-self: center; width: 74px; height: 74px; margin: -46px 0 -6px; border: 0; background: none; box-shadow: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .75)); }
+html.theme3 #ui .kut-card .kut-badge img, html.theme3 #ui .kut-power .kut-badge img { display: block; width: 100%; height: 100%; object-fit: contain; }
+html.theme3 #ui .kut-card .kut-badge.noart { display: none; }
+html.theme3 #ui .kut-power .kut-badge { position: static; display: block; width: 100%; height: 100%; margin: 0; border: 0; background: none; }
+html.theme3 #ui .kut-card > :is(.kut-who, .kut-name, .kut-desc) { order: 2; }
+html.theme3 #ui .kut-power { border: 2px solid #627987; background: #0a121f; box-shadow: 0 0 0 1px #05080e, 0 3px 10px rgba(0, 0, 0, .5); }
+html.theme3 #ui .civ-b { border: 0; border-radius: 3px; background: var(--oy-key); box-shadow: var(--oy-rim); color: var(--ink); font: 700 16px/1.2 var(--sans); }
+html.theme3 #ui .civ-b.on { background: var(--oy-gold); box-shadow: var(--oy-rim-hot); color: #f3fbfc; }
+html.theme3 #ui .civ-info { font-size: 16px; color: var(--dim); }
+
+/* tooltip */
+html.theme3 #ui .tooltip.panel, html.theme3 .tooltip.panel { padding: 13px 17px 14px; font-size: 15px; line-height: 1.35; border-image-source: url(../../assets/ui/panel-ince.webp); border-image-slice: 24 fill; border-image-width: 12px; }
+html.theme3 .tooltip .tn { font: 700 20px/1.15 var(--serif); color: var(--gold-hi); }
+
+/* ---------- buttons of the menus ---------- */
+html.theme3 #ui .mbtn, html.theme3 #ui .overlay .modal .mbtn:not(.primary):not(.danger):not(.askdanger):not(.on), html.theme3 #ui .menu .mbtn:not(.primary):not(.danger):not(.askdanger):not(.on) {
+  border: 0; border-radius: 3px; background: var(--oy-key); box-shadow: var(--oy-rim); font: 700 17px/1.2 var(--sans); letter-spacing: 0; color: var(--ink); text-shadow: 0 1px 2px #000;
+}
+html.theme3 #ui .mbtn:hover:not(:disabled), html.theme3 #ui .overlay .modal .mbtn:not(.primary):not(.danger):not(.askdanger):not(.on):hover:not(:disabled), html.theme3 #ui .menu .mbtn:not(.primary):not(.danger):not(.askdanger):not(.on):hover:not(:disabled) { background: var(--oy-key-hot); box-shadow: var(--oy-rim-hot); }
+html.theme3 #ui .mbtn.primary, html.theme3 #ui .mbtn.primary:hover:not(:disabled) { border-radius: 3px; background: var(--oy-gold); box-shadow: var(--oy-rim-hot); color: #f3fbfc; font: 700 21px/1.15 var(--serif); text-shadow: 0 1px 0 rgba(218, 224, 228, .55); }
+html.theme3 #ui .mbtn.primary.small { font-size: 17px; }
+
+/* ---------- choices in a row (new game, settings, pause) ---------- */
+html.theme3 #ui :is(.su-seg, .seg) { padding: 3px; gap: 3px; border: 0; border-radius: 3px; background: #070c15; box-shadow: var(--oy-dent); }
+html.theme3 #ui :is(.su-seg, .seg) button { min-width: 0; border: 0 !important; border-radius: 2px; background: none; font: 600 15.5px/1.2 var(--sans) !important; color: var(--dim) !important; }
+html.theme3 #ui :is(.su-seg, .seg) button:hover:not(.on):not(:disabled) { background: rgba(56, 181, 197, .09); color: var(--ink) !important; }
+html.theme3 #ui :is(.su-seg, .seg) button.on { background: var(--oy-gold); box-shadow: var(--oy-rim-hot); color: #f3fbfc !important; font-weight: 700 !important; }
+html.theme3 #ui :is(.su-h, .su-row > label, .menu-box.stats .prof-h, .st-headrow) { font: 700 16px/1.25 var(--sans); letter-spacing: 0; text-transform: none; color: var(--gold); }
+html.theme3 #ui .su-big { border: 0; border-radius: 0; background: #070c15; box-shadow: var(--oy-dent); }
+html.theme3 #ui .su-bigpic, html.theme3 #ui .su-thumb { border-radius: 2px; }
+html.theme3 #ui .su-name { font: 700 30px/1.25 var(--serif); }
+html.theme3 #ui :is(.su-desc, .su-left .su-desc) { font-size: 16.5px; line-height: 1.4; color: var(--dim); }
+html.theme3 #ui .su-facts { font-size: 14px; }
+html.theme3 #ui .su-cname { white-space: normal; }
+html.theme3 #ui .su-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+html.theme3 #ui .su-acts { flex: none; margin: 0; padding: 14px 0 0; }
+/* a setting on one line: its name on the left, the choices on the right */
+html.theme3 #ui .su-right { flex: 1 1 auto; min-height: 0; gap: 9px; }
+html.theme3 #ui .su-row:not(.su-civ) { display: grid; grid-template-columns: 118px minmax(0, 1fr); align-items: center; gap: 10px; }
+html.theme3 #ui .su-row:not(.su-civ) .su-seg { display: flex; flex-wrap: wrap; }
+html.theme3 #ui .su-row:not(.su-civ) .su-seg button { flex: 1 1 auto; padding-left: 8px; padding-right: 8px; overflow: visible; }
+html.theme3 #ui .menu-box.setup { width: min(1280px, calc(96vw / var(--zv, 1))); }
+html.theme3 #ui .su-grid { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+html.theme3 #ui .setup .civ-info { min-height: 6.7em; }
+@media (min-width: 901px) {
+  html:not(.touch).theme3 #ui .menu-box.setup { display: flex; flex-direction: column; overflow: hidden; }
+  html:not(.touch).theme3 #ui .menu-box.setup > h2 { flex: none; }
+  html:not(.touch).theme3 #ui .su-grid { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  html:not(.touch).theme3 #ui :is(.su-left, .su-right) { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+}
+html.theme3 #ui .su-acts .mbtn.primary { font-size: 25px; line-height: 1.2; }
+@media (max-height: 900px) { html.theme3 #ui .menu-box.setup .su-big { flex: 0 0 300px; min-height: 0; height: 300px; } }
+html.theme3 #ui .su-card { padding: 5px 4px 6px; border: 0; border-radius: 3px; background: var(--oy-key); box-shadow: var(--oy-rim); }
+html.theme3 #ui .su-card.on { background: var(--oy-gold); box-shadow: var(--oy-rim-hot); }
+html.theme3 #ui .su-cname { font: 600 13px/1.1 var(--sans); letter-spacing: -.01em; }
+html.theme3 #ui .su-card.on .su-cname { color: #f3fbfc; font-weight: 700; }
+/* the pause window and the statistics lie side by side: nothing to scroll for on a laptop */
+html.theme3 #ui .modal.t3-pause { width: min(880px, calc(94vw / var(--zv, 1))) !important; display: grid; grid-template-columns: 270px minmax(0, 1fr); column-gap: 24px; align-items: start; align-content: start; }
+html.theme3 #ui .modal.t3-pause > :is(h2, .pause-info) { grid-column: 1 / -1; }
+html.theme3 #ui .modal.t3-pause > .mbtn { grid-column: 1; margin: 0 0 9px; }
+html.theme3 #ui .modal.t3-pause > .t3-set { grid-column: 2; grid-row: 3 / span 12; margin: 0 !important; }
+html.theme3 #ui .modal.t3-pause .frow { margin: 5px 0; min-height: 34px; } html.theme3 #ui .modal.t3-pause .seg button { padding: 6px 4px; white-space: nowrap; }
+html.theme3 #ui .modal.t3-over { width: min(1120px, calc(95vw / var(--zv, 1))) !important; max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 22px; align-content: start; }
+html.theme3 #ui .modal.t3-over > * { grid-column: 1 / -1; }
+html.theme3 #ui .modal.t3-over > table.st { grid-column: 1; grid-row: 3; margin: 12px 0 0; } html.theme3 #ui .modal.t3-over > .hgraph { order: 0; grid-column: 2; grid-row: 3; margin: 12px 0 0; align-self: start; }
+html.theme3 #ui .modal.t3-over > table.st :is(th, td) { padding-top: 4px; padding-bottom: 4px; }
+html.theme3 #ui .modal.t3-over > .m-btns { grid-row: 4; display: flex; justify-content: center; gap: 12px; margin-top: 16px; } html.theme3 #ui .modal.t3-over .m-btns .mbtn { margin: 0; }
+@media (max-width: 820px) { html.theme3 #ui .modal:is(.t3-pause, .t3-over) { display: block; } }
+html.theme3 #ui .modal.t3-pause > .t3-set { border: 0; border-radius: 0; background: #070c15; box-shadow: var(--oy-dent); }
+html.theme3 #ui .frow { font-size: 16px; }
+html.theme3 #ui .frow .vol-mute { border: 0; border-radius: 3px; background: var(--oy-key); box-shadow: var(--oy-rim); }
+html.theme3 #ui :is(input, select, textarea):not([type=range]):not([type=checkbox]) { border: 0; border-radius: 3px; background: #070c15; box-shadow: var(--oy-dent); color: var(--ink); font-family: var(--sans); }
+
+/* ---------- the main menu ---------- */
+html.theme3 #ui .m3-root .m3-topbar { background: none; border: 1px solid transparent; border-radius: 0; box-shadow: none; border-image: var(--oy-frame) 86 fill / calc(24 * var(--p)) stretch; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.theme3 #ui .m3-root .m3-topbar::after { display: none; }
+html.theme3 #ui .m3-root .m3-frame:not(.m3-tip)::before { background: none; border: 1px solid transparent; border-radius: 0; border-image: var(--oy-frame) 86 fill / calc(28 * var(--p)) stretch; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.theme3 #ui .m3-root .m3-frame:not(.m3-tip)::after { display: none; }
+html.theme3 #ui .m3-root .m3-tip.m3-frame { border: 0; border-radius: 3px; background: rgba(8, 14, 25, .9); box-shadow: inset 0 0 0 1px rgba(98, 121, 135, .6), 0 0 0 1px #05080e; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.theme3 #ui .m3-crest-name, html.theme3 .m3-root .m3-logo.brand-name { font-weight: 800; line-height: 1.32; letter-spacing: .12em; margin-right: -.12em; }
+html.theme3 #ui .m3-crest-tag, html.theme3 #ui .m3-root .m3-tagline { font: 600 max(12px, calc(17 * var(--p)))/1.2 var(--sans); letter-spacing: .02em; text-transform: none; }
+html.theme3 #ui .m3-root .m3-topbar .m3-tagline { display: none; }
+#boot-splash b.brand-name, html .menu > .gate-night .gate-name { font-family: "Grenze", Georgia, serif !important; font-weight: 800 !important; letter-spacing: .12em !important; margin-right: -.12em !important; }
+
+@media (max-width: 1280px) { html.theme3 #ui .bottom .selpanel { width: 440px; } html.theme3 #ui .bottom { --bw: 776px; } }
+@media (max-width: 1000px) { html.theme3 #ui .bottom .selpanel { width: clamp(180px, calc(100vw / var(--zv, 1) - var(--bl-x) - 344px), 340px); } }
+
+/* ---------- painted portrait tiles (2026-12-22): the picture fills its button, the way the owner knows from Age of Empires ---------- */
+html.theme3 #ui .portrait > img.gi-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+html.theme3 #ui .cmd:has(> span:first-child > img.gi-img) { padding: 0; overflow: hidden; }
+html.theme3 #ui .cmd > span:first-child:has(> img.gi-img) { position: absolute; inset: 0; width: auto; height: auto; margin: 0; display: block; }
+html.theme3 #ui .cmd > span:first-child > img.gi-img { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); object-fit: cover; border-radius: 2px; filter: none; }
+html.theme3 #ui .cmd:has(> span:first-child > img.gi-img)::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 3px; box-shadow: inset 0 0 0 1px #05080e, inset 0 0 0 2px #627987, inset 0 0 0 3px #05080e, inset 0 -14px 14px -8px rgba(0, 0, 0, .7); }
+html.theme3 #ui .cmd:hover:has(> span:first-child > img.gi-img)::after { box-shadow: inset 0 0 0 1px #05080e, inset 0 0 0 3px #a9b8c1, inset 0 0 12px rgba(169, 184, 193, .35); }
+html.theme3 #ui .cmd.active:has(> span:first-child > img.gi-img)::after { box-shadow: inset 0 0 0 3px #a9b8c1, inset 0 0 14px rgba(151, 169, 180, .6); }
+html.theme3 #ui :is(.mu, .mg, .qi, .grp, .res, .cost, .tbtn, .stats) img.gi-img { border-radius: 3px; object-fit: cover; }
+
+/* ---------- 2026-12-22: the bar of the sub-screens (name + runes inside the frame) and the multiplayer panels ---------- */
+html.theme3 #ui .m3-barroot .m3-logo.brand-name { font-size: calc(36 * var(--p)); line-height: 1.15; letter-spacing: calc(7 * var(--p)); margin-right: calc(-7 * var(--p)); }
+html.theme3 #ui .m3-barroot .m3-brand .brand-emblem { width: calc(58 * var(--p)); height: calc(62 * var(--p)); }
+html.theme3 #ui .m3-barroot .m3-brand .brand-img { width: calc(212 * var(--p)); height: calc(52 * var(--p)); }
+html.theme3 #ui .m3-barroot .m3-brand .m3-tagline { display: none; }
+html.theme3 #ui .mp-wrap > .panel { box-sizing: border-box; padding: 24px 26px; border: 1px solid transparent; border-radius: 0; background: none; box-shadow: none; border-image: var(--oy-frame) 86 fill / 28px stretch; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.theme3 #ui .mp-wrap > .panel::before, html.theme3 #ui .mp-wrap > .panel::after { display: none; }
+html.theme3 #ui .mp-wrap .gc-title { font: 700 20px/1.25 var(--serif); color: var(--gold-hi); }
+html.theme3 #ui .mp-wrap .gc-list { border: 0; border-radius: 0; background: rgba(4, 8, 15, .55); box-shadow: var(--oy-dent); }
+html.theme3 #ui .sbrow .civ-flag { width: 30px; height: 20px; margin-right: 7px; vertical-align: middle; }
+html.theme3 #ui .sbrow .civ-flag.owned::before { width: 5px; }
+html.theme3 #ui .civ-b { padding: 7px 6px 8px; min-height: 46px; line-height: 1.1; }
+
+/* lighter drawing tiers (src/render/hafif.js): no frosted glass over the moving map, it is blurred again every frame */
+html.gfx-lite *, html.gfx-lite *::before, html.gfx-lite *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* ---------- signs one can read (owner 2026-12-23: "göz yoran simgeler, şehir zili, boşta köylüler, köylüler resmi") ----------
+   larger, brighter, one size per row; the pictures fill their key to its edge and have no second frame */
+html.theme3 #ui .gd { filter: brightness(1.32) contrast(1.04); }
+html.theme3 #ui .topbar .tbtn { width: 40px; height: 38px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+html.theme3 #ui .topbar .tbtn .gi { width: 25px; height: 25px; vertical-align: 0; }
+html.theme3 #ui .topbar .tbtn.hidden { display: none; }
+html.theme3 #ui .topbar .tbtn:is(.idlebtn, .herobtn) img.gi { width: 34px; height: 34px; border-radius: 2px; object-fit: cover; }
+html.theme3 #ui .topbar .tbtn.idlebtn { min-width: 62px; padding: 0 8px 0 2px; gap: 7px; }
+html.theme3 #ui .tbtn.idlebtn b { font: 700 17px/1 var(--sans); }
+html.theme3 #ui .respanel .rtop { gap: 7px; padding: 0 0 7px; }
+html.theme3 #ui .respanel .tbtn.idlebtn { height: 36px; padding: 0 8px 0 2px; gap: 6px; }
+html.theme3 #ui .respanel .tbtn.idlebtn img.gi { width: 32px; height: 32px; border-radius: 2px; object-fit: cover; }
+html.theme3 #ui .respanel .tbtn.bellbtn { width: 38px; height: 36px; padding: 0; }
+html.theme3 #ui .respanel .tbtn.bellbtn .gi { width: 30px; height: 30px; }
+html.theme3 #ui .hudbl .respanel { width: 250px; } html.theme3 #ui .hudbl .unitpanel { flex: 1 1 0; width: 0; }
+html.theme3 #ui .respanel .rtop .res.pop { flex: 1 1 0; justify-content: flex-end; font-size: 18px; gap: 5px; padding: 0; } html.theme3 #ui .respanel .rtop .res.pop b { overflow: visible; }
+html.theme3 #ui .respanel .rtop .res.pop .i .gi { width: 25px; height: 25px; }
+html.theme3 #ui .respanel > .res { grid-template-columns: 30px minmax(0, 1fr) 40px 36px; column-gap: 7px; }
+html.theme3 #ui .respanel .res > .i .gi { width: 27px; height: 27px; }
+html.theme3 #ui .respanel .res .rate { font-size: 13px; opacity: 1; } html.theme3 #ui .respanel .res .wk { font-size: 13px; gap: 3px; }
+html.theme3 #ui .respanel .res .wk .gi { width: 17px; height: 17px; }
+html.theme3 #ui .unitpanel .up-row, html.theme3 #ui .unitpanel .up-pick { height: 32px; }
+html.theme3 #ui .unitpanel .up-pick { gap: 8px; } html.theme3 #ui .unitpanel .up-pick .gi { width: 29px; height: 29px; border-radius: 2px; }
+html.theme3 #ui .agepanel .acost .gi { width: 23px; height: 23px; vertical-align: -6px; }
+html.theme3 #ui .agebtn .gi { width: 30px; height: 30px; }
+/* the command card: the picture fills the key, a caption stands on its own strip, an empty place is only a hint of one */
+html.theme3 #ui .cmd > span:first-child img.gi { width: 46px; height: 46px; transform: none; filter: none; border-radius: 2px; }
+html.theme3 #ui .cmd > span:first-child .gd { width: 34px; height: 34px; transform: none; }
+html.theme3 #ui .cmd .lbl { left: 3px; right: 3px; bottom: 3px; padding: 1px 0 2px; border-radius: 0 0 2px 2px; background: rgba(5, 9, 16, .78); font: 700 11.5px/1 var(--sans); color: #f3efe2; }
+html.theme3 #ui .cmd-empty { opacity: .28; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5); }
+html.theme3 #ui .selpanel .stats .gi { width: 18px; height: 18px; vertical-align: -4px; }
+
+/* the chat key: the same quiet key as the others */
+html.theme3 #ui :is(.chattoggle, .chatshot) { border: 0; border-radius: 3px; background: var(--oy-key); box-shadow: var(--oy-rim); display: inline-flex; align-items: center; justify-content: center; } html.theme3 #ui :is(.chattoggle, .chatshot) .gi { width: 22px; height: 22px; }
+/* low windows: the group keys lie in one row on the upper edge of the bottom left block, the chat line ends above them */
+@media (max-height: 760px) {
+  html.theme3 #ui .groupbar { top: auto; bottom: calc(var(--bl-top, 262px) - 4px); transform: none; flex-direction: row; }
+  html.theme3 #ui .chatdock { --chat-bottom: calc(var(--bl-top, 262px) + 48px); min-height: 84px; }
+}
+
+/* ---------- 2026-12-23: the windows nobody had looked at yet ---------- */
+/* the choice of a new age: the HUD steps aside, the whole choice stands in the window without a scroll bar */
+html.theme3 #ui.kut-acik .hud { visibility: hidden; }
+html.theme3 #ui .kut-ov { padding: 14px 20px; overflow: hidden; }
+html.theme3 #ui .kut-box { max-height: none; overflow: visible; }
+html.theme3 #ui .kut-art img { object-position: 50% 28%; }
+html.theme3 #ui .kut-tik { position: absolute; top: 19px; right: 18px; padding: 5px 10px 6px; border-radius: 3px; background: #1f7f8c; font: 700 15px/1 var(--sans); color: #fff; opacity: 0; transition: opacity .12s; }
+html.theme3 #ui .kut-card.on .kut-tik { opacity: 1; }
+@media (max-height: 760px) {
+  html.theme3 #ui .kut-title { font-size: 32px; line-height: 1.15; } html.theme3 #ui .kut-sub { margin-bottom: 12px; font-size: 16px; }
+  html.theme3 #ui .kut-card { padding-bottom: 13px; } html.theme3 #ui .kut-who { margin-top: 6px; } html.theme3 #ui .kut-name { font-size: 21px; line-height: 1.2; } html.theme3 #ui .kut-desc { font-size: 15px; line-height: 1.3; }
+  html.theme3 #ui .kut-foot { margin-top: 13px; }
+}
+
+/* messages from the match: one calm plate, no stitched line inside */
+html.theme3 #ui .hud .toast { outline: 0; border-radius: 3px; border-color: transparent; border-left-width: 4px; background: rgba(9, 16, 26, .9); box-shadow: inset 0 0 0 1px rgba(134, 158, 176, .26), 0 2px 8px rgba(0, 0, 0, .4); font: 600 15px/1.3 var(--sans); }
+html.theme3 #ui .hud .toast.good { border-left-color: var(--green); } html.theme3 #ui .hud .toast.warn { border-left-color: var(--red); } html.theme3 #ui .hud .toast.info { border-left-color: #38b5c5; }
+
+/* the chosen one: what it is strong against on one line */
+html.theme3 #ui .selpanel .stats .s-ustun { flex: 0 1 auto; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.theme3 #ui .topbar .herobtn .hb-yuz { display: contents; }
+
+/* the peoples: the commander's face, the name and the state on two lines */
+html.theme3 #ui .civ-info { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 2px 14px; align-content: start; margin-top: 10px; }
+html.theme3 #ui .civ-yuz { grid-row: 1 / span 2; } html.theme3 #ui .civ-yuz .gi { display: block; width: 92px; height: 92px; border-radius: 3px; object-fit: cover; box-shadow: 0 0 0 1px #05080e, 0 0 0 2px #627987, 0 0 0 3px #05080e; }
+html.theme3 #ui .civ-ad { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; } html.theme3 #ui .civ-ad b { font: 700 21px/1.2 var(--serif); color: var(--gold-hi); }
+html.theme3 #ui .civ-info dl { margin: 0; gap: 1px 12px; line-height: 1.3; }
+
+/* the end of a match and the statistics */
+html.theme3 #ui .overlay > .modal > table.st :is(th, td) { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+html.theme3 #ui .overlay > .modal > table.st th { font: 700 15px/1.2 var(--sans); letter-spacing: 0; color: var(--ink); vertical-align: bottom; }
+html.theme3 #ui .overlay > .modal > table.st td { font: 700 15px/1.25 var(--sans); } html.theme3 #ui .overlay > .modal > table.st td:first-child { font-weight: 600; color: var(--dim); }
+html.theme3 #ui table.st th .civ-flag { width: 30px; height: 20px; margin-right: 6px; vertical-align: -4px; } html.theme3 #ui table.st th .civ-flag.owned::before { width: 5px; }
+html.theme3 #ui .overlay > .modal > table.st { border: 0; border-radius: 0; background: #070c15; box-shadow: var(--oy-dent); }
+html.theme3 #ui .hg-plot svg { border: 0; border-radius: 0; background: #070c15; box-shadow: var(--oy-dent); }
+html.theme3 #ui .hg-ax { font-family: var(--sans); font-size: 12px; }
+html.theme3 #ui .hg-chip { border: 0; border-radius: 3px; background: var(--oy-key); box-shadow: var(--oy-rim); font: 600 14px/1.2 var(--sans); }

@@ -18,7 +18,7 @@
   padding: 18px 20px;
   box-sizing: border-box;
   text-align: left;
-  color: var(--ink, #f4eedf);
+  color: var(--ink, #f0ece3);
   font-family: var(--sans, var(--font));
   background: linear-gradient(180deg, rgba(32, 33, 35, .78), rgba(19, 20, 21, .86));
   border: 1px solid rgba(255, 255, 255, .07);
@@ -54,7 +54,7 @@
   line-height: 1.15;
   letter-spacing: 0;
   text-transform: none;
-  color: var(--ink, #f4eedf);
+  color: var(--ink, #f0ece3);
 }
 
 .dm-modal .dm-title::after,
@@ -71,7 +71,7 @@
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, .08);
   background: rgba(255, 255, 255, .05);
-  color: var(--gold, #f2c552);
+  color: var(--gold, #bead86);
   font-size: 14px; line-height: 1;
   transition: background-color .12s, border-color .12s, color .12s;
 }
@@ -79,8 +79,8 @@
 #ui .dm-close:hover,
 .theme3 :is(#ui, .dm-ov) .dm-close:hover {
   background: rgba(255, 255, 255, .1);
-  border-color: var(--edge-hi, #d3aa5c);
-  color: var(--gold-hi, #ffe08a);
+  border-color: var(--edge-hi, #8096a3);
+  color: var(--gold-hi, #d6ccb3);
 }
 
 /* ---------- signed-out notice ---------- */
@@ -123,7 +123,7 @@
   display: flex; flex-direction: column; gap: 3px;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(201, 160, 86, .45) transparent;
+  scrollbar-color: rgba(39, 127, 139, .45) transparent;
 }
 
 .dm-list .gc-wait {
@@ -142,7 +142,7 @@
   border-radius: 10px;
   background: transparent;
   text-align: left;
-  color: var(--ink, #f4eedf);
+  color: var(--ink, #f0ece3);
   transition: background-color .12s, border-color .12s;
 }
 
@@ -153,8 +153,8 @@
 
 #ui .dm-row.on,
 .theme3 :is(#ui, .dm-ov) .dm-row.on {
-  background: rgba(242, 197, 82, .12);
-  border-color: rgba(242, 197, 82, .28);
+  background: rgba(44, 144, 157, .12);
+  border-color: rgba(140, 159, 171, .28);
 }
 
 .dm-row .av.av-sm {
@@ -183,11 +183,11 @@
   min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 14.5px; font-weight: 700;
-  color: var(--gold, #f2c552);
+  color: var(--gold, #bead86);
 }
 
 .dm-row.on .dm-row-name {
-  color: var(--gold-hi, #ffe08a);
+  color: var(--gold-hi, #d6ccb3);
 }
 
 .dm-row-time {
@@ -211,8 +211,8 @@
   padding: 0 6px;
   box-sizing: border-box;
   border-radius: 999px;
-  background: var(--gold, #f2c552);
-  color: #2a1a06;
+  background: var(--gold, #2c909d);
+  color: #f3fbfc;
   font-size: 11.5px; font-weight: 800; line-height: 20px;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -251,14 +251,14 @@
   border: 1px solid rgba(255, 255, 255, .08);
   border-radius: 9px;
   background: rgba(255, 255, 255, .05);
-  color: var(--gold, #f2c552);
+  color: var(--gold, #bead86);
   transition: background-color .12s, color .12s;
 }
 
 #ui .dm-back:hover,
 .theme3 :is(#ui, .dm-ov) .dm-back:hover {
   background: rgba(255, 255, 255, .1);
-  color: var(--gold-hi, #ffe08a);
+  color: var(--gold-hi, #d6ccb3);
 }
 
 .dm-back svg {
@@ -294,12 +294,12 @@
   font-family: var(--serif, Georgia, serif);
   font-weight: 600;
   font-size: 19px; line-height: 1.15;
-  color: var(--gold, #f2c552);
+  color: var(--gold, #bead86);
 }
 
 #ui .dm-peer:hover .dm-peer-name,
 .theme3 :is(#ui, .dm-ov) .dm-peer:hover .dm-peer-name {
-  color: var(--gold-hi, #ffe08a);
+  color: var(--gold-hi, #d6ccb3);
 }
 
 #ui .dm-block-btn,
@@ -325,14 +325,14 @@
 
 #ui .dm-block-btn.is-blocked,
 .theme3 :is(#ui, .dm-ov) .dm-block-btn.is-blocked {
-  color: var(--gold, #f2c552);
+  color: var(--gold, #bead86);
 }
 
 #ui .dm-block-btn.is-blocked:hover,
 .theme3 :is(#ui, .dm-ov) .dm-block-btn.is-blocked:hover {
-  color: var(--gold-hi, #ffe08a);
-  background: rgba(242, 197, 82, .1);
-  border-color: rgba(242, 197, 82, .28);
+  color: var(--gold-hi, #d6ccb3);
+  background: rgba(44, 144, 157, .1);
+  border-color: rgba(140, 159, 171, .28);
 }
 
 .dm-block-btn.is-busy {
@@ -354,7 +354,7 @@
   display: flex; flex-direction: column; gap: 6px;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(201, 160, 86, .45) transparent;
+  scrollbar-color: rgba(39, 127, 139, .45) transparent;
 }
 
 .dm-msgs .gc-wait {
@@ -410,12 +410,12 @@
   box-sizing: border-box;
   border-radius: 13px;
   font-size: 14px; line-height: 1.42;
-  color: var(--ink, #f4eedf);
+  color: var(--ink, #f0ece3);
 }
 
 .dm-mrow.me .dm-bub {
-  background: rgba(242, 197, 82, .16);
-  border: 1px solid rgba(242, 197, 82, .22);
+  background: rgba(44, 144, 157, .16);
+  border: 1px solid rgba(140, 159, 171, .22);
   border-bottom-right-radius: 4px;
 }
 
@@ -441,7 +441,7 @@
 }
 
 .dm-mrow.me .dm-btime {
-  color: rgba(244, 238, 223, .58);
+  color: rgba(240, 236, 227, .58);
 }
 
 /* ---------- footer & input ---------- */
@@ -486,7 +486,7 @@
   padding: 0 13px;
   box-sizing: border-box;
   font-size: 14px; font-weight: 600;
-  color: var(--ink, #f4eedf);
+  color: var(--ink, #f0ece3);
   background: rgba(0, 0, 0, .28);
   border: 1px solid rgba(255, 255, 255, .09);
   border-radius: 10px;
@@ -500,7 +500,7 @@
 .dm-form .dm-inp:focus,
 .theme3 .dm-form .dm-inp:focus {
   outline: none;
-  border-color: rgba(242, 197, 82, .55);
+  border-color: rgba(140, 159, 171, .55);
 }
 
 .dm-form .mbtn.small.primary.dm-send,
@@ -557,4 +557,4 @@
 
 /* the row avatar opens the profile (2026-12-04) */
 .dm-row-av { flex: none; display: inline-flex; border-radius: 50%; cursor: pointer; transition: box-shadow .12s; }
-.dm-row-av:hover { box-shadow: 0 0 0 2px var(--gold, #f2c552); }
+.dm-row-av:hover { box-shadow: 0 0 0 2px var(--gold, #8c9fab); }

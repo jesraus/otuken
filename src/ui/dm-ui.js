@@ -5,12 +5,13 @@
 import { avatarEl } from './cloud-ui.js';
 import { h, htmlEl, ensureCss, safe } from './menu-shared.js';
 import { ask, askOpen } from './ask.js';
+import { demir } from '../icons.js';
 import { withBusy } from './busy.js';
 import { tr, pn, loc } from '../i18n.js';
 
 const CSS_ID = 'dm-css';
 const MAX_LEN = 300;
-const SVG_BACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 8.8 12l6.6 6.6-1.4 1.4-8-8 8-8z"/></svg>';
+const SVG_BACK = demir('back', 'md-ico');
 
 const errText = (e) => (e && e.message) || String(e || tr('Hata'));
 

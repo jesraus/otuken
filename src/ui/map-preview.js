@@ -15,7 +15,7 @@ const cache = new Map();   // type|enemies|climate -> canvas
 // picture is also kept in localStorage: the setup screen shows it at once on every later visit. The key carries the
 // game version, so a new map generator paints fresh ones.
 const VER = LATEST || 'v';
-const LS = 'aevMapPrev4|' + VER + '|';   // (4: 2026-12-14, Turan's sea round the edge and the Altay ridges - repaint without a version bump)
+const LS = 'aevMapPrev5|' + VER + '|';   // (4: 2026-12-14, Turan's sea round the edge and the Altay ridges - repaint without a version bump)
 function stored(key, cb) {
   let url = null; try { url = localStorage.getItem(LS + key); } catch (e) { /* ignore */ }
   if (!url) return false;

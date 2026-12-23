@@ -138,6 +138,38 @@ export function fxWater(mat) {
 // phase from where it stands. The light is taken from the bent surface itself (flat shading), so the folds show as
 // lighter and darker bands. Seen from either side. Only the drawing moves: the flag's box and size are as before.
 export const FLAG_GEO = (() => { const g = new THREE.PlaneGeometry(1, 1, 18, 1); g.translate(.5, 0, 0); return g; })();
+// cloth of a building's own model (owner 2026-12-23: "bayraklar flamalar çadırlar vs dalgalansın"): the corners carry how
+// far the wind moves them (attribute sal, in the geometry's own units: tents' hems, awnings, hung banners). Corners at the same place move
+// alike, so nothing tears; the light tilts along, so the folds are seen. Vertex work only.
+export function fxSal(mat) {
+  if (!FX_ON || !mat || mat.userData.sal) return mat;
+  mat.userData.sal = 1;
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey && mat.customProgramCacheKey.call(mat);
+  mat.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(mat, sh, r);
+    sh.uniforms.uFxT = FX_T;
+    sh.vertexShader = 'uniform float uFxT;\nattribute float sal;\nvec3 vSal = vec3(0.0);\nvarying float vFold;\n' + sh.vertexShader
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+  vFold = 0.0;
+  if (sal > 0.0) {
+    vec4 sw = vec4(position, 1.0);
+    #ifdef USE_INSTANCING
+    sw = instanceMatrix * sw;
+    #endif
+    sw = modelMatrix * sw;
+    float sg = uFxT + (sw.x + sw.z) * 0.12, sa = (0.62 + 0.38 * sin(sg * 0.8)) * sal;   // (gusts run over the town)
+    vec3 sp = vec3(sw.x * 1.9 + sw.z * 1.3 + sw.y * 1.1, sw.x * 1.1 - sw.z * 2.1 + sw.y * 0.7, sw.z * 1.7 + sw.x * 1.5 - sw.y * 1.3) - uFxT * vec3(3.4, 4.3, 3.9);
+    vSal = vec3(sin(sp.x), sin(sp.y) * 0.5 + 0.35, sin(sp.z)) * sa;   // (billowing up rather than down onto the beams)
+    objectNormal = normalize(objectNormal + vec3(cos(sp.x), 0.0, cos(sp.z)) * min(sa * 26.0, 0.45));
+    vFold = (sin(sp.x + 0.6) + sin(sp.z + 0.6)) * min(sa * 14.0, 1.0) * 0.075;
+  }`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += vSal;');
+    sh.fragmentShader = 'varying float vFold;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= 1.0 + vFold;');   // (the folds as soft light and shade)
+  };
+  mat.customProgramCacheKey = () => (prevKey || '') + '|sal';
+  mat.needsUpdate = true;
+  return mat;
+}
 export function fxFlag(mat) {
   if (!FX_ON || !mat) return mat;
   mat.side = THREE.DoubleSide; mat.flatShading = true;

@@ -1,7 +1,9 @@
 // Ötüken UI: main menu, HUD, minimap, tooltips, overlays. DOM only, no three.js.
 import { TEST_MODE } from '../testmode.js';
-import { AGES, UNITS, BUILDINGS, TECHS, PLAYER_COLORS, isWorker } from '../data.js';
-import { BUILD_TIME_MUL, QUEUE_TIME_MUL, TOWER_AGE_ATK, effectiveRange, FORMATIONS, MINE_CAP, TITAN_MAX, cargoCap, SHELTER_CAP, healerStats, healerRate, healerBolt, PROD_B, PASTURE_IDLE_RATE, NO_ROTATE, NO_MOVE, isOpenOrder, unitOrderKey } from '../sim/game.js';
+import { welcomeShow, welcomeHide } from './karsilama.js';
+import { isWoman } from '../render/unit-bodies.js';
+import { AGES, UNITS, BUILDINGS, TECHS, PLAYER_COLORS, isWorker, MAX_POP, TOWER_UP } from '../data.js';
+import { BUILD_TIME_MUL, QUEUE_TIME_MUL, TOWER_AGE_ATK, buildingRange, effectiveRange, FORMATIONS, MINE_CAP, TITAN_MAX, cargoCap, SHELTER_CAP, healerStats, healerRate, healerBolt, PROD_B, PASTURE_IDLE_RATE, NO_ROTATE, NO_MOVE, isOpenOrder, unitOrderKey } from '../sim/game.js';
 import { firstLaunch, menuProfile } from './profile-ui.js';
 import { levelOf } from '../rank.js';
 import { menuHud, saveBadge, saveBadgeTitle, confirmDeleteSave, confirmDeleteSaves, loginScreen, avatarEl, tpText } from './cloud-ui.js';
@@ -11,7 +13,7 @@ import { gchatPanel, lobbyChatPanel } from './gchat-ui.js';
 import { mapPreview, previewClimate } from './map-preview.js';
 import { TutorialUI } from './tutorial-ui.js';
 import { TUT_CFG } from '../sim/tutorial.js';
-import { ico, applyIcons, keepIcons, stripIcons, RES_ICONS, CAT_ICONS, NATURE_ICONS } from '../icons.js';
+import { ico, demir, IMG_ICONS, applyIcons, keepIcons, simgele, simgeYaz, stripIcons, RES_ICONS, CAT_ICONS, NATURE_ICONS } from '../icons.js';
 import { ask, askInput, askOpen, deleteConfirmText } from './ask.js';
 import { interruptedEntry } from './notice-ui.js';
 import { tr, LANG, setLang, loc, pn } from '../i18n.js';
@@ -21,6 +23,12 @@ import { withBusy, busyOn, showBusy, hideBusy, afterPaint, showLoading, hideLoad
 import { playerScore } from '../sim/history.js';
 import { LATEST } from '../version.js';
 import { ArmyPanels } from './army-panels.js';
+import { ageChoice, PowerBar, civPicker, civOptions, civTitle, civFlag, drawCivs, leaderIcon } from './kut-ui.js';
+import { TacticBar, bindWar, lairDef, lairDots, lairPanel, serpentDef } from './war-ui.js';
+import { titanOf, CIVS } from '../sim/kut.js';
+import { onWay } from '../sim/ferry.js';
+import { RITE_S, ritualReady } from '../sim/rites.js';
+const titanIcon = (civ, type) => { const k = 'u-' + civ + '-' + type; return IMG_ICONS.has(k) ? ico(k) : ''; };
 // main menu drafts (?menu2 / ?menu3; index.html sets window.OTUKEN_MENU): their modules are imported only when the URL
 // asks for one, so the normal start never downloads them. main.js waits for menuDraftReady before the first menu.
 const MENU_DRAFT = (typeof window !== 'undefined' && window.OTUKEN_MENU) || '';
@@ -42,7 +50,7 @@ function devModeOffered() {
   } catch { return false; }
 }
 applyIcons();
-const BELL_ICO = '<svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a2 2 0 0 0-2 2v.3A6 6 0 0 0 6 10v4.3l-1.7 2.2A1 1 0 0 0 5 18h14a1 1 0 0 0 .7-1.5L18 14.3V10a6 6 0 0 0-4-5.7V4a2 2 0 0 0-2-2zm-2 17a2 2 0 0 0 4 0h-4z"/></svg>';
+const BELL_ICO = ico('c-bell');
 
 const RES_LIST = ['food', 'wood', 'stone', 'gold', 'bor'];   // (bor 2026-12-13: never in the market or tribute)
 const RES_ICON = RES_ICONS;
@@ -50,7 +58,7 @@ const RES_ICON = RES_ICONS;
 const CARD_RES = { food: ico('c-food'), wood: ico('c-wood'), stone: ico('c-stone'), bor: ico('r-bor', 'res-bor') };
 const RES_NAME = { food: tr('Yiyecek'), wood: tr('Odun'), stone: tr('Taş'), gold: tr('Altın'), bor: tr('Bor') };
 const BARTER_RES = ['food', 'wood', 'stone'];   // (gold has the Sat / Al buttons)
-const STATE_TR = { idle: tr('Boşta'), move: tr('Yürüyor'), gather: tr('Topluyor'), return: tr('Taşıyor'), build: tr('İnşa ediyor'), attack: tr('Saldırıyor'), dead: tr('Öldü') };
+const STATE_TR = { idle: tr('Boşta'), move: tr('Yürüyor'), gather: tr('Topluyor'), return: tr('Taşıyor'), build: tr('İnşa ediyor'), attack: tr('Saldırıyor'), ritual: tr('Ritüel yapıyor'), dead: tr('Öldü') };
 // Arayüz Boyutu (UI._applyUiScale): a slider in % of the automatic size (owner 2026-12-04: the 3 small steps did nothing visible)
 const UI_SCALE_MIN = 0.7, UI_SCALE_MAX = 1.4;
 const uiScaleOf = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(UI_SCALE_MIN, Math.min(UI_SCALE_MAX, Math.round(v * 20) / 20)) : 1);
@@ -65,9 +73,9 @@ const NATURE = {
 };
 const HOTKEYS = 'QERTYFGHJKZXCVB'; // W/A/S/D are camera-only (never a card slot)
 const BUILD_CATS = {
-  eco: { name: tr('Ekonomi'), icon: CAT_ICONS.eco, desc: tr('Ekonomi binaları: tarla, ambar, pazar...'), list: ['towncenter', 'farm', 'lumbercamp', 'minecamp', 'storage', 'market', 'temple', 'university', 'bank', 'factory', 'dock', 'pasture'] },
-  mil: { name: tr('Askeri'), icon: CAT_ICONS.mil, desc: tr('Askeri binalar: Er Otağı, okçuluk, çiftlik, Ulu Kurgan...'), list: ['barracks', 'archery', 'stable', 'otuken', 'blacksmith', 'siege', 'castle', 'academy'] },
-  def: { name: tr('Savunma'), icon: CAT_ICONS.def, desc: tr('Savunma yapıları: kule, Demir Kazık ve sur (kapı: bitmiş suru seç → Kapı Aç).'), list: ['tower', 'kazik', 'wall'] },
+  eco: { name: tr('Ekonomi'), icon: CAT_ICONS.eco, desc: tr('Ekonomi binaları: ev, tarla, ambar, pazar...'), list: ['house', 'towncenter', 'farm', 'lumbercamp', 'minecamp', 'storage', 'market', 'temple', 'university', 'bank', 'factory', 'dock', 'pasture'] },
+  mil: { name: tr('Askeri'), icon: CAT_ICONS.mil, desc: tr('Askeri binalar: Kışla, Okçu Meydanı, Ahır, Titan Kapısı...'), list: ['barracks', 'archery', 'stable', 'otuken', 'blacksmith', 'siege', 'castle', 'academy'] },
+  def: { name: tr('Savunma'), icon: CAT_ICONS.def, desc: tr('Savunma yapıları: kule, Titansavar ve sur (kapı: bitmiş suru seç → Kapı Aç).'), list: ['tower', 'kazik', 'wall'] },
 };
 // (players 2026-11-22: "I can't put a gate in my walls, couldn't find it") the build page's own words for the wall;
 // (owner 2026-11-23) no separate gate card: a gate is opened from a selected wall piece only
@@ -95,13 +103,16 @@ const ATTACK_MS = 4000;  // how long the attack banner stays
 const DIR_TR = [tr('doğusunda'), tr('güneydoğusunda'), tr('güneyinde'), tr('güneybatısında'), tr('batısında'), tr('kuzeybatısında'), tr('kuzeyinde'), tr('kuzeydoğusunda')];   // how long a map flare stays on the minimap
 // map types (must match the generator's cfg.mapType values; 'random' is resolved by the simulation)
 // (2026-12-13, owner: the map names point at the lands where the Turkic peoples lived)
-const MAP_TYPES = [['random', tr('Rastgele')], ['river', tr('Orhun Vadisi')], ['continent', tr('Turan')], ['highlands', tr('Altay Yaylaları')], ['plains', tr('Kıpçak Bozkırı')], ['inlandsea', tr('Hazar Denizi')], ['islands', tr('Aral Adaları')], ['nile', tr('Ceyhun Vadisi')], ['valley', tr('Fergana Vadisi')]];
+const MAP_TYPES = [['random', tr('Rastgele')], ['kraken', tr('Kraken Denizi')], ['mountains', tr('Tanrı Dağları')], ['ergenekon', tr('Ergenekon')], ['river', tr('Orhun Vadisi')], ['continent', tr('Turan')], ['highlands', tr('Altay Yaylaları')], ['plains', tr('Kıpçak Bozkırı')], ['inlandsea', tr('Hazar Denizi')], ['islands', tr('Aral Adaları')], ['nile', tr('Ceyhun Vadisi')], ['valley', tr('Fergana Vadisi')]];
 const MAP_TYPE_TR = Object.fromEntries(MAP_TYPES);
 // what each map type plays like (the "Yeni Oyun" screen)
 const MAP_DESC = {
   random: tr('Her oyunda türlerden biri rastgele seçilir; ne çıkacağını oyun başlayınca görürsün.'),
   river: tr('Haritayı ortadan kıvrılarak ikiye bölen bir nehir; geçitler ve sığ yerler savaşın düğüm noktası olur.'),
   continent: tr('Denizle çevrili tek büyük kara parçası. Herkes karadan ulaşılabilir; kıyılarda balık var.'),
+  mountains: tr('Haritayı boydan boya kesen yüksek sıradağlar. Ordular yalnızca birkaç geçitten geçer; geçidi tutan savaşı yönetir.'),
+  kraken: tr('Küçük adalar ve uçsuz bucaksız bir deniz. Ortadaki batık hazineyi Kraken korur; onu yenmek için büyük bir filo gerekir.'),
+  ergenekon: tr('Ortada dağlarla çevrili zengin bir vadi. İçine dar kapılardan girilir; altını ve taşı bol.'),
   highlands: tr('Sırt sırt uzanan dağlar ve aralarında dar geçitler. Savunması kolay, saldırması zor bir harita.'),
   plains: tr('Dağsız, açık ve düz araziler. Ordular her yönden gelebilir; hızlı akınlara uygun.'),
   inlandsea: tr('Haritanın ortasında büyük bir iç deniz; yerleşimler kıyı boyunca, deniz yolları da önemli.'),
@@ -111,6 +122,9 @@ const MAP_FACTS = {
   random: tr('Orhun · Turan · Altay · Kıpçak · Hazar · Aral'),
   river: tr('Su: nehir · Dağ: orta · Orman: orta'),
   continent: tr('Su: çevrede deniz · Dağ: orta · Orman: orta'),
+  mountains: tr('Su: az · Dağ: çok fazla · Orman: orta'),
+  kraken: tr('Su: çok fazla · Dağ: az · Orman: az'),
+  ergenekon: tr('Su: küçük göl · Dağ: ortada halka · Orman: orta'),
   highlands: tr('Su: az · Dağ: çok · Orman: bol'),
   plains: tr('Su: göller · Dağ: yok · Orman: az'),
   inlandsea: tr('Su: ortada deniz · Dağ: orta · Orman: orta'),
@@ -120,6 +134,8 @@ const MAP_FACTS = {
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // an escaped chat line with @claude (feedback to the developer) highlighted
 const mention = (h) => h.replace(/@claude/gi, '<span class="cmention">@claude</span>');
+// the portrait of one unit: every second villager is a woman (the same rule as her model and her voice, isWoman)
+const faceOf = (e, d) => (e.kind === 'unit' && e.type === 'villager' && isWoman(e.type, e.id) ? ico('u-villagerk') : d.icon || ico('x-unknown'));
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const safe = (fn, def) => { try { return fn(); } catch (err) { return def; } };
 const SEL_TILES = 200;   // tiles shown of a multi-selection
@@ -169,6 +185,12 @@ export class UI {
     return g.fog[tz * N + tx] !== 2;
   }
   _ally(a, b) { const g = this.app.game; if (a == null || b == null || a < 0 || b < 0) return false; const r = safe(() => g?.isAlly?.(a, b), undefined); return r === undefined ? a === b : !!r; }
+  // a titan goes by the name its owner's people gave it (src/sim/kut.js TITANS)
+  _udef(type, owner = this._me()) {
+    if (type === 'kumandan') { const cv = this.app.game?.players?.[owner]?.civ || 'turk', c = this._tdef || (this._tdef = {}); return c['k|' + cv] || (c['k|' + cv] = Object.assign({}, UNITS.kumandan, { icon: leaderIcon(cv) })); }   // (every people has its own commander's face)
+    const d = UNITS[type], p = d && (d.titan || type === 'ayinci') ? this.app.game?.players?.[owner] : null, t = p && titanOf(p.civ, type); if (!t) return d;
+    const k = p.civ + '|' + type, c = this._tdef || (this._tdef = {}); return c[k] || (c[k] = Object.assign({}, d, { name: t[0], desc: t[1], icon: (d.titan && titanIcon(p.civ, type)) || d.icon }));
+  }
   _pname(pid) { const g = this.app.game, p = g?.players?.[pid]; if (!p) return tr('Oyuncu ') + pid; if (p.name) return pn(p.name); if (pid === this._me()) return tr('Sen'); return (p.kind === 'human' ? tr('Oyuncu ') : tr('Yapay Zekâ ')) + (pid + 1); }
   _teamOf(pid) { const g = this.app.game; return safe(() => g?.teamOf?.(pid), undefined) ?? g?.players?.[pid]?.team ?? (pid === 0 ? 1 : 2); }
 
@@ -197,7 +219,15 @@ export class UI {
       this._tip(b, () => ({ name, desc }));
       top.append(b); return b;
     };
-    this.homeBtn = tb(ico('m-home'), tr('Kağan Otağına Git'), tr('Kamerayı Kağan Otağına götürür ve açısını, eğimini ve yakınlığını başlangıçtaki haline döndürür; tekrar basınca diğer Kağan Otağları arasında geçiş yapar. Kısayol: H / Home'), () => this.app.input?.goHome());
+    this.homeBtn = tb(ico('m-home'), tr('Şehir Merkezine Git'), tr('Kamerayı Şehir Merkezine götürür ve açısını, eğimini ve yakınlığını başlangıçtaki haline döndürür; tekrar basınca diğer Şehir Merkezleri arasında geçiş yapar. Kısayol: H / Home'), () => this.app.input?.goHome());
+    // the commander: his picture with his health under it; a click (or M) goes to him
+    this.heroBtn = el('button', 'tbtn herobtn hidden', '<span class="hb-yuz"></span><s><i></i></s>'); this.heroBtn.type = 'button';
+    this.heroBtn.onclick = (ev) => { this._click(); this.app.input?.goHero(ev.shiftKey); };
+    this._tip(this.heroBtn, () => {
+      const h = this._hero, g = this.game; const rest = h && h.garrisoned && h.heroT != null ? Math.max(0, Math.ceil(h.heroT - g.time)) : 0;
+      return { name: tr('Kumandana git') + ' (M)', desc: rest ? tr('Yaralı, Şehir Merkezinde dinleniyor. {0} saniye sonra geri döner.', rest) : tr('Kamera kumandanına gider ve onu seçer. Kısayol: M') };
+    });
+    top.append(this.heroBtn);
     this.idleMilEl = el('button', 'tbtn idlebtn hidden', ico('u-spearman') + '<b>0</b>');
     this.idleMilEl.style.width = 'auto';
     this.idleMilEl.onclick = ev => { this._click(); this.app.input?.nextIdleMilitary(ev.shiftKey); };
@@ -206,14 +236,14 @@ export class UI {
     top.append(this.idleMilEl);
     this.techBtn = tb(ico('x-tech'), tr('Teknoloji'), tr('Teknoloji ağacı: tüm çağların araştırmaları. Uygun olanı tıklayıp araştır.'), () => this.showTech());
     tb(ico('x-stats'), tr('İstatistik'), tr('Oyun istatistikleri ve skor.'), () => this.showStats());
-    this.logBtn = tb('<svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a2 2 0 0 0-2 2v.4A6 6 0 0 0 6 10.5v4.1l-1.6 2.1A1 1 0 0 0 5.2 18h13.6a1 1 0 0 0 .8-1.3L18 14.6v-4.1a6 6 0 0 0-4-5.6v-.4a2 2 0 0 0-2-2zm-2 17a2 2 0 0 0 4 0z"/></svg>', tr('Bildirim Geçmişi'), tr('Son bildirimleri gör; konumu olanlara tıklayıp kamerayı oraya götür.'), () => this._toggleToastLog());
+    this.logBtn = tb(demir('scroll'), tr('Bildirim Geçmişi'), tr('Son bildirimleri gör; konumu olanlara tıklayıp kamerayı oraya götür.'), () => this._toggleToastLog());
     this.flareBtn = tb(ico('x-flare'), tr('İşaret Ver'), tr('Haritaya işaret bırak: takım arkadaşın mini haritada ve oyunda görür. Butona bas, sonra haritaya ya da mini haritaya tıkla. Kısayol: Alt + tık'), () => this.app.input?.armFlare());
     this.tribBtn = tb(ico('x-ally'), tr('Müttefike Kaynak Gönder'), tr('Takım arkadaşına yiyecek, odun, taş ya da altın gönder (kesinti yok).'), () => this.showTribute());
     this.tribBtn.style.display = 'none';
     this.chatBtn = tb(ico('x-chat'), tr('Sohbet'), tr('Takım arkadaşlarına mesaj yaz. Kısayol: Enter'), () => this.openChat());
     // (owner 2026-12-12: "üst menüden açabilsinler") the general chat drawer and the messages window, over the running game
-    tb('<svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-3a15.7 15.7 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8zM12 4a14 14 0 0 1 1.9 4h-3.8A14 14 0 0 1 12 4zM4.3 14a8.2 8.2 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4zm.8 2h3a15.7 15.7 0 0 0 1.4 3.6A8 8 0 0 1 5.1 16zm3-8h-3a8 8 0 0 1 4.4-3.6A15.7 15.7 0 0 0 8.1 8zM12 20a14 14 0 0 1-1.9-4h3.8A14 14 0 0 1 12 20zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.2 5.6a15.7 15.7 0 0 0 1.4-3.6h3a8 8 0 0 1-4.4 3.6zM16.3 14a16.5 16.5 0 0 0 0-4h3.4a8.2 8.2 0 0 1 0 4z"/></svg>', tr('Genel Sohbet'), tr('Herkesle sohbet: sağda açılır, oyun durmaz. Tekrar basınca kapanır.'), () => this._hudGchat());
-    const mailB = tb('<svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1 2.4V17h16V7.4l-8 5.3zM5.6 7 12 11.2 18.4 7z"/></svg>', tr('Mesajlar'), tr('Özel mesajlar: arkadaşlarınla yazış, oyun durmaz.'), () => import('./dm-ui.js').then((m) => m.openMessages(this)).catch((e) => console.warn('[dm]', e)));
+    tb(demir('globe'), tr('Genel Sohbet'), tr('Herkesle sohbet: sağda açılır, oyun durmaz. Tekrar basınca kapanır.'), () => this._hudGchat());
+    const mailB = tb(demir('mail'), tr('Mesajlar'), tr('Özel mesajlar: arkadaşlarınla yazış, oyun durmaz.'), () => import('./dm-ui.js').then((m) => m.openMessages(this)).catch((e) => console.warn('[dm]', e)));
     // a gold dot while there are unread messages (the same signal as the main menu's envelope)
     { const dot = el('i', 'tb-dot hidden'); mailB.append(dot); mailB.style.position = 'relative';
       window.addEventListener('otuken:dm-unread', (e) => dot.classList.toggle('hidden', !((e && e.detail && e.detail.n) > 0)));
@@ -243,7 +273,7 @@ export class UI {
     this.objEl.append(this.ageBtn);
     this._tip(this.objEl.querySelector('.ahead'), () => {
       const p = this.game?.players?.[this._me()], na = p && AGES[p.age + 1];
-      return this.tut || !na ? null : { name: tr('Sonraki çağ: {0}', tr(na.name)), desc: tr('Bedeli (kırmızı: henüz yetmiyor) ve gereken farklı bina türü sayısı (ev, sur ve Kağan Otağı sayılmaz). Hazır olunca sağdaki düğme çağ atlamayı Kağan Otağı\'nda başlatır.'), extraHtml: this._ageBldHtml(p, na) };
+      return this.tut || !na ? null : { name: tr('Sonraki çağ: {0}', tr(na.name)), desc: tr('Bedeli (kırmızı: henüz yetmiyor) ve gereken farklı bina türü sayısı (ev, sur ve Şehir Merkezi sayılmaz). Hazır olunca sağdaki düğme çağ atlamayı Şehir Merkezi\'nde başlatır.'), extraHtml: this._ageBldHtml(p, na) };
     });
     const blRow = el('div', 'blrow');
     // minimap
@@ -264,18 +294,18 @@ export class UI {
     this.bellBtn.onclick = () => { this._click(); safe(() => this.game?.cmdTownBell?.(this._me())); };
     this._tip(this.bellBtn, () => {
       const on = !!this.game?.players?.[this._me()]?.bell;
-      return { name: on ? tr('Şehir Zili (Aktif)') : tr('Şehir Zili'), desc: on ? tr('Tekrar bas: tüm köylüler son kaldıkları işe geri döner.') : tr('Tüm köylüleri en yakın Kağan Otağı\'na çağırır. Tekrar basınca herkes son kaldığı işe geri döner.') };
+      return { name: on ? tr('Şehir Zili (Aktif)') : tr('Şehir Zili'), desc: on ? tr('Tekrar bas: tüm köylüler son kaldıkları işe geri döner.') : tr('Tüm köylüleri en yakın Şehir Merkezi\'na çağırır. Tekrar basınca herkes son kaldığı işe geri döner.') };
     });
-    this.popEl = el('div', 'res pop', `<span class="i">${ico('x-pop')}</span><b>0/0</b>`);
+    this.popEl = el('div', 'res pop', `<span class="i">${ico('r-pop')}</span><b>0/0</b>`);
     this._popBEl = this.popEl.querySelector('b');
-    this._tip(this.popEl, () => ({ name: tr('Nüfus'), desc: tr('Mevcut / azami nüfus. Sınır sabit: 1000.') }));
+    this._tip(this.popEl, () => ({ name: tr('Nüfus'), desc: tr('Şu anki nüfus / sınır. Ev kurdukça sınır yükselir (en çok 1000).') }));
     rtop.append(this.idleEl, this.bellBtn, this.popEl);
     this.resPanel.append(rtop);
     this.resEls = {};
     for (const r of RES_LIST) {
       const d = el('div', 'res', `<span class="i">${RES_ICON[r]}</span><b>0</b><small class="rate"></small><small class="wk"></small>`);
       d._b = d.querySelector('b'); d._rate = d.querySelector('.rate'); d._wk = d.querySelector('.wk');
-      if (r === 'bor') { this._tip(d, () => ({ name: RES_NAME[r], desc: tr('Titanların ve Demir Kazık’ın yakıtı. Dünya rezervlerinin %73’ü bizde; haritada ise birkaç madende. Taş ve altının aksine biter, idareli kullan! Pazarda pahalıya alınıp satılır; haraç olarak gönderilmez.') })); this.resEls[r] = d; this.resPanel.append(d); continue; }
+      if (r === 'bor') { this._tip(d, () => ({ name: RES_NAME[r], desc: tr('Titanların ve Titansavar’ın yakıtı. Dünya rezervlerinin %73’ü bizde; haritada ise birkaç madende. Taş ve altının aksine biter, idareli kullan! Pazarda pahalıya alınıp satılır; haraç olarak gönderilmez.') })); this.resEls[r] = d; this.resPanel.append(d); continue; }
       this._tip(d, () => ({ name: RES_NAME[r], desc: tr('Mevcut ') + RES_NAME[r].toLowerCase() + tr(' stoğu. Yeşil sayı: son 30 saniyeye göre dakikalık gelir. ') + ico('u-villager') + tr(' sayısı: bu kaynağı toplayan işçin.') }));
       this.resEls[r] = d; this.resPanel.append(d);
     }
@@ -283,6 +313,7 @@ export class UI {
     // (owner 2026-12-16) unit counts and a + per type (Shift: 5) right of the resources, the production queue bottom-right
     this.army = new ArmyPanels(this);
     this.army.build(blRow, this.hudEl);
+    this.powers = new PowerBar(this);
     this.blEl.append(this.objEl, blRow);
     this.hudEl.append(this.blEl);
     this._bindMinimap();
@@ -292,6 +323,7 @@ export class UI {
     this.selEl = el('div', 'selpanel panel empty');
     this.cardEl = el('div', 'card panel');
     bottom.append(this.selEl, this.cardEl);
+    this.tactics = new TacticBar(this, bottom);
     this.hudEl.append(bottom);
     // shortcut bar: control groups 1-9 (same as Ctrl+1..9 / 1..9)
     this.grpEl = el('div', 'groupbar');
@@ -330,7 +362,7 @@ export class UI {
       const keep = [...selTcs].reverse().find((e) => e.done) || selTcs[selTcs.length - 1];
       const ki = own.indexOf(keep);
       if (ki >= 0) own.splice(ki, 1);
-      this.toast(tr('Son Kağan Otağı silinemez'), 'warn');
+      this.toast(tr('Son Şehir Merkezi silinemez'), 'warn');
       safe(() => this.app.audio?.sfx?.('error'));
       if (!own.length) return false;
     }
@@ -348,7 +380,7 @@ export class UI {
         safe(() => g.deleteEntity(id));
       }
       if (blockedTc) {
-        this.toast(tr('Son Kağan Otağı silinemez'), 'warn');
+        this.toast(tr('Son Şehir Merkezi silinemez'), 'warn');
         safe(() => this.app.audio?.sfx?.('error'));
       }
     };
@@ -404,7 +436,7 @@ export class UI {
       if (!na) return null;
       if (r === 'bld') {
         const n = new Set((safe(() => this.game.buildingsOf(this._me()), []) || []).filter((b) => b.done && !b.dead && !['house', 'wall', 'gate', 'towncenter'].includes(b.type)).map((b) => b.type)).size;
-        return { name: ico('x-buildings') + tr(' Farklı bina türü'), desc: tr('{0} / {1} — {2} için bu kadar farklı türde bitmiş bina gerekli (ev, sur, kapı ve Kağan Otağı sayılmaz).', Math.min(n, na.reqBuildings), na.reqBuildings, tr(na.name)), extraHtml: this._ageBldHtml(p, na) };
+        return { name: ico('x-buildings') + tr(' Farklı bina türü'), desc: tr('{0} / {1} — {2} için bu kadar farklı türde bitmiş bina gerekli (ev, sur, kapı ve Şehir Merkezi sayılmaz).', Math.min(n, na.reqBuildings), na.reqBuildings, tr(na.name)), extraHtml: this._ageBldHtml(p, na) };
       }
       const have = Math.floor(p.res[r] || 0), need = na.cost?.[r] || 0;
       return { name: RES_ICON[r] + ' ' + RES_NAME[r], desc: tr('{0} / {1} — {2} için gereken {3}.', Math.min(have, need), need, tr(na.name), RES_NAME[r].toLowerCase()) + (have < need ? tr(' {0} eksik.', need - have) : tr(' Yeterli.')) };
@@ -460,7 +492,7 @@ export class UI {
     if (!s) return;
     let h = `<div class="tn"><span>${keepIcons(esc(s.name))}</span>${s.hotkey ? `<kbd>${s.hotkey}</kbd>` : ''}</div>`;
     const c = this._costHtml(s.cost);
-    if (c || s.time) h += `<div class="tc">${c}${s.time ? `<span>⏱ ${tr('{0}sn', Math.round(s.time))}</span>` : ''}</div>`;
+    if (c || s.time) h += `<div class="tc">${c}${s.time ? `<span>${demir('hour')} ${tr('{0}sn', Math.round(s.time))}</span>` : ''}</div>`;
     if (s.desc) h += `<div class="td">${keepIcons(esc(s.desc))}</div>`;
     if (s.extraHtml) h += s.extraHtml;
     const chk = s.check ? safe(s.check, { ok: true }) : null;
@@ -478,9 +510,11 @@ export class UI {
 
   // ------------------------------------------------------------------ menu
   showMenu() {
+    welcomeShow(this);   // (the moving picture behind the menus, src/ui/karsilama.js)
     this._stopHold();
     this._clearNetBanner();
     this._clearPlayerBanner();
+    this.kutClose?.();
     this.mode = 'menu';
     this.menuEl.classList.remove('hidden');
     this.hudEl.classList.add('hidden');
@@ -494,7 +528,7 @@ export class UI {
     this._menuMain();
   }
   showHUD() {
-    this.mode = 'hud';
+    this.mode = 'hud'; welcomeHide();
     this.menuOpen = false; this._pauseKey = null;
     this.menuEl.classList.add('hidden');
     this.hudEl.classList.remove('hidden');
@@ -566,7 +600,7 @@ export class UI {
     // a multiplayer match an update cut (within 30 minutes): "Kesilen maça devam et" right under it (src/ui/notice-ui.js)
     safe(() => interruptedEntry(this, box, multi));
     item('u-villager', tr('Arkadaşlar'), null, () => import('./friends-ui.js').then((m) => m.menuFriends(this)));
-    item('x-build', tr('Sandbox'), tr('serbest kur'), () => this._menuSetup(true));
+    item('x-build', tr('Serbest Oyun'), tr('serbest kur'), () => this._menuSetup(true));
     const cont = item('m-continue', tr('Devam Et'), '', () => withBusy(cont, () => Promise.resolve(safe(() => this.app.continueLast(), false)).then((ok) => { if (!ok && this.app.lastLoadError && this.mode === 'menu') this._menuSaves(this.app.lastLoadError); }).catch(() => {}), { paint: true }));
     const saves = item('x-save', tr('Kayıtlı Oyunlar'), '', () => this._menuSaves());
     cont.disabled = true;
@@ -639,7 +673,7 @@ export class UI {
   // the map types as cards with a real picture each (src/ui/map-preview.js), the chosen one large with a line on what
   // it plays like, and every other setting in fixed-width rows on the right, so nothing moves when something is picked
   _menuSetup(sandbox = false) {
-    const box = this._menuBox('<h2>' + tr(sandbox ? 'Sandbox' : 'Yeni Oyun') + '</h2>');
+    const box = this._menuBox('<h2>' + tr(sandbox ? 'Serbest Oyun' : 'Yeni Oyun') + '</h2>');
     box.classList.add('setup');
     if (sandbox) box.classList.add('sandbox-setup');
     const S = this.setup;
@@ -688,8 +722,8 @@ export class UI {
       }
     };
     // ---- right: the other settings ----
-    const right = el('section', 'su-right'); grid.append(right);
-    const row = (label, key, opts, after) => {
+    const side = el('section', 'su-side'), right = el('div', 'su-right'); side.append(right); grid.append(side);   // (the rows scroll, the two buttons stay under them)
+    const row = (label, key, opts, after, host = right) => {
       const r = el('div', 'su-row'); r.append(el('label', '', label));
       const g = el('div', 'su-seg'); g.style.setProperty('--n', String(Math.min(opts.length, 6)));
       for (const [v, t] of opts) {
@@ -697,11 +731,12 @@ export class UI {
         b.onclick = () => { this._click(); S[key] = v; g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); if (after) after(); };
         g.append(b);
       }
-      r.append(g); right.append(r);
+      r.append(g); host.append(r);
     };
     const redraw = () => { drawBig(); drawCards(); };
-    row(tr('Harita Boyutu'), 'mapSize', [[192, tr('Minik')], [256, tr('Küçük')], [320, tr('Orta')], [384, tr('Büyük')], [448, tr('Çok Büyük')], [512, tr('Dev')]]);
-    row(tr('İklim'), 'climate', CLIMATE_OPTS, redraw);
+    { const r = el('div', 'su-row su-civ'); r.append(el('label', '', tr('Uygarlık')), civPicker(S, () => this._click())); right.append(r); }
+    row(tr('Harita Boyutu'), 'mapSize', [[192, tr('Minik')], [256, tr('Küçük')], [320, tr('Orta')], [384, tr('Büyük')], [448, tr('Çok Büyük')], [512, tr('Dev')]], null, left);   // (what belongs to the map stands under the maps)
+    row(tr('İklim'), 'climate', CLIMATE_OPTS, redraw, left);
     row(tr('Düşman Sayısı'), 'enemies', sandbox ? [[0, '0'], [1, '1'], [2, '2'], [3, '3']] : [[1, '1'], [2, '2'], [3, '3']], redraw);
     row(tr('Zorluk'), 'difficulty', [['easy', tr('Kolay')], ['normal', tr('Normal')], ['hard', tr('Zor')]]);
     row(tr('Başlangıç Kaynakları'), 'startRes', [['low', tr('Düşük')], ['normal', tr('Normal')], ['high', tr('Yüksek')]]);
@@ -724,7 +759,7 @@ export class UI {
     // (2026-12-14: no `this.devOn = false` here any more: it unticked the sandbox's default after a visit to this screen; a
     // hidden row never starts developer mode, the Start button checks it)
     else { Promise.resolve(safe(() => this.app.cloud.isOwner(), false)).then((own) => { if (own && dev.isConnected) dev.classList.remove('hidden'); }).catch(() => {}); }
-    const acts = el('div', 'su-acts'); right.append(acts);
+    const acts = el('div', 'su-acts'); side.append(acts);
     this._mbtn(acts, tr('Geri'), () => this._menuMain());
     // (building the match freezes the page: the pressed button and its ring are painted first, src/ui/busy.js)
     const startBtn = this._mbtn(acts, tr('Başla'), () => withBusy(startBtn, () => {
@@ -737,6 +772,8 @@ export class UI {
         cfg.players = [{ kind: 'human', team: 1, name: pn }];
         for (let i = 1; i <= (cfg.enemies | 0); i++) cfg.players.push({ kind: 'ai', team: i + 1, difficulty: cfg.difficulty });
       }
+      cfg.civs = drawCivs(this.setup.civ, Math.max(2, (cfg.enemies | 0) + 1));
+      if (cfg.players) cfg.players.forEach((p, i) => { p.civ = cfg.civs[i]; });
       this.app.newGame(cfg);
     }, { paint: true, loading: tr('Dünya kuruluyor'), card: () => { const b = document.querySelector('.su-card.on'), th = b && b.querySelector('.su-thumb'); return { el: th, src: th && th._src, name: b && b.querySelector('.su-cname')?.textContent }; } }), 'primary');
     redraw();
@@ -833,7 +870,7 @@ export class UI {
       bar.classList.remove('hidden');
       for (const s of l) {
         // (cloud: ☁ = only in the cloud / ☁↓ = newer in the cloud; downloaded when opened)
-        const d = el('div', 'saveitem', `<span>${esc(saveBadge(s) + (s.name || s.key))}</span><small>${s.time ? new Date(s.time).toLocaleString(loc()) : ''}</small>`);
+        const d = el('div', 'saveitem', `<span>${saveBadge(s)}${esc(s.name || s.key)}</span><small>${s.time ? new Date(s.time).toLocaleString(loc()) : ''}</small>`);
         const chk = document.createElement('input'); chk.type = 'checkbox'; chk.className = 'savechk'; chk.title = tr('Seç');
         chk.onclick = (ev) => { ev.stopPropagation(); if (chk.checked) picked.add(s); else picked.delete(s); d.classList.toggle('picked', chk.checked); syncBar(); };
         d.prepend(chk);
@@ -843,7 +880,7 @@ export class UI {
         d.onclick = () => {
           if (busy) return; busy = true; this._click();
           err.classList.add('hidden');
-          if (s.cloud === 'only' || s.cloud === 'newer') d.querySelector('small').textContent = tr('☁ İndiriliyor...');
+          if (s.cloud === 'only' || s.cloud === 'newer') simgeYaz(d.querySelector('small'), tr('☁ İndiriliyor...'));
           withBusy(d, async () => {
             const ok = await Promise.resolve(safe(() => this.app.loadGame(s.key), false)).catch(() => false);
             if (!ok && this.mode === 'menu') this._menuSaves(this.app.lastLoadError || tr('Kayıt açılamadı.'));
@@ -876,15 +913,15 @@ export class UI {
     return `<div class="howto">` + [
       tr('<b>Seçim:</b> Sol tık ile seç, sürükleyerek çoklu seç. <kbd>Ctrl</kbd>+<kbd>A</kbd> tüm birliklerini, seçim boşken <kbd>Q</kbd> tüm askerî birliklerini, <kbd>E</kbd> tüm köylülerini seçer. Çoklu seçimde alt paneldeki tür düğmeleri: tık = yalnızca o türü seç, <kbd>Shift</kbd>+tık = o türü çıkar, <kbd>Ctrl</kbd>+tık = ekrandaki o türün hepsini seç.'),
       tr('<b>Komut:</b> Sağ tık — yürü, topla, saldır, inşa et / onar. <kbd>Shift</kbd> basılıyken verilen emirler sıraya eklenir (köylü önce mevcut işini bitirir). Düz sağ tıkla yürüyen birlikler yoldaki düşmanlara aldırmaz; yolda savaşmaları için <kbd>K</kbd> (Saldırarak Yürü) ya da <kbd>V</kbd> (Devriye) tuşuna basıp yere sol tıkla. Askerî birlikler seçiliyken yere hızlıca iki kez sağ tıklamak da Saldırarak Yürü emri verir. Kendi oduncu ya da maden kampına sağ tık, köylüleri en yakın kaynağa gönderir.'),
-      tr('<b>Kamera:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / ok tuşları, ekran kenarı veya seçim boşken sağ tuşla sürükleyerek kaydır (WASD yalnızca kamerayı oynatır), tekerlek ile yakınlaş, orta tuş ya da <kbd>Boşluk</kbd> basılıyken fareyle döndür, <kbd>Home</kbd> / <kbd>Backspace</kbd> Kağan Otağına dön. Touchpad ile mi oynuyorsun? Ayarlar → <b>Touchpad modu</b>: iki parmakla kaydır, parmakları açıp kapatarak yakınlaş.'),
+      tr('<b>Kamera:</b> <kbd>M</kbd> kumandanına gider ve onu seçer. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / ok tuşları, ekran kenarı veya seçim boşken sağ tuşla sürükleyerek kaydır (WASD yalnızca kamerayı oynatır), tekerlek ile yakınlaş, orta tuş ya da <kbd>Boşluk</kbd> basılıyken fareyle döndür, <kbd>Home</kbd> / <kbd>Backspace</kbd> Şehir Merkezine dön. Touchpad ile mi oynuyorsun? Ayarlar → <b>Touchpad modu</b>: iki parmakla kaydır, parmakları açıp kapatarak yakınlaş.'),
       tr('<b>Komut kartı:</b> Sağ alttaki düğmeler; kısayollar {0} ızgara sırasıyla.', '<kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd><kbd>T</kbd><kbd>Y</kbd> / <kbd>F</kbd><kbd>G</kbd><kbd>H</kbd><kbd>J</kbd><kbd>K</kbd> / <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd><kbd>V</kbd><kbd>B</kbd>'),
       tr('<b>Bina kurma:</b> Bir köylü seç, sağ alttaki komut kartından <b>Ekonomi</b>, <b>Askeri</b> ya da <b>Savunma</b> sekmesine bas, kuracağın binaya tıklayıp haritaya yerleştir.'),
       tr('<b>Binalar:</b> <kbd>Shift</kbd>+tık ile aynı türden birden çok bina seç, çift tık ekrandaki tümünü seçer; üretim her binada aynı anda başlar. <kbd>Shift</kbd>+üret: 5 adet sıraya ekler. <kbd>Shift</kbd> basılıyken bina yerleştirmek araç açık kalır, birden çok temel atarsın. Yerleştirirken <kbd>R</kbd> binayı çevirir. Kendi binanı seçince <b>Döndür</b> düğmesi de çıkar.'),
       tr('<b>Sur kapısı:</b> Bitmiş bir sur parçasını seç, <b>Kapı Aç</b> (<kbd>Q</kbd>) ile 3 kare genişliğinde kapı yap. Kapıdan yalnızca sen ve müttefiklerin geçer.'),
-      tr("<b>Ekonomi:</b> Köylülerle yiyecek, odun, taş ve altın topla; Yaratılış Çağı'nda ağıl, Bozkurt Çağı'ndan itibaren tarla kur (nüfus sınırı sabit 1000, ev gerekmez)."),
-      tr("<b>Kam Ana:</b> Tapınakta (Yaratılış Çağı'ndan itibaren) üretilir. Saldırmaz; yaralı dost birlikleri savaş sırasında da iyileştirir. Yaratılış Çağı'nda yalnızca en yaralı tek birliği (6 kare), Bozkurt Çağı'ndan itibaren çevresindeki herkesi iyileştirir; alanı (6 → 8 kare) ve hızı (2 → 6 can/sn) her çağda artar, tapınak araştırmaları hızı ayrıca artırır. Bir birliği aynı anda yalnızca bir büyücü iyileştirir."),
-      tr('<b>Çağ atlama:</b> Kağan Otağından yeterli kaynak ve bina ile sonraki çağa geç; yeni birimler ve binalar açılır.'),
-      tr('<b>Zafer:</b> Rakiplerin birim üreten bütün binalarını yık: kağan otağı, Er Otağı, kemankeş meydanı, çiftlik, mancınık ocağı, Ergenekon Ocağı ve liman (inşaatına başlanmış temeller de sayılır). Geriye kalan askerler ve köylüler oyunu sürdürmez. Daha fazla binası olan bir rakibin elinde bunlardan 1-2 tane kalınca mini haritada yanıp söner.'),
+      tr("<b>Ekonomi:</b> Köylülerle yiyecek, odun, taş ve altın topla; Yaratılış Çağı'nda ağıl, Bozkurt Çağı'ndan itibaren tarla kur. Nüfus sınırı 30’dan başlar, ev kurdukça yükselir."),
+      tr("<b>Şifacı:</b> Tapınakta (Yaratılış Çağı'ndan itibaren) üretilir. Saldırmaz; yaralı dost birlikleri savaş sırasında da iyileştirir. Yaratılış Çağı'nda yalnızca en yaralı tek birliği (6 kare), Bozkurt Çağı'ndan itibaren çevresindeki herkesi iyileştirir; alanı (6 → 8 kare) ve hızı (2 → 6 can/sn) her çağda artar, tapınak araştırmaları hızı ayrıca artırır. Bir birliği aynı anda yalnızca bir büyücü iyileştirir."),
+      tr('<b>Çağ atlama:</b> Şehir Merkezinden yeterli kaynak ve bina ile sonraki çağa geç; yeni birimler ve binalar açılır.'),
+      tr('<b>Zafer:</b> Rakiplerin birim üreten bütün binalarını yık: Şehir Merkezi, Kışla, Okçu Meydanı, Ahır, Kuşatma Atölyesi, Dökümhane ve liman (inşaatına başlanmış temeller de sayılır). Geriye kalan askerler ve köylüler oyunu sürdürmez. Daha fazla binası olan bir rakibin elinde bunlardan 1-2 tane kalınca mini haritada yanıp söner.'),
       tr('<b>Diğer:</b> <kbd>Esc</kbd> iptal / duraklat, mini haritaya tıklayarak kamerayı taşı, sağ tıkla birimleri gönder.'),
     ].join('<br>\n') + '</div>';
   }
@@ -897,8 +934,8 @@ export class UI {
   // opts.noLang: no language row (the lobby modal: switching the language reloads the page and leaves the room)
   _settingsBody(parent, opts = {}) {
     const vols = [['master', tr('Ana Ses')], ['sfx', tr('Efektler')], ['voice', tr('Birim Sesleri')], ['ambient', tr('Ortam')], ['music', tr('Müzik')], ['ui', tr('Arayüz Sesi')]];
-    const icoOn = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>';
-    const icoOff = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>';
+    const icoOn = demir('sound', 'md-ico');
+    const icoOff = demir('mute', 'md-ico');
     for (const [cat, label] of vols) {
       const cur = Math.round((this.settings.vol[cat] ?? 0.8) * 100);
       let prev = cur > 0 ? cur : 80;
@@ -926,12 +963,12 @@ export class UI {
       mbtn.onclick = () => { applyVol(+inp.value > 0 ? 0 : prev); if (cat === 'ui' && +inp.value > 0) this._click(); };
       parent.append(row);
     }
-    const row = el('div', 'frow', `<label>${tr('Grafik Kalitesi')}</label>`);
+    const row = el('div', 'frow sol', `<label>${tr('Grafik Kalitesi')}</label>`);
     const seg = el('div', 'seg');
-    for (const [v, t] of [['low', tr('Düşük')], ['high', tr('Yüksek')]]) {
-      const b = el('button', this.settings.quality === v ? 'on' : '', t);
+    for (const [v, t] of [['auto', tr('Otomatik')], ['low', tr('Düşük')], ['mid', tr('Orta')], ['high', tr('Yüksek')]]) {
+      const b = el('button', this.settings.gfx === v ? 'on' : '', t);
       b.onclick = () => {
-        this._click(); this.settings.quality = v; seg.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on');
+        this._click(); this.settings.gfx = v; seg.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on');
         safe(() => this.app.renderer?.setQuality(v)); this._saveSettings();
       };
       seg.append(b);
@@ -939,7 +976,7 @@ export class UI {
     row.append(seg); parent.append(row);
     // (owner 2026-12-04: big screens) the size of every screen, menus and the game's interface
     const zcur = Math.round(uiScaleOf(this.settings.uiScale) * 100);
-    const zrow = el('div', 'frow', `<label>${tr('Arayüz Boyutu')}</label><input type="range" min="${UI_SCALE_MIN * 100}" max="${UI_SCALE_MAX * 100}" step="5" value="${zcur}"><span class="val">%${zcur}</span>`);
+    const zrow = el('div', 'frow sol', `<label>${tr('Arayüz Boyutu')}</label><input type="range" min="${UI_SCALE_MIN * 100}" max="${UI_SCALE_MAX * 100}" step="5" value="${zcur}"><span class="val">%${zcur}</span>`);
     const zin = zrow.querySelector('input'), zval = zrow.querySelector('.val');
     // the size applies when the slider is let go (resizing the panel under a dragging mouse would move the slider itself)
     zin.oninput = () => { zval.textContent = '%' + zin.value; };
@@ -1035,20 +1072,20 @@ export class UI {
     ov.append(m); root.append(ov);
   }
   _lobbySettingsBtn() {
-    const b = el('button', 'lb-setbtn', '<svg class="md-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.9 7.9 0 0 0 .1-1 7.9 7.9 0 0 0-.1-1l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.9 7.9 0 0 0-.1 1 7.9 7.9 0 0 0 .1 1l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5a.5.5 0 0 0 .6.2l2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6a.5.5 0 0 0 .5.4h4a.5.5 0 0 0 .5-.4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1a.5.5 0 0 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6zM12 15.4A3.4 3.4 0 1 1 15.4 12 3.4 3.4 0 0 1 12 15.4z"/></svg>');
+    const b = el('button', 'lb-setbtn', demir('gear', 'md-ico'));
     b.type = 'button'; b.title = tr('Ayarlar'); b.setAttribute('aria-label', tr('Ayarlar'));
     b.onclick = () => { this._click(); this.openSettingsModal(); };
     return b;
   }
   _loadSettings() {
-    const def = { vol: { master: 0.8, sfx: 0.8, voice: 0.8, ambient: 0.5, music: 0.7, ui: 0.6 }, quality: 'high', touchpad: false, edgePan: true, menuSpin: true, blockInvites: false, uiScale: 1 };
+    const def = { vol: { master: 0.8, sfx: 0.8, voice: 0.8, ambient: 0.5, music: 0.7, ui: 0.6 }, gfx: 'auto', touchpad: false, edgePan: true, menuSpin: true, blockInvites: false, uiScale: 1 };
     try { const o = JSON.parse(localStorage.getItem('otuken.settings')); if (o && o.vol) return { ...def, ...o, vol: { ...def.vol, ...o.vol } }; } catch (e) { /* ignore */ }
     return def;
   }
   _saveSettings() { try { localStorage.setItem('otuken.settings', JSON.stringify(this.settings)); } catch (e) { /* ignore */ } }
   _applySettings() {
     for (const k in this.settings.vol) safe(() => this.app.audio?.setVolume(k, this.settings.vol[k]));
-    safe(() => this.app.renderer?.setQuality(this.settings.quality));
+    safe(() => this.app.renderer?.setQuality(this.settings.gfx));
     this._applyUiScale(); this._applyFeel();
   }
   // damage numbers and the camera's shake; a system set to reduced motion starts without the shake
@@ -1111,6 +1148,10 @@ export class UI {
       this.toast(`${ico('u-transport')} ${tr('Nakliye gemisi doldu ({0}/{0})', cargoCap(t))}`, 'info', t.x, t.z);
     });
     on('shipFull', (p) => { const t = p.transport; if (!t || t.owner !== this._me() || game.time - (this._fullT || -9) < 3) return; this._fullT = game.time; this.toast(`${ico('u-transport')} ${tr('Gemi dolu: yer kalmadı, bir gemi daha kullan')}`, 'warn', t.x, t.z); });
+    on('boardLeft', (p) => { if (p.owner === this._me()) this.toast(`${ico('u-transport')} ${tr('Gemilerde yer kalmadı: {0} birim kıyıda bekliyor', p.n)}`, 'warn', p.transport.x, p.transport.z); });
+    on('ritual-start', (p) => { if (p.owner === this._me()) this.toast(tr('Ritüel başladı: {0} saniye boyunca kapının önünde kalmalı.', RITE_S), 'info', p.x, p.z); });
+    on('ritual-stop', (p) => { if (p.owner === this._me()) this.toast(tr('Ritüel yarıda kaldı, ilerleme azalıyor. Din adamını yeniden kapıya gönder.'), 'warn', p.x, p.z); });
+    on('ritual-done', (p) => { if (p.owner === this._me()) this.toast(tr('Ritüel tamam! Titan Kapısı’ndan bir titan çağırabilirsin.'), 'good', p.x, p.z); });
     on('garrison', (p) => {
       if (p.unit && Array.isArray(this.app.selection) && this.app.selection.includes(p.unit.id)) this.app.select(this.app.selection.filter(id => id !== p.unit.id));
       if (p.building?.owner === this._me()) { this.cardSig = null; this.selSig = null; }
@@ -1121,7 +1162,7 @@ export class UI {
       const t = p.transport; if (!t || t.owner !== this._me() || game.time - this._unloadT < 3) return;
       this._unloadT = game.time; this.toast(`${ico('x-unload')} ${tr('{0} birim karaya çıktı', (p.units || []).length || '')}`.replace('  ', ' '), 'info', t.x, t.z);
     });
-    on('trained', (p) => { if (p.e?.owner === this._me()) this.toast(`${UNITS[p.e.type]?.icon || ''} ${tr('{0} hazır', tr(UNITS[p.e.type]?.name) || p.e.type)}`, 'info', p.e.x, p.e.z); });
+    on('trained', (p) => { if (p.e?.owner === this._me()) this.toast(`${UNITS[p.e.type]?.icon || ''} ${tr('{0} hazır', tr(this._udef(p.e.type)?.name) || p.e.type)}`, 'info', p.e.x, p.e.z); });
     on('researched', (p) => { if (p.owner === this._me()) { const t = typeof p.tech === 'string' ? TECHS[p.tech] : p.tech; this.toast(`${t?.icon || ico('x-tech')} ${tr('Araştırma tamamlandı: {0}', tr(t?.name) || p.tech)}`, 'good'); this.cardSig = null; } });
     on('buildComplete', (p) => { if (p.e?.owner === this._me()) { this.cardSig = null; this.selSig = null; this.toast(`${BUILDINGS[p.e.type]?.icon || ico('b-house')} ${tr('{0} tamamlandı', tr(BUILDINGS[p.e.type]?.name) || p.e.type)}`, 'good', p.e.x, p.e.z); } });
     on('questDone', (p) => {
@@ -1139,6 +1180,10 @@ export class UI {
       if (p.owner === this._me()) { if (!p.dev) this.showAgeUp(p.age); }   // (developer mode switches skip the cinematic; game.js emits the single notify toast for allies/rivals)
       this.cardSig = null;
     });
+    on('heroFall', (p) => { if (p.e?.owner === this._me()) this.toast(p.building ? tr('Kumandanın yaralandı. Şehir Merkezi’nde dinleniyor, birazdan döner.') : tr('Kumandanın yaralandı ama ayakta.'), 'warn', p.e.x, p.e.z); });
+    on('heroBack', (p) => { if (p.e?.owner === this._me()) this.toast(tr('Kumandanın yeniden savaşa hazır.'), 'good', p.e.x, p.e.z); });
+    bindWar(this, on);
+    on('power', (p) => { if (p.owner !== this._me() && this.game.isEnemy(this._me(), p.owner) && this.game.isVisibleAt?.(p.x, p.z) !== false) this.pings.push({ x: p.x, z: p.z, t: performance.now(), big: true }); });
     this._leftBannered = new Set();
     on('playerDefeated', (p) => {
       const id = p.id;
@@ -1159,7 +1204,7 @@ export class UI {
       if (p.owner !== this._me()) return;
       safe(() => this.app.audio?.play?.('questBell'));
       if (this.bellBtn) this.bellBtn.classList.toggle('on', !!p.active);
-      this.toast(p.active ? tr('Şehir zili çaldı: köylüler Kağan Otağı\'na sığınıyor') : tr('Köylüler işlerine geri dönüyor'), p.active ? 'warn' : 'good');
+      this.toast(p.active ? tr('Şehir zili çaldı: köylüler Şehir Merkezi\'na sığınıyor') : tr('Köylüler işlerine geri dönüyor'), p.active ? 'warn' : 'good');
       this.cardSig = null;
     });
     const isSpec = !!(game.players && game.players[this._me()] && game.players[this._me()].spectator);
@@ -1200,7 +1245,7 @@ export class UI {
     let where = '';
     if (tc && tc !== what) {
       const dx = x - tc.x, dz = z - tc.z, d = Math.hypot(dx, dz);
-      where = d < 12 ? tr('Kağan Otağı yakınında') : tr("Kağan Otağı'nın {0} ({1} kare)", DIR_TR[((Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) % 8) + 8) % 8], Math.round(d));
+      where = d < 12 ? tr('Şehir Merkezi yakınında') : tr("Şehir Merkezi'nin {0} ({1} kare)", DIR_TR[((Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) % 8) + 8) % 8], Math.round(d));
     }
     if (!this.attackEl) {
       this.attackEl = el('div', 'attackbanner hidden');
@@ -1360,8 +1405,9 @@ export class UI {
     if (now - this.slowT < 900) return;
     this.slowT = now;
     const units = safe(() => g.unitsOf(this._me()), []) || [], blds = safe(() => g.buildingsOf(this._me()), []) || [];
-    let idle = 0, idleMil = 0; const building = new Set();
+    let idle = 0, idleMil = 0; const building = new Set(); this._hero = null;
     for (const u of units) {
+      if (u.type === 'kumandan' && !u.dead) this._hero = u;
       if (isIdleMilitary(u)) idleMil++;
       if (u.dead || !isWorker(u.type)) continue;
       if (u.state === 'idle' && !u.sheltered && !u.aboard && !u.garrisoned) idle++;
@@ -1381,6 +1427,11 @@ export class UI {
       const n = this.resEls[r]._wk || this.resEls[r].querySelector('.wk'); if (!n) continue;
       const h = wk[r] ? ico('u-villager') + wk[r] : '';
       if (n._h !== h) { n._h = h; n.innerHTML = h; }
+    }
+    if (this.heroBtn) {
+      const h = this._hero; this.heroBtn.classList.toggle('hidden', !h || !!this.app.demo);
+      if (h && this._heroCiv !== (p.civ || 'turk')) { this._heroCiv = p.civ || 'turk'; this.heroBtn.querySelector('.hb-yuz').innerHTML = leaderIcon(this._heroCiv); }
+      if (h) { this.heroBtn.classList.toggle('rest', !!h.garrisoned && h.heroT != null); this.heroBtn.querySelector('i').style.width = Math.round(100 * h.hp / (h.maxHp || 1)) + '%'; }
     }
     if (this.idleMilEl) {
       this.idleMilEl.classList.toggle('hidden', !idleMil || !!this.app.demo || !!p.defeated);
@@ -1404,10 +1455,10 @@ export class UI {
     }
     // hints
     if (!demo && !g.over) {
-      if (p.pop >= p.popCap && p.popCap > 0) this.hint('popcap', ico('x-pop') + tr(' Nüfus sınırına ulaştın (1000)'), 'warn', 60);
+      if (p.pop >= p.popCap && p.popCap > 0) this.hint('popcap', ico('r-pop') + (p.popCap < MAX_POP ? tr(' Nüfus sınırına ulaştın: ev kur') : tr(' Nüfus sınırına ulaştın ({0})', MAX_POP)), 'warn', 60);
       const seen = new Set();
       for (const b of blds) {
-        if (b.dead || b.done || b.type === 'wall' || b.type === 'gate') continue;
+        if (b.dead || b.done || b.lair || b.type === 'wall' || b.type === 'gate') continue;   // (b.lair: the commander builds it)
         seen.add(b.id);
         if (building.has(b.id)) { this.orphanSince.delete(b.id); continue; }
         const t0 = this.orphanSince.get(b.id);
@@ -1435,7 +1486,7 @@ export class UI {
     const steps = [
       [tr('Yiyecek ve odun topla'), (ga.food || 0) + (ga.wood || 0) >= 150],
       [tr('Ağıl kur'), has('pasture'), 'pasture'],
-      [tr('Er Otağı kur'), has('barracks'), 'barracks'],
+      [tr('Kışla kur'), has('barracks'), 'barracks'],
       [tr("{0}'ne geç", tr(next.name)), false],
     ].filter((s) => !s[2] || (BUILDINGS[s[2]]?.age | 0) <= (p.age | 0));
     if (p.age > 0) steps.length = 0;
@@ -1460,13 +1511,13 @@ export class UI {
     if (next.reqTypes) parts.push(1 - needT.length / next.reqTypes.length);
     for (const t of needT) miss.push(`${ico('x-buildings')} ${BUILDINGS[t] ? tr(BUILDINGS[t].name) : t}`);
     const wait = g.ageWait ? g.ageWait(p.id) : 0;
-    if (wait > 0) miss.push(`⏳ ${Math.floor(wait / 60)}:${String(Math.floor(wait % 60)).padStart(2, '0')}`);
+    if (wait > 0) miss.push(`${demir('hour')} ${Math.floor(wait / 60)}:${String(Math.floor(wait % 60)).padStart(2, '0')}`);
     const frac = aging ? this._qprog(aging) : (parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : 1);
     // the cost as chips (red: not enough yet) and the building types count
     let cost = aging ? tr('Çağ atlanıyor…') + ' ' + Math.floor(frac * 100) + '%' : this._costHtml(next.cost);
     if (!aging && next.reqBuildings > 0) cost += `<span class="${types.size < next.reqBuildings ? 'no' : ''}" data-r="bld">${ico('x-buildings')} ${Math.min(types.size, next.reqBuildings)}/${next.reqBuildings}</span>`;
     const hasTc = blds.some((b) => b.type === 'towncenter' && b.done && !b.dead);
-    const mtxt = aging ? tr('Çağ atlanıyor…') : miss.length ? tr('Eksik: ') + miss.join(' · ') : !hasTc ? tr('Çağ atlamak için bir Kağan Otağı gerekli') : tr('Hazır! Sağdaki düğmeyle çağ atla');
+    const mtxt = aging ? tr('Çağ atlanıyor…') : miss.length ? tr('Eksik: ') + miss.join(' · ') : !hasTc ? tr('Çağ atlamak için bir Şehir Merkezi gerekli') : tr('Hazır! Sağdaki düğmeyle çağ atla');
     const sig = steps.map((s) => (s[1] ? 1 : 0)).join('') + '|' + p.age + '|' + mtxt + '|' + cost;
     const ob = this._objBarEl || this.objEl.querySelector('.obar i'), ow = (frac * 100).toFixed(1) + '%';
     if (this._objBarW !== ow) { this._objBarW = ow; ob.style.width = ow; }
@@ -1497,15 +1548,20 @@ export class UI {
     const sb = (g.cfg?.sandbox ? 2 : 1) * (g.eco ? g.eco() : 1);
     return {
       icon: ico('x-ageup'), name: tr('Çağ Atla: ') + tr(na.name), cost: na.cost, time: na.time * QUEUE_TIME_MUL / sb / (g.cfg?.tutorial ? 4 : 1),
-      desc: ((na.unlockText || []).map((x) => tr(x)).join(' · ') || tr('Sonraki çağa geç.')) + tr(' (Kağan Otağı\'nda başlar.)'),
+      desc: ((na.unlockText || []).map((x) => tr(x)).join(' · ') || tr('Sonraki çağa geç.')) + tr(' (Şehir Merkezi\'nde başlar.)'),
       extraHtml: this._ageBldHtml(p, na),
       check: () => {
-        if (!tcs().length) return { ok: false, reason: tr('Kağan Otağı yok') };
+        if (!tcs().length) return { ok: false, reason: tr('Şehir Merkezi yok') };
         const r = safe(() => g.canAgeUp(me), { ok: false, reason: '' }) || { ok: false };
         return { ok: !!r.ok, reason: !r.ok && this._ageMiss ? tr('Gerekli: ') + this._ageMiss : r.reason };
       },
-      run: () => tcs().some((b) => safe(() => g.ageUp(b.id), false)),
+      run: () => this._pickAge(p.age + 1, (ids) => tcs().some((b) => safe(() => g.ageUp(b.id, ids), false))),
     };
+  }
+  // (owner 2026-12-22) an age-up asks for its blessings first (the tutorial does not)
+  _pickAge(age, go) {
+    if (this.game?.cfg?.tutorial) return go([]);
+    ageChoice(this, age, go); return true;
   }
   // ready / aging / not yet: the look of the age-up button (about 8 times a second, so a click shows at once)
   _refreshAgeBtn(g, p) {
@@ -1556,11 +1612,12 @@ export class UI {
         this.grpEl.append(b); this._grpBtns.push(b);
       }
     }
+    const free = sel.length ? slots.findIndex((s) => !s.count) : -1;   // (one free place, only while something is chosen)
     slots.forEach((s, i) => {
       const b = this._grpBtns[i], d = UNITS[s.top] || BUILDINGS[s.top];
       const html = `<i>${s.n}</i>` + (s.count ? `<span class="gic">${d?.icon || ico('x-unknown')}</span><b>${s.count}</b>` : '<span class="gplus">+</span>');
       if (b._h !== html) { b._h = html; b.innerHTML = html; }
-      const cls = 'grp' + (s.count ? ' on' : '') + (s.active ? ' act' : '');
+      const cls = 'grp' + (s.count ? ' on' : i === free ? '' : ' yok') + (s.active ? ' act' : '');
       if (b.className !== cls) b.className = cls;
     });
   }
@@ -1577,7 +1634,7 @@ export class UI {
         this.devEl.append(b);
       }
       // test tools (owner 2026-12-13): instant building / 60x training, every tech of the age, units for anyone
-      const fast = el('button', 'devfast', tr('⚡ Anında'));
+      const fast = el('button', 'devfast', simgele(tr('⚡ Anında')));
       fast.title = tr('Binalar hemen biter; üretim, araştırma ve çağ atlama 60 kat hızlı');
       fast.onclick = () => { this._click(); safe(() => this.game.devSetFast(!this.game.devFast)); this._devPanel(); };
       const techs = el('button', '', tr('Tüm geliştirmeler'));
@@ -1646,7 +1703,7 @@ export class UI {
       if (ni) {
         if (ni.ping != null) netTxt += ' · Ping ' + ni.ping + ' ms';
         if (ni.delay != null && this.fpsMore) netTxt += ' · ' + tr('Gecikme {0} ms', ni.delay) + (ni.srvPing != null ? ' (' + tr('Sunucu {0} ms', ni.srvPing) + ')' : '');
-        if (ni.kind === 'poll') netTxt += ' · ⚠ HTTP';
+        if (ni.kind === 'poll') netTxt += ' · HTTP';
         else if (ni.kind && this.fpsMore) netTxt += ' · ' + String(ni.kind).toUpperCase();
       }
       // (owner 2026-12-11: the label shows the game's own frame rate, not the monitor's refresh cap) frames the machine
@@ -1667,6 +1724,8 @@ export class UI {
       safe(() => this._refreshCard());
       safe(() => this._refreshGroups());
       safe(() => this.army?.refresh());
+      safe(() => this.powers?.refresh());
+      safe(() => this.tactics?.refresh());
       safe(() => this._tipKeep());
       if (this.tut) safe(() => this.tut.tick());
       if (this.techTiles && (this.techT = (this.techT || 0) + 1) % 2 === 0) safe(() => this._refreshTech());
@@ -1707,7 +1766,7 @@ export class UI {
     this._refreshPeace(g);
     if (p.spectator) {
       const an = tr('👁 İzleme Modu');
-      const n = this._ageNameEl || this.ageEl.querySelector('.n'); if (n.textContent !== an) n.textContent = an;
+      const n = this._ageNameEl || this.ageEl.querySelector('.n'); if (n._an !== an) { n._an = an; simgeYaz(n, an); }
       if (this._ageBarW !== '0%') { this._ageBarW = '0%'; (this._ageBarEl || this.ageEl.querySelector('i')).style.width = '0%'; }
       const ct = fmtTime(g.time || 0);
       if (this._clockTxt !== ct) { this._clockTxt = ct; this.clockEl.textContent = ct; }
@@ -1753,9 +1812,9 @@ export class UI {
     return out;
   }
   _def(e) {
-    if (e.kind === 'unit') return UNITS[e.type] || { name: e.type, icon: ico('x-unknown') };
+    if (e.kind === 'unit') return this._udef(e.type, e.owner) || { name: e.type, icon: ico('x-unknown') };
     if (e.kind === 'building') return BUILDINGS[e.type] || { name: e.type, icon: ico('b-house') };
-    return NATURE[e.type] || { name: e.type, icon: ico('x-unknown') };
+    return (e.kind === 'lair' ? lairDef(e.type) : serpentDef(e.type)) || NATURE[e.type] || { name: e.type, icon: ico('x-unknown') };
   }
   _refreshSel() {
     const ents = this._ents();
@@ -1766,10 +1825,10 @@ export class UI {
     if (sig !== this.selSig) { this.selSig = sig; if (!(this._pruned && this._pruneSel(ents))) this._buildSel(ents); }
     if (!ents.length) return;
     if (ents.length === 1) {
-      const e = ents[0], fog = e.kind === 'building' && this._fogged(e), f = fog ? 1 : Math.max(0, Math.min(1, e.kind === 'resource' ? (e.amount / (e.maxAmount || 1)) : e.hp / (e.maxHp || 1)));
+      const e = ents[0], fog = e.kind === 'building' && this._fogged(e), lair = e.kind === 'lair' ? lairPanel(this, e) : null, res = e.kind === 'resource' && !e.live, f = lair ? lair.f : fog ? 1 : Math.max(0, Math.min(1, res ? (e.amount / (e.maxAmount || 1)) : e.hp / (e.maxHp || 1)));   // (a wild beast: its health)
       const bar = this._selBar;
       if (bar) {
-        const w = f * 100 + '%', cls = 'hpbar' + (fog ? ' fog' : e.kind !== 'resource' && f < 0.3 ? ' low' : e.kind !== 'resource' && f < 0.6 ? ' mid' : '');
+        const w = f * 100 + '%', cls = 'hpbar' + (fog ? ' fog' : !res && !lair && f < 0.3 ? ' low' : !res && !lair && f < 0.6 ? ' mid' : '');
         if (bar._w !== w) { bar._w = w; bar.firstChild.style.width = w; }
         if (bar.className !== cls) bar.className = cls;
       }
@@ -1777,7 +1836,7 @@ export class UI {
       // stone and gold mines never run out (src/sim/game.js): no misleading "350 / 350"
       const endless = e.kind === 'resource' && (e.type === 'stone' || e.type === 'gold');
       if (ht) {
-        const txt = fog ? tr('Sisin içinde') : endless ? `∞ ${tr('Sınırsız {0}', RES_NAME[NATURE[e.type]?.res] || '')}` : e.kind === 'resource' ? `${Math.ceil(e.amount)} / ${Math.ceil(e.maxAmount || e.amount)} ${RES_NAME[NATURE[e.type]?.res] || ''}` : tr('{0} / {1} can', Math.ceil(e.hp), Math.ceil(e.maxHp));
+        const txt = lair ? lair.text : fog ? tr('Sisin içinde') : endless ? `∞ ${tr('Sınırsız {0}', RES_NAME[NATURE[e.type]?.res] || '')}` : res ? `${Math.ceil(e.amount)} / ${Math.ceil(e.maxAmount || e.amount)} ${RES_NAME[NATURE[e.type]?.res] || ''}` : tr('{0} / {1} can', Math.ceil(e.hp), Math.ceil(e.maxHp));
         if (ht.textContent !== txt) ht.textContent = txt;
       }
       const st = this._selStats;
@@ -1849,26 +1908,30 @@ export class UI {
     for (let i = 0; i < v.length; i++) if (bs[i].textContent !== v[i][2]) bs[i].textContent = v[i][2];
   }
   _statsHtml(e) {
+    if (e.kind === 'lair') return lairPanel(this, e).html;
     const d = this._def(e), s = [];
     if (e.kind === 'unit') {
       s.push(`<div class="scs">${this._unitStatCells(e.type, e.owner, e.maxHp < 1000 ? `${Math.ceil(e.hp)}<i>/ ${Math.ceil(e.maxHp)}</i>` : `${Math.ceil(e.hp)}`)}</div>`);
-      const bt = d.atk > 0 ? this._bonusText(e.type) : ''; if (bt) s.push(`<span>${tr('Güçlü olduğu')}: <b>${bt}</b></span>`);
+      const bt = d.atk > 0 ? this._bonusText(e.type) : ''; if (bt) s.push(`<span class="s-ustun" title="${tr('Güçlü olduğu')}: ${bt}">${tr('Güçlü olduğu')}: <b>${bt}</b></span>`);
       if (e.type === 'healer') { const hp = this.game?.players?.[e.owner], st = healerStats(hp ? hp.age : 0); s.push(`<span>${tr('İyileştirme: <b>{0} can/sn · {1}{2} kare</b>', healerRate(hp), st.one ? tr('tek birlik, ') : '', st.r)}</span>`); const hb = healerBolt(hp ? hp.age : 0); if (hb) s.push(`<span>${hb.spl ? tr('Büyü oku: <b>{0} hasar · {1} kare menzil · {2} kare alan</b>', hb.atk, hb.r, hb.spl) : tr('Büyü oku: <b>{0} hasar · {1} kare menzil</b>', hb.atk, hb.r)}</span>`); }
       if (e.type === 'transport' || Array.isArray(e.cargo)) s.push(`<span>${ico('u-transport')} <b>${(e.cargo || []).length}/${cargoCap(e)}</b></span>`);
+      if (e.type === 'transport' && e.owner === this._me()) { const w = onWay(this.game, e).length; if (w) s.push(`<span>${tr('Yolda: <b>{0}</b>', w)}</span>`); }
       if (e.carry && e.carry.amount > 0) s.push(`<span>${RES_ICON[e.carry.type] || ico('x-cargo')} <b>${Math.floor(e.carry.amount)}</b></span>`);
       s.push(`<span>${tr('Durum')}: <b>${STATE_TR[e.state] || e.state || '-'}</b></span>`);
     } else if (e.kind === 'building' && this._fogged(e)) {
-      if (d.popCap) s.push(`<span>${ico('x-pop')} <b>+${d.popCap}</b></span>`);
+      if (d.popCap) s.push(`<span>${ico('r-pop')} <b>+${d.popCap}</b></span>`);
       s.push(tr('<span style="color:var(--dim)">Ne olup bittiğini görmek için oraya git.</span>'));
     } else if (e.kind === 'building') {
       if (!e.done) s.push(`<span>${tr('İnşaat: <b>%{0}</b>', Math.floor((e.progress || 0) * 100))}</span>`);
       if (d.atk) {
         // what it really hits for (the same formula as Game._updateBuilding: research + age)
         const op = this.game?.players?.[e.owner], m = op?.mods || {};
-        const atk = d.atk + (m.towerAtk || 0) + (op?.age | 0) * (e.type === 'tower' ? TOWER_AGE_ATK : 1);
-        s.push(`<span>${ico('x-atk')} <b>${atk}</b></span>`, `<span>${ico('x-range')} <b>${effectiveRange('building', e.type, op)}</b></span>`);
+        const atk = d.atk + (e.lv ? TOWER_UP[e.lv].atk : 0) + (m.towerAtk || 0) + (op?.age | 0) * (e.type === 'tower' ? TOWER_AGE_ATK : 1);
+        s.push(`<span>${ico('x-atk')} <b>${atk}</b></span>`, `<span>${ico('x-range')} <b>${buildingRange(e, op)}</b></span>`);
       }
-      if (d.popCap) s.push(`<span>${ico('x-pop')} <b>+${d.popCap}</b></span>`);
+      if (e.type === 'tower' && e.done) s.push(`<span>${tr('Seviye')}: <b>${(e.lv || 0) + 1}/${TOWER_UP.length}</b></span>`);
+      if (e.ritualMax && e.owner === this._me()) { const f = Math.min(100, Math.floor(e.ritual / e.ritualMax * 100)); s.push(`<span class="rit" style="flex:1 1 100%">${ritualReady(e) ? tr('Ritüel tamam: titan çağır') : e.ritualBy ? tr('Ritüel: <b>%{0}</b>', f) : tr('Ritüel durdu: <b>%{0}</b>', f)}<i style="display:block;height:5px;margin-top:3px;border-radius:3px;background:linear-gradient(90deg,#f0b53a ${f}%,rgba(255,255,255,.15) ${f}%)"></i></span>`); }
+      if (d.popCap) s.push(`<span>${ico('r-pop')} <b>+${d.popCap}</b></span>`);
       if (e.done && SHELTER_CAP[e.type]) s.push(`<span>${ico('u-villager')} <b>${(e.garrison || []).length}${SHELTER_CAP[e.type] === Infinity ? '' : '/' + SHELTER_CAP[e.type]}</b></span>`);
       if (e.type === 'farm' && e.farm && Array.isArray(e.farm.plots)) s.push(`<span>Ekili parsel: <b>${e.farm.plots.filter((q) => q.s > 0).length}/8</b></span>`, `<span>Olgun: <b>${e.farm.plots.filter((q) => q.s === 5).length}</b></span>`);
       else if (e.type === 'farm' && e.farm) s.push(`<span>${tr('Tarla:')} <b>${[tr('Boş'), tr('Sürülü'), tr('Ekili'), tr('Büyüyor'), tr('Olgun'), tr('Hasat')][e.farm.stage] || '-'}</b></span>`);
@@ -1878,7 +1941,7 @@ export class UI {
       // (owner 2026-11-20) at most MINE_CAP villagers on one deposit
       const n = safe(() => this.game.mineLoad(this.game._depOf(e), this._me()), 0);
       s.push(`<span>${ico('u-villager')} ${tr('<b>{0}/{1}</b> işçin bu maden öbeğinde', n, MINE_CAP)}</span>`);
-    } else if (e.kind === 'resource' && (e.type === 'deer' || e.type === 'wolf' || e.type === 'bear')) {
+    } else if (e.kind === 'resource' && (e.type === 'deer' || e.type === 'wolf' || e.type === 'bear' || serpentDef(e.type))) {
       const status = e.live ? tr('Vahşi') : e.alive ? tr('Avlanabilir') : tr('Avlandı');
       s.push(`<span>${RES_ICON.food} <b>${Math.ceil(e.amount)}</b> ${RES_NAME.food}</span>`, `<span>${tr('Durum')}: <b>${status}</b></span>`);
     }
@@ -1950,13 +2013,13 @@ export class UI {
     this._selTot = null;
     this._selBar = this._selHt = this._selStats = this._selQs = this._selMu = this._selQb = this._selQbT = null;
     this._selIds = this._selRow = this._selChips = this._selGrid = this._selTiles = null;
-    p.classList.toggle('empty', !ents.length);
+    p.classList.toggle('empty', !ents.length); p.classList.toggle('lair', ents.length === 1 && ents[0].kind === 'lair');
     if (!ents.length) return;
     if (ents.length === 1) {
       const e = ents[0], d = this._def(e);
       const owner = e.owner === this._me() ? '' : e.owner >= 0 && this._ally(this._me(), e.owner) ? `<small class="allytag" style="color:${pHex(e.owner)}">${tr('Müttefik: {0}', esc(this._pname(e.owner)))}</small>` : e.owner >= 0 ? `<small style="color:${pHex(e.owner)}">${tr('Düşman')}${this.game?.mp ? ': ' + esc(this._pname(e.owner)) : ''}</small>` : tr('<small>Doğa</small>');
-      const sub = e.kind === 'unit' ? CLS_TR[d.cls] || '' : e.kind === 'building' ? tr('Bina') : tr('Kaynak');
-      const port = el('div', 'portrait', d.icon || ico('x-unknown'));
+      const sub = e.kind === 'unit' ? (d.titan ? tr('Titan') : e.type === 'kumandan' ? tr(CIVS[this.game?.players?.[e.owner]?.civ]?.leader || 'Önder') : CLS_TR[d.cls] || '') : e.kind === 'building' ? tr('Bina') : e.kind === 'lair' ? tr('Tarafsız yer') : serpentDef(e.type) ? tr('Bekçi') : tr('Kaynak');
+      const port = el('div', 'portrait', faceOf(e, d));
       if (d.desc) this._tip(port, () => ({ name: tr(d.name), desc: tr(d.desc) }));
       p.append(port);
       const info = el('div', 'selinfo', `<div class="selname">${esc(tr(d.name))}<small>${sub}</small>${owner}</div><div class="hpbar"><i></i></div><div class="hptxt"></div><div class="stats"></div><div class="seldesc${e.kind === 'building' && tr(d.desc) ? ' bfx' : ''}">${esc(tr(d.desc) || '')}</div>`);
@@ -1971,7 +2034,7 @@ export class UI {
         const minPromote = e.queue[0] && e.queue[0].kind === 'age' ? 2 : 1;
         runs.slice(0, 8).forEach((run) => {
           const canPromote = run.firstIdx >= minPromote;
-          const qd = run.kind === 'unit' ? UNITS[run.id] : run.kind === 'tech' ? TECHS[run.id] : { icon: ico('c-ageup'), name: tr('Çağ Atlama') };
+          const qd = run.kind === 'unit' ? this._udef(run.id) : run.kind === 'tech' ? TECHS[run.id] : run.kind === 'lv' ? { icon: ico('b-tower'), name: tr('Kuleyi Geliştir') } : { icon: ico('c-ageup'), name: tr('Çağ Atlama') };
           const b = el('div', 'qi', `${qd?.icon || ico('x-unknown')}${run.count > 1 ? `<b class="qcnt">${run.count}</b>` : ''}<i></i>`);
           const label = (run.count > 1 ? `${run.count} × ` : '') + (tr(qd?.name) || run.id);
           const promote = () => {
@@ -2058,8 +2121,8 @@ export class UI {
         // several buildings: "N × name" (same type) or "N bina seçili" (mixed) + combined queue summary
         const same = ents.every((x) => x.type === ents[0].type), d0 = this._def(ents[0]);
         const cnt = {}; let tot = 0;
-        for (const x of ents) for (const q of x.queue || []) { const k = q.kind === 'unit' ? q.id : q.kind === 'tech' ? 't:' + q.id : 'age'; cnt[k] = (cnt[k] || 0) + 1; tot++; }
-        const parts = Object.keys(cnt).map((k) => { const qd = k === 'age' ? { icon: ico('c-ageup') } : k.startsWith('t:') ? TECHS[k.slice(2)] : UNITS[k]; return `<span>${qd?.icon || '❔'} <b>${cnt[k]}</b></span>`; });
+        for (const x of ents) for (const q of x.queue || []) { const k = q.kind === 'unit' ? q.id : q.kind === 'tech' ? 't:' + q.id : q.kind === 'lv' ? 'lv' : 'age'; cnt[k] = (cnt[k] || 0) + 1; tot++; }
+        const parts = Object.keys(cnt).map((k) => { const qd = k === 'age' ? { icon: ico('c-ageup') } : k === 'lv' ? { icon: ico('b-tower') } : k.startsWith('t:') ? TECHS[k.slice(2)] : UNITS[k]; return `<span>${qd?.icon || demir('help')} <b>${cnt[k]}</b></span>`; });
         host = el('div', 'selinfo', `<div class="selname">${same ? `${ents.length} × ${esc(tr(d0.name))}` : tr('{0} bina seçili', ents.length)}</div>` +
           (same && tot ? `<div class="stats">${tr('Kuyruk:')} ${parts.join(' ')} <span class="mbq">· ${tr('sıradaki:')} <b>%0</b></span></div><div class="hpbar mbqbar"><i></i></div>` : ''));
         p.append(host);
@@ -2109,7 +2172,7 @@ export class UI {
   // one unit / building tile of a multi-selection
   _muTile(e) {
     const d = this._def(e);
-    const m = el('div', 'mu', `${d.icon || ico('x-unknown')}<i></i>`);
+    const m = el('div', 'mu', `${faceOf(e, d)}<i></i>`);
     m._id = e.id; m._type = e.type;
     this._tip(m, () => ({ name: tr(d.name), desc: tr('Tıkla: yalnızca bunu seç. Shift + tık ya da sağ tık: seçimden çıkar.') }));
     const drop = () => { this._click(); this._hideTip(); this.app.select?.((this.app.selection || this.sel).filter((id) => id !== e.id)); };
@@ -2155,7 +2218,7 @@ export class UI {
     let sig = this.page + '|' + (this.app.input?.placing || '') + '|' + (p?.age ?? 0) + '|' + (p?.techs?.size ?? 0) + '|' + (p?.bell ? 1 : 0) + '|' + ents.length + '|';
     if (ents.some(e => e.type === 'towncenter')) sig += this.ageBtn?.disabled ? 'aging|' : '';
     if (ents.length) {
-      sig += ents.map((x) => x.id + ':' + x.type + (x.done ? 'd' : 'u') + (x.locked ? 'L' : '') + (x.queue ? x.queue.map((q) => q.kind + q.id).join(';') : '') + (x.form || '')).join(',');
+      sig += ents.map((x) => x.id + ':' + x.type + (x.done ? 'd' : 'u') + (x.locked ? 'L' : '') + (x.lv || '') + (x.queue ? x.queue.map((q) => q.kind + q.id).join(';') : '') + (x.form || '')).join(',');
     }
     if (sig !== this.cardSig) { this.cardSig = sig; this._renderCard(ents); if (this.tut) safe(() => this.tut.applyHl()); }
     for (const b of this.buttons) {
@@ -2197,7 +2260,7 @@ export class UI {
     const delBld = {
       icon: ico('x-delete'), name: tr('Sil'), desc: tr('Binayı silmek için Delete tuşuna bas.'),
       run: () => {
-        if (ents.length === 1 && safe(() => g.isLastTownCenter?.(ents[0]), false)) this.toast(tr('Son Kağan Otağı silinemez'), 'warn');
+        if (ents.length === 1 && safe(() => g.isLastTownCenter?.(ents[0]), false)) this.toast(tr('Son Şehir Merkezi silinemez'), 'warn');
         else this.toast(tr('Silmek için Delete tuşuna bas'), 'info');
         return false;
       },
@@ -2253,20 +2316,30 @@ export class UI {
       put({ icon: ico('x-explore'), name: tr('Keşfet'), desc: tr('Seçili birimler haritada kendi kendine dolaşıp keşfedilmemiş bölgeleri açar. Başka bir emir verene kadar sürer.'), run: () => safe(() => g.cmdExplore(ids), false) !== false }, 11);
       const tp = ents.find((u) => u.type === 'transport');
       const land = ents.filter((u) => u.kind === 'unit' && !u.naval && u.owner === this._me());
-      if (!tp && land.length && g.units.some((s) => !s.dead && s.type === 'transport' && s.owner === this._me())) {
-        const ship = () => { let best = null, bd = 1e9; const c = land[0]; for (const s of g.units) { if (s.dead || s.type !== 'transport' || s.owner !== this._me() || (s.cargo || []).length >= cargoCap(s)) continue; const d = (s.x - c.x) ** 2 + (s.z - c.z) ** 2; if (d < bd) { bd = d; best = s; } } return best; };
+      if (land.length && g.units.some((s) => !s.dead && s.type === 'transport' && s.owner === this._me())) {
+        const ship = () => { let best = null, bd = 1e9; const c = land[0]; for (const s of tp ? ents : g.units) { if (s.dead || s.type !== 'transport' || s.owner !== this._me() || (s.cargo || []).length >= cargoCap(s)) continue; const d = (s.x - c.x) ** 2 + (s.z - c.z) ** 2; if (d < bd) { bd = d; best = s; } } return best; };
         put({
-          icon: ico('u-transport'), name: tr('Gemiye Bin'), desc: tr('Seçili birimler en yakın boş yeri olan nakliye gemisine gidip biner (bir gemi {0} birim alır). Gemiye sağ tıklamak da bindirir.', UNITS.transport.cargo || 10),
+          icon: ico('u-transport'), name: tr('Gemiye Bin'), desc: tr('Seçili birimlerin hepsi birden en yakın nakliye gemisine biner, en hızlılar önce. Bir gemi {0} birim alır, artanlar yakındaki öbür gemilere gider. Gemiye sağ tıklamak ya da L tuşu da bindirir.', UNITS.transport.cargo || 10),
           check: () => (ship() ? { ok: true } : { ok: false, reason: tr('Bütün nakliye gemileri dolu') }),
-          run: () => { const s = ship(); return !!s && !!safe(() => g.cmdBoard(land.map((u) => u.id), s.id), false); },
+          run: () => { const s = ship(); return !!s && !!safe(() => g.cmdBoard(ids, s.id), false); },
         }, 12);
       }
-      if (tp) {
+      if (tp && !land.length) {
+        const tps = ents.filter((u) => u.type === 'transport'), any = () => tps.filter((t) => (t.cargo || []).length || onWay(g, t).length);
         put({
-          icon: ico('x-unload'), name: tr('İndir'), desc: tr('Nakliye gemisindeki birimleri en yakın kıyıya indirir. Başka bir kıyı için: gemi seçiliyken karaya sağ tıkla.'),
-          check: () => ((tp.cargo || []).length ? { ok: true } : { ok: false, reason: tr('Gemi boş') }),
-          run: () => !!safe(() => g.cmdUnload(tp.id, tp.x, tp.z) || this.app.input?.startUnload?.(tp.id), false),
+          icon: ico('x-unload'), name: tr('İndir'), desc: tr('Seçili gemilerdeki herkesi en yakın kıyıya indirir (L). Başka bir kıyı için: gemi seçiliyken karaya sağ tıkla. Gemi, binmek için yolda olanları bekler; ikinci emirde beklemeden kalkar.'),
+          check: () => (any().length ? { ok: true } : { ok: false, reason: tr('Gemi boş') }),
+          run: () => { let ok = false; for (const t of any()) if (safe(() => g.cmdUnload(t.id, t.x, t.z), false)) ok = true; return ok || !!safe(() => this.app.input?.startUnload?.(tp.id), false); },
         }, 12);
+      }
+      const holy = ents.filter((u) => u.type === 'ayinci');
+      if (holy.length) {
+        const gate = () => { let best = null, bd = 1e9; for (const b of g.buildings) { if (b.dead || !b.done || b.type !== 'otuken' || b.owner !== this._me() || ritualReady(b)) continue; const d = (b.x - holy[0].x) ** 2 + (b.z - holy[0].z) ** 2; if (d < bd) { bd = d; best = b; } } return best; };
+        put({
+          icon: ico('b-otuken'), name: tr('Ritüele Başla'), desc: tr('En yakın Titan Kapısı’na gidip {0} saniyelik ritüeli yapar. Ritüel bitince bir titan çağırabilirsin. Kapıya sağ tıklamak da olur.', RITE_S),
+          check: () => (gate() ? { ok: true } : { ok: false, reason: tr('Ritüel bekleyen bir Titan Kapın yok') }),
+          run: () => { const b = gate(); return !!b && !!safe(() => g.cmdRitual(holy.map((u) => u.id), b.id), false); },
+        }, slots[0] == null ? 0 : null);
       }
       put(placing ? cancelPlace : del, 14);
       return slots;
@@ -2319,6 +2392,27 @@ export class UI {
         run: () => !!safe(() => g.cmdOpenGate(pick.id), false),
       }, 0);
     }
+    if (e.type === 'tower') {
+      // one step up for every selected tower that can take it (rules: Game.canTowerUp, TOWER_UP)
+      const pick = () => pool.find((b) => safe(() => g.canTowerUp(b).ok, false)) || pool.find((b) => safe(() => g.canTowerUp(b).up, null)) || e;
+      const c0 = safe(() => g.canTowerUp(pick()), {}), up = c0.up;
+      if (up && up.age - 1 > (p.age | 0)) put(false, 0);
+      else put({
+        icon: ico('b-tower'), name: up ? tr('Kuleyi Geliştir ({0}. seviye)', c0.lv + 1) : tr('Kuleyi Geliştir'), cost: up ? up.cost : undefined, time: up ? up.time * QUEUE_TIME_MUL / sb : undefined,
+        desc: up ? tr('Bu kuleyi güçlendirir: ilk hâline göre hasar +{0}, menzil +{1}, can +%{2}', up.atk, up.range, Math.round(up.hp * 100 - 100)) + (up.shots > 1 ? tr(', aynı anda {0} ok', up.shots) : '') + '.' : tr('Bu kule en üst seviyede.'),
+        check: () => { const c = safe(() => g.canTowerUp(pick()), { ok: false }); return c.ok ? { ok: true } : { ok: false, locked: c.age != null, reason: c.age != null ? tr('Gerekli çağ: ') + tr(AGES[c.age].name) : tr(c.reason || '') }; },
+        run: () => { let ok = false; for (const b of pool) if (safe(() => g.canTowerUp(b).ok && g.cmdTowerUp(b.id), false)) ok = true; return ok; },
+      }, 0);
+    }
+    if (e.type === 'otuken') {
+      const men = () => g.units.filter((u) => !u.dead && !u.aboard && u.owner === this._me() && u.type === 'ayinci'), nm = tr(this._udef('ayinci').name);
+      const gate = () => pool.find((b) => !ritualReady(b) && !b.ritualBy);
+      put({
+        icon: ico('b-otuken'), name: tr('Ritüeli Başlat'), desc: tr('En yakın {0} bu kapıya gelip {1} saniye ritüel yapar. Ritüel bitince bir titan çağırabilirsin; her titan için yeni bir ritüel gerekir.', nm, RITE_S),
+        check: () => (pool.every((b) => ritualReady(b)) ? { ok: false, reason: tr('Ritüel tamam: titan çağır') } : !gate() ? { ok: false, reason: tr('Ritüel sürüyor') } : men().length ? { ok: true } : { ok: false, reason: tr('Önce {0} yetiştir', nm) }),
+        run: () => { const b = gate(); return !!b && !!safe(() => g.cmdRitual(men().map((u) => u.id), b.id), false); },
+      }, 5);
+    }
     if (e.type === 'gate') {
       const locked = !!e.locked;
       put({
@@ -2331,17 +2425,18 @@ export class UI {
       }, 0);
     }
     for (const uid of bd.trains || []) {
-      const u = UNITS[uid]; if (!u) continue;
+      const u = this._udef(uid); if (!u || (u.civ && u.civ !== p.civ)) continue;
       if (later(u.age)) { put(false); continue; }
       if ((u.reqTech && !p.techs?.has(u.reqTech)) || (u.upgradedBy && p.techs?.has(u.upgradedBy))) { put(false); continue; }   // (final-form lines: the upgraded unit replaces the old one)
       put({
         icon: u.icon || ico('x-unknown'), name: tr(u.name), cost: u.cost, time: u.time * QUEUE_TIME_MUL / (sb * (1 + (p.mods?.train || 0) + (e.type === 'factory' ? (p.mods?.factory || 0) : 0))),
-        desc: tr(u.desc) || '', extraHtml: this._unitTipHtml(uid, this._me(), `${ico('x-pop')}${u.pop ?? 1}` + (pool.length > 1 ? tr(' · {0} binada aynı anda', pool.length) : '') + tr(' · Shift: 5 adet')),
+        desc: tr(u.desc) || '', extraHtml: this._unitTipHtml(uid, this._me(), `${ico('r-pop')}${u.pop ?? 1}` + (pool.length > 1 ? tr(' · {0} binada aynı anda', pool.length) : '') + tr(' · Shift: 5 adet')),
         check: () => {
           if (!safe(() => g.isUnlocked(this._me(), 'unit', uid), true)) return { ok: false, locked: true, reason: tr('Gerekli çağ: ') + (tr(AGES[u.age]?.name) || u.age) };
           if (!afford(u.cost)) return { ok: false, reason: tr('Yetersiz kaynak') };
-          if (p.pop + (u.pop ?? 1) > p.popCap) return { ok: false, reason: tr('Nüfus sınırı dolu (1000)') };
-          if (u.titan && safe(() => g.titanCount(this._me(), uid), 0) >= TITAN_MAX) return { ok: false, reason: tr('Titan sınırı dolu: bu titandan aynı anda en çok {0} tane', TITAN_MAX) };
+          if (p.pop + (u.pop ?? 1) > p.popCap) return { ok: false, reason: p.popCap < MAX_POP ? tr('Nüfus sınırı dolu, ev kur') : tr('Nüfus sınırı dolu ({0})', MAX_POP) };
+          if (u.titan && safe(() => g.titanCount(this._me()), 0) >= TITAN_MAX) return { ok: false, reason: tr('Titan sınırı dolu: aynı anda toplam en çok {0} titan', TITAN_MAX) };
+          if (u.titan && !pool.some((b) => ritualReady(b))) return { ok: false, reason: tr('Önce kapıda {0} saniyelik ritüel yapılmalı', RITE_S) };
           return { ok: true };
         },
         run: () => {
@@ -2409,13 +2504,13 @@ export class UI {
           desc: (na.unlockText || []).map((x) => tr(x)).join(' · ') || tr('Sonraki çağa geç.'),
           extraHtml: this._ageBldHtml(p, na),
           check: () => { const r = safe(() => g.canAgeUp(this._me()), { ok: false, reason: '' }) || { ok: false }; return { ok: !!r.ok, reason: r.reason }; },
-          run: () => pool.some((b) => safe(() => g.ageUp(b.id), false)),
+          run: () => this._pickAge(p.age + 1, (ids) => pool.some((b) => safe(() => g.ageUp(b.id, ids), false))),
         }, 9);
       }
       put({
         icon: ico('c-bell'), lbl: p.bell ? tr('İşe Dön') : tr('Zil'),
         name: p.bell ? tr('İşçileri Gönder') : tr('Şehir Zili'),
-        desc: p.bell ? tr('Tekrar bas: tüm köylüler son kaldıkları işe geri döner.') : tr('Tüm köylüleri en yakın Kağan Otağı\'na çağırır. Tekrar basınca herkes son kaldığı işe geri döner.'),
+        desc: p.bell ? tr('Tekrar bas: tüm köylüler son kaldıkları işe geri döner.') : tr('Tüm köylüleri en yakın Şehir Merkezi\'na çağırır. Tekrar basınca herkes son kaldığı işe geri döner.'),
         run: () => safe(() => g.cmdTownBell?.(this._me()), false),
       }, 10);
     }
@@ -2717,7 +2812,7 @@ export class UI {
     // resources (drawn under fog so unexplored ones stay hidden)
     if (!this._mmRes || this._mmResG !== g) {
       this._mmResG = g; this._mmRes = [];
-      for (const e of g.entities.values()) if (e.kind === 'resource' && e.type !== 'tree' && e.type !== 'deer' && e.type !== 'wolf' && e.type !== 'bear') this._mmRes.push(e);
+      for (const e of g.entities.values()) if (e.kind === 'resource' && e.type !== 'tree' && e.type !== 'deer' && e.type !== 'wolf' && e.type !== 'bear' && !serpentDef(e.type)) this._mmRes.push(e);
     }
     {
       const res = this._mmRes;
@@ -2803,6 +2898,7 @@ export class UI {
         }
       }
     }
+    lairDots(ctx, g, k, pHex, (e) => !hasVis || g.isEntityVisible(e));
     // selection highlight
     ctx.fillStyle = '#fff';
     for (let i = 0; i < this.sel.length; i++) {
@@ -2869,7 +2965,6 @@ export class UI {
     const isSpec = !!(this.game && this.game.players && this.game.players[this._me()] && this.game.players[this._me()].spectator);
     const title = over ? tr('Maç Bitti') : !net ? tr('Duraklatıldı') : mpPaused ? tr('Oyun Duraklatıldı') : tr('Menü');
     const m = el('div', 'modal panel t3-pause', `<h2>${title}</h2>`);
-    m.style.width = 'min(420px, calc(92vw / var(--zv, 1)))';
     if (over) m.append(el('div', 'pause-info', esc(tr('Maç sona erdi.'))));
     else if (net) m.append(el('div', 'pause-info', esc(mpPaused ? (net.pausedBy || tr('Bir oyuncu')) + tr(' oyunu herkes için duraklattı.') : isSpec ? tr('İzleme modu: maç sürüyor.') : tr('Çok oyunculu maç sürüyor; duraklatırsan herkes için durur.'))));
     this.pauseInfoEl = el('div', 'pause-info'); m.append(this.pauseInfoEl);
@@ -2967,7 +3062,7 @@ export class UI {
     const g = this.game, ps = this._statsPlayers(showAll);
     const row = (label, fn) => `<tr><td>${label}</td>${ps.map((p) => `<td>${fn(p)}</td>`).join('')}</tr>`;
     const st = (p) => p.stats || {};
-    let h = '<table class="st"><tr><th></th>' + ps.map((p) => `<th><span class="dot" style="background:${hex(PLAYER_COLORS[p.id] ?? 0xffffff)}"></span>${p.id === this._me() ? tr('Sen') : this.game?.mp ? esc(this._pname(p.id)) + ` <small>T${this._teamOf(p.id)}</small>` : tr('Rakip ') + p.id}${p.defeated ? ' ☠' : ''}</th>`).join('') + '</tr>';
+    let h = '<table class="st"><tr><th></th>' + ps.map((p) => `<th>${civFlag(p.civ, PLAYER_COLORS[p.id] ?? 0xffffff)}${p.id === this._me() ? tr('Sen') : this.game?.mp ? esc(this._pname(p.id)) + ` <small>T${this._teamOf(p.id)}</small>` : tr('Rakip ') + p.id}${p.defeated ? ' ' + demir('skull') : ''}</th>`).join('') + '</tr>';
     h += row(tr('Skor'), (p) => `<b style="color:var(--gold)">${this._score(p)}</b>`);
     h += row(tr('Çağ'), (p) => tr(AGES[p.age]?.name) || p.age);
     // (players 2026-11-22) what each side has right now: soldiers (ships included) and villagers
@@ -3072,10 +3167,11 @@ export class UI {
     const m = el('div', 'modal panel t3-over', `<h2>${tr('İstatistikler')}</h2><div style="color:var(--dim)">${tr('Süre: {0} · Rakipler yalnızca keşfedildiğinde listelenir', fmtTime(this.game.time || 0))}</div>${this._statsTable(false)}`);
     this._graphs(m, false);
     const b = el('button', 'mbtn small', tr('Kapat')); b.onclick = () => { this._click(); this._closeModal(); };
-    m.append(b); this.modalEl.append(m); this.modalEl.classList.remove('hidden');
+    const bs = el('div', 'm-btns'); bs.append(b); m.append(bs); this.modalEl.append(m); this.modalEl.classList.remove('hidden');
   }
   showGameOver(won) {
     if (this.gameOverShown || !this.game) return;
+    this.kutClose?.();   // (an open choice of the new age would hide the result)
     this.gameOverShown = true; this.modalLocked = true; this.techTiles = null;
     this.pauseEl.classList.add('hidden');
     this.modalEl.innerHTML = '';
@@ -3088,7 +3184,8 @@ export class UI {
       : `<h1 class="${won ? 'win' : 'lose'}">${won ? tr('ZAFER') : tr('YENİLGİ')}</h1><div style="color:var(--dim)">${wtxt}${won ? (this.game.mp ? tr('Takımın tüm rakipleri alt etti.') : tr('Tüm rakiplerini alt ettin. Uygarlığın çağlara damga vurdu.')) : tr('Uygarlığın tarihe karıştı.')} · ${tr('Süre: {0}', fmtTime(this.game.time || 0))}</div>`;
     const m = el('div', 'modal panel t3-over', `${headHtml}${this._statsTable(true)}`);
     this._graphs(m, true);
-    const btn = (t, fn, cls = '') => { const b = el('button', 'mbtn small ' + cls, t); b.onclick = () => { this._click(); fn(b); }; m.append(b); };
+    const bs = el('div', 'm-btns'); m.append(bs);
+    const btn = (t, fn, cls = '') => { const b = el('button', 'mbtn small ' + cls, t); b.onclick = () => { this._click(); fn(b); }; bs.append(b); };
     const cfg = this.game.cfg;
     if (!this.app.net) btn(tr('Yeniden Oyna'), (b) => withBusy(b, () => { this._closeModal(true); this.app.newGame({ ...cfg, seed: (Math.random() * 1e9) | 0 }); }, { paint: true, loading: tr('Dünya kuruluyor') }), 'primary');
     btn(tr('Haritayı İzle'), () => { safe(() => this.app.recordGame?.(this.game, true)); this._closeModal(true); if (!this.app.net) { this.game.spectate = true; safe(() => this.app.setPaused?.(false)); } this.toast?.(tr('👁 Tüm harita açıldı — izleme modu'), 'info'); });
@@ -3504,7 +3601,7 @@ export class UI {
       head.innerHTML = '<div class="lb-head-row"><h2>' + tr('Lobi') + '</h2></div><div class="lb-hint">' + (priv ? tr('Özel oda: listede görünmez, yalnızca davet veya oda koduyla katılınabilir.') : tr('Soldaki listeden çevrimiçi oyuncuları davet et; daveti kabul eden lobine girer.')) + '</div>';
       const hrow = head.querySelector('.lb-head-row');
       if (roomCode) {
-        const cb = el('button', 'lb-code' + (priv ? ' priv' : ''), (priv ? '🔒 ' + tr('Özel Oda') + ' · ' : '') + tr('Kod: {0}', roomCode));
+        const cb = el('button', 'lb-code' + (priv ? ' priv' : ''), (priv ? demir('lock') + ' ' + tr('Özel Oda') + ' · ' : '') + tr('Kod: {0}', roomCode));
         cb.type = 'button'; cb.title = tr('Oda kodunu kopyala');
         cb.onclick = () => {
           this._click();
@@ -3530,6 +3627,10 @@ export class UI {
         const canTeam = mine || (host && s.kind === 'ai');
         if (canTeam) row.append(sel(s.kind === 'human' ? TEAMS_H : TEAMS, s.spectator ? 0 : (s.team || 1), (v) => (mine ? call('setTeam', +v) : call('setSlot', i, { team: +v })), 'lb-team'));
         else row.append(el('span', 'lb-teamtag', s.spectator ? tr('İzle') : tr('Takım ') + esc(s.team || 1)));
+        if (!s.spectator) {
+          const cn = canTeam ? sel(civOptions(), s.civ || 'random', (v) => (mine ? call('setCiv', v) : call('setSlot', i, { civ: v })), 'lb-civ') : el('span', 'lb-teamtag', (civOptions().find((c) => c[0] === (s.civ || 'random')) || [])[1]);
+          cn.title = civTitle(s.civ); row.append(cn);
+        }
         if (s.kind === 'ai') {
           if (host) row.append(sel(DIFF, s.difficulty || 'normal', (v) => call('setSlot', i, { difficulty: v })));
           else row.append(el('span', 'lb-teamtag', (DIFF.find((d) => d[0] === s.difficulty) || DIFF[1])[1]));
@@ -3735,7 +3836,7 @@ export class UI {
       if (!this._clearRz) { this._clearRz = () => { this._clearSig = null; this._clearDirty = false; this._chatPosDirty = true; safe(() => this._clearTop()); }; window.addEventListener('resize', this._clearRz); }
       requestAnimationFrame(() => this._clearRz());
       const head = el('div', 'chathead');
-      const tg = el('button', 'chattoggle', '💬<span class="chatbadge hidden"></span>');
+      const tg = el('button', 'chattoggle', demir('chat') + '<span class="chatbadge hidden"></span>');
       tg.title = tr('Sohbet (Enter)');
       tg.onmousedown = (ev) => ev.preventDefault();   // keep focus in the input while open
       tg.onclick = () => { this._click(); if (this.chatOpen) this.closeChat(); else this.openChat(); };
@@ -3749,7 +3850,7 @@ export class UI {
       mode.onclick = () => { this._click(); this._setChatTeam(!this._chatTeam); i.focus(); };
       const i = el('input', 'mpinput'); i.maxLength = FB_MAX; i.placeholder = tr('Mesaj yaz… (@claude: hata / öneri bildir)'); i.autocomplete = 'off'; i.spellcheck = false;
       // 📷: attach a screenshot of the game to the next @claude line (2026-11-25)
-      const cam = el('button', 'chatshot', '📷'); cam.type = 'button'; cam.title = tr('Ekran görüntüsü ekle (yalnız @claude mesajlarına)');
+      const cam = el('button', 'chatshot', demir('cam')); cam.type = 'button'; cam.title = tr('Ekran görüntüsü ekle (yalnız @claude mesajlarına)');
       cam.setAttribute('aria-pressed', 'false');
       cam.onmousedown = (ev) => ev.preventDefault();
       cam.onclick = () => { this._click(); this._chatShot = !this._chatShot; cam.classList.toggle('on', this._chatShot); cam.setAttribute('aria-pressed', String(this._chatShot)); i.focus(); };
@@ -3900,15 +4001,15 @@ export class UI {
     if (!m.sys) {
       if (m.team) line.append(el('span', 'ctag', '[' + tr('Takım') + ']'));
       const watching = !!(p && ((p.defeated && !p.left && p.kind !== 'ai' && !p.isAI) || p.spectator));
-      const n = el('b', 'cn'); n.textContent = (mine ? tr('Sen') : (m.name || (pid != null ? this._pname(pid) : '?'))) + (watching ? ' 👁' : '') + ':';
-      if (watching) n.title = tr('İzliyor');
+      const n = el('b', 'cn'); n.textContent = (mine ? tr('Sen') : (m.name || (pid != null ? this._pname(pid) : '?'))) + ':';
+      if (watching) { n.title = tr('İzliyor'); n.insertAdjacentHTML('afterbegin', demir('eye') + ' '); }
       const col = p?.color ?? (pid != null ? PLAYER_COLORS[pid] : null);
       if (col != null) n.style.color = typeof col === 'number' ? hex(col) : String(col);
       line.append(n);
     }
     const tx = el('span', 'cx');
     for (const part of clipChat(m.text).split(/(@claude)/i)) {
-      if (/^@claude$/i.test(part)) tx.append(el('span', 'cmention', '@claude')); else if (part) tx.append(document.createTextNode(part));
+      if (/^@claude$/i.test(part)) tx.append(el('span', 'cmention', '@claude')); else if (part) tx.append(m.sys ? simgeYaz(el('span'), part) : document.createTextNode(part));
     }
     line.append(tx);
     const f = this.chatFeed, nearBottom = f.scrollHeight - f.scrollTop - f.clientHeight < 40;
@@ -4019,8 +4120,8 @@ export class UI {
       const ally = this._ally(me, id), you = id === me;
       const res = ((ally && !you) || isSpec) ? `<span class="sbres">${RES_LIST.map((r) => `${RES_ICON[r]}${Math.floor(p.res?.[r] || 0)}`).join(' ')}</span>` : '';
       const watching = !!(p.defeated && !p.left && p.kind !== 'ai' && !p.isAI);
-      const specMark = watching ? `<span title="${esc(tr('İzliyor'))}"> 👁</span>` : '';
-      h += `<div class="sbrow${you ? ' you' : ally ? ' ally' : ''}${p.defeated || p.left ? ' out' : ''}" data-pid="${id}" title="${esc(watching ? tr('İzliyor') : tr('Köyüne git'))}"><span class="dot" style="background:${pHex(id)}"></span><span class="sbn">${esc(this._pname(id))}${p.kind === 'ai' ? ' 🤖' : ''}${p.defeated ? ' ☠' : p.left ? ' ⏏' : ''}${specMark}</span><span class="sbt team${this._teamOf(id)}">T${this._teamOf(id)}</span><span class="sba">${esc((tr(AGES[p.age]?.name) || '').split(' ')[0])}</span>${res}</div>`;
+      const specMark = watching ? `<span title="${esc(tr('İzliyor'))}"> ${demir('eye')}</span>` : '';
+      h += `<div class="sbrow${you ? ' you' : ally ? ' ally' : ''}${p.defeated || p.left ? ' out' : ''}" data-pid="${id}" title="${esc(watching ? tr('İzliyor') : tr('Köyüne git'))}">${p.civ ? civFlag(p.civ, pHex(id)) : `<span class="dot" style="background:${pHex(id)}"></span>`}<span class="sbn">${esc(this._pname(id))}${p.kind === 'ai' ? ' ' + demir('gear') : ''}${p.defeated ? ' ' + demir('skull') : p.left ? ' ' + demir('exit') : ''}${specMark}</span><span class="sbt team${this._teamOf(id)}">T${this._teamOf(id)}</span><span class="sba">${esc((tr(AGES[p.age]?.name) || '').split(' ')[0])}</span>${res}</div>`;
     }
     if (h !== this.scoreSig) { this.scoreSig = h; this.scoreEl.innerHTML = h; this._chatPosDirty = true; }
   }

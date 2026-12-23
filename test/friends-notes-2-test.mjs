@@ -1,5 +1,5 @@
 // Friends' notes, second round (owner 2026-12-14): 50-unit transports, at most 5 a player, the temple's shaman warriors
-// (Kara Kam's spirit fire splashes, the Baksı's drum slows foes only), the three Yeniçeri, the new siege engines.
+// (Ateş Şamanı's spirit fire splashes, the Davulcu Şaman's drum slows foes only), the three Yeniçeri, the new siege engines.
 // node test/friends-notes-2-test.mjs
 import { Game, cargoCap } from '../src/sim/game.js';
 import { UNITS, BUILDINGS } from '../src/data.js';
@@ -15,18 +15,18 @@ const fresh = (seed = 7) => {
 const step = (g, s) => { for (let i = 0; i < s * 30; i++) g.update(1 / 30); };
 
 // --- where the new units come from
-ok(BUILDINGS.barracks.trains.includes('yeniceri') && BUILDINGS.barracks.trains.includes('musketeer'), 'the Er Otağı trains the sword and the archer Yeniçeri');
-ok(BUILDINGS.stable.trains.includes('atliyeniceri'), 'the Çiftlik trains the Atlı Yeniçeri');
-ok(['healer', 'karakam', 'baksi'].every(t => BUILDINGS.temple.trains.includes(t)), 'the temple trains Kam Ana, Kara Kam and Baksı');
+ok(BUILDINGS.barracks.trains.includes('yeniceri') && BUILDINGS.barracks.trains.includes('musketeer'), 'the Kışla trains the sword and the archer Yeniçeri');
+ok(BUILDINGS.stable.trains.includes('atliyeniceri'), 'the Ahır trains the Atlı Yeniçeri');
+ok(['healer', 'karakam', 'baksi'].every(t => BUILDINGS.temple.trains.includes(t)), 'the temple trains Şifacı, Ateş Şamanı and Davulcu Şaman');
 ok(UNITS.karakam.atk > 0 && UNITS.baksi.atk > 0, 'the temple shamans deal damage');
 {
   const g = fresh(); const t = g._addBuilding('temple', 0, 60, 60, true); const b = g._addBuilding('barracks', 0, 75, 60, true), s = g._addBuilding('stable', 0, 90, 60, true);
-  ok(g.train(t.id, 'karakam') && g.train(t.id, 'baksi'), 'a temple queues a Kara Kam and a Baksı');
+  ok(g.train(t.id, 'karakam') && g.train(t.id, 'baksi'), 'a temple queues a Ateş Şamanı and a Davulcu Şaman');
   ok(g.train(b.id, 'yeniceri') && g.train(s.id, 'atliyeniceri'), 'the barracks and the stable queue the new Yeniçeri');
 }
 
-// --- transports: 50 aboard, 5 a player
-ok(cargoCap({ type: 'transport' }) === 50, 'a transport carries 50');
+// --- transports: 40 aboard, 5 a player
+ok(cargoCap({ type: 'transport' }) === 40, 'a transport carries 40');
 {
   const g = fresh();
   const docks = [0, 1, 2, 3, 4, 5].map(i => g._addBuilding('dock', 0, 30 + i * 12, 30, true));
@@ -39,10 +39,10 @@ ok(cargoCap({ type: 'transport' }) === 50, 'a transport carries 50');
   const men = []; for (let i = 0; i < 60; i++) men.push(g._addUnit('spearman', 1, sh.lx + (i % 6) * .2, sh.lz + ((i / 6) | 0) * .2));
   let full = 0; g.events.on('shipFull', () => full++);
   g.cmdBoard(men.map(u => u.id), tp.id); step(g, 10);
-  ok(tp.cargo.length === 50, `50 board, the rest stay ashore (${tp.cargo.length} aboard)`);
+  ok(tp.cargo.length === 40, `40 board, the rest stay ashore (${tp.cargo.length} aboard)`);
 }
 
-// --- Baksı's drum slows foes, not friends; Kara Kam's fire splashes
+// --- Davulcu Şaman's drum slows foes, not friends; Ateş Şamanı's fire splashes
 {
   const g = fresh();
   const foe = g._addUnit('swordsman', 1, 80, 80), friend = g._addUnit('swordsman', 0, 80.5, 80);
@@ -57,16 +57,16 @@ ok(cargoCap({ type: 'transport' }) === 50, 'a transport carries 50');
   const g = fresh();
   const kam = g._addUnit('karakam', 0, 60, 60), a = g._addUnit('spearman', 1, 66, 60), b = g._addUnit('spearman', 1, 66.6, 60.3);
   const hp0 = [a.hp, b.hp]; g.cmdAttack([kam.id], a.id); step(g, 6);
-  ok(a.hp < hp0[0] && b.hp < hp0[1], `the Kara Kam's spirit fire burns its target and the one beside it (${Math.round(a.hp)}, ${Math.round(b.hp)})`);
+  ok(a.hp < hp0[0] && b.hp < hp0[1], `the Ateş Şamanı's spirit fire burns its target and the one beside it (${Math.round(a.hp)}, ${Math.round(b.hp)})`);
 }
 
 // --- siege engines: real engines now
-ok(UNITS.cannon.name === 'Çark Yayı' && UNITS.artillery.name === 'Büyük Mancınık', 'the Arrade and the Ejder Mancınığı are gone');
-ok(UNITS.cannon.proj === 'arrow' && UNITS.cannon.bolt, 'the Çark Yayı shoots heavy bolts');
+ok(UNITS.cannon.name === 'Dev Yay' && UNITS.artillery.name === 'Büyük Mancınık', 'the Arrade and the Ejder Mancınığı are gone');
+ok(UNITS.cannon.proj === 'arrow' && UNITS.cannon.bolt, 'the Dev Yay shoots heavy bolts');
 { // its bolts land (a projectile type the sim does not know never arrives)
   const g = fresh(); const c = g._addUnit('cannon', 0, 40, 48), t = g._addUnit('heavyinf', 1, 47, 48); const hp0 = t.hp;
   g.cmdAttack([c.id], t.id); step(g, 8);
-  ok(t.hp < hp0 || t.dead, `the Çark Yayı's bolts hit (${Math.round(t.hp)} / ${hp0})`);
+  ok(t.hp < hp0 || t.dead, `the Dev Yay's bolts hit (${Math.round(t.hp)} / ${hp0})`);
   ok(g.projectiles.every(p => Number.isFinite(p.dur)), 'every projectile has a finite flight time');
 }
 

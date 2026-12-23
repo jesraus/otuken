@@ -12,7 +12,7 @@ ok(deleteConfirmText([{ id: 1, kind: 'unit', type: 'villager', done: true }]) ==
 ok(deleteConfirmText([{ id: 2, kind: 'building', type: 'house', done: true }]) === null, 'single house deletes at once');
 ok(deleteConfirmText([{ id: 3, kind: 'building', type: 'castle', done: true }]) === null, 'single non-TC building deletes at once');
 ok(deleteConfirmText([{ id: 4, kind: 'building', type: 'towncenter', done: false }]) === null, 'single unfinished TC foundation deletes at once');
-ok(deleteConfirmText([{ id: 5, kind: 'building', type: 'towncenter', done: true }]) === 'Kağan Otağı silinsin mi?', 'single finished Town Center asks');
+ok(deleteConfirmText([{ id: 5, kind: 'building', type: 'towncenter', done: true }]) === 'Şehir Merkezi silinsin mi?', 'single finished Town Center asks');
 ok(deleteConfirmText([{ id: 1, kind: 'unit', type: 'villager' }, { id: 2, kind: 'unit', type: 'spearman' }]) === '2 seçili birim ve bina silinsin mi?', '2 units ask with exact message');
 ok(deleteConfirmText([
   { id: 1, kind: 'unit', type: 'villager' },
@@ -65,7 +65,7 @@ ok(deleteConfirmText([
   ok(askOpen() === false && uiRoot.children.length === 0, 'dialog closed cleanly after Enter');
 
   // Escape cancels
-  const p2 = ask({ title: 'Emin misin?', text: 'Kağan Otağı silinsin mi?', ok: 'Sil', cancel: 'Vazgeç', danger: true, focusOk: true });
+  const p2 = ask({ title: 'Emin misin?', text: 'Şehir Merkezi silinsin mi?', ok: 'Sil', cancel: 'Vazgeç', danger: true, focusOk: true });
   await tick();
   key('Escape');
   ok((await p2) === false, 'Escape cancels delete dialog');

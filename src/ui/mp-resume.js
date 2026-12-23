@@ -4,6 +4,7 @@ import { PLAYER_COLORS } from '../data.js';
 import { saveBadge, saveBadgeTitle, confirmDeleteSave, confirmDeleteSaves } from './cloud-ui.js';
 import { ask, askInput } from './ask.js';
 import { tr, loc, pn } from '../i18n.js';
+import { demir, simgele, simgeYaz } from '../icons.js';
 import { withBusy, showBusy, isBusy } from './busy.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -41,7 +42,7 @@ export function menuResume(ui, errText) {
   let busy = false;
   Promise.resolve(safe(() => app.listMpSaves({ fresh: true }), [])).then((l) => {
     list.innerHTML = '';
-    if (!l || !l.length) { list.innerHTML = tr('<div style="color:var(--dim);text-align:center;padding:20px">Çok oyunculu kayıt yok. Maç sırasında 💾 Kaydet\'e bas (kurucu 2 dakikada bir otomatik kaydeder).</div>'); return; }
+    if (!l || !l.length) { list.innerHTML = simgele(tr('<div style="color:var(--dim);text-align:center;padding:20px">Çok oyunculu kayıt yok. Maç sırasında 💾 Kaydet\'e bas (kurucu 2 dakikada bir otomatik kaydeder).</div>')); return; }
     const picked = new Set(), checks = [];
     const selAllBtn = el('button', 'mbtn small', tr('Tümünü Seç')); selAllBtn.type = 'button';
     const delSelBtn = el('button', 'mbtn small danger', tr('Seçilenleri Sil')); delSelBtn.type = 'button'; delSelBtn.disabled = true;
@@ -89,9 +90,9 @@ export function menuResume(ui, errText) {
     bar.append(selAllBtn, delSelBtn, delAllBtn);
     bar.classList.remove('hidden');
     for (const s of l) {
-      const ppl = (s.players || []).map((p) => (p.kind === 'ai' ? '🤖 ' : '') + esc(pn(p.name)) + ' <small>' + (p.spectator ? tr('İzle') : 'T' + (p.team | 0)) + '</small>').join(' · ');
+      const ppl = (s.players || []).map((p) => (p.kind === 'ai' ? demir('gear') + ' ' : '') + esc(pn(p.name)) + ' <small>' + (p.spectator ? tr('İzle') : 'T' + (p.team | 0)) + '</small>').join(' · ');
       // (☁: the save is in the account's cloud only / newer there; downloaded when it is opened, e.g. on another PC)
-      const d = el('div', 'saveitem', `<span>${esc(saveBadge(s) + (s.name || s.key))}<br><small>${ppl}</small></span><small>${s.time ? new Date(s.time).toLocaleString(loc()) : ''}</small>`);
+      const d = el('div', 'saveitem', `<span>${saveBadge(s)}${esc(s.name || s.key)}<br><small>${ppl}</small></span><small>${s.time ? new Date(s.time).toLocaleString(loc()) : ''}</small>`);
       const chk = document.createElement('input'); chk.type = 'checkbox'; chk.className = 'savechk'; chk.title = tr('Seç');
       chk.onclick = (ev) => { ev.stopPropagation(); if (chk.checked) picked.add(s); else picked.delete(s); d.classList.toggle('picked', chk.checked); syncBar(); };
       d.prepend(chk);
@@ -114,7 +115,7 @@ export function menuResume(ui, errText) {
       d.onclick = () => {
         if (busy) return; busy = true; safe(() => ui._click());
         err.classList.add('hidden');
-        if (s.cloud === 'only' || s.cloud === 'newer') { const tm = d.querySelector(':scope > small'); if (tm) tm.textContent = tr('☁ İndiriliyor...'); }
+        if (s.cloud === 'only' || s.cloud === 'newer') { const tm = d.querySelector(':scope > small'); if (tm) simgeYaz(tm, tr('☁ İndiriliyor...')); }
         withBusy(d, async () => {
           try {
             const rec = await app.getSave(s.key);
@@ -185,7 +186,7 @@ export function showResumeLobby(ui, session) {
       const mine = s.kind === 'human' && s.peer && s.peer === my;
       const row = el('div', 'lb-slot ' + (s.spectator ? 'spectator' : 'team' + (s.team || 1)) + (mine ? ' mine' : ''));
       row.append(el('span', 'lb-sw', '')); row.lastChild.style.background = s.spectator ? '#9ab0c8' : hex(PLAYER_COLORS[i] ?? 0xffffff);
-      row.append(el('span', 'lb-name', esc(pn(s.name)) + (s.peer && s.peer === st.hostPeer ? ' <small>👑</small>' : '') + (mine ? ' <small>' + tr('(sen)') + '</small>' : '')));
+      row.append(el('span', 'lb-name', esc(pn(s.name)) + (s.peer && s.peer === st.hostPeer ? ' <small>' + demir('crown') + '</small>' : '') + (mine ? ' <small>' + tr('(sen)') + '</small>' : '')));
       row.append(el('span', 'lb-teamtag', s.spectator ? tr('İzle') : tr('Takım {0}', esc(s.team || 1))));
       if (s.kind === 'ai') {
         row.append(el('span', 'lb-kind ai', tr('Yapay Zekâ')));
@@ -211,7 +212,7 @@ export function showResumeLobby(ui, session) {
     body.append(list);
     if (waiting.length) body.append(el('div', 'lb-hint', tr('Yer bekleyenler: {0}', waiting.map((w) => esc(w.name) + (w.peer === my ? tr(' (sen)') : '')).join(', ')) + (host ? tr(' — boş bir yeri kendileri seçebilir.') : '')));
     if (amWaiting) body.append(el('div', 'lb-hint', tr('Profilin kayıttaki oyunculardan biriyle eşleşmedi: oynayacağın boş yeri seç.')));
-    if (loading) body.append(el('div', 'lb-hint', '⏳ ' + esc(loading)));
+    if (loading) body.append(el('div', 'lb-hint', demir('hour') + ' ' + esc(loading)));
     if (errText) body.append(el('div', 'mperr', esc(errText)));
     foot.innerHTML = '';
     const mySlot = slots.find((s) => s.kind === 'human' && s.peer === my);

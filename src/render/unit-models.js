@@ -1,0 +1,70 @@
+// Ötüken - the people, beasts and titans made for the game (2026-12-22): every figure was drawn as a picture, turned into
+// 3D and cut by tools/make-units.py into the rigid parts of the game's own rigs, about 1700 triangles and one 256 px
+// picture each. entities.js puts them where its box-built figures stood, with the same pivots, so every animation, the
+// instanced drawing and the shader pose stay as they were. Until a file has arrived (or with ?birim=eski) the box figure
+// is drawn. The saturated blue of the pictures is the owner's colour: the shader repaints it (guUMat in entities.js).
+import * as THREE from 'three';
+import { assetUrls, cdnFailed, fetchAsset } from '../cdn.js';
+import { BODY, isWoman } from './unit-bodies.js';
+
+// the models there are (assets/models/units/<id>.bin + .webp)
+const IDS = new Set(['abra', 'alpatli', 'archer', 'at', 'atesmizrak', 'bear', 'berserker', 'bizans-evren', 'bizans-kumandan', 'bizans-tepegoz', 'bizans-tugrul', 'borulu', 'bozkurt', 'cin-evren', 'cin-kumandan', 'cin-tepegoz', 'cin-tugrul', 'deer', 'evren', 'guardsman', 'healer', 'heavyinf', 'karakam', 'kraken-govde', 'kraken-hazine', 'kraken-kol', 'kumandan', 'magara', 'magara2', 'rifleman', 'sasani-evren', 'sasani-kumandan', 'sasani-tepegoz', 'sasani-tugrul', 'spearman', 'swordsman', 'tepegoz', 'tugrul', 'viking-evren', 'viking-kumandan', 'viking-tepegoz', 'viking-tugrul', 'villager', 'villagerk', 'wolf', 'yeniceri', 'yutpa']);
+const ON = (() => { try { return typeof document !== 'undefined' && !/[?&]birim=eski\b/.test(location.search); } catch { return false; } })();
+const GOT = new Map();   // id -> 'load' | model | null (failed)
+let version = 0;
+export const unitModelsVersion = () => version;   // goes up when a model arrives (the views then rebuild their units)
+// the model a unit of this people is drawn with ('' = none): a people from outside has its own commander and titans
+export function unitModelId(type, civ, eid = 0) {
+  if (!ON) return '';
+  if (isWoman(type, eid) && IDS.has('villagerk')) return 'villagerk';
+  const own = civ ? civ + '-' + type : '';
+  if (own && IDS.has(own)) return own;
+  const id = IDS.has(type) ? type : BODY[type] || type;
+  return IDS.has(id) ? id : '';
+}
+// the loaded model, or null while it is on its way (the first call starts the download)
+export function unitModel(id) {
+  if (!id) return null;
+  const m = GOT.get(id);
+  if (m && m !== 'load') return m;
+  if (m === undefined) load(id);
+  return null;
+}
+export function preloadUnitModels(ids = [...IDS].filter(i => !i.includes('-'))) { if (ON) for (const i of ids) unitModel(i); }
+
+async function load(id) {
+  GOT.set(id, 'load');
+  try {
+    const rel = 'models/units/' + id;
+    const [r, tex] = await Promise.all([fetchAsset(rel + '.bin'), picture(rel + '.webp')]);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const m = parse(await r.arrayBuffer()); m.id = id; m.tex = tex;
+    GOT.set(id, m); version++;
+  } catch (err) { GOT.set(id, null); console.warn('[unit-models]', id, err); }
+}
+function picture(rel) {
+  const urls = assetUrls(rel), L = new THREE.TextureLoader(); L.setCrossOrigin('anonymous');
+  const one = (i) => new Promise((ok, no) => L.load(urls[i], ok, undefined, no));
+  return one(0).catch((e) => { if (urls.length < 2) throw e; cdnFailed(); return one(1); }).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
+}
+// see write() in tools/make-units.py
+export function parse(buf) {
+  const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
+  const parts = {}; let o = 4 + n, back = 0;
+  for (const q of head.parts) {
+    const P = new Int16Array(buf.slice(o, o += q.v * 6)), N = new Int8Array(buf, o, q.v * 3); o += q.v * 3; o += o % 2;
+    const U = new Uint16Array(buf.slice(o, o += q.v * 4)), I = new Uint16Array(buf.slice(o, o += q.t * 6));
+    const pos = new Float32Array(q.v * 3), nor = new Float32Array(q.v * 3), uv = new Float32Array(q.v * 2);
+    for (let i = 0; i < pos.length; i++) { pos[i] = P[i] / head.s; nor[i] = N[i] / 127; }
+    for (let i = 0; i < uv.length; i++) uv[i] = U[i] / 65535;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (head.bones) {   // a flying titan (tools/make-flyers.py): one skin, four bones a point
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(buf.slice(o, o += q.v * 4)), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(buf.slice(o, o += q.v * 4)), 4, true));
+    }
+    g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingBox(); g.userData.gu = 1;
+    if (q.n === 'torso') back = g.boundingBox.min.z;
+    parts[q.n] = { geo: g, p: q.p };
+  }
+  return { parts, h: head.h, hand: head.hand || [0, -.3, 0], back, nodes: head.nodes || null, bones: head.bones || null, kind: head.kind || '', r: head.r, seg: head.seg, fly: !!head.fly };   // (nodes: a beast of tools/make-beasts.py)
+}

@@ -1,6 +1,6 @@
 // Ötüken - bakes the "Yeni Oyun" map pictures (src/ui/map-preview.js) into assets/map-previews/<type>.json, so the
 // setup screen paints them at once instead of running a whole map script per card (owner 2026-12-12: "minik ikon gibi
-// bir şey olacak bunlar"). Run again whenever the map generator changes:  node tools/bake-map-previews.mjs
+// bir şey olacak bunlar"). Run again whenever the map generator changes:  node tools/bake-map-previews.mjs [type]
 // Per type and enemy count (1..7): one byte per tile, deflated and base64'd, plus the mines and start spots.
 //   byte < 128: ground tile (tile << 4) | light (0..15; for rock the snow level instead)
 //   byte >= 128: a tree, 128 + its colour pick (0..6)
@@ -12,7 +12,7 @@ import { SIZE, SEED, PREVIEW_TYPES, encodeTiles } from '../src/ui/map-preview-da
 
 const out = fileURLToPath(new URL('../assets/map-previews/', import.meta.url));
 mkdirSync(out, { recursive: true });
-for (const type of PREVIEW_TYPES) {
+for (const type of process.argv[2] ? [process.argv[2]] : PREVIEW_TYPES) {
   const per = {};
   for (let enemies = 1; enemies <= 7; enemies++) {
     const g = new Game({ mapSize: SIZE, enemies, difficulty: 'easy', startRes: 'normal', startAge: 0, sandbox: true, seed: SEED, mapType: type });

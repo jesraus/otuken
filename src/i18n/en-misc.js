@@ -499,7 +499,7 @@ export default {
   'ZAFER': 'VICTORY',
   'YENİLGİ': 'DEFEAT',
   'Öğretici tamamlandı! Artık gerçek bir maça hazırsın. · Süre: {0}': 'Tutorial complete! You are ready for a real match. · Time: {0}',
-  'Kağan Otağın düştü. Bilge Ayaz seni bekliyor: yeniden dene.': 'Your Town Center fell. Sage Ayaz is waiting for you: try again.',
+  'Şehir Merkezin düştü. Bilge Ayaz seni bekliyor: yeniden dene.': 'Your Town Center fell. Sage Ayaz is waiting for you: try again.',
   'Ana Menü': 'Main Menu',
   'Yeniden Başla': 'Restart',
   // (2026-11-24 sweep) avatars, lobby, quests, server messages
@@ -574,7 +574,7 @@ export default {
   'Dev güncelleme: Yepyeni haritalar': 'Huge update: Brand new maps',
   'Bugüne kadarki en büyük güncellemelerden biri geldi! Tüm haritalar yeni bir sistemle baştan yapıldı: kıvrılan nehirler, dağ sıraları, göller ve inişli çıkışlı araziyle her oyun farklı. Harita kenarında artık duvar yok, dünya karanlığa karışarak devam ediyor. Yeni toprak dokusu, büyük çam ağaçları, daha yumuşak savaş sisi ve titremeyen gölgeler de geldi.\n\nOyun da daha akıcı: büyük savaşlarda performans arttı ve FPS göstergesi artık gerçek kare hızını gösteriyor. Tüm değişiklikler aşağıda.': 'One of the biggest updates so far is here! Every map was rebuilt on a new system: winding rivers, mountain ranges, lakes and rolling land make every game different. There is no wall at the map edge any more, the world carries on and fades into the dark. A new soil texture, big pines, a softer fog of war and shadows that no longer flicker came too.\n\nThe game is smoother as well: performance in big battles went up and the FPS counter now shows the real frame rate. All changes are below.',
   'Dev güncelleme: Yepyeni görünüm': 'Huge update: A brand new look',
-  'Bugüne kadarki en büyük güncelleme geldi! Ana menü, tüm ekranlar ve oyun içi arayüz baştan tasarlandı. Zile basınca köylüler artık Kağan Otağının içine sığınıyor, Sandbox modunda haritayı ve zorluğu seçebiliyorsunuz, çok oyunculu maçları izleyici olarak izleyebiliyorsunuz ve Genel Sohbette @claude yazarak bize ulaşabiliyorsunuz. Tüm değişiklikler için tıklayın. İyi oyunlar!': 'Our biggest update so far is here! The main menu, every screen and the in-game interface were redesigned. When you ring the bell, villagers now take shelter inside the Town Center, Sandbox lets you choose the map and difficulty, you can watch multiplayer matches as a spectator, and you can reach us by writing @claude in General Chat. Click for all the changes. Have fun!',
+  'Bugüne kadarki en büyük güncelleme geldi! Ana menü, tüm ekranlar ve oyun içi arayüz baştan tasarlandı. Zile basınca köylüler artık Şehir Merkezinin içine sığınıyor, Sandbox modunda haritayı ve zorluğu seçebiliyorsunuz, çok oyunculu maçları izleyici olarak izleyebiliyorsunuz ve Genel Sohbette @claude yazarak bize ulaşabiliyorsunuz. Tüm değişiklikler için tıklayın. İyi oyunlar!': 'Our biggest update so far is here! The main menu, every screen and the in-game interface were redesigned. When you ring the bell, villagers now take shelter inside the Town Center, Sandbox lets you choose the map and difficulty, you can watch multiplayer matches as a spectator, and you can reach us by writing @claude in General Chat. Click for all the changes. Have fun!',
   'Birimler artık konuşuyor': 'Units now speak',
   'Sizden gelen @claude önerileriyle yeni bir güncelleme daha: köylüler ve askerler artık konuşuyor, üstelik Türkçe! Seçtiğinizde ve emir verdiğinizde size cevap veriyorlar. Kuleler ve surlar da büyüdü, gemiler ve balıklar düzeldi. Tüm değişiklikler için tıklayın. İyi oyunlar!': 'One more update built on your @claude suggestions: villagers and soldiers now talk! They answer when you select them and when you give orders. Towers and walls grew, and ships and fish got fixes. Click for all the changes. Have fun!',
   'Sizden gelen @claude önerileriyle oyun çok hızlı gelişiyor. Bu güncellemede birçok yenilik var: deniz savaşları, İngilizce dil desteği ve çok daha fazlası. Tüm değişiklikler için tıklayın. İyi oyunlar!': 'Thanks to your @claude suggestions the game is moving fast. This update brings a lot: naval warfare, English language support and much more. Click to see every change. Have fun!',
@@ -636,7 +636,7 @@ export default {
 
   // delete confirm dialog
   '{0} seçili birim ve bina silinsin mi?': 'Delete {0} selected units and buildings?',
-  'Kağan Otağı silinsin mi?': 'Delete the Town Center?',
+  'Şehir Merkezi silinsin mi?': 'Delete the Town Center?',
   'Oyun Hızı': 'Game Speed',
   'Çok Yavaş': 'Very Slow',
   'Yavaş': 'Slow',

@@ -1,3 +1,4 @@
+import { CIV_IDS } from '../sim/kut.js';
 import { logChat, clipChat } from '../chatlog.js';
 import { hashParts } from './hashparts.js';
 import { tr } from '../i18n.js';
@@ -20,7 +21,7 @@ export const MAX_CMDS = 40;
 export const MAX_MSG = 3500;
 export const MAX_PLAYERS = 8;
 // map types the lobby may pick ('random' is resolved from the seed inside the simulation, identically on every client)
-export const MAP_TYPES = ['random', 'river', 'continent', 'highlands', 'plains', 'inlandsea', 'islands', 'nile', 'valley'];
+export const MAP_TYPES = ['random', 'river', 'continent', 'highlands', 'plains', 'inlandsea', 'islands', 'nile', 'valley', 'mountains', 'ergenekon', 'kraken'];
 // map climates: view only (the renderer's colours), never read by the simulation
 export const CLIMATES = ['random', 'temperate', 'spring', 'autumn', 'winter', 'arid', 'mediterranean', 'nordic', 'steppe', 'nile'];
 // peace time options in minutes (0 = none)
@@ -54,7 +55,7 @@ export function desyncVerdict(me, mine, hashes, authority) {
 }
 export const LOBBY_GONE_MS = 8000;    // lobby: a peer the relay reports gone is removed only if it stays gone this long
 export const METHODS = ['cmdMove', 'cmdAttack', 'cmdGather', 'cmdBuild', 'cmdRepair', 'cmdStop', 'cmdExplore', 'cmdBoard', 'cmdUnload',
-  'cmdReturn', 'placeBuilding', 'placeLine', 'train', 'research', 'ageUp', 'cancelQueue', 'cmdQueueFront', 'cmdUnitQueue', 'setRally', 'trade', 'deleteEntity', 'cmdOpenGate', 'cmdTribute', 'cmdGroup', 'cmdStance', 'cmdFormation', 'cmdAttackMove', 'cmdPatrol', 'cmdRotateBuilding', 'cmdMoveBuilding', 'cmdTownBell', 'cmdSurrender'];
+  'cmdReturn', 'cmdLair', 'cmdRitual', 'cmdTowerUp', 'placeBuilding', 'placeLine', 'train', 'research', 'ageUp', 'cancelQueue', 'cmdQueueFront', 'cmdUnitQueue', 'setRally', 'trade', 'deleteEntity', 'cmdOpenGate', 'cmdTribute', 'cmdGroup', 'cmdStance', 'cmdFormation', 'cmdAttackMove', 'cmdPatrol', 'cmdRotateBuilding', 'cmdMoveBuilding', 'cmdTownBell', 'cmdSurrender', 'cmdPower', 'cmdTactic'];
 // session-level commands: travel and execute in lockstep like game commands, but are handled by the session
 export const SESSION_CMDS = ['@save', '@pause'];
 // A 500-unit selection can exceed the whole turn payload. Keep one order (and one
@@ -135,6 +136,7 @@ function cleanLobby(st) {
     if (!Number.isInteger(s.team) || s.team < 1 || s.team > MAX_PLAYERS) s.team = Math.max(1, Math.min(8, s.team | 0));
     if (s.spectator != null) { if (s.spectator && s.kind === 'human') s.spectator = true; else delete s.spectator; }
     if (s.difficulty != null && !DIFFS.includes(s.difficulty)) delete s.difficulty;
+    if (s.civ != null && !CIV_IDS.includes(s.civ)) delete s.civ;
     if (s.mode != null && !MODES.includes(s.mode)) delete s.mode;
     for (const k of ['uid', 'savedUid']) if (s[k] != null) s[k] = cleanUid(s[k]);
     if (s.fb != null) s.fb = cleanFb(s.fb);
@@ -464,6 +466,7 @@ export class NetSession {
         if (!this.verified && !s.uid && who.uid) s.uid = who.uid;
         if (d.op === 'setName') { if (!this.verified) s.name = String(d.v || '').slice(0, 20) || s.name; }   // (verified: the account's name)
         else if (d.op === 'setTeam') { const t = d.v | 0; if (t === 0 && s.kind === 'human') s.spectator = true; else if (t >= 1 && t <= 8) { s.team = t; delete s.spectator; } }
+        else if (d.op === 'setCiv') { if (CIV_IDS.includes(d.v)) s.civ = d.v; else delete s.civ; }
         else if (d.op === 'setReady') s.ready = !!d.v;
         this._broadcastLobby();
       } else if (d.k === 'ack') {
@@ -680,6 +683,7 @@ export class NetSession {
       if (this.state.resume && op !== 'setReady') return;   // names and teams come from the save
       if (op === 'setName') { if (!this.verified) s.name = String(v || '').slice(0, 20) || s.name; }
       else if (op === 'setTeam') { const t = v | 0; if (t === 0 && s.kind === 'human') s.spectator = true; else if (t >= 1 && t <= 8) { s.team = t; delete s.spectator; } }
+      else if (op === 'setCiv') { if (CIV_IDS.includes(v)) s.civ = v; else delete s.civ; }
       else if (op === 'setReady') s.ready = !!v;
       this._broadcastLobby();
     } else {
@@ -690,11 +694,11 @@ export class NetSession {
   }
   _resendWants() {
     if (this.isHost || this.phase !== 'lobby' || !this._want || !this.state) return;
-    if (this.state.resume) { delete this._want.setName; delete this._want.setTeam; }   // fixed by the save
+    if (this.state.resume) { delete this._want.setName; delete this._want.setTeam; delete this._want.setCiv; }   // fixed by the save
     const s = this.state.slots.find(x => x.peer === this.t.id); if (!s) return;
     const now = this.clock.now();
     if (now - (this._lastWant || -1e9) < 300) return;
-    const cur = { setName: s.name, setTeam: s.spectator ? 0 : s.team, setReady: s.ready };
+    const cur = { setName: s.name, setTeam: s.spectator ? 0 : s.team, setCiv: s.civ || 'random', setReady: s.ready };
     for (const op in this._want) {
       const v = this._want[op];
       if (op === 'setReady' ? cur[op] === !!v : op === 'setTeam' ? cur[op] === (v | 0) : cur[op] === String(v).slice(0, 20)) delete this._want[op];
@@ -703,6 +707,7 @@ export class NetSession {
   }
   setName(n) { if (this.verified) return; this.name = String(n || '').slice(0, 20) || this.name; this._req('setName', this.name); }
   setTeam(t) { this._req('setTeam', t); }
+  setCiv(c) { this._req('setCiv', CIV_IDS.includes(c) ? c : 'random'); }
   setReady(b) { this._req('setReady', b); }
 
   _hostOnly() { if (!this.isHost || this.phase !== 'lobby') throw new Error(tr('Bunu sadece oda kurucusu yapabilir.')); }
@@ -735,6 +740,7 @@ export class NetSession {
     }
     if (patch.team != null) { const t = patch.team | 0; if (t >= 1 && t <= 8) s.team = t; }
     if (patch.difficulty && s.kind === 'ai' && ['easy', 'normal', 'hard'].includes(patch.difficulty)) s.difficulty = patch.difficulty;
+    if (patch.civ && s.kind === 'ai') { if (CIV_IDS.includes(patch.civ)) s.civ = patch.civ; else delete s.civ; }
     if (patch.name) s.name = String(patch.name).slice(0, 20);
     this._broadcastLobby(); return true;
   }
@@ -808,10 +814,12 @@ export class NetSession {
 
   static cfgFrom(start, myPeer) {
     const st = start.settings || {};
-    const players = start.slots.map(s => {
+    const players = start.slots.map((s, i) => {
       const p = { kind: s.kind === 'ai' || s.mode === 'ai' ? 'ai' : 'human', team: s.team | 0 || 1, name: s.name };
       if (p.kind === 'ai') p.difficulty = s.difficulty || 'normal';
       else if (s.spectator) p.spectator = true;
+      // (no pick: drawn from the match's seed, the same on every client)
+      if (!p.spectator) p.civ = CIV_IDS.includes(s.civ) ? s.civ : CIV_IDS[(((start.seed | 0) >>> 3) + i * 5) % CIV_IDS.length];
       return p;
     });
     const me = Math.max(0, start.slots.findIndex(s => s.kind === 'human' && s.peer === myPeer));

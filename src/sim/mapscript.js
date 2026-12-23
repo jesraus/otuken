@@ -279,9 +279,115 @@ const LAYOUT = {
   continent: { sea: 'out', mt: [1, 3] },
   inlandsea: { sea: 'in', mt: [1, 3] },
   islands: { sea: 'all', mt: [0, 2] },
+  // (owner 2026-12-23) far more water than land: small home islands round a wide open sea, the Kraken in its middle
+  kraken: { sea: 'all', open: 1, mt: [0, 1], hill: 0.8 },
   highlands: { mt: [10, 14], hill: 1.8, lakes: 2, riverP: 0.3 },   // (2026-12-14: "Dağ: çok" - was [4, 7], 2-6 % mountain, as much as the other maps; the count grows with the map, below)
   plains: { mt: [0, 1], hill: 0.5, lakes: 1, riverP: 0.4 },
+  // (owner 2026-12-22: "dağlık bir harita olsun") long ranges with passes; a green valley shut in by a ring of mountains
+  mountains: { ranges: 1, hill: 0.7, lakes: 0 },
+  ergenekon: { ring: 1, hill: 0.6, lakes: 0 },
 };
+
+// The two mountainous maps. R holds how far the mountains stand above the land (rock where it is over ROCK), so a pass
+// is simply a place where R is scaled down. Every range leaves the towns free (its foot ends 20 tiles from a start) and
+// afterwards every start must reach every other through ways at least 7 tiles wide; where one is missing it is cut.
+const ROCK = 3;
+function highRanges(W, S, L) {
+  const M = W.M, B = W.B, N = W.N, rnd = W.rnd, R = new Float32Array(M * M), foot = new Uint8Array(M * M), cuts = [];
+  const rr = (a, b) => a + rnd() * (b - a), noise = (cell) => {
+    const n = Math.ceil(M / cell) + 2, v = new Float32Array(n * n); for (let i = 0; i < n * n; i++) v[i] = rnd();
+    return (x, z) => { const gx = Math.max(0, Math.min(M - 1, x)) / cell, gz = Math.max(0, Math.min(M - 1, z)) / cell, ix = gx | 0, iz = gz | 0, k = iz * n + ix; let u = gx - ix, w = gz - iz; u = u * u * (3 - 2 * u); w = w * w * (3 - 2 * w); return (v[k] + (v[k + 1] - v[k]) * u) * (1 - w) + (v[k + n] + (v[k + n + 1] - v[k + n]) * u) * w; };
+  };
+  const crag = noise(7), bulk = noise(23), town = (x, z) => { let d = 1e9; for (const s of S) d = Math.min(d, dhypot(x - s[0], z - s[1])); return d; };
+  // one range along pts [[x, z], ...] (about a tile apart): w its half width with the foot, h the height of its crest
+  const range = (pts, w, h) => {
+    for (let i = 0; i < pts.length; i++) {
+      const x = pts[i][0], z = pts[i][1], end = Math.min(1, (Math.min(i, pts.length - 1 - i) + 3) / 14), b = bulk(x, z);
+      const r = Math.min(w * (0.72 + 0.5 * b) * (0.55 + 0.45 * end), town(x, z) - 20); if (r < 5) continue;
+      const top = h * (0.7 + 0.55 * b) * (0.35 + 0.65 * end) * Math.min(1, r / 9), a = Math.ceil(r);
+      for (let zz = Math.max(1, Math.floor(z) - a); zz <= z + a && zz < M - 1; zz++) for (let xx = Math.max(1, Math.floor(x) - a); xx <= x + a && xx < M - 1; xx++) {
+        const u = dhypot(xx - x, zz - z) / r; if (u >= 1) continue;
+        const k = zz * M + xx, q = 1 - u, v = top * q * (0.45 + 0.55 * q) * (0.82 + 0.36 * crag(xx, zz));
+        if (v > R[k]) R[k] = v; foot[k] = 1;
+      }
+    }
+  };
+  // a pass over the crest at p, the range running along (ux, uz): half its width, reach across; its sides are uneven
+  const cut = (x, z, ux, uz, half, reach) => cuts.push([x, z, ux, uz, half, reach]);
+  const applyCuts = () => {
+    for (const [x, z, ux, uz, half, reach] of cuts) { const a = Math.ceil(reach + half + 7);
+      for (let zz = Math.max(1, Math.floor(z) - a); zz <= z + a && zz < M - 1; zz++) for (let xx = Math.max(1, Math.floor(x) - a); xx <= x + a && xx < M - 1; xx++) {
+        const al = Math.abs((xx - x) * ux + (zz - z) * uz), ac = Math.abs((zz - z) * ux - (xx - x) * uz); if (ac > reach || al > half + 6) continue;
+        let t = Math.max(0, Math.min(1, (al - half + (crag(xx + 5, zz + 3) - 0.5) * 3) / 4.5)); t = t * t * (3 - 2 * t); R[zz * M + xx] = Math.min(R[zz * M + xx], 0.9 + (R[zz * M + xx] - 0.9) * t); } }
+  };
+  const share = () => { let n = 0; for (let z = B; z < B + N; z++) for (let x = B; x < B + N; x++) if (R[z * M + x] > ROCK) n++; return n / (N * N); };
+  const inside = (x, z, m) => x >= B + m && z >= B + m && x < B + N - m && z < B + N - m;
+  const crest = [];   // points of the ranges inside the map with their direction: spurs branch off here
+  const c0 = M / 2;
+  if (L.ring) {
+    // the ring: round the middle, inside the towns, one gate towards every town and one more in the widest gap
+    const cx = c0 + rr(-3, 3), cz = c0 + rr(-3, 3), n = 360, p1 = rnd() * 6.2832, p2 = rnd() * 6.2832, near = S.length ? Math.min(...S.map(s => dhypot(s[0] - cx, s[1] - cz))) : N * 0.4;
+    const w = Math.max(9, Math.min(15, N * 0.055)), rad = Math.max(w + 7, Math.min(N * 0.25, near - 20 - w * 0.8)), pts = [];
+    const at = (a) => { const r = rad * (1 + 0.07 * dsin(a * 3 + p1) + 0.05 * dsin(a * 5 + p2)); return [cx + dcos(a) * r, cz + dsin(a) * r]; };
+    for (let i = 0; i <= n; i++) pts.push(at(i / n * 6.2832));
+    for (let i = 0; i < pts.length; i += 1) { const p = pts[i]; crest.push([p[0], p[1], -(p[1] - cz) / rad, (p[0] - cx) / rad]); }
+    range(pts.concat(pts.slice(0, 20)), w, 10.5);
+    // (the angle of a town without atan2: the ring point nearest to it)
+    const gate = S.map(s => { let b = 0, bd = 1e9; for (let i = 0; i < n; i++) { const d = dhypot(pts[i][0] - s[0], pts[i][1] - s[1]); if (d < bd) { bd = d; b = i; } } return b; }).sort((a, b) => a - b);
+    let gi = 0, gw = -1; for (let i = 0; i < gate.length; i++) { const g = i + 1 < gate.length ? gate[i + 1] - gate[i] : gate[0] + n - gate[i]; if (g > gw) { gw = g; gi = gate[i] + (g >> 1); } }
+    gate.push(gi % n);
+    for (const g of gate) { const p = pts[g], q = pts[(g + 2) % n], o = pts[(g + n - 2) % n], d = dhypot(q[0] - o[0], q[1] - o[1]) || 1; cut(p[0], p[1], (q[0] - o[0]) / d, (q[1] - o[1]) / d, 3.4, w + 4); }
+    W.valley = [cx, cz, rad - w * 0.7];
+  } else {
+    // the ranges: side by side across the whole world, winding, bending round the towns
+    const a0 = rnd() * 3.1416, ux = dcos(a0), uz = dsin(a0), count = Math.max(2, Math.round(N / 78)), gap = N / count;
+    for (let i = 0; i < count; i++) {
+      const off = (i - (count - 1) / 2) * gap + rr(-0.16, 0.16) * gap, f1 = rr(0.018, 0.032), f2 = rr(0.05, 0.075), p1 = rnd() * 6.2832, p2 = rnd() * 6.2832, a1 = rr(0.14, 0.26) * gap, a2 = rr(3, 6), pts = [];
+      for (let t = -M * 0.72; t <= M * 0.72; t += 1) {
+        let v = off + a1 * dsin(t * f1 + p1) + a2 * dsin(t * f2 + p2);
+        for (const s of S) { const st = (s[0] - c0) * ux + (s[1] - c0) * uz, sv = -(s[0] - c0) * uz + (s[1] - c0) * ux, dt = Math.abs(t - st); if (dt > 52) continue; let k = 1 - dt / 52; k = k * k * (3 - 2 * k); const dv = v - sv, want = 37; if (Math.abs(dv) < want) v += ((dv < 0 ? -want : want) - dv) * k; }
+        const x = c0 + ux * t - uz * v, z = c0 + uz * t + ux * v; if (x > 2 && z > 2 && x < M - 3 && z < M - 3) pts.push([x, z]);
+      }
+      const w = rr(13, 16); range(pts, w, rr(10, 13));
+      const ins = []; for (let j = 3; j < pts.length - 3; j++) if (inside(pts[j][0], pts[j][1], 4)) { const p = pts[j + 3], q = pts[j - 3], d = dhypot(p[0] - q[0], p[1] - q[1]) || 1; ins.push([pts[j][0], pts[j][1], (p[0] - q[0]) / d, (p[1] - q[1]) / d]); }
+      for (const p of ins) crest.push(p);
+      // passes: about every 75 tiles, never closer than 12 to the map's edge
+      const np = Math.max(1, Math.round(ins.length / 75)); for (let j = 0; j < np; j++) { const p = ins[Math.max(12, Math.min(ins.length - 13, Math.round((j + 0.5 + rr(-0.25, 0.25)) / np * ins.length)))]; if (p) cut(p[0], p[1], p[2], p[3], rr(3.2, 4.4), w + 6); }
+    }
+  }
+  // spurs off the ranges and short ranges of their own, until enough of the map is mountain
+  const goal = L.ring ? rr(0.15, 0.19) : rr(0.2, 0.25);
+  for (let t = 0; t < 160 && crest.length && share() < goal; t++) {
+    let x, z, ux, uz, len = rr(22, 30 + N * 0.12);
+    if (rnd() < (L.ring ? 0.25 : 0.6)) { const c = crest[(rnd() * crest.length) | 0], s = rnd() < 0.5 ? -1 : 1, k = rr(-0.5, 0.5), out = L.ring ? 1 : s; x = c[0]; z = c[1]; ux = c[3] * out + c[2] * k; uz = -c[2] * out + c[3] * k; }
+    else { x = B + rnd() * N; z = B + rnd() * N; const a = rnd() * 6.2832; ux = dcos(a); uz = dsin(a); if (W.valley && dhypot(x - W.valley[0], z - W.valley[1]) < W.valley[2] + 26) continue; }
+    const bend = rr(-0.03, 0.03), pts = []; const d0 = dhypot(ux, uz) || 1; ux /= d0; uz /= d0;
+    for (let i = 0; i < len; i++) { pts.push([x, z]); const nx = ux - uz * bend, nz = uz + ux * bend, d = dhypot(nx, nz); ux = nx / d; uz = nz / d; x += ux; z += uz; if (x < 3 || z < 3 || x > M - 4 || z > M - 4 || town(x, z) < 27 || (W.valley && dhypot(x - W.valley[0], z - W.valley[1]) < W.valley[2] + 6)) break; }
+    if (pts.length < 14) continue;
+    range(pts, rr(9, 13), rr(7, 10));
+  }
+  applyCuts();
+  // ways: tiles at least 3.6 from rock and water make a way 7 wide; a start cut off from the first gets the cheapest one cut
+  const shut = new Uint8Array(M * M), wide = () => { for (let k = 0; k < M * M; k++) { const x = k % M, z = (k / M) | 0; shut[k] = !inside(x, z, 2) || R[k] > ROCK || W.t[k] === 4 ? 1 : 0; } return distField(M, shut); };
+  const at = s => Math.round(s[1]) * M + Math.round(s[0]);
+  for (let it = 0; it < S.length + 2; it++) {
+    const D = wide(), seen = new Uint8Array(M * M), q = [at(S[0])]; seen[q[0]] = 1;
+    for (let h = 0; h < q.length; h++) for (const d of [-1, 1, -M, M]) { const j = q[h] + d; if (!seen[j] && D[j] >= 3.6) { seen[j] = 1; q.push(j); } }
+    let from = -1; const goals = S.map(at); if (W.valley) goals.push(Math.round(W.valley[1]) * M + Math.round(W.valley[0]));
+    for (const g of goals) if (!seen[g]) { from = g; break; }
+    if (from < 0) break;
+    // breadth-first in whole-number costs (buckets): open 1, narrow 3, rock 7
+    const cost = new Int32Array(M * M).fill(1e9), prev = new Int32Array(M * M).fill(-1), bk = [[from]]; cost[from] = 0; let end = -1;
+    for (let c = 0; c < bk.length && end < 0; c++) for (const k of bk[c] || []) {
+      if (cost[k] !== c) continue; if (seen[k]) { end = k; break; }
+      for (const d of [-1, 1, -M, M]) { const j = k + d, x = j % M, z = (j / M) | 0; if (!inside(x, z, 3) || W.t[j] === 4) continue; const nc = c + (R[j] > ROCK ? 7 : D[j] < 3.6 ? 3 : 1); if (nc < cost[j]) { cost[j] = nc; prev[j] = k; (bk[nc] || (bk[nc] = [])).push(j); } }
+    }
+    if (end < 0) break;
+    for (let k = end; k >= 0; k = prev[k]) { const x = k % M, z = (k / M) | 0; for (let dz = -9; dz <= 9; dz++) for (let dx = -9; dx <= 9; dx++) { const d = dhypot(dx, dz), X = x + dx, Z = z + dz; if (d > 9 || X < 1 || Z < 1 || X >= M - 1 || Z >= M - 1) continue; const j = Z * M + X, m = d <= 4.6 ? 1.2 : 1.2 + (d - 4.6) * 2; if (R[j] > m) R[j] = m; } }
+  }
+  const cells = []; for (let k = 0; k < M * M; k++) if (foot[k]) { W.h[k] += R[k]; if (R[k] > 0.3 || foot[k]) cells.push(k); }
+  W.mark(cells, 'mountain'); return R;
+}
 
 // Every map type on 0 A.D.'s recipes: a layout of water (river, inner sea, ocean round a continent, islands), then
 // mountains, hills, bumps, lakes and woods - how many, how big, how high all rolled per game, so no two games
@@ -308,7 +414,12 @@ export function scriptLand(type, { N, V, seed, starts, heights, tiles }) {
   const isles = (n, tries, where, size, avoid, o) => { for (let i = 0, t = 0; i < n && t < tries; t++) { const p = where(); if (!p) continue; const c = isle(p[0], p[1], size()); if (!W.fits(c, avoid)) continue; W.paint(c, o || LAND); i++; } };
 
   // water layout
-  if (L.sea === 'all') {
+  if (L.open) {
+    const free = Math.max(24, N * 0.23), C = M / 2, off = c => c.filter(k => dhypot((k % M) - C, ((k / M) | 0) - C) > free);
+    const big = Math.max(19, Math.min(33, Math.sqrt(0.24 * N * N / (PI * S.length))));   // (home islands: about a quarter of the map in all)
+    for (const s of S) { const r = big * R(0.85, 1); W.paint(off(W.clump(s[0], s[1], PI * Math.min(r, 22) * Math.min(r, 22), 0.8, 0.5).concat(isle(s[0], s[1], PI * r * r))), LAND); }
+    for (let i = 0, n = RI(2, 5) + Math.round(M * M / 30000), t = 0; i < n && t < 900; t++) { const p = anyW(), c = off(isle(p[0], p[1], R(90, 700))); if (c.length < 60 || !W.fits(c, { player: 30, land: 8 })) continue; W.paint(c, LAND); i++; }
+  } else if (L.sea === 'all') {
     for (const s of S) { const r = R(30, 40); W.paint(W.clump(s[0], s[1], PI * 24 * 24, 0.8, 0.5).concat(isle(s[0], s[1], PI * r * r)), LAND); }
     isles(RI(4, 8) + Math.round(M * M / 16000), 900, anyW, () => R(120, 1400), { player: 34, land: 7 });
   } else if (L.sea === 'out') {
@@ -361,14 +472,22 @@ export function scriptLand(type, { N, V, seed, starts, heights, tiles }) {
       W.h[k] = Math.max(Math.min(W.h[k], 0.4), W.h[k] + (e + 0.45) * amp * f);
     }
   }
+  const high = L.ranges || L.ring ? highRanges(W, S, L) : null;
   // mountains inside (rolled count and height) and a ring of them beyond the edge
   const [m0, m1] = L.mt || [1, 3], mh = R(5, 9) * (type === 'highlands' ? 1.3 : 1);
-  for (let i = 0, n = Math.round(RI(m0, m1) * (type === 'highlands' ? N * N / 65536 : 1)), t = 0; i < n && t < (type === 'highlands' ? 400 : 250); t++) { const p = anyIn(); if (mountain(W, p[0], p[1], mh * R(0.7, 1.0), 4, RI(8, 12), RI(10, 22), { player: 30, water: 10, mountain: 18 })) i++; }
+  if (!high) for (let i = 0, n = Math.round(RI(m0, m1) * (type === 'highlands' ? N * N / 65536 : 1)), t = 0; i < n && t < (type === 'highlands' ? 400 : 250); t++) { const p = anyIn(); if (mountain(W, p[0], p[1], mh * R(0.7, 1.0), 4, RI(8, 12), RI(10, 22), { player: 30, water: 10, mountain: 18 })) i++; }
   for (let i = 0, n = Math.round(M * M / 5000 * ringK), t = 0; i < n && t < 700; t++) { const p = anyOut(); if (p && mountain(W, p[0], p[1], ringH * R(0.6, 1.0), 5, RI(11, 17), RI(12, 30), { water: 8, mountain: 5 })) i++; }
   // smooth the mountains twice (3x3 average) so ridges round off instead of standing as stakes
   { const mc = W.c('mountain'), tmp = new Float32Array(M * M);
     for (let pass = 0; pass < 2; pass++) { tmp.set(W.h); for (let z = 1; z < M - 1; z++) for (let x = 1; x < M - 1; x++) { const k = z * M + x; if (!mc[k]) continue; let a = 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) a += tmp[k + dz * M + dx]; W.h[k] = a / 9; } } }
-  for (let k = 0; k < M * M; k++) if (W.h[k] > 4.2 && W.c('mountain')[k]) W.t[k] = 5;
+  for (let k = 0; k < M * M; k++) if (high && high[k] > 0 ? high[k] > ROCK : W.h[k] > 4.2 && W.c('mountain')[k]) W.t[k] = 5;
+  if (W.valley) {   // (the valley in the ring: green ground, a small lake, groves)
+    const [vx, vz, vr] = W.valley, a = rnd() * 6.2832, d = vr * 0.3;
+    if (vr > 16) W.paint(W.clump(vx + dcos(a) * d, vz + dsin(a) * d, PI * Math.min(5, vr * 0.17) * Math.min(5, vr * 0.17), 0.6, 0.6), { t: 4, h: -0.9, blend: 4, layers: [[3, 1]], cls: 'water' });
+    W.areas(3 + ((vr / 9) | 0), 300, () => { const b = rnd() * 6.2832, r = vr * R(0.35, 0.85); return [vx + dcos(b) * r, vz + dsin(b) * r]; }, () => 12 + rnd() * 26, 0.5, 0.5, { t: 6, cls: 'forest' }, { water: 2.5, player: 19, mountain: 1, forest: 5 }, []);
+  }
+  // woods along the foot of the ranges
+  if (high) { const D = W.distTo('mountain'); W.areas(Math.round(M * M / 520), Math.round(M * M / 18), () => { const p = anyW(), g = D[(p[1] | 0) * M + (p[0] | 0)]; return g > 3 && g < 9 ? p : null; }, () => 14 + rnd() * 46, 0.45, 0.5, { t: 6, cls: 'forest' }, { water: 2.5, player: 19, mountain: 1, forest: 4 }, []); }
 
   // the land rolls: hills and bumps, as much as this game's mood says
   W.areas(Math.round(M * M / 3500 * Math.min(2, hillK)), Math.round(M * M / 100), anyW, null, 0, 0, { chain: [2, 6, 10, 12], add: 0.8 + hillK * 0.5, blend: 6, rand: 0.3, cls: 'hill' }, { water: 8, player: 20, mountain: 2 }, []);

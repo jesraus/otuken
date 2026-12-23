@@ -137,7 +137,7 @@ ok(hints.length === 1 && hints[0].msg.includes(CAP + '/' + CAP), 'L reports when
   ok(markers.length === 1 && Math.abs(markers[0].x - tpFar.x) < 0.01, 'MP: marker placed on the shore-reachable transport');
 
   // If NO open transport has a reachable shore: does not call cmdBoard, shows hint, no marker
-  g._navShore = () => null;
+  g._navShore = () => null; const at = [tpNear, tpFar].map(t => [t.x, t.z]); for (const t of [tpNear, tpFar]) { t.x = tc.x; t.z = tc.z; }   // (2026-12-23: one out at sea comes to the shore; on dry land none can)
   issued.length = 0; markers.length = 0; hints.length = 0;
   pressL();
   ok(issued.length === 0 && markers.length === 0 && hints.length === 1 && hints[0].k === 'board', 'MP: no cmdBoard issued and error hint shown when no transport is near shore');

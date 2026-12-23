@@ -566,7 +566,7 @@ button.gbtn, button.gbtn .gbtn-t { color: #1f1f1f !important; text-shadow: none 
 
 /* ---- accounts: sign-in window, menu account card, Profil header, avatars (src/ui/cloud-ui.js, profile-ui.js) ---- */
 .av { display: inline-block; flex: none; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; line-height: 0; box-shadow: 0 0 0 1px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.35); }
-.av svg { width: 100%; height: 100%; display: block; }
+.av img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 50%; }
 .av .av-photo { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 50%; }
 .av.av-sm { width: 26px; height: 26px; }
 .av.av-md { width: 46px; height: 46px; }
@@ -625,7 +625,7 @@ button.gbtn, button.gbtn .gbtn-t { color: #1f1f1f !important; text-shadow: none 
 .prof-photo-note { font-size: 12px; color: var(--dim); line-height: 1.35; }
 .av-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 10px; }
 .av-pick { padding: 0; aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent; background: none; cursor: pointer; line-height: 0; transition: transform .12s, border-color .12s; }
-.av-pick svg { width: 100%; height: 100%; display: block; }
+.av-pick img { width: 100%; height: 100%; display: block; }
 .av-pick:hover { transform: scale(1.07); border-color: var(--gold2); }
 .av-pick.on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(232,194,106,.35); }
 .mp-who { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 6px 10px; margin: 0 0 12px; }
@@ -753,6 +753,9 @@ button.gbtn, button.gbtn .gbtn-t { color: #1f1f1f !important; text-shadow: none 
 #ui .grp.act { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 
 /* sprite icons (src/icons.js): game-icons.net silhouettes in the text colour */
+/* the forged icons (assets/ui/simge.webp, 8 across, src/icons.js demir()): modelled in Blender, tools/make-icons.py */
+.gd { background: url(assets/ui/simge.webp) 0 0 / 800% 800% no-repeat; fill: none; overflow: hidden; }
+.gd-mail { background-position: 0% 0%; } .gd-bell { background-position: 14.286% 0%; } .gd-gear { background-position: 28.571% 0%; } .gd-user { background-position: 42.857% 0%; } .gd-users { background-position: 57.143% 0%; } .gd-stats { background-position: 71.429% 0%; } .gd-globe { background-position: 85.714% 0%; } .gd-save { background-position: 100% 0%; } .gd-pause { background-position: 0% 14.286%; } .gd-play { background-position: 14.286% 14.286%; } .gd-speed { background-position: 28.571% 14.286%; } .gd-full { background-position: 42.857% 14.286%; } .gd-flare { background-position: 57.143% 14.286%; } .gd-home { background-position: 71.429% 14.286%; } .gd-fort { background-position: 85.714% 14.286%; } .gd-ageup { background-position: 100% 14.286%; } .gd-hammer { background-position: 0% 28.571%; } .gd-tech { background-position: 14.286% 28.571%; } .gd-ally { background-position: 28.571% 28.571%; } .gd-lock { background-position: 42.857% 28.571%; } .gd-swords { background-position: 57.143% 28.571%; } .gd-range { background-position: 71.429% 28.571%; } .gd-scroll { background-position: 85.714% 28.571%; } .gd-crown { background-position: 100% 28.571%; } .gd-cargo { background-position: 0% 42.857%; } .gd-chat { background-position: 14.286% 42.857%; } .gd-send { background-position: 28.571% 42.857%; } .gd-plus { background-position: 42.857% 42.857%; } .gd-help { background-position: 57.143% 42.857%; } .gd-chev { background-position: 71.429% 42.857%; } .gd-back { background-position: 85.714% 42.857%; } .gd-close { background-position: 100% 42.857%; } .gd-book { background-position: 0% 57.143%; } .gd-horn { background-position: 14.286% 57.143%; } .gd-gift { background-position: 28.571% 57.143%; } .gd-lamp { background-position: 42.857% 57.143%; } .gd-cal { background-position: 57.143% 57.143%; } .gd-trophy { background-position: 71.429% 57.143%; } .gd-exit { background-position: 85.714% 57.143%; } .gd-tree { background-position: 100% 57.143%; } .gd-wolf { background-position: 0% 71.429%; } .gd-fish { background-position: 14.286% 71.429%; } .gd-deer { background-position: 28.571% 71.429%; } .gd-berry { background-position: 42.857% 71.429%; } .gd-bear { background-position: 57.143% 71.429%; } .gd-cave { background-position: 71.429% 71.429%; } .gd-snake { background-position: 85.714% 71.429%; } .gd-swordup { background-position: 100% 71.429%; } .gd-star { background-position: 0% 85.714%; } .gd-shield { background-position: 14.286% 85.714%; } .gd-heart { background-position: 28.571% 85.714%; } .gd-sound { background-position: 42.857% 85.714%; } .gd-mute { background-position: 57.143% 85.714%; } .gd-hour { background-position: 71.429% 85.714%; } .gd-eye { background-position: 85.714% 85.714%; } .gd-skull { background-position: 100% 85.714%; } .gd-cam { background-position: 0% 100%; }
 .gi { display: inline-block; width: 1em; height: 1em; fill: currentColor; vertical-align: -0.14em; flex: none; pointer-events: none; }
 /* unit / building pictures (src/icons.js IMG_ICONS): a little larger than the silhouettes, they fill less of their box */
 img.gi { object-fit: contain; -webkit-user-drag: none; user-select: none; }

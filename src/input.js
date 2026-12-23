@@ -1,11 +1,14 @@
 // Mouse / keyboard input: selection, commands, placement, camera.
+import { POWERS } from './sim/kut.js';
 import { BUILDINGS, UNITS, isDropCamp, isWorker, specOf, SPEC_JOBS } from './data.js';
 import { RES_ICONS } from './icons.js';
 import { MINE_CAP, NO_ROTATE, cargoCap } from './sim/game.js';
+import { canMeet, onWay } from './sim/ferry.js';
 import { tr } from './i18n.js';
 import { pickCursor, cursorCss } from './cursor.js';
 
 export function isIdleMilitary(u) {
+  if (u.type === 'kumandan') return false;   // (the commander has his own key and picture)
   if (u.dead || u.aboard || u.garrisoned || u.state !== 'idle' || u.order) return false;
   const d = UNITS[u.type];
   return !!d && d.cls !== 'civil' && u.type !== 'fishboat' && u.type !== 'transport';
@@ -330,6 +333,8 @@ export class Input {
   groundCmdLabel(kind) {
     return kind === 'patrol' ? tr('🔁 Devriye: hedef noktaya sol tık · Shift: sıraya ekle · Esc / sağ tık: iptal') : tr('⚔ Saldırarak yürü: hedef noktaya sol tık · Shift: sıraya ekle · Esc / sağ tık: iptal');
   }
+  // a one-time power of the gods (src/sim/kut.js): the next left click is its spot
+  startPower(id) { return this.startTargeting({ kind: 'power', id }, tr('Gücün düşeceği yere sol tık · Esc / sağ tık: iptal')); }
   startTargeting(t, label) {
     this.cancelPlacement();
     this.targeting = t;
@@ -354,6 +359,11 @@ export class Input {
     if (!t || !this.active) return;
     const g = this.app.renderer.screenToGround(e.clientX, e.clientY);
     if (!g) return;
+    if (t.kind === 'power') {
+      if (this.game.cmdPower?.(this.me(), t.id, g.x, g.z)) { this.app.renderer.addMarker(g.x, g.z, 0xffd97a, POWERS[t.id].r); this.sfx('command'); }
+      else { this.sfx('error'); this.app.ui?.hint?.('power', tr('Güç burada kullanılamaz: gördüğün bir yer ve uygun bir hedef seç.')); }
+      return;
+    }
     if (t.kind === 'unload' && this.game.cmdUnload?.(t.id, g.x, g.z)) { this.app.renderer.addMarker(g.x, g.z, C_MOVE); this.sfx('command'); }
     // (the whole selection in one command: the sim gives villagers, carts, healers and unarmed ships a plain move in the same formation)
     else if ((t.kind === 'amove' || t.kind === 'patrol') && this.game[t.kind === 'patrol' ? 'cmdPatrol' : 'cmdAttackMove']?.(this.ownUnits(), g.x, g.z, !!e.shiftKey)) {
@@ -645,6 +655,11 @@ export class Input {
     }
 
     const villagers = this.ownVillagers();
+    // onto an own transport: everybody selected boards in one go, other selected transports take those beyond its room
+    if (target && target.kind === 'unit' && target.owner === this.me() && target.type === 'transport' && !target.dead && units.some(id => { const u = this.ent(id); return u && !u.naval; })) {
+      if (game.cmdBoard?.(units, target.id)) { r.addMarker(target.x, target.z, C_GATHER); this.sfx('command'); } else { this.sfx('error'); app.ui?.hint?.('board', tr('Bu gemi seçili birimleri alamıyor: gemi dolu ya da kıyıya yanaşamıyor.'), 'warn', 3); }
+      return;
+    }
     // ships: their own commands; land units of a mixed selection continue below
     const isShip = (id) => { const u = this.ent(id); return !!(u && (u.naval || UNITS[u.type]?.naval)); };
     const ships = units.filter(isShip);
@@ -653,10 +668,6 @@ export class Input {
       this.shipCommand(ships, target, g, queue, land.length > 0);
       if (!land.length) return;
       units = land;
-    }
-    if (target && target.kind === 'unit' && target.owner === this.me() && target.type === 'transport' && !target.dead) {
-      if (game.cmdBoard?.(units, target.id)) { r.addMarker(target.x, target.z, C_GATHER); this.sfx('command'); }
-      return;
     }
     if (target && target.kind === 'unit' && target.owner === this.me() && !target.dead && target.hp < target.maxHp && UNITS[target.type]?.cls === 'siege' && villagers.length) {
       if (game.cmdRepair?.(villagers, target.id, queue)) {
@@ -672,8 +683,19 @@ export class Input {
         if (game.cmdAttack(units, target.id, queue)) { r.addMarker(target.x, target.z, C_ATTACK); this.flash(target.id, C_ATTACK); this.sfx('command', 'attack'); }
         return;
       }
+      if (target.kind === 'lair') {   // (a serpents' cave: they gather before its mouth, where the commander takes it)
+        const x = target.x + target.dx * 5, z = target.z + target.dz * 5;
+        if (game.cmdLair?.(units, target.id, queue) || game.cmdMove(units, x, z, queue)) { r.addMarker(x, z, C_MOVE); this.sfx('command'); }
+        return;
+      }
+      // the titan gate: the ritualist goes to his place and begins, the others walk there
+      const holy = target.kind === 'building' && target.type === 'otuken' && target.owner === this.me() && target.done ? units.filter(id => this.ent(id)?.type === 'ayinci') : [];
+      if (holy.length && game.cmdRitual?.(holy, target.id, queue)) {
+        const rest = units.filter(id => !holy.includes(id)); if (rest.length) game.cmdMove(rest, target.x, target.z, queue);
+        r.addMarker(target.x, target.z, C_GATHER); this.flash(target.id, C_GATHER); this.sfx('command'); return;
+      }
       if (target.kind === 'resource' && target.live) {   // (a live wolf / bear: everyone who can fight goes for it)
-        if (game.cmdAttack(units, target.id, queue)) { r.addMarker(target.x, target.z, C_ATTACK); this.flash(target.id, C_ATTACK); this.sfx('command', 'attack'); }
+        if ((target.lair && game.cmdLair?.(units, target.lair, queue)) || game.cmdAttack(units, target.id, queue)) { r.addMarker(target.x, target.z, C_ATTACK); this.flash(target.id, C_ATTACK); this.sfx('command', 'attack'); }
         return;
       }
       if (target.kind === 'resource') {
@@ -765,7 +787,7 @@ export class Input {
     const p = g || (target ? { x: target.x, z: target.z } : null);
     // loaded transports ordered onto land: sail to the nearest coast point there and unload everyone
     if (p && game.cmdUnload && game._navWater && !game._navWater(Math.floor(p.x), Math.floor(p.z))) {
-      const full = ships.filter(id => { const u = this.ent(id); return u && u.type === 'transport' && (u.cargo || []).length; });
+      const full = ships.filter(id => { const u = this.ent(id); return u && u.type === 'transport' && ((u.cargo || []).length || onWay(game, u).length); });   // (it waits for those on their way)
       const done = full.filter(id => game.cmdUnload(id, p.x, p.z));
       if (done.length) { ok(p.x, p.z, C_GATHER); ships = ships.filter(id => !done.includes(id)); if (!ships.length) return; }
     }
@@ -901,6 +923,7 @@ export class Input {
         if (code === 'KeyQ' && !app.selection.length && !this.placing && !this.targeting) { this.selectAllMilitary(); return; }
         if (code === 'KeyE' && !app.selection.length && !this.placing && !this.targeting) { this.selectAllVillagers(); return; }
         if (code === 'KeyH' && !this.placing && !this.targeting) { this.goHome(); return; }
+        if (k.toLowerCase() === 'm' && !this.targeting) { this.goHero(e.shiftKey); return; }
         if (code === 'KeyL' && !this.placing && !this.targeting) { this.boardNearestTransport(); return; }
       }
     }
@@ -919,6 +942,19 @@ export class Input {
       const p = game.players[this.me()];
       this.app.focus(p.startX, p.startZ);
     }
+  }
+
+  // M: the camera goes to the commander and he is selected (owner 2026-12-22: "kumandanı direkt oyunda görebilelim bir tuşla");
+  // Shift+M adds him to what is selected. While he rests in the Şehir Merkezi the camera shows where
+  goHero(add) {
+    const app = this.app, game = this.game, me = this.me(), h = game && game.unitsOf(me).find(u => u.type === 'kumandan' && !u.dead);
+    if (!h) return false;
+    const at = (h.garrisoned && this.ent(h.garrisoned)) || (h.aboard && this.ent(h.aboard)) || h;
+    if (this.placing) this.cancelPlacement();
+    const cam = app.renderer && app.renderer.cam; if (cam && cam.dist > 24) cam.dist = 24;
+    app.focus(at.x, at.z);
+    if (at === h) app.select(add ? [...new Set([...app.selection, h.id])] : [h.id]); else app.select([at.id]);
+    this.sfx('select'); return true;
   }
 
   // ---- map flare (the 📍 button): the next left click on the map or the minimap places it
@@ -997,11 +1033,19 @@ export class Input {
     }
     this.app.select(ids);
   }
-  // L: load selected land units into the nearest own living transport with free capacity (cargoCap: 50 since 2026-12-14)
+  // every loaded transport of ids goes to the nearest shore and lands its people
+  unloadAll(ids) {
+    const game = this.game; let ok = false;
+    for (const id of ids) { const t = this.ent(id); if (t && ((t.cargo || []).length || onWay(game, t).length) && game.cmdUnload?.(id, t.x, t.z)) { ok = true; this.app.renderer?.addMarker?.(t.x, t.z, C_GATHER); } }
+    if (ok) this.sfx('command'); return ok;
+  }
+  // L: load selected land units into the nearest own living transport with free capacity (cargoCap: 40 since 2026-12-23), other selected
+  // transports take the rest; with loaded transports alone selected: all of them unload at the nearest shore
   boardNearestTransport() {
     const game = this.game; if (!game) return false;
     const land = this.ownUnits().filter(id => { const u = this.ent(id); return u && !u.naval && !UNITS[u.type]?.naval; });
-    if (!land.length) return false;
+    const tps = this.ownUnits().filter(id => this.ent(id)?.type === 'transport');
+    if (!land.length) return this.unloadAll(tps);
     let cx = 0, cz = 0;
     for (const id of land) { const u = this.ent(id); cx += u.x; cz += u.z; }
     cx /= land.length; cz /= land.length;
@@ -1012,20 +1056,20 @@ export class Input {
       return false;
     }
     const open = all.filter(u => (u.cargo ? u.cargo.length : 0) < cargoCap(u))
-      .sort((a, b) => ((a.x - cx) ** 2 + (a.z - cz) ** 2) - ((b.x - cx) ** 2 + (b.z - cz) ** 2) || a.id - b.id);
+      .sort((a, b) => (tps.includes(b.id) ? 1 : 0) - (tps.includes(a.id) ? 1 : 0) || ((a.x - cx) ** 2 + (a.z - cz) ** 2) - ((b.x - cx) ** 2 + (b.z - cz) ** 2) || a.id - b.id);
     if (!open.length) {
       this.sfx('error');
       this.app.ui?.hint?.('board', tr('Tüm nakliye gemileri dolu ({0}/{0}).', cargoCap({ type: 'transport' })), 'warn', 2.5);
       return false;
     }
     // Pick a transport with a reachable shore before issuing, since MP wrapNetCommands always returns true.
-    const tp = open.find(t => (typeof game._navShore === 'function' ? game._navShore(t.x, t.z, t.owner, 14, true) : true));
+    const tp = open.find(t => (typeof game._navShore === 'function' ? game._navShore(t.x, t.z, t.owner, 14, true) : true)) || open.find(t => canMeet(game, t, cx, cz));   // (one out at sea comes to the shore)
     if (!tp) {
       this.sfx('error');
       this.app.ui?.hint?.('board', tr('Kıyıya yakın nakliye gemisi yok.'), 'warn', 2.5);
       return false;
     }
-    if (game.cmdBoard?.(land, tp.id)) {
+    if (game.cmdBoard?.(land.concat(tps), tp.id)) {
       this.app.renderer?.addMarker?.(tp.x, tp.z, C_GATHER);
       this.sfx('command');
       return true;

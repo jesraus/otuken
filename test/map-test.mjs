@@ -36,7 +36,7 @@ const near = (g, p, type, r) => { for (const e of g.entities.values()) if (e.kin
 
 // ---- generation matrix
 for (const mt of MAP_TYPES) {
-  let maps = 0, conn = 0, resOk = 0, landMin = 1, landMax = 0, waterMax = 0, centreDeep = 0, borderMin = 1, same = 0, mtnMax = 0, islRatioMax = 0;
+  let maps = 0, conn = 0, resOk = 0, landMin = 1, landMax = 0, waterMax = 0, centreDeep = 0, borderMin = 1, same = 0, mtnMax = 0, mtnMin = 1, islRatioMax = 0;
   const miss = [];
   for (const size of SIZES) for (const seed of SEEDS) for (const lay of LAYOUTS) {
     const g = mk(mt, size, seed, lay), N = size, t = g.map.tiles; maps++;
@@ -53,7 +53,7 @@ for (const mt of MAP_TYPES) {
     if (!lack.length) resOk++; else miss.push(`${size}/${seed}/${lay} ${lack.join(',')}`);
     const c = [0, 0, 0, 0, 0, 0, 0]; for (const v of t) c[v]++;
     const T = N * N, land = (T - c[3] - c[4] - c[5]) / T, water = (c[3] + c[4]) / T;
-    landMin = Math.min(landMin, land); landMax = Math.max(landMax, land); waterMax = Math.max(waterMax, water); mtnMax = Math.max(mtnMax, c[5] / T);
+    landMin = Math.min(landMin, land); landMax = Math.max(landMax, land); waterMax = Math.max(waterMax, water); mtnMax = Math.max(mtnMax, c[5] / T); mtnMin = Math.min(mtnMin, c[5] / T);
     let d = 0; for (let z = (N >> 1) - 2; z <= (N >> 1) + 2; z++) for (let x = (N >> 1) - 2; x <= (N >> 1) + 2; x++) if (t[z * N + x] === 4) d++;
     if (d >= 20) centreDeep++;
     let bw = 0; for (let i = 0; i < N; i++) for (const j of [i, (N - 1) * N + i, i * N, i * N + N - 1]) if (t[j] === 3 || t[j] === 4) bw++;
@@ -68,6 +68,7 @@ for (const mt of MAP_TYPES) {
   console.log(`    land ${pc(landMin)}..${pc(landMax)}, water max ${pc(waterMax)}, mountain max ${pc(mtnMax)}, centre deep ${centreDeep}/${maps}, border water min ${pc(borderMin)}`);
   if (mt === 'plains') ok(waterMax < 0.1 && mtnMax === 0, 'plains: water < 10 %, no mountains');
   if (mt === 'highlands') ok(waterMax < 0.1 && mtnMax > 0.08, 'highlands: water < 10 %, mountain ridges present');
+  if (mt === 'mountains' || mt === 'ergenekon') ok(mtnMin > 0.1 && mtnMax < 0.32, `${mt}: 10-32 % mountain (${pc(mtnMin)}..${pc(mtnMax)})`);
   if (mt === 'islands') {
     ok(landMin >= 0.25 && landMax <= 0.6, 'islands: land 25-60 %');
     ok(islRatioMax <= 1.35, `islands: start islands balanced (max/min ratio ${islRatioMax.toFixed(2)} <= 1.35)`);
@@ -80,7 +81,7 @@ for (const mt of MAP_TYPES) {
 // ---- open exits on highlands / river (no start boxed into a tiny choke)
 {
   let boxed = 0, checked = 0;
-  for (const mt of ['highlands', 'river']) {
+  for (const mt of ['highlands', 'river', 'mountains', 'ergenekon']) {
     for (const seed of [1, 7, 13, 42, 31337]) {
       const g = mk(mt, 256, seed, 8), N = 256, T = g.map.tiles, B = g.map.blocked, R = 32;
       for (const p of g.players) {
@@ -111,7 +112,7 @@ for (const mt of MAP_TYPES) {
       }
     }
   }
-  ok(boxed === 0, `highlands/river: no start boxed into a narrow choke (${checked - boxed}/${checked} open)`);
+  ok(boxed === 0, `highlands/river/mountains/ergenekon: no start boxed into a narrow choke (${checked - boxed}/${checked} open)`);
 }
 
 // ---- cfg handling / 'random'
