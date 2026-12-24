@@ -11,6 +11,7 @@ Tarayıcıda çalışan, Türk mitolojisi üstüne kurulu bir 3B gerçek zamanl�
 - **Arkadaş testi (Google girişi olmadan):** `baslat-arkadas.bat` çift tıkla. Çıkan adresin sonuna `/?test` ekleyip arkadaşlarına gönder (isim için `/?test&ad=İsim`). Herkes o adresten girer: Çok Oyunculu > Oda Kur, diğerleri oda koduyla katılır. Sunucu giriş kontrolü kapalı çalışır, adresi sadece arkadaşlarınla paylaş.
 - Arkadaşınla internet üzerinden oynamak için `baslat-online.bat`: sunucuyu başlatır ve localhost.run üzerinden geçici bir adres açar (OpenSSH gerekir).
 - Three.js CDN'den yüklenir, ilk açılışta internet gerekir. Kurulum / derleme adımı yok.
+- Harita resimleri: harita üretici değişince `node tools/bake-map-previews.mjs`, ardından sunucu açıkken `node tools/bake-map-pictures.mjs`.
 - Geçici, herkese açık yayın: sunucu `OTUKEN_MISAFIR=1` ile başlarsa Google girişi yerine yalnız ad sorulur (`src/testmode.js`, `GUEST`). Puan ve kayıtlar oyuncunun tarayıcısında kalır, genel sohbet kapalıdır, oda kurup birlikte oynanır.
 - Eski tarayıcılar (Windows XP'nin son Chrome'u 49 dahil) aynı oyunu tek dosya olarak alır: `eski/oyun.js`. `src/`, `style.css` ya da `tools/eski/` değişince yeniden üret: `node tools/build-eski.mjs <node_modules> <three 0.160 klasörü>` (esbuild, postcss ve acorn gerekir), sonra `node test/eski-test.mjs`. Yerelde `?eski` ile her tarayıcıda denenir. İçinde Three.js (MIT) vardır.
 

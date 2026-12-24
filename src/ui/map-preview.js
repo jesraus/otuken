@@ -5,9 +5,8 @@
 import { Game } from '../sim/game.js';
 import { PLAYER_COLORS } from '../data.js';
 import { CLIMATES } from '../render/renderer.js';
-import { fetchAsset } from '../cdn.js';
-import { PREVIEW_TYPES, encodeTiles } from './map-preview-data.js';
-import { paintRelief } from './map-preview-gl.js';
+import { assetUrls, fetchAsset } from '../cdn.js';
+import { PREVIEW_TYPES } from './map-preview-data.js';
 
 const SIZE = 192, SEED = 424242;   // (owner 2026-12-11: at 112 tiles the map scripts drew other shapes than in the game)
 const cache = new Map();   // type|enemies|climate -> canvas
@@ -31,7 +30,8 @@ async function unbake(B) {
 }
 // map data for a type: baked, else from the worker (off the main thread) when it can start, else built here
 function data(type, enemies) {
-  return bakedType(type).then((all) => (all && all[enemies] ? unbake(all[enemies]) : null)).catch(() => null).then((D) => D || raw(type, enemies));
+  const few = !enemies;   // (a free game without an enemy: the picture for one, with the player's own place only)
+  return bakedType(type).then((all) => (all && all[enemies || 1] ? unbake(all[enemies || 1]) : null)).then((D) => { if (D && few) D.spots = D.spots.slice(0, 1); return D; }).catch(() => null).then((D) => D || raw(type, enemies));
 }
 function raw(type, enemies) {
   return new Promise((resolve) => {
@@ -82,11 +82,21 @@ function marks(o, S, mines, spots) {
   });
 }
 
-function paint(D, climate) {
+// the land itself comes painted (tools/bake-map-pictures.mjs). (2026-12-25: the page painted it with a heavy shader, and building that
+// stopped the browser for up to 15 s at the first map picked.) -> the picture, or null: then the plain one below is drawn
+function picture(type, enemies, climate) {
+  return new Promise((done) => {
+    const im = new Image(), end = (v) => { clearTimeout(t); done(v); }, t = setTimeout(() => done(null), 8000);
+    im.onerror = () => end(null); im.onload = () => (im.decode ? im.decode().then(() => end(im), () => end(im)) : end(im));
+    im.src = assetUrls('map-previews/' + type + '-' + Math.max(1, Math.min(3, enemies)) + '-' + climate + '.webp').pop();   // (from 3 enemies on the land is the same)
+  });
+}
+function paint(D, climate, im) {
   const C = CLIMATES[climate] || CLIMATES.temperate;
-  const P = D.baked ? { N: D.N, bytes: D.bytes, mines: D.mines } : Object.assign({ N: D.N }, encodeTiles(D));
-  let photo = null; try { photo = paintRelief(P, C); } catch (e) { console.warn('[map preview]', e); }
-  if (photo) { marks(photo.getContext('2d'), photo.width / D.N, P.mines, D.spots); return photo; }   // (else, without WebGL, the plain picture below)
+  if (im && D.baked) {
+    const R = 480, c = document.createElement('canvas'); c.width = c.height = R; const x = c.getContext('2d');
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, R, R); marks(x, R / D.N, D.mines, D.spots); return c;
+  }
   const N = D.N, V = N + 1, h = D.heights;
   const col = [C.mm[0], [126, 100, 66], rgb(C.sand || 0xd8c48a), rgb(C.shallow), rgb(C.deep), [128, 124, 118], C.mm[1]];
   const cv = document.createElement('canvas'); cv.width = N; cv.height = N;
@@ -151,9 +161,10 @@ function pump() {
   busy = true;
   const job = queue.shift();
   const dk = job.type + '|' + job.enemies;
-  Promise.resolve(dataCache.get(dk) || data(job.type, job.enemies)).then((D) => {
+  const ready = PREVIEW_TYPES.includes(job.type) ? picture(job.type, job.enemies, job.climate) : null;
+  Promise.all([dataCache.get(dk) || data(job.type, job.enemies), ready]).then(([D, im]) => {
     let c = cache.get(job.key);
-    if (!c && D) { dataCache.set(dk, D); try { c = paint(D, job.climate); } catch (e) { console.warn('[map preview]', e); c = null; } if (c) { cache.set(job.key, c); } }
+    if (!c && D) { dataCache.set(dk, D); try { c = paint(D, job.climate, im); } catch (e) { console.warn('[map preview]', e); c = null; } if (c) { cache.set(job.key, c); } }
     for (const cb of job.cbs) { try { cb(c); } catch (e) { /* ignore */ } }
   }).catch((e) => console.warn('[map preview]', e)).finally(() => { busy = false; setTimeout(pump, 0); });
 }
