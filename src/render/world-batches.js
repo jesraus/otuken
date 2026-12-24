@@ -15,7 +15,7 @@ class Draw {
   }
   add(src) {
     const i = this.used++, v = this.versions;
-    const matrix = src.instanceMatrix.version, color = src.instanceColor?.version;
+    const matrix = src.instanceMatrix.version, color = this.shadow ? 0 : src.instanceColor?.version;
     if (this.sources[i] !== src || v[3*i] !== matrix || v[3*i+1] !== color || v[3*i+2] !== src.count) {
       this.sources[i] = src;
       v[3*i] = matrix; v[3*i+1] = color; v[3*i+2] = src.count;
@@ -35,15 +35,14 @@ class Draw {
       const cap = 2 ** Math.ceil(Math.log2(n));
       this.mesh = m = new THREE.InstancedMesh(first.geometry, first.material, cap);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      if (first.instanceColor) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+      if (!this.shadow && first.instanceColor) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
       m.matrixAutoUpdate = m.matrixWorldAutoUpdate = m.frustumCulled = false;
       m.boundingSphere = new THREE.Sphere();
       m.castShadow = this.shadow;
-      m.receiveShadow = first.receiveShadow;
+      m.receiveShadow = !this.shadow && first.receiveShadow;
       if (this.shadow) {
-        // The default sun depth material is shared with non-instanced
-        // casters. Keep a stable program for each instance attribute layout.
-        m.customDepthMaterial = this.depths[m.instanceColor ? 1 : 0];
+        // Depth-only pass never reads instanceColor; keep one stable depth program.
+        m.customDepthMaterial = this.depths[0];
         m.onBeforeRender = () => { m.count = 0; };
         m.onAfterRender = () => { m.count = this.count; };
       }
@@ -124,19 +123,61 @@ export class WorldBatches {
   }
 }
 
-// Fixed scenery outside the map never casts shadows. Keep contiguous ranges
-// of the original index/instance buffers so even coincident faces keep their
-// draw order. Reject a range only when its entire box misses the camera.
+// Morton (Z-order) key for 2D spatial clustering so BVH leaves stay compact instead of spanning both sides of the map.
+function morton2D(x, z) {
+  let a = (x + 2048) & 0xfff, b = (z + 2048) & 0xfff;
+  a = (a | (a << 8)) & 0x00ff00ff; a = (a | (a << 4)) & 0x0f0f0f0f; a = (a | (a << 2)) & 0x33333333; a = (a | (a << 1)) & 0x55555555;
+  b = (b | (b << 8)) & 0x00ff00ff; b = (b | (b << 4)) & 0x0f0f0f0f; b = (b | (b << 2)) & 0x33333333; b = (b | (b << 1)) & 0x55555555;
+  return (a | (b << 1)) >>> 0;
+}
+
+// Fixed scenery outside the map never casts shadows. Instances and triangles
+// are spatially sorted once (stable Morton order) so each BVH leaf stays tight
+// and off-screen border woods/hills cull cleanly.
 export class Scenery {
   constructor(mesh) {
     this.mesh = mesh;
     const g = mesh.geometry, inst = mesh.isInstancedMesh;
     const n = inst ? mesh.count : g.index.count;
-    const fields = inst ? [mesh.instanceMatrix, mesh.instanceColor] : [g.index];
+    const fields = inst ? [mesh.instanceMatrix, mesh.instanceColor].filter(Boolean) : [g.index];
     this.buffers = fields.map(attr => ({ attr, source: attr.array.slice() }));
     const p = g.attributes.position, point = new THREE.Vector3();
     const matrix = new THREE.Matrix4(), bounds = new THREE.Box3();
-    if (inst) g.computeBoundingBox();
+    if (inst) {
+      g.computeBoundingBox();
+      if (n > 32) {
+        const matArr = this.buffers[0].source;
+        const keys = new Uint32Array(n), order = new Uint32Array(n);
+        for (let i = 0; i < n; i++) {
+          keys[i] = morton2D(Math.floor(matArr[i * 16 + 12] / 8), Math.floor(matArr[i * 16 + 14] / 8));
+          order[i] = i;
+        }
+        order.sort((a, b) => keys[a] - keys[b] || a - b);
+        for (const buf of this.buffers) {
+          const src = buf.source, sz = buf.attr.itemSize, dst = new src.constructor(src.length);
+          for (let i = 0; i < n; i++) dst.set(src.subarray(order[i] * sz, order[i] * sz + sz), i * sz);
+          buf.source = dst;
+        }
+      }
+    } else if (n > 384) {
+      const idx = this.buffers[0].source, nt = (n / 3) | 0, pa = p.array;
+      const keys = new Uint32Array(nt), order = new Uint32Array(nt);
+      for (let t = 0; t < nt; t++) {
+        const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
+        const cx = (pa[a] + pa[b] + pa[c]) * 0.33333334, cz = (pa[a + 2] + pa[b + 2] + pa[c + 2]) * 0.33333334;
+        keys[t] = morton2D(Math.floor(cx / 8), Math.floor(cz / 8));
+        order[t] = t;
+      }
+      order.sort((a, b) => keys[a] - keys[b] || a - b);
+      const dst = new idx.constructor(idx.length);
+      for (let t = 0; t < nt; t++) {
+        const s = order[t] * 3, d = t * 3;
+        dst[d] = idx[s]; dst[d + 1] = idx[s + 1]; dst[d + 2] = idx[s + 2];
+      }
+      this.buffers[0].source = dst;
+    }
+    const matSrc = inst ? this.buffers[0].source : null;
+    const idxSrc = inst ? null : this.buffers[0].source;
     const build = (lo, hi) => {
       const box = new THREE.Box3();
       if (hi - lo > (inst ? 32 : 384)) {
@@ -146,9 +187,9 @@ export class Scenery {
       }
       for (let i = lo; i < hi; i++) {
         if (inst) {
-          mesh.getMatrixAt(i, matrix);
+          matrix.fromArray(matSrc, i * 16);
           box.union(bounds.copy(g.boundingBox).applyMatrix4(matrix));
-        } else box.expandByPoint(point.fromBufferAttribute(p, g.index.array[i]));
+        } else box.expandByPoint(point.fromBufferAttribute(p, idxSrc[i]));
       }
       return { box: box.expandByScalar(0.1), lo, hi };
     };

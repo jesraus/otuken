@@ -173,7 +173,7 @@ const PAINT = {
     cx.fillStyle = 'rgba(0,0,0,.55)';   // the leather knots where the slats cross
     for (let y = 0; y < S; y += 16) for (let x = 0; x < S; x += 16) if ((x + y) % 32 === 0) wrapDraw(cx, (k) => k.fillRect(x - 3, y - 3, 6, 6));
   },
-  // flagstones: irregular paving slabs with dark joints (the yards from the Ergenekon Age on)
+  // flagstones: irregular paving slabs with dark joints (the yards from the Iron Age on)
   flag(cx, r) {
     const n = fbm(r, [[6, 1], [24, .5]]);
     field(cx, (u, v) => 128 + (n(u, v) - .5) * 50);
@@ -185,7 +185,7 @@ const PAINT = {
     }
     for (let i = 0; i < 40; i++) { const x = r() * S, y = r() * S, lt = r() < .5, w = 10 + r() * 20, h = 6 + r() * 10; wrapDraw(cx, (k) => { k.fillStyle = lt ? 'rgba(255,255,255,.15)' : 'rgba(0,0,0,.15)'; k.fillRect(x, y, w, h); }); }
   },
-  // ashlar: cut stone blocks in running bond (the Gök Tengri Age's stone walls)
+  // ashlar: cut stone blocks in running bond (the Titan Age's stone walls)
   ashlar(cx, r) {
     const n = fbm(r, [[8, 1], [32, .5]]);
     field(cx, (u, v) => 132 + (n(u, v) - .5) * 40);
@@ -289,7 +289,7 @@ function makeTex(kind) {
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const o = (y * S + x) * 4; d[o + 1] = Math.max(0, Math.min(255, 128 + (m(x / S, y / S) - .5) * 150)); d[o + 2] = 128; }
   cx.putImageData(im, 0, 0);
   t = new THREE.CanvasTexture(cv);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace;
   TEX.set(kind, t);
   handDetail(kind, t);
   return t;
@@ -341,7 +341,8 @@ export function texturize(mat, kind, o = {}) {
         vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
         vec3 gr = sign(det) * (hx * r1 + hy * r2); normal = normalize(abs(det) * normal - uTpBump * tpFar * gr); }`);
   };
-  mat.customProgramCacheKey = () => (prevKey || '') + '|tp:' + kind + (o.space === 'object' ? ':o' : '') + (o.flat ? ':f' : '');
+  // All texture kinds share the exact same triplanar GLSL (only uTpTex differs); omit kind from the cache key to avoid compiling 15 duplicate programs.
+  mat.customProgramCacheKey = () => (prevKey || '') + '|tp' + (o.space === 'object' ? ':o' : '') + (o.flat ? ':f' : '');
   mat.needsUpdate = true;
   return mat;
 }

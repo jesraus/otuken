@@ -114,3 +114,7 @@ Not available from allowed sources (left unmapped): birdsong loop, horse whinny 
 - `arrow_volley_px.mp3` (trimmed "Many Arrows Flying By" by DJARTMUSIC) - pixabay.com/sound-effects, Pixabay Content License.
 
 - Turkish-myth set (2026-12-13): kos_*, davul_*, tungur*, kopuz_*, wolf_*, tepegoz_*, evren_*, tugrul_*, serpent_*, titan_fall1 and the other files made by `tools/gen-myth-audio.mjs` - original, synthesized from scratch by that script (no samples), same licence as the game code.
+
+- Titan calls (2026-12-24): dev_hirilti1-3, dev_ofke1-2, ejder_kukre1-2, kartal_ofke1-2, kimera_kukre1, tilki_hirla1 - pitched and layered by `tools/gen-titan-sounds.sh` from our own synthesized tepegoz_*, evren_*, tugrul_* and wolf_* files, same licence as the game code.
+
+- Unit voices in Turkish (2026-12-24): `vo/{kuturk,kubizans,kucin,kusasani,kuviking,ya,ok,at,ks,si,sa,ge,e1,e2,k1,k2,tg}_tr_*` - the game's own lines, spoken with ElevenLabs text to speech in the project owner's account and cut by `tools/cut-voices.py` (the voice of each set is listed there). For use with this game, under ElevenLabs' terms; not CC0.

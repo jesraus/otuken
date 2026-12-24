@@ -38,13 +38,13 @@ export const IMG_ICONS = new Set([
   'm-deer', 'm-wolf', 'm-bear', 'm-berries', 'm-tree', 'm-stone', 'm-gold', 'm-bor', 'm-yutpa', 'x-kraken', 'x-hazine', 'u-bizans-evren',
   'r-food', 'r-wood', 'r-stone', 'r-gold', 'r-bor', 'r-pop',
   'b-towncenter', 'b-house', 'b-farm', 'b-barracks', 'b-archery', 'b-stable', 'b-blacksmith', 'b-market', 'b-storage',
-  'b-tower', 'b-wall', 'b-gate', 'b-university', 'b-castle', 'b-siege', 'b-factory', 'b-lumbercamp',
+  'b-tower', 'b-wall', 'b-gate', 'b-university', 'b-castle', 'b-siege', 'b-lumbercamp',
   'b-minecamp', 'b-temple', 'b-academy', 'b-dock', 'b-bank', 'b-pasture',
   // command card (owner 2026-12-04: "bu kısımdaki ikonlar da")
   'c-eco', 'c-mil', 'c-def', 'c-tra', 'x-stop', 'x-explore', 'x-delete', 'x-back', 'x-amove', 'x-patrol',
   'x-stance-aggr', 'x-stance-def', 'x-stance-hold', 'x-unload', 'x-trade', 'f-box', 'f-wedge', 'f-line',
   // building cards: age-up, town bell, rotate, move, the market's resources
-  'c-ageup', 'c-bell', 'c-rotate', 'c-move', 'c-food', 'c-wood', 'c-stone',
+  'c-ageup', 'c-cag', 'u-seckinokcu', 'u-ayinci', 'u-bizans-ayinci', 'u-cin-ayinci', 'u-sasani-ayinci', 'u-viking-ayinci', 'c-bell', 'c-rotate', 'c-move', 'c-food', 'c-wood', 'c-stone',
 ]);
 // every tech has a picture
 for (const k of Object.keys(TECHS)) IMG_ICONS.add('t-' + k);
@@ -104,6 +104,6 @@ export function applyIcons() {
   // (no picture of its own yet: it borrows a near one until assets/icons/img has it)
   const own = (key, stand) => ico(IMG_ICONS.has(key) ? key : stand);
   for (const [k, d] of Object.entries(UNITS)) d.icon = k === 'ayinci' ? own('u-ayinci', 'u-karakam') : ico('u-' + k);
-  for (const [k, d] of Object.entries(BUILDINGS)) d.icon = k === 'karakol' ? own('b-karakol', 'b-tower') : ico('b-' + k);
+  for (const [k, d] of Object.entries(BUILDINGS)) d.icon = ico('b-' + k);
   for (const [k, d] of Object.entries(TECHS)) d.icon = ico('t-' + k);
 }

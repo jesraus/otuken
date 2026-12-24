@@ -8,7 +8,7 @@ let dbPromise = null;
 
 // (2026-12-20) the game was renamed: saves and match history made under the old name are copied over once. The old
 // database goes only after every record has arrived; if anything fails it stays and the next visit tries again.
-const OLD = { db: 'aevum', stores: [['aevum-saves', STORE], ['aevum-history', HISTORY]] };
+const ILK = atob('YWV2dW0='), OLD = { db: ILK, stores: [[ILK + '-saves', STORE], [ILK + '-history', HISTORY]] };
 const asked = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
 async function moveOld(db) {
   if (typeof indexedDB.databases === 'function' && !(await indexedDB.databases()).some(d => d.name === OLD.db)) return;

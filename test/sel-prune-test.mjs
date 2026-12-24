@@ -47,7 +47,7 @@ const cut = (from, to) => { const a = src.indexOf(from), b = src.indexOf(to, a);
 const el = (tag, cls, html) => { const e = new Node(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const ico = (k) => `<svg class="gi"><use href="#gi-${k}"/></svg>`;
 const NAMES = { spearman: 'Mızrakçı', archer: 'Okçu', knight: 'Şövalye', villager: 'Köylü', house: 'Ev' };
-const scope = { el, ico, tr: (s, ...a) => String(s).replace(/\{(\d)\}/g, (_, i) => a[i]), esc: (s) => s, safe: (f, d) => { try { return f(); } catch (e) { return d; } }, UNITS: {}, BUILDINGS: {}, TECHS: {}, CLS_TR: {}, pHex: () => '#fff', SEL_TILES: 200, loc: () => 'tr-TR', isWorker: (t) => t === 'villager', effectiveRange: () => 0, HOTKEYS: 'QWERTASDFGZXCVB'.split(''), CARD_GUARD_MS: 250,
+const scope = { el, ico, faceOf: (e, d) => d.icon, tr: (s, ...a) => String(s).replace(/\{(\d)\}/g, (_, i) => a[i]), esc: (s) => s, safe: (f, d) => { try { return f(); } catch (e) { return d; } }, UNITS: {}, BUILDINGS: {}, TECHS: {}, CLS_TR: {}, pHex: () => '#fff', SEL_TILES: 200, loc: () => 'tr-TR', isWorker: (t) => t === 'villager', effectiveRange: () => 0, HOTKEYS: 'QWERTASDFGZXCVB'.split(''), CARD_GUARD_MS: 250,
   cmdHtml: new Function('return ' + cut('const cmdHtml = ', '\n').slice('const cmdHtml = '.length).replace(/;\s*$/, ''))() };
 const body = cut('  _unitNums(type, owner) {', '  _statsHtml(e) {') + cut('  _buildSel(ents) {', '  // ------------------------------------------------------------------ command card') + cut('  _renderCard(ents) {', '  _press(b');
 const Panel = new Function(...Object.keys(scope), 'return class {\n' + body + '\n}')(...Object.values(scope));

@@ -7,11 +7,11 @@ export const PLAYER_COLORS = [0x2e7bff, 0xe23b3b, 0xf2c230, 0x9b4de0, 0x2fbf71, 
 // not counted) plus named buildings (reqTypes, finished); and a minimum stay (minStay s since the start or the last
 // age-up), so the next age-up can't be clicked the moment the last one lands.
 export const AGES = [
-  { id: 0, name: 'Yaratılış Çağı', cost: {}, time: 0, reqBuildings: 0, unlockText: ['Köylü', 'Mızrakçı', 'Ev', 'Ağıl', 'Kışla', 'Ambar', 'Oduncu Kampı', 'Maden Ocağı', 'Tapınak', 'Şifacı'] },
-  { id: 1, name: 'Bozkurt Çağı', cost: { food: 1000, wood: 500 }, time: 90, reqBuildings: 3, reqTypes: ['barracks'], minStay: 240, unlockText: ['Tarla', 'Kılıççı', 'Okçu', 'Akıncı', 'Atlı Okçu', 'Bozkurt', 'Okçu Meydanı', 'Ahır', 'Demirci', 'Pazar', 'Kule', 'Sur'] },
-  { id: 2, name: 'Ergenekon Çağı', cost: { food: 1800, wood: 800, gold: 1000, stone: 400 }, time: 140, reqBuildings: 5, reqTypes: ['blacksmith', 'market'], minStay: 300, unlockText: ['Baltacı', 'Arbaletçi', 'Zırhlı Atlı', 'Tepegöz', 'Koçbaşı', 'Mancınık', 'Bilim Evi', 'Askeri Okul', 'Kale', 'Titansavar', 'Titan Kapısı', 'Kuşatma Atölyesi'] },
-  { id: 3, name: 'Oğuz Kağan Çağı', cost: { food: 2500, wood: 1200, gold: 2000, stone: 1000 }, time: 180, reqBuildings: 7, reqTypes: ['university'], minStay: 360, unlockText: ['Yeniçeri', 'Usta Okçu', 'Dev Yay', 'Seçkin Atlı', 'Tuğrul', 'Hazine'] },
-  { id: 4, name: 'Gök Tengri Çağı', cost: { food: 3200, wood: 1600, gold: 3500, stone: 1600 }, time: 220, reqBuildings: 9, reqTypes: ['academy', 'bank'], minStay: 360, unlockText: ['Evren', 'Bozkurt Okçusu', 'Keskin Nişancı', 'Büyük Mancınık', 'Dökümhane'] },
+  { id: 0, name: 'Kuruluş Çağı', cost: {}, time: 0, reqBuildings: 0, unlockText: ['Köylü', 'Mızrakçı', 'Ev', 'Ağıl', 'Kışla', 'Ambar', 'Oduncu Kampı', 'Maden Ocağı', 'Tapınak', 'Şifacı'] },
+  { id: 1, name: 'Yükseliş Çağı', cost: { food: 1000, wood: 500 }, time: 90, reqBuildings: 3, reqTypes: ['barracks'], minStay: 240, unlockText: ['Tarla', 'Kılıççı', 'Okçu', 'Akıncı', 'Atlı Okçu', 'Bozkurt', 'Okçu Meydanı', 'Ahır', 'Demirci', 'Pazar', 'Kule', 'Sur'] },
+  { id: 2, name: 'Demir Çağı', cost: { food: 1800, wood: 800, gold: 1000, stone: 400 }, time: 140, reqBuildings: 5, reqTypes: ['blacksmith', 'market'], minStay: 300, unlockText: ['Baltacı', 'Arbaletçi', 'Zırhlı Atlı', 'Tepegöz', 'Koçbaşı', 'Mancınık', 'Bilim Evi', 'Askeri Okul', 'Kale', 'Titansavar', 'Titan Kapısı', 'Kuşatma Atölyesi'] },
+  { id: 3, name: 'Fetih Çağı', cost: { food: 2500, wood: 1200, gold: 2000, stone: 1000 }, time: 180, reqBuildings: 7, reqTypes: ['university'], minStay: 360, unlockText: ['Yeniçeri', 'Usta Okçu', 'Dev Yay', 'Seçkin Atlı', 'Tuğrul', 'Hazine'] },
+  { id: 4, name: 'Titanlar Çağı', cost: { food: 3200, wood: 1600, gold: 3500, stone: 1600 }, time: 220, reqBuildings: 9, reqTypes: ['academy', 'bank'], minStay: 360, unlockText: ['Evren', 'Bozkurt Okçusu', 'Keskin Nişancı', 'Büyük Mancınık'] },
 ];
 
 function U(id, name, cls, age, cost, time, hp, atk, armor, speed, range, rof, los, pop, bonus, proj, icon, desc) {
@@ -61,7 +61,7 @@ export const UNITS = {
   guardsman: Object.assign(U('guardsman', 'Muhafız', 'infantry', 4, { food: 70, gold: 70 }, 26, 155, 15, 6, 1.85, 0, 1.4, 7, 1, { building: 1.5, siege: 1.5 }, null, '💂', 'Kılıççının son hâli: sarayın seçkin, zırhlı muhafızı.'), { reqTech: 'guardregiment' }),
   // (owner 2026-11-21) the healer: a hooded woman trained at the temple; from the Bronze Age casts a magic bolt (HEALER_BOLT in game.js), heals the friendly living
   // units around her every second, in combat too (see Game._healTick, HEALER_AGE in game.js: one target in the Stone Age, then an area growing per age)
-  healer: U('healer', 'Şifacı', 'support', 0, { food: 60, gold: 40 }, 28, 40, 0, 0, 2.2, 0, 1, 11, 1, {}, null, '🧙‍♀️', 'Kadın şaman. Dost birlikleri savaş sırasında da iyileştirir. Yaratılış Çağı’nda en yaralı tek birliği, sonra çevresindeki herkesi; alanı (6-8 kare) ve hızı (2-6 can/sn) her çağda artar. Bozkurt Çağı’ndan itibaren düşmana büyü oku atar, Ergenekon Çağı’ndan itibaren oku küçük bir alana vurur.'),
+  healer: U('healer', 'Şifacı', 'support', 0, { food: 60, gold: 40 }, 28, 40, 0, 0, 2.2, 0, 1, 11, 1, {}, null, '🧙‍♀️', 'Kadın şaman. Dost birlikleri savaş sırasında da iyileştirir. İlk çağda en yaralı tek birliği, sonra çevresindeki herkesi; alanı (6-8 kare) ve hızı (2-6 can/sn) her çağda artar. 2. çağdan itibaren düşmana büyü oku atar, 3. çağdan itibaren oku küçük bir alana vurur.'),
   // (owner 2026-12-14) temple shaman warriors: the Ateş Şamanı throws a spirit fire (a magic bolt splashing spl, like Tuğrul),
   // the Davulcu Şaman beats a drum that slows the foes around him (drum: { r, k } in Game._speed) and fights with his staff
   karakam: Object.assign(U('karakam', 'Ateş Şamanı', 'ranged', 1, { food: 55, gold: 65 }, 26, 45, 6, 0, 2.2, 7, 2.6, 9, 1, { infantry: 1.2 }, 'arrow', '🔥', 'Kara yüzlü şaman: uzaktan ruh ateşi fırlatır, vurduğu yerin çevresindeki düşmanları da yakar.'), { spl: 1.2 }),
@@ -83,7 +83,7 @@ export const UNITS = {
   // Turkish myth and steppe units (2026-12-13): trained at the temple (Bozkurt, Tepegöz, Tuğrul) and the stable
   // (Atlı Okçu). Titans (titan: true) cost bor, take a lot of population and are capped at TITAN_MAX of each a player
 // (game.js); class bonuses do not apply to them, only bonus.titan (the Titansavar).
-  bozkurt: U('bozkurt', 'Bozkurt', 'cavalry', 1, { food: 65 }, 20, 55, 4, 0, 3.0, 0, 1.2, 8, 1, { ranged: 1.5, siege: 2 }, null, '🐺', 'Asena’nın soyundan gök yeleli kurt, Ahır’da yetişir. Hızlı ve ucuz; okçulara ve kuşatma silahlarına karşı güçlü, mızrakçılara karşı zayıf.'),
+  bozkurt: Object.assign(U('bozkurt', 'Bozkurt', 'cavalry', 1, { food: 65 }, 20, 55, 4, 0, 3.0, 0, 1.2, 8, 1, { ranged: 1.5, siege: 2 }, null, '🐺', 'Asena’nın soyundan gök yeleli kurt, Ahır’da yetişir. Hızlı ve ucuz; okçulara ve kuşatma silahlarına karşı güçlü, mızrakçılara karşı zayıf.'), { civ: 'turk' }),   // (owner 2026-12-24: "bozkurt her medeniyette çıkmamalı")
   atliokcu: U('atliokcu', 'Atlı Okçu', 'cavalry', 1, { food: 60, wood: 40, gold: 35 }, 26, 60, 5, 0, 3.6, 4.5, 1.8, 8, 1, { infantry: 1.3 }, 'arrow', '🏇', 'Bozkırın simgesi: at üstünden ok atan hızlı süvari. Piyadeye karşı etkili, mızrakçılara karşı zayıf.'),
   tepegoz: Object.assign(U('tepegoz', 'Tepegöz', 'infantry', 2, { food: 800, wood: 150, gold: 250, bor: 150 }, 30, 1600, 48, 6, 2.3, 0, 2.4, 8, 20, { building: 2.5, infantry: 1.4, cavalry: 1.3 }, null, '👁️', 'Yakın dövüş titanı: Dede Korkut’un tek gözlü devi. Çok dayanıklı; kocaman sopasıyla binaları, piyadeyi ve atlıyı ezer. 20 nüfus, bor ister; aynı anda toplam en çok 3 titan.'), { titan: true }),
   // (spl: a magic bolt like the healer's, splashing half its damage on enemies within spl tiles of the target)
@@ -129,17 +129,19 @@ export const isDropCamp = (type) => { const d = BUILDINGS[type]; return !!d && !
 // (owner 2026-12-23) the population limit: START_POP before the first house, every house adds HOUSE_POP in every age, MAX_POP at
 // most. A town center holds START_POP, a castle 20 (game.js _popCap)
 export const START_POP = 30, MAX_POP = 800, HOUSE_POP = 20;
+// (owner 2026-12-24: "ev yaparken de en fazla yapılacak sınır yazsın") that many houses fill MAX_POP by themselves; no more can be laid
+export const MAX_HOUSES = MAX_POP / HOUSE_POP;
 export const BUILDINGS = {
   towncenter: B('towncenter', 'Şehir Merkezi', 0, { wood: 400, stone: 200 }, 90, 2400, 4, START_POP, ['villager'], ['basket', 'loom', 'wheelbarrow', 'feltvest', 'backpack'], RES.concat('bor'), 6, 7, 10, '🏛️', 'Köylü üretir, tüm kaynaklar teslim alınır, çağ atlanır ve ekonomi geliştirmeleri araştırılır. 30 kişiye yer verir, okla kendini savunur.'),
-  house: B('house', 'Ev', 0, { wood: 30 }, 15, 500, 2, HOUSE_POP, [], [], null, 0, 0, 4, '🏠', 'Nüfus sınırını yükseltir: her ev 20 kişilik yer açar. Sınır en çok 800 olur.'),
+  house: B('house', 'Ev', 0, { wood: 30 }, 15, 500, 2, HOUSE_POP, [], [], null, 0, 0, 4, '🏠', 'Nüfus sınırını yükseltir: her ev 20 kişilik yer açar. En fazla 40 ev kurabilirsin.'),
   farm: B('farm', 'Tarla', 1, { wood: 150 }, 30, 600, 3, 0, [], ['plow', 'crop', 'irrigation', 'fertilizer', 'thresher'], null, 0, 0, 3, '🌾', 'Ortada ambar, çevresinde 8 parsel: her parselde bir çiftçi ekip biçer, ürünü ambara taşır. Tarım geliştirmeleri ambarda araştırılır.'),
-  barracks: B('barracks', 'Kışla', 0, { wood: 125 }, 30, 1200, 3, 0, ['spearman', 'swordsman', 'heavyinf', 'musketeer', 'yeniceri', 'rifleman', 'bayonet', 'guardsman', 'borulu', 'olumsuz', 'berserker', 'atesmizrak', 'huskarl'], ['drill', 'forcedmarch', 'bayonetdrill', 'guardregiment'], null, 0, 0, 6, '⚔️', 'Piyade birlikleri üretir (Mızrakçı, Kılıççı, Baltacı, Yeniçeri, Bozkurt Okçusu) ve piyade geliştirmeleri araştırır.'),
+  barracks: B('barracks', 'Kışla', 0, { wood: 125 }, 30, 1200, 3, 0, ['spearman', 'swordsman', 'heavyinf', 'musketeer', 'yeniceri', 'rifleman', 'bayonet', 'guardsman', 'borulu', 'olumsuz', 'berserker', 'atesmizrak', 'huskarl'], ['drill', 'forcedmarch', 'bayonetdrill', 'guardregiment'], null, 0, 0, 6, '⚔️', 'Piyade birlikleri üretir (Mızrakçı, Kılıççı, Baltacı, Yeniçeri, Seçkin Okçu) ve piyade geliştirmeleri araştırır.'),
   archery: B('archery', 'Okçu Meydanı', 1, { wood: 150 }, 30, 1100, 3, 0, ['archer', 'crossbow', 'longbow', 'sharpshooter', 'seriarbalet', 'rumatesi'], [], null, 0, 0, 6, '🏹', 'Menzilli birlikler üretir (Okçu, Arbaletçi, Usta Okçu, Keskin Nişancı).'),
-  stable: B('stable', 'Ahır', 1, { wood: 150 }, 30, 1100, 3, 0, ['lightcav', 'atliokcu', 'bozkurt', 'knight', 'atliyeniceri', 'cuirassier', 'katafrakt', 'alpatli', 'savasfili'], ['husbandry', 'bloodlines', 'warhorses', 'barding', 'chainbarding', 'cuirass', 'steelcuirass'], null, 0, 0, 6, '🐴', 'At ve kurt yetiştirilir: süvarileri (Akıncı, Atlı Okçu, Zırhlı Atlı, Seçkin Atlı) ve Bozkurt’u üretir; süvari hızı, canı ile zırh geliştirmeleri araştırır.'),
+  stable: B('stable', 'Ahır', 1, { wood: 150 }, 30, 1100, 3, 0, ['lightcav', 'atliokcu', 'bozkurt', 'knight', 'atliyeniceri', 'cuirassier', 'katafrakt', 'alpatli', 'savasfili'], ['husbandry', 'bloodlines', 'warhorses', 'barding', 'chainbarding', 'cuirass', 'steelcuirass'], null, 0, 0, 6, '🐴', 'At yetiştirilir: süvarileri (Akıncı, Atlı Okçu, Zırhlı Atlı, Seçkin Atlı) üretir, Türklerde Bozkurt da buradan çıkar; süvari hızı, canı ile zırh geliştirmeleri araştırır.'),
   blacksmith: B('blacksmith', 'Demirci', 1, { wood: 150 }, 30, 1100, 3, 0, [], ['forging', 'ironcast', 'steel', 'dropforge', 'fletching', 'bodkin', 'cartridge', 'minieball', 'scale', 'plate', 'buffcoat', 'helmet', 'steelshoes'], null, 0, 0, 6, '⚒️', 'Piyade, menzilli birlik ve süvari için silah saldırısı, menzil ve zırh geliştirmeleri araştırır.'),
   market: B('market', 'Pazar', 1, { wood: 150 }, 30, 1100, 3, 0, [], ['coinage'], null, 0, 0, 6, '⚖️', 'Altın karşılığı kaynak alım-satımı ve doğrudan kaynak takası yapılır. Ticaret oranı geliştirmesi araştırılır.'),
   storage: B('storage', 'Ambar', 0, { wood: 80 }, 20, 700, 2, 0, [], ['handcart', 'weighbridge', 'freightwagon'], RES.concat('bor'), 0, 0, 5, '📦', 'Tüm kaynaklar için teslim noktası. Köylü taşıma kapasitesi ve hızı geliştirmeleri araştırılır.'),
-  tower: B('tower', 'Kule', 1, { stone: 300, wood: 100 }, 35, 900, 1, 0, [], [], null, 9, 8, 9, '🗼', 'Yaklaşan düşmanlara ok atar. Her çağda hasarı +5, Ergenekon Çağı’ndan itibaren menzili +1 artar.'),
+  tower: B('tower', 'Kule', 1, { stone: 300, wood: 100 }, 35, 900, 1, 0, [], [], null, 9, 8, 9, '🗼', 'Yaklaşan düşmanlara ok atar. Her çağda hasarı +5, 3. çağdan itibaren menzili +1 artar.'),
   wall: B('wall', 'Sur', 1, { stone: 50 }, 12.5, 900, 1, 0, [], [], null, 0, 0, 2, '🧱', 'Basılı tutup sürükleyerek sur hattı çiz. Köylüler parçaları sırayla örer.'),
   gate: B('gate', 'Kapı', 1, { stone: 75 }, 30, 1200, 1, 0, [], [], null, 0, 0, 3, '🚪', 'Yalnızca kendi ve müttefik birliklerin geçebilir. Seçip kilitleyebilir veya tekrar açabilirsin.'),
   university: B('university', 'Bilim Evi', 2, { wood: 200, gold: 100, stone: 100 }, 40, 1300, 3, 0, [], ['masonry', 'architecture', 'concrete', 'arrowslits', 'shrapnel', 'guardtower', 'fortify', 'bastion', 'ballistics'], null, 0, 0, 6, '🎓', 'Bina ve sur dayanıklılığı, kule/kale saldırısı ve kuşatma mühendisliği geliştirmeleri araştırır.'),
@@ -147,11 +149,8 @@ export const BUILDINGS = {
   // against anything else; no towerAtk / age bonus; titans first (game.js _updateBuilding)
   kazik: B('kazik', 'Titansavar', 2, { stone: 350, gold: 300, bor: 100 }, 60, 2200, 2, 0, [], [], null, 4, 9, 11, '📍', 'Titan avcısı: dev demir mızraklar fırlatır. Titanlara her atışta 250 hasar verir ama diğer birliklere neredeyse hiç (4) işlemez. Önce titanları hedefler; geliştirmelerden ve çağ bonusundan etkilenmez.'),
   otuken: B('otuken', 'Titan Kapısı', 2, { wood: 250, stone: 400, gold: 200, bor: 50 }, 80, 3200, 4, 0, ['ayinci', 'tepegoz', 'tugrul', 'evren'], [], null, 0, 0, 8, '🏔️', 'Yeraltına açılan dev taş kapı. Halkının din adamı önünde 1 dakika ritüel yapar, sonra bir titan çağırabilirsin. Her titan için yeni bir ritüel gerekir; aynı anda toplam en çok 3 titan.'),
-  // (owner 2026-12-23) holds a serpent's cave: only the commander raises it (src/sim/lair.js), so it is in no building menu
-  karakol: Object.assign(B('karakol', 'Mağara Karakolu', 2, { wood: 100, stone: 100 }, 30, 900, 3, 0, [], [], null, 5, 7, 9, '🚩', 'Mağarayı elinde tutar. Yalnız kumandan kurabilir; yıkılırsa mağara yeniden boş kalır.'), { heroOnly: true }),
   castle: B('castle', 'Kale', 2, { stone: 600, gold: 200 }, 120, 4000, 4, 20, [], ['garrisonart', 'casemate'], null, 12, 9, 11, '🏰', 'Güçlü savunma yapısı: her 2 saniyede 3 hedefe birden ok yağdırır, saldırısı her çağda artar. En az kuleler kadar uzağa vurur.'),
-  siege: B('siege', 'Kuşatma Atölyesi', 2, { wood: 200, stone: 100 }, 40, 1200, 3, 0, ['ram', 'catapult', 'cannon'], ['siegecraft', 'guncarriage', 'steelcarriage'], null, 0, 0, 6, '🛠️', 'Kuşatma silahları üretir (Koçbaşı, Mancınık, Dev Yay) ve kuşatma hızı ile dayanıklılık geliştirmeleri araştırır.'),
-  factory: B('factory', 'Dökümhane', 4, { wood: 300, stone: 200, gold: 200 }, 60, 2200, 4, 0, ['artillery', 'cannon'], ['assembly', 'steam', 'rifling', 'explosives'], null, 0, 0, 7, '🏭', 'Demirin eritildiği büyük ocak: ağır kuşatma silahları üretir (Dev Yay, Büyük Mancınık) ve üretim hızı, ekonomi ile silah geliştirmeleri araştırır.'),
+  siege: B('siege', 'Kuşatma Atölyesi', 2, { wood: 200, stone: 100 }, 40, 1200, 3, 0, ['ram', 'catapult', 'cannon', 'artillery'], ['siegecraft', 'guncarriage', 'steelcarriage', 'assembly', 'steam', 'rifling', 'explosives'], null, 0, 0, 6, '🛠️', 'Kuşatma silahları üretir (Koçbaşı, Mancınık, Dev Yay, Büyük Mancınık) ve kuşatma, üretim ve silah geliştirmeleri araştırır.'),
   lumbercamp: B('lumbercamp', 'Oduncu Kampı', 0, { wood: 70 }, 18, 600, 2, 0, ['oduncu'], ['axe', 'saw', 'twomansaw', 'steamsaw'], ['wood'], 0, 0, 5, '🪵', 'Odun teslim noktası. Odun toplama hızı geliştirmeleri araştırılır.'),
   minecamp: B('minecamp', 'Maden Ocağı', 0, { wood: 70 }, 18, 600, 2, 0, ['madenci'], ['pickaxe', 'shaft', 'blasting', 'steampump'], ['stone', 'gold', 'bor'], 0, 0, 5, '⛏️', 'Taş, altın ve bor teslim noktası. Taş ve altın toplama hızı geliştirmeleri araştırılır.'),
   temple: B('temple', 'Tapınak', 0, { wood: 150, stone: 75 }, 35, 1100, 3, 0, ['healer', 'karakam', 'baksi', 'ayinci'], ['herbs', 'townwatch', 'umay', 'yersu', 'kut', 'medicine', 'ulgen', 'hospital', 'tengri'], null, 0, 0, 7, '⛩️', 'Şamanları yetiştirir (Şifacı, Ateş Şamanı, Davulcu Şaman); Umay Ana, Yer-Su, Ülgen ve Gök Tengri’nin kutsamalarıyla can, şifa ve dayanıklılık geliştirmeleri araştırır. 7 kare içindeki dost birlikleri savaş dışında yavaşça iyileştirir (1 can/sn).'),
@@ -177,7 +176,7 @@ export const TOWER_UP = [
   { atk: 4, range: 0.5, hp: 1.35, shots: 1, age: 2, cost: { wood: 100, stone: 150 }, time: 30 },
   { atk: 8, range: 1, hp: 1.8, shots: 2, age: 3, cost: { stone: 250, gold: 200 }, time: 45 },
 ];
-export const BUILDING_SIZES = { towncenter: 9, castle: 13, factory: 9, house: 4, tower: 3, storage: 4, lumbercamp: 4, minecamp: 4, farm: 12, pasture: 9,
+export const BUILDING_SIZES = { towncenter: 9, castle: 13, house: 4, tower: 3, storage: 4, lumbercamp: 4, minecamp: 4, farm: 12, pasture: 9,
   barracks: 7, archery: 7, stable: 9, blacksmith: 7, market: 7, university: 7, siege: 7, temple: 7, academy: 7, bank: 5, dock: 7 };
 for (const [k, b] of Object.entries(BUILDINGS)) { b.baseSize = b.size; if (BUILDING_SIZES[k]) b.size = BUILDING_SIZES[k]; }
 // the farm (2026-11-13): one 12x12 piece = 3x3 cells of 4 tiles, a granary in the middle and 8 plots around it,
@@ -216,7 +215,7 @@ export const TECHS = {
   banking: T('banking', 'Hazine Defteri', 'Hazine geliri +%50', 3, { gold: 300, stone: 150 }, 50, 'eco', '💰', { bank: 0.5 }),
   guilds: T('guilds', 'Esnaf Birliği', 'Pazar takas oranı +%15', 3, { gold: 250, stone: 200 }, 50, 'eco', '🤝', { trade: 0.15 }),
   steam: T('steam', 'Bereket', 'Tüm kaynak toplama +%15', 4, { gold: 400, stone: 300 }, 60, 'eco', '🚂', { gather: { food: 0.15, wood: 0.15, stone: 0.15, gold: 0.15 } }),
-  assembly: T('assembly', 'Usta Demirciler', 'Dökümhane üretimi %50 daha hızlı', 4, { gold: 350, stone: 250 }, 55, 'eco', '⚙️', { factory: 0.5 }),
+  assembly: T('assembly', 'Usta Demirciler', 'Kuşatma Atölyesi üretimi %50 daha hızlı', 4, { gold: 350, stone: 250 }, 55, 'eco', '⚙️', { factory: 0.5 }),
   // --- military (new) ---
   steel: T('steel', 'Çelik', 'Piyade ve süvari saldırısı +2', 3, { gold: 300, stone: 150 }, 55, 'mil', '⚔️', { atk: { infantry: 2, cavalry: 2 } }),
   bloodlines: T('bloodlines', 'Safkan Atlar', 'Süvari canı +%15', 2, { food: 150, gold: 100 }, 40, 'mil', '🐴', { hp: { cavalry: 0.15 } }),

@@ -1,21 +1,21 @@
 // Ötüken - the two serpent caves (owner 2026-12-22: "yılan karakter oyunda mağaralarda bulunsun", "tarafsız ... oyun
 // haritasında 2 tane bulunsun, ele geçirmek için 3. çağ ya da 4. çağa geçme şartı ve belirli başlı şartlar olsun").
 // Abra and Yutpa are the two great serpents of the Altai under-world. Each sleeps before its cave until somebody of the
-// right age comes. Whoever beats it brings his commander with soldiers to the mouth of the cave: only the commander can
-// raise the outpost ('karakol', owner 2026-12-23) that holds the cave. As long as it stands the cave is his: a one-time
-// treasure and a small income. An enemy has to pull the outpost down first, then the cave is free for anybody again.
+// right age comes. Whoever beats it brings his commander to the mouth of the cave: only he can carry out what lies in it.
+// The treasure is taken once and goes straight to the player's stores, then the cave falls in and is gone (owner 2026-12-24:
+// "hazineler alınınca mağara vs kaybolmalı, kullanıcıya içindeki ödül yansımalı"); the sunken treasure of the sea map likewise.
 // A cave is an entity of its own kind ('lair', owner -1), so nothing that walks over buildings, units or resources
 // meets it by accident. Pure simulation: no DOM, no three, deterministic.
 import { dhypot } from './dmath.js';
-import { BUILDINGS, UNITS } from '../data.js';
+import { UNITS } from '../data.js';
 import { HERO } from './kut.js';
 import { HOARD, KRAKEN, aiHoard, hoardShips, krakenSink, placeHoard } from './kraken.js';
 
-export const LAIR_MEN = 15, LAIR_HOLD = 30, LAIR_R = 8, LAIR_SIZE = 5, LAIR_PAY = 10;
+export const LAIR_MEN = 0, LAIR_HOLD = 10, LAIR_R = 8, LAIR_SIZE = 5, LAIR_GONE = 4;
 export const LAIRS = {
-  abra: { id: 'abra', name: 'Abra Mağarası', guard: 'Abra', age: 2, first: { gold: 250, bor: 100 }, pay: { gold: 5 },
+  abra: { id: 'abra', name: 'Abra Mağarası', guard: 'Abra', age: 2, first: { gold: 600, food: 300, bor: 150 },
     desc: 'Yeraltının dev yılanı Abra bu mağarayı bekler. 3. çağdan önce uyanmaz.' },
-  yutpa: { id: 'yutpa', name: 'Yutpa Mağarası', guard: 'Yutpa', age: 3, first: { gold: 350, bor: 150 }, pay: { gold: 4, bor: 2 },
+  yutpa: { id: 'yutpa', name: 'Yutpa Mağarası', guard: 'Yutpa', age: 3, first: { gold: 1000, food: 500, bor: 250 },
     desc: 'Yeraltının iki dev yılanından büyüğü Yutpa bu mağarayı bekler. 4. çağdan önce uyanmaz.' },
 };
 export const LAIR_IDS = Object.keys(LAIRS);
@@ -96,57 +96,43 @@ export function lairMen(g, e) {
   });
   return n;
 }
-// what a player still lacks to take a cave: 'age' | 'guard' | 'post' (another's outpost stands there) | 'hero' | 'men' |
-// 'foe' | 'cost' | '' (his commander is building) | 'own';
-// a treasure is taken once: 'gone' for everybody else afterwards
+// what a player still lacks to take a treasure: 'age' | 'guard' | 'hero' | 'men' | 'foe' | '' (it is being carried out) |
+// 'gone': somebody has taken it already
 export function lairWhy(g, e, pid, n = lairMen(g, e)) {
   const L = LAIRS[e.type], p = g.players[pid];
-  if (e.holder >= 0 && (e.holder === pid || g.isAlly(e.holder, pid))) return 'own';
-  if (e.won && !L.pay) return 'gone';
+  if (e.won) return 'gone';
   if (!p || p.age < L.age) return 'age';
   if (lairGuard(g, e)) return 'guard';
-  const b = lairPost(g, e); if (b && b.owner !== pid) return 'post';
   for (const o in n) if (g.isEnemy(pid, +o) && (n[o].men || n[o].hero)) return 'foe';
   const c = n[pid], q = lairNeed(e); if (q.hero && (!c || !c.hero)) return 'hero';
-  return !c || c.men < q.men ? 'men' : q.hero && !b && !g.canAfford(pid, BUILDINGS[POST].cost) ? 'cost' : '';
+  return !c || c.men < q.men ? 'men' : '';
 }
-// ---------- the outpost ----------
-export const POST = 'karakol';
-export const lairPost = (g, e) => { const b = e.post && g.entities.get(e.post); return b && !b.dead ? b : null; };
-// room for it beside the yard, never on the way to the mouth
-function postSpot(g, e, pid) {
-  const n = BUILDINGS[POST].size; let best = null, bd = 1e9;
-  for (let j = -7; j <= 8; j++) for (let i = -8; i <= 8; i++) {
-    const tx = Math.floor(e.x) + i, tz = Math.floor(e.z) + j, x = tx + n / 2, z = tz + n / 2;
-    if ((Math.abs(x - e.x) < 3.4 && z > e.z) || dhypot(x - e.x, z - e.z) > LAIR_R + 1 || !g.canPlace(POST, tx, tz, pid)) continue;
-    const d = dhypot(x - (e.x + 4), z - (e.z + 3)); if (d < bd) { bd = d; best = [tx, tz]; }
-  }
-  return best;
-}
-function putPost(g, e, pid, done) {
-  const s = postSpot(g, e, pid); if (!s) return null;   // (no room at all: the cave is held without one)
-  const b = g._addBuilding(POST, pid, s[0], s[1], done); b.lair = e.id; e.post = b.id; return b;
-}
-// an unfinished one is given up: its cost comes back
-function dropPost(g, e) { const b = lairPost(g, e); if (b) { if (!b.done) g._refund(b.owner, BUILDINGS[POST].cost); g._kill(b, null); } e.post = 0; }
-// the outpost fell (Game._kill): the cave is free again
-export function lairPostLost(g, b) {
-  const e = g.entities.get(b.lair); if (!e || e.post !== b.id) return;
-  e.post = 0; e.cap = 0; e.by = -1; if (e.holder !== b.owner) return;
-  e.holder = -1; e.payT = 0; g.events.emit('lair', { e, was: b.owner, owner: -1, post: 1 });
+// the emptied cave (or wreck) is gone: its ground, its water, is open again
+function lairGone(g, e) {
+  const N = g.map.size; for (let j = 0; j < e.size; j++) for (let i = 0; i < e.size; i++) g.map.blocked[(e.tz + j) * N + e.tx + i] = 0;
+  g._blkMark(e.tx, e.tz, e.size, e.size); g._navBlkV = (g._navBlkV || 0) + 1;
+  const b = LAIRS[e.type].sea && e.guard && g.entities.get(e.guard); if (b && !b.dead) g._kill(b, null);
+  g.lairs.splice(g.lairs.indexOf(e), 1); g.entities.delete(e.id); e.dead = true; g.events.emit('remove', { e });
 }
 // units ordered to a cave: the soldiers first deal with what stands in the way, then all gather before its mouth, where
 // the commander begins by himself. Without him nobody can take it: they still go, and the player is told
 export function lairOrder(g, ids, lairId, queue = false) {
-  const e = g.entities.get(lairId); if (!e || e.kind !== 'lair' || LAIRS[e.type].sea) return false;
+  const e = g.entities.get(lairId); if (!e || e.kind !== 'lair' || e.won) return false;
+  if (LAIRS[e.type].sea) {   // the sunken treasure: the ships lie down beside it; warships first deal with what guards it, once it is seen
+    const sh = g._live(ids).filter((u) => u.naval), b = lairGuard(g, e); if (!sh.length) return false;
+    const war = b && !b.hid ? sh.filter((u) => UNITS[u.type].atk > 0 && u.type !== 'fishboat').map((u) => u.id) : [], rest = sh.map((u) => u.id).filter((id) => !war.includes(id));
+    if (war.length && g.cmdAttack(war, b.id, queue)) g.cmdMove(war, e.x, e.z + 6, true);
+    if (rest.length) g.cmdMove(rest, e.x, e.z + 6, queue);
+    return true;
+  }
   const us = g._live(ids).filter((u) => !u.naval && !u.aboard); if (!us.length) return false;
-  const pid = us[0].owner, p = g.players[pid], b = lairPost(g, e), guard = lairGuard(g, e), all = us.map((u) => u.id);
-  const foe = guard ? (p.age >= LAIRS[e.type].age ? guard : null) : b && g.isEnemy(pid, b.owner) ? b : null;
+  const pid = us[0].owner, p = g.players[pid], guard = lairGuard(g, e), all = us.map((u) => u.id);
+  const foe = guard ? (p.age >= LAIRS[e.type].age ? guard : null) : null;
   const men = foe ? us.filter(soldier).map((u) => u.id) : []; let q = queue;
   if (men.length && g.cmdAttack(men, foe.id, queue)) q = true;
   if (q && !queue) { const rest = all.filter((id) => !men.includes(id)); if (rest.length) g.cmdMove(rest, e.x + e.dx * 5, e.z + e.dz * 5); g.cmdMove(men, e.x + e.dx * 5, e.z + e.dz * 5, true); }
   else g.cmdMove(all, e.x + e.dx * 5, e.z + e.dz * 5, queue);
-  if (!us.some((u) => u.type === HERO) && !(e.holder >= 0 && g.isAlly(e.holder, pid))) g.events.emit('lairNo', { e, owner: pid, why: 'hero' });
+  if (!us.some((u) => u.type === HERO)) g.events.emit('lairNo', { e, owner: pid, why: 'hero' });
   return true;
 }
 const pay = (g, p, r) => { for (const k in r) p.res[k] = (p.res[k] || 0) + r[k]; };
@@ -154,30 +140,16 @@ const pay = (g, p, r) => { for (const k in r) p.res[k] = (p.res[k] || 0) + r[k];
 export function lairTick(g) {
   if (!g.lairs.length) return;
   krakenSink(g);
-  for (const e of g.lairs) {
-    const L = LAIRS[e.type], h = e.holder >= 0 ? g.players[e.holder] : null;
-    if (h && (h.defeated || h.left)) { if (lairPost(g, e)) dropPost(g, e); if (e.holder >= 0) { e.holder = -1; e.payT = 0; g.events.emit('lair', { e, was: h.id, owner: -1 }); } }
-    // (a match saved before there were outposts: the holder's stands there finished)
-    if (e.post == null && !L.sea) { e.post = 0; if (e.holder >= 0) putPost(g, e, e.holder, true); }
-    if (e.holder >= 0 && L.pay && ++e.payT >= LAIR_PAY) { e.payT = 0; pay(g, g.players[e.holder], L.pay); }
+  for (const e of g.lairs.slice()) {
+    const L = LAIRS[e.type];
+    if (e.won) { if (g.time - e.goneT >= LAIR_GONE) lairGone(g, e); continue; }
     let who = -1; const n = lairMen(g, e), hold = lairNeed(e).hold;
     for (const p of g.players) if (n[p.id] && !p.defeated && lairWhy(g, e, p.id, n) === '') { who = p.id; break; }
-    if (who < 0) {   // (left alone: the work falls back, then the site is given up)
-      if (e.cap > 0) e.cap = Math.max(0, e.cap - 2);
-      const b = lairPost(g, e); if (b && !b.done) { b.progress = e.cap / hold; if (!e.cap) dropPost(g, e); }
-      if (!e.cap) e.by = -1; continue;
-    }
-    if (e.by !== who) {
-      e.by = who; e.cap = 0; g.events.emit('lairTry', { e, owner: who });
-      if (!L.sea && !lairPost(g, e) && putPost(g, e, who, false)) g._pay(who, BUILDINGS[POST].cost);
-    }
-    const b = lairPost(g, e);
-    if (b && !b.done) { b.progress = Math.min(1, (e.cap + 1) / hold); b.hp = Math.min(b.maxHp, b.hp + b.maxHp / hold); }
+    if (who < 0) { if (e.cap > 0) e.cap = Math.max(0, e.cap - 2); if (!e.cap) e.by = -1; continue; }   // (left alone: the work falls back)
+    if (e.by !== who) { e.by = who; e.cap = 0; g.events.emit('lairTry', { e, owner: who }); }
     if (++e.cap < hold) continue;
-    if (b && !b.done) g._complete(b);
-    const was = e.holder, first = !e.won; e.holder = who; e.cap = 0; e.by = -1; e.payT = 0;
-    if (first) { e.won = 1; pay(g, g.players[who], L.first); }
-    g.events.emit('lair', { e, was, owner: who, first });
+    e.holder = who; e.won = 1; e.goneT = g.time; e.cap = 0; e.by = -1; pay(g, g.players[who], L.first);
+    g.events.emit('lair', { e, owner: who });
   }
 }
 // every so often: an AI whose army is at home sends it with the commander to a cave it may take
@@ -186,11 +158,11 @@ export function aiLairs(g) {
   for (const p of g.players) {
     if (!p.isAI || p.defeated || p.age < 2 || !g.lairs.length) continue;
     const hero = g.units.find((u) => u.owner === p.id && u.type === HERO && !u.dead && !u.garrisoned && !u.aboard);
-    if (!hero || hero.hp < hero.maxHp * 0.5 || (hero.order && !hero.order.auto) || !g.canAfford(p.id, BUILDINGS[POST].cost)) continue;
+    if (!hero || hero.hp < hero.maxHp * 0.5 || (hero.order && !hero.order.auto)) continue;
     let e = null, bd = 1e9;
-    for (const l of g.lairs) { const w = lairWhy(g, l, p.id); if (w === 'own' || w === 'age' || w === 'foe' || w === 'cost') continue; const d = dhypot(l.x - hero.x, l.z - hero.z); if (d < bd) { bd = d; e = l; } }
+    for (const l of g.lairs) { const w = lairWhy(g, l, p.id); if (w === 'gone' || w === 'age' || w === 'foe') continue; const d = dhypot(l.x - hero.x, l.z - hero.z); if (d < bd) { bd = d; e = l; } }
     if (!e) continue;
-    const b = lairGuard(g, e), want = b ? (e.type === 'abra' ? 26 : 36) : LAIR_MEN + 5;
+    const b = lairGuard(g, e), want = b ? (e.type === 'abra' ? 26 : 36) : 20;
     const men = g.units.filter((u) => u.owner === p.id && !u.dead && !u.garrisoned && !u.aboard && u.type !== HERO && soldier(u) && !UNITS[u.type].titan && UNITS[u.type].cls !== 'siege' && (!u.order || u.order.auto) && dhypot(u.x - hero.x, u.z - hero.z) < 34).slice(0, want + 6);
     if (men.length < want) continue;
     g.cmdLair(men.map((u) => u.id).concat(hero.id), e.id);

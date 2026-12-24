@@ -15,10 +15,10 @@ const SPOTS = { towncenter: [.47, .47, .62], barracks: [.46, .46, .75], castle: 
 
 // (owner 2026-12-23: "seçilen ülkeye göre kurt yerine ... direkt bayrağı gelsin hoş bir şekilde") the same standard also hangs flat on a
 // building: type: [[x, y, z, width, lean back], ...] in shares of the building's size
-const HANG = { castle: [[0, .478, .3795, .17, 0], [.3985, .298, .305, .058, -.078], [-.3985, .298, .305, .058, -.078]] };
+const HANG = { castle: [[0, .478, .3795, .17, 0], [.3985, .298, .305, .058, -.078], [-.3985, .298, .305, .058, -.078]], otuken: [[0, .79, -.255, .19, -.04]] };
 
 // the carved sign of the people over the town centre's door, per age: [height of its middle, how far to the front, its size] in tiles of its 9 x 9 plan
-const SIGN = [[2.88, 2.8, 1.3], [3.24, 3.28, 1.35], [3.68, 3.12, 1.45], [3.62, 3.34, 1.4], [4.95, 1.5, 1.5]];
+const SIGN = [[2.88, 2.8, 1.3], [3.24, 3.28, 1.35], [3.02, 4.42, 1.3], [3.12, 3.16, 1.3], [4.95, 1.5, 1.5]];
 
 let sheet = null, sheetP = null;
 const load = () => sheetP || (sheetP = new Promise((res) => {

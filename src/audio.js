@@ -5,7 +5,7 @@
 
 import { fetchAsset } from './cdn.js';
 import { tr, LANG } from './i18n.js';
-import { VO_GROUPS, VO_COUNTS } from './voice-lines.js';
+import { VO_CAST, VO_COUNTS } from './voice-lines.js';
 import { isWorker } from './data.js';
 
 const BASE = 'sfx/';   // (under assets/: from jsDelivr on the live site, src/cdn.js)
@@ -72,12 +72,22 @@ const SOUNDS = {
   // the same calls when you select / order them (the 'voice' volume, like the soldiers' lines; see voice())
   vo_wolf:     { files: ['wolf_call1'], vol: 0.5, minGap: 2.5, range: 0, cat: 'voice', pitch: 0.05 },
   vo_wolfAtk:  { files: ['wolf_snarl1', 'wolf_snarl2', 'wolf_snarl3'], vol: 0.6, minGap: 1.2, range: 0, cat: 'voice', pitch: 0.06 },
-  // Tepegöz says one thing only, "Emrin olsun", when he is clicked; sent off to walk or to fight he just growls (owner 2026-12-22)
-  vo_tepegoz:  { files: ['tepegoz_growl2'], vol: 0.8, minGap: 2.5, range: 0, cat: 'voice', pitch: 0.02 },
-  vo_tepegozGo:{ files: ['tepegoz_growl1', 'tepegoz_growl2'], vol: 0.7, minGap: 1.6, range: 0, cat: 'voice', pitch: 0.05 },
-  vo_tepegozAtk:{ files: ['tepegoz_roar1', 'tepegoz_roar2'], vol: 0.6, minGap: 1.6, range: 0, cat: 'voice', pitch: 0.05 },
-  vo_evren:    { files: ['evren_roar1'], vol: 0.5, minGap: 3, range: 0, cat: 'voice', pitch: 0.05 },
-  vo_tugrul:   { files: ['tugrul_cry1', 'tugrul_cry2'], vol: 0.5, minGap: 2.5, range: 0, cat: 'voice', pitch: 0.04 },
+  // titans do not talk (owner 2026-12-23): a giant growls very deep, a dragon roars, an eagle shrieks in anger (tools/gen-titan-sounds.sh).
+  // Only Tepegöz has a sentence, "Emrin olsun" (vo/tg_tr_select1, tools/cut-voices.py; until that file is there he just growls)
+  vo_dev:      { files: ['dev_hirilti1', 'dev_hirilti2', 'dev_hirilti3'], vol: 0.8, minGap: 1.8, range: 0, cat: 'voice', pitch: 0.04 },
+  vo_devAtk:   { files: ['dev_ofke1', 'dev_ofke2'], vol: 0.8, minGap: 1.6, range: 0, cat: 'voice', pitch: 0.05 },
+  vo_emrin:    { files: VO_COUNTS.tg_tr_select ? ['vo/tg_tr_select1'] : [], vol: 0.9, minGap: 2.5, range: 0, cat: 'voice', pitch: 0 },
+  vo_evren:    { files: ['ejder_kukre1', 'ejder_kukre2'], vol: 0.7, minGap: 2.5, range: 0, cat: 'voice', pitch: 0.05 },
+  vo_tugrul:   { files: ['kartal_ofke1', 'kartal_ofke2'], vol: 0.6, minGap: 1.8, range: 0, cat: 'voice', pitch: 0.04 },
+  vo_kimera:   { files: ['kimera_kukre1'], vol: 0.7, minGap: 2, range: 0, cat: 'voice', pitch: 0.06 },
+  vo_tilki:    { files: ['tilki_hirla1'], vol: 0.7, minGap: 1.8, range: 0, cat: 'voice', pitch: 0.06 },
+  // (the order to fight has its own gap: it answers right after the click too)
+  vo_evrenAtk: { files: ['ejder_kukre2', 'ejder_kukre1'], vol: 0.75, minGap: 2.2, range: 0, cat: 'voice', rate: 1.08, pitch: 0.05 },
+  vo_tugrulAtk:{ files: ['kartal_ofke2', 'kartal_ofke1'], vol: 0.65, minGap: 1.6, range: 0, cat: 'voice', rate: 1.08, pitch: 0.04 },
+  vo_kimeraAtk:{ files: ['kimera_kukre1'], vol: 0.75, minGap: 1.8, range: 0, cat: 'voice', rate: 1.1, pitch: 0.06 },
+  vo_tilkiAtk: { files: ['tilki_hirla1'], vol: 0.75, minGap: 1.6, range: 0, cat: 'voice', rate: 1.12, pitch: 0.06 },
+  kimeraCall:  { files: ['kimera_kukre1'], vol: 0.6, minGap: 4, range: 75, pitch: 0.05 },
+  tilkiCall:   { files: ['tilki_hirla1'], vol: 0.6, minGap: 4, range: 70, pitch: 0.05 },
   // Şifacı heals: the shaman's frame drum (tüngür) and its iron pendants, at most every few seconds
   kamDrum:     { files: ['tungur1', 'tungur2'], vol: 0.35, minGap: 4, range: 40, pitch: 0.04 },
   // production / progress
@@ -172,10 +182,20 @@ const SOFT_UNITS = { villager: 1, archer: 1, crossbow: 1, musketeer: 1, rifleman
 // creatures: their own calls instead of the soldiers' voice lines (voice()), when trained, and when they die
 const CREATURE = {
   bozkurt:  { vo: 'vo_wolf', voAtk: 'vo_wolfAtk', call: 'wolfHowl', death: 'wolfYelp' },
-  tepegoz:  { vo: 'vo_tepegoz', voGo: 'vo_tepegozGo', voAtk: 'vo_tepegozAtk', call: 'tepegozRoar', death: 'titanFall' },
-  evren:    { vo: 'vo_evren', call: 'evrenRoar', death: 'titanFall' },
-  tugrul:   { vo: 'vo_tugrul', call: 'tugrulCry', death: 'titanFall' },
+  // civ: another people's giant of the same role (TITANS in sim/kut.js), rate = deeper / higher
+  tepegoz:  { vo: 'vo_dev', voAtk: 'vo_devAtk', say: 'vo_emrin', call: 'tepegozRoar', death: 'titanFall',
+    civ: { bizans: { say: '', rate: 0.93 }, cin: { say: '', rate: 1.08 }, sasani: { say: '', rate: 0.98 }, viking: { say: '', rate: 0.86 } } },
+  evren:    { vo: 'vo_evren', voAtk: 'vo_evrenAtk', call: 'evrenRoar', death: 'titanFall', civ: { bizans: { rate: 1.12 }, cin: { rate: 1.06 }, sasani: { rate: 0.94 }, viking: { rate: 0.88 } } },
+  tugrul:   { vo: 'vo_tugrul', voAtk: 'vo_tugrulAtk', call: 'tugrulCry', death: 'titanFall', civ: { bizans: { vo: 'vo_kimera', voAtk: 'vo_kimeraAtk', call: 'kimeraCall' }, cin: { vo: 'vo_tilki', voAtk: 'vo_tilkiAtk', call: 'tilkiCall' }, sasani: { rate: 1.08 }, viking: { rate: 0.9 } } },
 };
+// who speaks with whose voice (VO_CAST in voice-lines.js); not named here: 'yaya', the foot soldier
+const ROLE = {};
+for (const [r, t] of Object.entries({
+  agir: 'heavyinf yeniceri bayonet guardsman borulu olumsuz berserker huskarl',
+  okcu: 'archer crossbow musketeer rifleman longbow sharpshooter seriarbalet atesmizrak rumatesi',
+  atli: 'lightcav knight cuirassier atliokcu atliyeniceri alpatli katafrakt savasfili',
+  kusatma: 'ram catapult cannon artillery', saman: 'karakam baksi ayinci', sifaci: 'healer',
+})) for (const k of t.split(' ')) ROLE[k] = r;
 // the only sounds played while the tab is hidden (the game keeps running there): alerts, not the battle itself
 const BACKGROUND_SOUNDS = { invite: 1, alarm: 1, alarm2: 1, alarmDrum: 1, notify: 1, gameWon: 1, gameLost: 1, winDrum: 1, loseDrum: 1, warHorn: 1, warDrum: 1 };
 
@@ -540,7 +560,7 @@ export class AudioManager {
         let avail = def.files.filter((f) => this.buffers.has(f));
         if (avail.length < def.files.length) for (const f of def.files) this._want(f);   // (not loaded yet: for the next time)
         if (!avail.length) return false;
-        if (def.combat && avail.length > 1) avail = avail.filter((f) => f !== this.lastFile[name]);
+        if ((def.combat || cat === 'voice') && avail.length > 1) avail = avail.filter((f) => f !== this.lastFile[name]);
         file = avail[(Math.random() * avail.length) | 0];
         this.lastFile[name] = file;
       }
@@ -582,21 +602,35 @@ export class AudioManager {
   }
 
   // ---------- unit voices (owner 2026-11-25: "Emrin olur", "Saldırın!") ----------
-  // assets/sfx/vo/<voice>_<lang>_<kind><n>.mp3, made by tools/gen-voices.mjs. One voice talks at a time; a new order cuts the
+  // assets/sfx/vo/<voice>_<lang>_<kind><n>.mp3, cut by tools/cut-voices.py. One voice talks at a time; a new order cuts the
   // last line, a re-select never does; a line is not repeated until the others of its set were heard.
+  // (owner 2026-12-22 / 23: "her karakterin sesi değişmeli, köylünün dahi", "her komutanın farklı sesi olsun") who speaks with
+  // which voice: VO_CAST of voice-lines.js. Loaded only when needed: the villagers' and the own commander's lines after the
+  // game's own sounds, those of a kind of soldier when the first of them is there (_voNeed).
   _voPreload() {
-    const lang = LANG === 'en' ? 'en' : 'tr';
-    const names = [];
-    for (const k in VO_COUNTS) if (k.split('_')[1] === lang) for (let i = 1; i <= VO_COUNTS[k]; i++) names.push('vo/' + k + i);
-    // (a few at a time, after the game's own sounds, so the start is not slowed down)
-    let i = 0;
-    const next = () => { if (i < names.length) this._load(names[i++]).then(next, next); };
-    for (let k = 0; k < 4; k++) next();
+    this._voNeed('erkek'); this._voNeed('kadin');
+    if (!this.game || this.demo) return;
+    this._voNeed(this._voHero(this._me()));
+    for (const e of this.game.units || []) if (this._isMine(e.owner) && !CREATURE[e.type]) this._voNeed(this._voRole(e));
   }
+  _civ(o) { const p = this.game && this.game.players && this.game.players[o]; return (p && p.civ) || 'turk'; }
+  _voHero(o) { const r = 'ku' + this._civ(o); return VO_CAST.tr[r] ? r : 'kuturk'; }
+  _voNeed(role) {
+    const lang = LANG === 'en' ? 'en' : 'tr', got = this._voGot || (this._voGot = new Set());
+    if (!role || !this._ready || got.has(role)) return;
+    got.add(role);
+    const q = this._voQ || (this._voQ = []);
+    for (const v of VO_CAST[lang][role] || []) for (const k in VO_COUNTS) if (k.startsWith(v.split('@')[0] + '_' + lang + '_')) for (let i = 1; i <= VO_COUNTS[k]; i++) q.push('vo/' + k + i);
+    // (a few at a time, so the start is not slowed down)
+    const next = () => { if (q.length) this._load(q.shift()).then(next, next); else this._voRun--; };
+    while ((this._voRun = this._voRun || 0) < 4 && q.length) { this._voRun++; next(); }
+  }
+  _voRole(u) { return isWorker(u.type) ? (u.id & 1 ? 'kadin' : 'erkek') : u.type === 'kumandan' ? this._voHero(u.owner) : u.naval ? 'gemi' : u.type === 'ayinci' && this._civ(u.owner) === 'viking' ? 'sifaci' : ROLE[u.type] || 'yaya'; }   // (odd = a woman: isWoman in render/unit-bodies.js; the Völva is one too)
+  // a creature's sounds: its kind, changed by its people's own giant (Talos, Kimera, Simurg ...)
+  _creature(u) { const c = CREATURE[u.type]; return c && Object.assign({}, c, (c.civ || {})[this._civ(u.owner)]); }
+  _call(e, vol, at) { const c = this._creature(e), p = at || e; if (this._audible(p.x, p.z, p)) this.play(c.call, { x: p.x, z: p.z, vol, rate: c.rate }); }
   _voFor(u) {
-    // (2026-12-13) Şifacı, the shaman healer, answers with the women's voices, not a soldier's
-    let grp = isWorker(u.type) ? (u.id & 1 ? 'vf' : 'vm') : u.type === 'healer' ? 'vf' : u.naval ? 'sh' : 'sd';
-    const list = VO_GROUPS[grp];
+    const list = VO_CAST[LANG === 'en' ? 'en' : 'tr'][this._voRole(u)];
     if (!list || !list.length) return null;
     return list[((u.id >> 1) * 7919 >>> 0) % list.length];
   }
@@ -610,26 +644,32 @@ export class AudioManager {
       for (const id of ids) { const e = g.getEntity(id); if (e && e.kind === 'unit' && !e.dead && this._isMine(e.owner)) { u = e; break; } }
       if (!u) return;
       // a wolf or a titan does not talk: its own call (rate-limited by the sound's minGap)
-      const cr = CREATURE[u.type];
-      if (cr) { this.play((kind === 'attack' ? cr.voAtk : kind !== 'select' ? cr.voGo : '') || cr.vo); return; }
-      const vid = this._voFor(u);
+      const cr = this._creature(u);
+      if (cr) {
+        // Tepegöz growls when first clicked and when sent to fight; clicked again or sent off he says his only sentence
+        const say = cr.say && LANG !== 'en' && kind !== 'attack' && (kind !== 'select' || this._crLast === u.id);
+        this._crLast = u.id;
+        if (!(say && this.play(cr.say))) this.play((kind === 'attack' ? cr.voAtk : '') || cr.vo, { rate: cr.rate });
+        return;
+      }
+      const [vid, rate] = (this._voFor(u) || '').split('@');   // ("sd2@0.93": the same voice, a little lower)
       if (!vid) return;
-      const grp = vid.slice(0, 2), isV = grp === 'vm' || grp === 'vf';
       let k = kind || 'move';
-      const vil = isV && isWorker(u.type);   // (Şifacı has the women's voices but never gathers or builds)
+      const vil = isWorker(u.type);
       if (k.startsWith('gather:')) k = vil ? k.slice(7) : 'move';
       // berries, deer and fish: only "Yiyecek toplarım" (line 1); "Tarlaya gidiyorum" (line 2) is for farms (feedback f3853d30)
       let only = 0;
       if (k === 'wildfood') { k = 'food'; only = 1; }
       if (k === 'build' && !vil) k = 'move';
-      if (k === 'attack' && isV) k = 'move';
       const now = ctx.currentTime, sel = k === 'select';
       const v = this._vo || (this._vo = { end: 0, src: null, at: 0, hist: {} });
       if (sel ? now < v.end || now - v.at < 1.2 : now - v.at < 0.6) return;
       const lang = LANG === 'en' ? 'en' : 'tr';
+      if (!VO_COUNTS[vid + '_' + lang + '_' + k]) k = 'move';   // (villagers and healers have no battle cry)
       const set = vid + '_' + lang + '_' + k;
       const n = VO_COUNTS[set];
       if (!n) return;
+      this._voNeed(this._voRole(u));
       const h = v.hist[set] || (v.hist[set] = []);
       for (let i = 1; i <= n; i++) this._want('vo/' + set + i);   // (a set that is not loaded yet: for the next order)
       let pool = [];
@@ -647,11 +687,11 @@ export class AudioManager {
       const dx = u.x - L.x, dz = u.z - L.z, far = Math.sqrt(dx * dx + dz * dz) * 0.6 + (L.dist || 30);
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(1800, Math.min(6500, 9000 - far * 70)); lp.Q.value = 0.5;
       const pn = ctx.createStereoPanner ? ctx.createStereoPanner() : null; if (pn) pn.pan.value = Math.max(-0.6, Math.min(0.6, dx / Math.max(12, (L.dist || 30) * 0.9)));
-      src.buffer = buf; gn.gain.value = 0.85 * Math.max(0.32, Math.min(0.75, 26 / (far + 6)));
+      src.buffer = buf; if (rate) src.playbackRate.value = +rate; gn.gain.value = 0.85 * Math.max(0.32, Math.min(0.75, 26 / (far + 6)));
       src.connect(lp); lp.connect(gn); if (pn) { gn.connect(pn); pn.connect(this.gains.voice || this.gains.sfx); } else gn.connect(this.gains.voice || this.gains.sfx);
       src.onended = () => { try { gn.disconnect(); lp.disconnect(); if (pn) pn.disconnect(); } catch (e) { /* */ } if (v.src === src) v.src = null; };
       src.start(now);
-      v.src = src; v.at = now; v.end = now + buf.duration;
+      v.src = src; v.at = now; v.end = now + buf.duration / (+rate || 1);
     } catch (e) { /* never throw */ }
   }
 
@@ -827,6 +867,7 @@ export class AudioManager {
       this._subs = [];
       if (this._mus && this._mus.on) this._musicStop(true);
       this.game = game;
+      if (game && !this.demo && this._ready) this._voPreload();
       if (game && !this.demo) this.loadRest(true);   // a match: its sounds now, if the background loading has not got to them
       if (!game || !game.events || !game.events.on) return;
       const on = (name, fn) => {
@@ -868,7 +909,7 @@ export class AudioManager {
         // the titans: Evren breathes fire, Tuğrul throws lightning (both 'ranged' in the sim: not the arrow volley),
         // Tepegöz's club is a heavy clang (below); now and then a titan roars as it fights
         if (attacker.kind === 'unit' && CREATURE[t] && t !== 'bozkurt') {
-          if (Math.random() < 0.3) this._at(CREATURE[t].call, attacker, 0.8);
+          if (Math.random() < 0.3) this._call(attacker, 0.8);
           if (t === 'evren') { this._at('evrenFire', target || attacker); return; }
           if (t === 'tugrul') { this._at('tugrulBolt', attacker); return; }
         }
@@ -917,6 +958,8 @@ export class AudioManager {
       on('serpentFall', ({ e }) => this._at(e.type === 'kraken' ? 'krakenDeath' : 'serpentDeath', e));
       on('lairTry', ({ e }) => this._at(e.type === 'kraken' ? 'board' : 'serpentHiss', e, 0.6));
       on('krakenRise', ({ e }) => { this._at('krakenRise', e); this._at('krakenRoar', e); });
+      on('krakenUp', ({ e }) => { this._at('krakenRise', e); this._at('krakenRoar', e); });
+      on('krakenDown', ({ e }) => this._at('krakenRise', e));
       on('krakenHit', ({ e }) => this._at('krakenHit', e));
       on('lair', ({ owner }) => { if (owner >= 0) this.play(this._isMine(owner) || this._isAllyOwner(owner) ? 'questBell' : 'enemyAge'); });
       on('tactic', ({ owner, x, z }) => { if (this._isMine(owner)) this._at('warHorn', { x, z }, 0.7); });
@@ -924,7 +967,8 @@ export class AudioManager {
       // a new unit: the armourer's clank; a wolf howls, a titan roars / hisses, Şifacı beats her drum
       on('trained', ({ e, building }) => {
         if (!e || !this._isMine(e.owner)) return;
-        if (CREATURE[e.type]) this._at(CREATURE[e.type].call, building || e);
+        this._voNeed(CREATURE[e.type] ? '' : this._voRole(e));
+        if (CREATURE[e.type]) this._call(e, 1, building);
         else if (e.type === 'healer') this._at('kamDrum', building || e, 1.4);
         else this._at('trained', building || e);
       });

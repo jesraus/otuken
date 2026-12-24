@@ -28,6 +28,25 @@ const LIGHT4 = `
   if (m) THREE.ShaderChunk[k] = s.slice(0, m.index) + m[1] + LIGHT4 + m[2] + SOFT9 + '\t\t' + m[3] + s.slice(m.index + m[0].length);
 })();
 
+// ---- one byte per texel: old browsers and graphics cards (WebGL 1: Windows XP) know no red-only textures
+export const ONE = { data: THREE.RedFormat, target: THREE.RedFormat };
+const BONES = 32;   // (texels along the side of an old card's bone texture: 256 bones)
+export function oldGL(r) {
+  if (r.capabilities.isWebGL2) return;
+  ONE.data = THREE.LuminanceFormat; ONE.target = THREE.RGBAFormat;
+  THREE.Material.prototype.extensions = { derivatives: true };   // (dFdx / fwidth have to be asked for)
+  const k = 'skinning_pars_vertex', C = THREE.ShaderChunk, i = C[k].indexOf('mat4 getBoneMatrix');   // no texelFetch / textureSize either
+  if (i >= 0) C[k] = C[k].slice(0, i) + `mat4 getBoneMatrix( const in float i ) {
+		float j = floor( i + .5 ) * 4., y = ( floor( j / ${BONES}. ) + .5 ) / ${BONES}., x = ( mod( j, ${BONES}. ) + .5 ) / ${BONES}., d = 1. / ${BONES}.;
+		return mat4( texture2D( boneTexture, vec2( x, y ) ), texture2D( boneTexture, vec2( x + d, y ) ), texture2D( boneTexture, vec2( x + 2. * d, y ) ), texture2D( boneTexture, vec2( x + 3. * d, y ) ) );
+	}
+#endif`;
+  THREE.Skeleton.prototype.computeBoneTexture = function () {
+    const m = new Float32Array(BONES * BONES * 4); m.set(this.boneMatrices.subarray(0, m.length)); this.boneMatrices = m;
+    this.boneTexture = new THREE.DataTexture(m, BONES, BONES, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true; return this;
+  };
+}
+
 // ---- the fog of war, blurred ahead of time
 export const FOG_READ = (uv) => `texture2D(uFowS, clamp(${uv}, 0.0, 1.0)).r`;
 export class SoftFog {
@@ -42,7 +61,7 @@ void main() { float a = 0.0;
     a += w * texture2D(uFow, clamp(vUv + vec2(float(k), float(q)) * 0.8 / uMapSize, 0.0, 1.0)).r; }
   a /= 256.0; a = a * a * (3.0 - 2.0 * a);
   gl_FragColor = vec4(a, a, a, 1.0); }`,
-    });
+    }); this.mat.userData.now = true;      // (hazir.js: never left out)
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 2, 0, 0, 2]), 2));
@@ -55,7 +74,7 @@ void main() { float a = 0.0;
     const size = Math.min(768, Math.max(64, N * 2));
     if (!this.rt || this.rt.width !== size) {
       if (this.rt) this.rt.dispose();
-      this.rt = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RedFormat, type: THREE.UnsignedByteType });
+      this.rt = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: ONE.target, type: THREE.UnsignedByteType });
       this.tex = null;
     }
     if (this.tex === fow && this.ver === fow.version) return this.rt.texture;
@@ -69,10 +88,10 @@ void main() { float a = 0.0;
 }
 
 // ---- drawing tiers
-// pr: highest pixel ratio, min: how far it may drop, shadow: side of the shadow map (0: none), aa: smoothed edges
+// pr: highest pixel ratio, min: how far it may drop, shadow: side of the shadow map (0: none), aa: smoothed edges, fx: edges smoothed afterwards (cheap)
 export const TIERS = {
-  high: { pr: 2, min: .75, shadow: 2048, soft: true, aa: true, grass: 1 },
-  mid: { pr: 1, min: .7, shadow: 1024, soft: false, aa: false, grass: 1 },
+  high: { pr: 2, min: .75, shadow: 2048, soft: true, aa: true, fx: true, grass: 1 },
+  mid: { pr: 1.25, min: .75, shadow: 1024, soft: false, aa: false, fx: true, grass: 1 },
   low: { pr: 1, min: .55, shadow: 0, soft: false, aa: false, grass: 0 },
 };
 const STRONG = /\b(RTX|GTX (9|1[0-9])\d\d|RX (5[5-9]|[6-9])\d{2,3}|Radeon Pro|Quadro|Arc\W+(A|B)\d{3}|Apple (M\d|GPU))/i;

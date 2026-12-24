@@ -123,7 +123,7 @@ export function menu2Main(ui, note) {
   frameDemoCamera(ui);
 
   ui.menuEl.innerHTML = '';
-  ui.menuEl.classList.remove('with-hud', 'm-left');
+  ui.menuEl.classList.remove('with-hud', 'm-left', 'sefer-ac');
 
   const cloud = ui.app.cloud;
   const prof = safe(() => ui.app.getProfile(), null);

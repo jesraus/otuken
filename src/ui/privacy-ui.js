@@ -5,7 +5,7 @@
 import { LANG, tr } from '../i18n.js';
 
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; };
-export const PRIVACY_DATE = '2026-12-03';
+export const PRIVACY_DATE = '2026-12-24';
 
 // [heading, [paragraph or [list items]]]
 const TR = [
@@ -18,6 +18,9 @@ const TR = [
      'Oyuncu bilgilerin: seçtiğin oyuncu adı ve avatar, TP puanın, rank puanın ve seviyen, oynadığın, dereceli ve kazandığın maç sayısı, maç geçmişin (maçtaki oyuncuların adları, takımlar ve sonuç), bulut kayıtların ve arkadaş listen.',
      'Rank doğrulaması: kötüye kullanımı önlemek için sunucu, yalnızca maç sırasında ve yalnızca bellekte, rakiplerin aynı cihazı (tarayıcı kimliği) veya aynı ağı (IP adresi) kullanıp kullanmadığını karşılaştırır; bu karşılaştırmaya ait hiçbir bilgi saklanmaz.',
      'Sohbet: Genel Sohbet\'e ve oda sohbetine yazdığın mesajlar ile gönderdiğin satırların bir kaydı. Sohbet herkese açıktır.',
+     'Özel mesajlar: arkadaşlarınla yazışmaların. Her konuşmanın son 50 satırı sunucu tarafında saklanır, yalnızca iki tarafa gösterilir.',
+     'Profil fotoğrafı: yüklersen küçültülmüş hâli saklanır ve diğer oyunculara gösterilir. İstediğin an kaldırabilirsin.',
+     'Cinsiyet: ilk girişte seçersen yalnızca ilk portreni belirler. Cevabın sadece bu tarayıcıda kalır, hesabına yazılmaz.',
      'Geri bildirim: @claude ile gönderdiğin mesajlar ve kamera düğmesini açtıysan o anki oyun sahnesinin bir ekran görüntüsü (yalnızca 3D sahne, en fazla 960 piksel genişlikte).',
      'Teknik kayıtlar: çok oyunculu maçlarda senkron bozulursa oyunun sürümü, harita, oyuncu adları ve oyun durumunun özetleri (tarayıcı motorunun türü dahil).',
      'İstatistik: tarayıcında rastgele üretilen bir kimlik ve oyundaki durumun (menü, tek oyunculu, çok oyunculu). Günlük istatistiklerde bu kimlik ve hesabın yalnızca kısaltılmış, tuzlanmış bir özet (hash) olarak tutulur.',
@@ -29,7 +32,7 @@ const TR = [
      'Verilerini başka hiç kimseyle paylaşmayız ve satmayız. Yasal bir zorunluluk olursa yetkili makamlara bildirim yapılabilir.'],
   ]],
   ['Nerede saklanıyor', [
-    ['Google Firebase (Authentication ve Firestore): hesabın, profilin, kayıtların, maç geçmişin, sohbet ve geri bildirim kayıtların.',
+    ['Google Firebase (Authentication ve Firestore): hesabın, profilin, kayıtların, maç geçmişin, özel mesajların, profil fotoğrafın, sohbet ve geri bildirim kayıtların.',
      'Render: oyun sunucusu. Odalar, davetler ve çevrimiçi listesi yalnızca sunucu belleğinde tutulur.',
      'jsDelivr: oyunun dosyaları buradan yüklenir. Google Fonts: yazı tipleri buradan yüklenir. Bu hizmetler, sayfayı açtığında IP adresini kendi kurallarına göre görebilir.'],
     'Bu hizmetlerin sunucuları Türkiye dışında, örneğin ABD veya Avrupa\'da olabilir. Oyunu kullanarak verilerinin bu hizmetlere aktarılmasına açık rıza vermiş olursun.',
@@ -70,6 +73,9 @@ const EN = [
      'Player data: the player name and avatar you choose, your TP, rank rating and level, the number of matches and rated matches you played and won, your match history (the names of the players in a match, teams and result), your cloud saves and your friends list.',
      'Rank verification: to prevent abuse, the server compares, only during a match and only in memory, whether opponents use the same device (browser id) or network (IP address); none of this is stored.',
      'Chat: the messages you write in the General Chat and in room chats, and a log of the lines you send. The chat is public.',
+     'Private messages: what you write with your friends. The last 50 lines of each conversation are stored on the server side and shown only to the two of you.',
+     'Profile photo: if you upload one, a reduced copy is stored and shown to other players. You can remove it at any time.',
+     'Gender: if you choose one at the first sign-in, it only picks your first portrait. The answer stays in this browser and is not written to your account.',
      'Feedback: messages you send with @claude and, if you turned on the camera button, a screenshot of the game scene at that moment (only the 3D scene, at most 960 pixels wide).',
      'Technical reports: when a multiplayer match goes out of sync, the game version, the map, the player names and summaries of the game state (including the browser engine family).',
      'Statistics: a random id created in your browser and what you are doing (menu, single player, multiplayer). Daily statistics keep this id and your account only as a short salted hash.',
@@ -81,7 +87,7 @@ const EN = [
      'We share your data with no one else and never sell it. Authorities may be informed if the law requires it.'],
   ]],
   ['Where it is stored', [
-    ['Google Firebase (Authentication and Firestore): your account, profile, saves, match history, chat and feedback logs.',
+    ['Google Firebase (Authentication and Firestore): your account, profile, saves, match history, private messages, profile photo, chat and feedback logs.',
      'Render: the game server. Rooms, invites and the online list are kept only in server memory.',
      'jsDelivr: the game files load from here. Google Fonts: the fonts load from here. These services may see your IP address under their own rules when you open the page.'],
     'The servers of these services may be outside Turkey, for example in the USA or Europe. By using the game you give your explicit consent to your data being transferred to them.',

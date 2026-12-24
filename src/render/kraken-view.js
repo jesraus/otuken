@@ -72,6 +72,14 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vect
 export function animKraken(view, v, e, dt, t, gt) {
   const K = v.P.kraken; if (!K || !K.body) return;
   const g = view.game, fx = view.fx, gone = !e.live, d = gone ? Math.max(0, gt - (e.deathTime == null ? gt : e.deathTime)) : 0, sink = gone ? ease((d - .6) / 5.5) : 0;
+  // hidden under the wreck, breaking the surface beside a ship, or going down again (src/sim/kraken.js: hid, upT, dnT)
+  if (e.hid) { K.body.visible = K.arms.visible = K.foam.visible = false; K.under = 1; K.hits.length = 0; return; }
+  if (K.under) { K.under = 0; K.body.visible = K.arms.visible = K.foam.visible = true; K.burst = 0; }
+  const upQ = gone || e.upT == null ? 9 : gt - e.upT, below = gone ? 0 : e.dnT ? ease((gt - e.dnT) / 1.6) : 1 - ease((upQ - .25) / 1.5);
+  if (fx && v.vis !== false && !gone && upQ < 2.2 && Math.floor(upQ * 9) !== K.burst) {   // the water boils, then it is thrown up
+    K.burst = Math.floor(upQ * 9); for (let k = 0; k < 4; k++) { const a = K.burst * 1.9 + k * 1.57, r = 1.2 + ((K.burst * 7 + k * 5) % 10) * .36; fx.burst('splash', v.x + sin(a) * r, .15 + (k & 1) * .4, v.z + cos(a) * r); }
+    if (K.burst === 4 && view.onSlam) view.onSlam(v.x, v.z);
+  }
   const c = cos(v.rot), s = sin(v.rot), far = v.x, faz = v.z;
   // new arms for a blow that has just been ordered (e.slam: when it lands and on whom)
   if (e.slam && e.slam !== K.slam) {
@@ -97,8 +105,8 @@ export function animKraken(view, v, e, dt, t, gt) {
     const a = v.rot + (i + .5) / ARMS * PI * 2 + .12 * sin(t * .4 + i * 2.1), r = 3.3 + .5 * sin(i * 2.7), w = t * (.7 + .09 * (i % 3)) + i * 1.9, front = cos(a - v.rot);
     const up = (.5 + .5 * sin(w * .55)) * (1 - .55 * K.bob), len = 7.6 + 1.1 * sin(i * 3.3) - (front > .5 ? 1.9 : 0), x = v.x + sin(a) * r, z = v.z + cos(a) * r;
     const lim = gone ? cl(d / 1.2) : 0;   // (dying: they shoot up, then fall limp)
-    arm(x, z, -.9 - (1 - up) * .8 - sink * 7 - lim * .2, a, len, 1.12, (.2 + .2 * sin(w)) * (1 - lim) + lim * .3, (.6 + 1.1 * (1 - up) + .5 * sin(w * .8 + 1)) * (1 - lim) + lim * 1.9, (1.5 * sin(w * .6 + 2) + .5) * (1 - lim) + lim * .6, .3 * sin(w * .9 + 3) * (1 - lim));
-    if (sink < .8) ring(x + sin(a) * .2, z + cos(a) * .2, 1.35 + .15 * sin(t * 1.4 + i), t * .12 + i * 1.7);
+    arm(x, z, -.9 - (1 - up) * .8 - sink * 7 - lim * .2 - 9.5 * cl(below * 1.25 - .05 * (i % 4)), a, len, 1.12, (.2 + .2 * sin(w)) * (1 - lim) + lim * .3, (.6 + 1.1 * (1 - up) + .5 * sin(w * .8 + 1)) * (1 - lim) + lim * 1.9, (1.5 * sin(w * .6 + 2) + .5) * (1 - lim) + lim * .6, .3 * sin(w * .9 + 3) * (1 - lim));
+    if (sink < .8 && below < .75) ring(x + sin(a) * .2, z + cos(a) * .2, 1.35 + .15 * sin(t * 1.4 + i), t * .12 + i * 1.7);
   }
   // the blows
   for (let i = K.hits.length - 1; i >= 0; i--) {
@@ -119,7 +127,7 @@ export function animKraken(view, v, e, dt, t, gt) {
   // the head: it rides the swell, draws back while the arms rise and thrusts forward with the blow
   const now = e.slam ? gt - e.slam.t : K.slam ? gt - K.slam.t : 9, lean = now < 0 ? -.16 * ease(now + 1) : now < .9 ? .24 * (1 - ease(now / .9)) : 0;
   K.lean += (lean - K.lean) * Math.min(1, dt * 9);
-  const b = K.body; b.position.y = -DEEP + (.14 * sin(t * .8) + .05 * sin(t * 1.9)) * (1 - sink) + (now < 0 ? .5 * ease(now + 1) : now < 1 ? .5 * (1 - now) : 0) - sink * 8.5;
+  const b = K.body; b.position.y = -DEEP + (.14 * sin(t * .8) + .05 * sin(t * 1.9)) * (1 - sink) + (now < 0 ? .5 * ease(now + 1) : now < 1 ? .5 * (1 - now) : 0) - sink * 8.5 - below * 7.5 + (upQ > .9 && upQ < 2.4 ? .9 * sin((upQ - .9) / 1.5 * PI) : 0);
   b.rotation.x = K.lean + .035 * sin(t * .7 + 1) - (gone ? .55 * ease(d / 2.4) : 0); b.rotation.z = .04 * sin(t * .55) + (gone ? .35 * ease(d / 3) * sin(d * 1.4) : 0); b.rotation.y = .05 * sin(t * .5);
   if (sink < .85) { ring(v.x, v.z, 4.4 + .18 * sin(t * 1.3), t * .05); if (gone && fx && Math.floor(d * 5) !== K.bub) { K.bub = Math.floor(d * 5); const a = K.bub * 2.4; fx.burst('splash', v.x + sin(a) * 2.2, .1, v.z + cos(a) * 2.2); } }
   K.arms.count = n; K.arms.instanceMatrix.needsUpdate = true; K.bend.needsUpdate = true; K.foam.count = f; K.foam.instanceMatrix.needsUpdate = true;

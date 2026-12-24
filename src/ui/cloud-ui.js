@@ -2,10 +2,12 @@
 // account card of the main menu, avatars, the account part of the Profil screen, save badges and the delete-save
 // question. All user-controlled text (e-mail, names, server messages) goes in via textContent only; avatar markup
 // is constant SVG from src/avatars.js.
+import { GUEST, LOCAL_PROFILE } from '../testmode.js';
 import { ico, demir } from '../icons.js';
 import { avatarById, avatarOf, defaultAvatar, isPhotoAvatar, AVATARS } from '../avatars.js';
 import { TP_RULES } from '../cloud/sync.js';
 import { levelOf, tierById, PLACEMENT_MATCHES } from '../rank.js';
+import { checkName, NAME_MAX } from '../profile.js';
 import { ask } from './ask.js';
 import { tr, loc } from '../i18n.js';
 import { GAME_NAME, GAME_RUNES } from './theme3.js';
@@ -88,7 +90,7 @@ export function placementBadge(mp, need, cls = '') {
 // ---------- sign in ----------
 const mergeQuestion = (n) => ask({ title: tr('Maç Geçmişi'), text: tr('Bu bilgisayarda giriş yapılmadan oynanmış {0} maç var.\nBu maçlar hesabına eklensin mi?', n), ok: tr('Hesabıma ekle'), cancel: tr('Ekleme') });
 function loginNote(r, email) {
-  if (r.newAccount) return tr('Hoş geldin! Hesabın oluşturuldu ({0}). Kullanıcı adını Profil ekranından değiştirebilirsin.', email);
+  if (r.newAccount) return tr('Hoş geldin! Hesabın hazır.');
   const parts = [tr('Giriş yapıldı: {0}.', email)];
   if (r.merged) parts.push(tr('{0} maç hesabına eklendi.', r.merged));
   return parts.join(' ');
@@ -102,7 +104,7 @@ export async function googleLogin(ui, opts = {}) {
   const cloud = ui.app.cloud;
   const say = opts.say || (() => {});
   if (!cloud) { say(tr('Hesap sistemi bu tarayıcıda başlatılamadı.'), false); return null; }
-  // (no user name question: a new account gets one from its e-mail, changeable in Profil)
+  // (a new account gets a name from its e-mail first, so that it always has one; firstScreen then asks for the wanted one)
   const r = await cloud.loginGoogle({ allowRedirect: !gameRunning(ui), askMerge: (n) => mergeQuestion(n) });
   return finish(ui, r, opts);
 }
@@ -116,7 +118,8 @@ function finish(ui, r, opts) {
     return r;
   }
   const email = safe(() => cloud.user.email, '') || '';
-  (opts.done || ((note) => ui._menuMain(note)))(loginNote(r, email));
+  const go = () => (opts.done || ((note) => ui._menuMain(note)))(loginNote(r, email));
+  if (r.newAccount) firstScreen(ui, go); else go();
   return r;
 }
 // back from signInWithRedirect (main.js boot): finish the sign in, then the main menu
@@ -188,15 +191,20 @@ function nightGate(ui) {
   return box;
 }
 export function loginScreen(ui) {
+  if (LOCAL_PROFILE) return firstScreen(ui, () => ui._menuMain());
   const box = nightGate(ui);
   const card = h('div', 'gate-card');
   card.append(h('h2', '', tr('Hoş Geldin, Komutan')));
   if (!ui.app.cloud) card.append(h('div', 'mperr', tr('Hesap sistemi bu tarayıcıda başlatılamadı (çerezler / site verileri engellenmiş olabilir). Oynamak için giriş gerekli.')));
   else card.append(googleBlock(ui, { wide: true }));
+  // where the data lives, in three plain lines (owner 2026-12-23). It must stay true: src/ui/privacy-ui.js has the whole list
+  const veri = h('ul', 'gate-veri');
+  for (const s of [tr('Hesabın ve kayıtların Google Firebase\'de, ayarların bu tarayıcıda durur.'), tr('Google parolanı görmeyiz. E-postanı oyunculara göstermeyiz.'), tr('Reklam ve izleme aracı yok, verilerini satmayız.')]) veri.append(h('li', '', s));
+  card.append(veri);
   const more = h('details', 'gate-more');
   more.append(h('summary', '', tr('Hesabın neyi saklar?')),
     h('p', 'gate-text', tr('Oynamak için Google hesabınla giriş yap. Her hesap tek bir oyuncudur: adın, avatarın, TP puanın, maç geçmişin ve kayıtların hesabına bağlı kalır ve her bilgisayarda seninle gelir.')),
-    h('p', 'gate-small', tr('Kullanıcı adın e-posta adresinden otomatik oluşur; Profil ekranından değiştirebilirsin. E-posta adresin diğer oyunculara gösterilmez.')));
+    h('p', 'gate-small', tr('Kullanıcı adını ilk girişte seçersin, sonra Profil ekranından değiştirebilirsin.')));
   card.append(more);
   box.append(card);   // (owner 2026-11-20: no 'Nasıl Oynanır' link before signing in)
   // (owner 2026-12-02) the privacy policy, one small line under the sign-in
@@ -204,6 +212,46 @@ export function loginScreen(ui) {
   const [pre, post] = tr('Giriş yaparak {0} metnini okumuş sayılırsın.').split('{0}');
   import('./privacy-ui.js').then((m) => { const a = m.privacyLink(ui, 'gate-plink'); a.textContent = tr('Gizlilik Politikası'); pl.append(pre || '', a, post || ''); }).catch(() => pl.remove());
   box.append(pl);
+}
+
+// the only two questions after the first sign in (owner 2026-12-23): the user name, and man / woman / rather not say.
+// The answer picks the first portrait and stays in this browser; it is not part of the account.
+export const GENDER_KEY = 'otuken.cinsiyet';
+const FIRST_FACE = { e: ['crown', 'helm', 'bow', 'swords', 'horse'], k: ['ship'] };
+export function firstScreen(ui, done) {
+  const cloud = ui.app.cloud, prof = safe(() => ui.app.getProfile(), null) || { name: '', uid: '' };
+  const box = nightGate(ui), card = h('form', 'gate-card gate-ilk'); card.noValidate = true;
+  card.append(h('h2', '', tr('Seni nasıl çağıralım?')));
+  const lbl = h('label', 'gate-soru', tr('Kullanıcı adı'));
+  const inp = h('input', 'mpinput'); inp.maxLength = NAME_MAX; inp.value = prof.name; inp.autocomplete = 'nickname'; inp.spellcheck = false;
+  inp.onkeydown = (ev) => ev.stopPropagation();   // (Enter sends the form; the game's keys must not see the typing)
+  lbl.append(inp);
+  const set = h('div', 'gate-soru', tr('Cinsiyet')), seg = h('div', 'seg'); set.append(seg); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', tr('Cinsiyet'));
+  let g = null;
+  for (const [id, text] of [['e', tr('Erkek')], ['k', tr('Kız')], ['', tr('Belirtmek istemiyorum')]]) {
+    const b = h('button', '', text); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', 'false');
+    b.onclick = () => { safe(() => ui._click()); g = id; for (const x of seg.children) { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); } say(''); };
+    seg.append(b);
+  }
+  const msg = h('div', 'mperr hidden'); msg.setAttribute('role', 'status');
+  const say = (t) => { msg.textContent = t; msg.className = t ? 'mperr' : 'mperr hidden'; };
+  const ok = h('button', 'mbtn primary', tr('Tamam')); ok.type = 'submit';
+  card.append(lbl, set, msg, ok, h('p', 'gate-small', GUEST ? tr('Üyelik gerekmez. Adın, puanın ve kayıtların bu tarayıcıda kalır; odaya girersen adını odadakiler görür.') : LOCAL_PROFILE ? tr('Bu tarayıcıda Google girişi çalışmıyor. Tek başına oynayabilirsin, kayıtların bu bilgisayarda kalır.') : tr('Cinsiyetin yalnızca ilk portreni seçer ve bu tarayıcıda kalır.')));
+  card.onsubmit = async (ev) => {
+    ev.preventDefault(); if (ok.disabled) return; safe(() => ui._click());
+    const n = checkName(inp.value); if (!n.ok) { say(n.error); inp.focus(); return; }
+    if (g === null) { say(tr('Bir cinsiyet seç ya da «Belirtmek istemiyorum» de.')); return; }
+    ok.disabled = true;
+    try {
+      if (LOCAL_PROFILE) { ui.app.createProfile(n.name); safe(() => localStorage.setItem(GENDER_KEY, g)); done(); return; }
+      if (n.name !== prof.name) { const r = await cloud.rename(n.name); if (!r.ok) { say(r.error); inp.focus(); return; } }
+      safe(() => localStorage.setItem(GENDER_KEY, g));
+      const L = FIRST_FACE[g]; if (L) await Promise.resolve(safe(() => cloud.setAvatar(L[parseInt(String(prof.uid).slice(0, 6) || '0', 16) % L.length]))).catch(() => {});   // (only a picture: a failure must not stop the way in)
+      done();
+    } catch (e) { console.warn('[cloud]', e); say(tr('Kaydedilemedi. Tekrar dene.')); } finally { ok.disabled = false; }
+  };
+  box.append(card);
+  setTimeout(() => { if (inp.isConnected) { inp.focus(); inp.select(); } }, 60);
 }
 
 // ---------- status ----------

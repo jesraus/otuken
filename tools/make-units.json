@@ -1,0 +1,21 @@
+{
+  "tepegoz": {"tris": [2850, 4180, 1520, 1064], "tex": 1024},
+  "kumandan": {},
+  "bozkurt": {"mode": "quad"},
+  "at": {"mode": "quad"},
+  "deer": {"mode": "quad", "tris": [620, 640, 0, 100], "hip": 0.34, "legw": 0.17, "mid": -0.08, "head": [0.6, 0.15]},
+  "wolf": {"mode": "quad", "tris": [700, 460, 0, 110], "hip": 0.4, "legw": 0.17, "tail": 0.57, "head": [0.6, 0.38]},
+  "bear": {"mode": "quad", "tris": [760, 420, 0, 130], "hip": 0.32, "legw": 0.21, "mid": -0.2, "look": [0, -1], "head": [0.5, 0.44]},
+  "koyun": {"mode": "quad", "tris": [440, 380, 0, 56], "hip": 0.34, "legw": 0.14, "head": [0.6, 0.2]},
+  "koc": {"mode": "quad", "tris": [440, 560, 0, 56], "hip": 0.33, "legw": 0.14, "head": [0.58, 0.2]},
+  "keci": {"mode": "quad", "tris": [480, 460, 0, 60], "hip": 0.3, "legw": 0.14, "head": [0.6, 0.2]},
+  "yilki": {"mode": "quad", "tris": [560, 420, 0, 90], "hip": 0.4, "legw": 0.14, "head": [0.6, 0.2]},
+  "bizans-tepegoz": {"tris": [2850, 4180, 1520, 1064], "tex": 1024, "legx": 0.27},
+  "cin-tepegoz": {"tris": [570, 6270, 1520, 1178], "tex": 1024, "neck": 0.955, "legx": 0.3},
+  "sasani-tepegoz": {"tris": [2850, 4180, 1520, 1064], "tex": 1024, "legx": 0.27},
+  "viking-tepegoz": {"tris": [2850, 4180, 1520, 1064], "tex": 1024, "legx": 0.27},
+  "bizans-tugrul": {"mode": "quad", "tris": [2600, 1500, 0, 420], "tex": 512, "hip": 0.36, "legw": 0.16, "head": [0.45, 0.3]},
+  "cin-tugrul": {"mode": "quad", "tris": [3000, 1300, 0, 300], "tex": 512, "hip": 0.3, "legw": 0.12, "head": [0.5, 0.22], "look": [0.55, -0.84], "legx": 0.24},
+ "savasfili": {"mode": "quad", "H": 1.12},
+ "zirhliat": {"mode": "quad"}
+}

@@ -25,6 +25,14 @@ const full = (t) => (t.cargo || []).length;
   ok(out.length === 80 && out.every(u => g._navLandPass(u.x | 0, u.z | 0, 0)), 'everyone stands on land there: ' + out.length); ok(tiles.size >= 40, 'spread over ' + tiles.size + ' tiles');
   const m0 = out.map(u => [u.x, u.z]); g.cmdMove(out.map(u => u.id), q.startX, q.startZ); run(g, 12); ok(out.filter((u, i) => Math.hypot(u.x - m0[i][0], u.z - m0[i][1]) > 2).length > out.length * .97, 'and nobody is stuck');
 }
+{ // one by one (owner 2026-12-24): only the named ones step ashore, the others stay aboard
+  const g = make(4), p = g.players[0], sh = g._navShore(p.startX, p.startZ, 0, 40, true), t = g._addUnit('transport', 0, sh.wx, sh.wz), men = crowd(g, p.startX + 6, p.startZ + 6, Array(10).fill('spearman'));
+  g.cmdBoard(men.map(u => u.id), t.id); let s = 0; while (full(t) < 10 && s++ < 80) run(g, 1); ok(full(t) === 10, 'ten aboard');
+  const one = t.cargo[3]; ok(g.execCommand(0, 'cmdUnload', [t.id, t.x, t.z, [one]]), 'one is sent ashore'); run(g, 6); ok(full(t) === 9 && !g.entities.get(one).aboard && g._navLandPass(g.entities.get(one).x | 0, g.entities.get(one).z | 0, 0), 'only that one stands on land');
+  const two = t.cargo.slice(0, 2); for (const id of two) g.execCommand(0, 'cmdUnload', [t.id, t.x, t.z, [id]]); run(g, 6); ok(full(t) === 7 && two.every(id => !g.entities.get(id).aboard), 'two quick clicks: two land');
+  ok(!g.execCommand(0, 'cmdUnload', [t.id, t.x, t.z, [one]]) && !g.execCommand(0, 'cmdUnload', [t.id, t.x, t.z, ['x']]), 'nobody who is not aboard');
+  g.cmdUnload(t.id, t.x, t.z); run(g, 8); ok(!full(t), 'the rest in one go');
+}
 { // the ship waits for those on their way; the second order leaves at once
   const g = make(4), p = g.players[0], q = g.players[1], sh = g._navShore(p.startX, p.startZ, 0, 40, true), t = g._addUnit('transport', 0, sh.wx, sh.wz), men = crowd(g, p.startX + 6, p.startZ + 6, Array(12).fill('spearman'));
   const near = g._addUnit('spearman', 0, sh.lx, sh.lz), far = g._navShore(q.startX, q.startZ, 0, 40, true);

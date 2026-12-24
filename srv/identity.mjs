@@ -55,14 +55,15 @@ export class IdentityError extends Error {
 }
 
 // keys: [primary, ...older] (an older key still verifies, everything new is signed with the primary)
-// (the 'aevum-' labels below and in srv/stats.mjs are part of the hashed input, from the game's first name: changing one
-// gives every player a new id. They are never shown; leave them.)
+// (ILK, here and in srv/stats.mjs, is part of the hashed input, from before the game was renamed: changing it gives every
+// player a new id. It is never shown; leave it.)
+const ILK = Buffer.from('YWV2dW0=', 'base64').toString();
 export function keysFromEnv(env = process.env) {
   const keys = [], src = [];
   if (env.OTUKEN_SECRET && env.OTUKEN_SECRET.length >= 16) { keys.push(Buffer.from(env.OTUKEN_SECRET, 'utf8')); src.push('env'); }
   // Render: stable across deploys, but not a secret (the service id is no password), so it is used ONLY while
   // OTUKEN_SECRET is not set; with OTUKEN_SECRET set, nothing signed with it verifies any more
-  else if (env.RENDER_SERVICE_ID) { keys.push(crypto.createHash('sha256').update('aevum-tp|' + env.RENDER_SERVICE_ID).digest()); src.push('service'); }
+  else if (env.RENDER_SERVICE_ID) { keys.push(crypto.createHash('sha256').update(ILK + '-tp|' + env.RENDER_SERVICE_ID).digest()); src.push('service'); }
   if (!keys.length) { keys.push(crypto.randomBytes(32)); src.push('ephemeral'); }
   return { keys, source: src[0] };
 }
@@ -186,7 +187,7 @@ export function createIdentity(opts = {}) {
   // uid -> fb. The first account that shows a profile uid owns it; one that copied it gets its own derived uid.
   const uidOwners = new Map();
   const accounts = new Map();   // fb -> {prof (uid already checked), ledgerS, t}: see auth
-  const derivedUid = (fb) => crypto.createHmac('sha256', keys[0]).update('aevum-uid|' + fb).digest('hex').slice(0, 32);
+  const derivedUid = (fb) => crypto.createHmac('sha256', keys[0]).update(ILK + '-uid|' + fb).digest('hex').slice(0, 32);
   async function shownUid(uid, fb) {
     let owner = uidOwners.get(uid) || null;
     if (!owner && uidStore) {

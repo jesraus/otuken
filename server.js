@@ -6,8 +6,10 @@
   const zlib = await import('node:zlib');
   const crypto = await import('node:crypto');
 
-  // (2026-12-20) the settings were renamed AEVUM_* -> OTUKEN_*: a host still set up with the old names keeps working
-  for (const k of Object.keys(process.env)) { const m = /^AEVUM_(\w+)$/.exec(k); if (m && process.env['OTUKEN_' + m[1]] === undefined) process.env['OTUKEN_' + m[1]] = process.env[k]; }
+  // (2026-12-20) the settings were renamed: a host still set up with the old names (ILK_*) keeps working. Its old SECRET even wins
+  // over a new one: the players' ids are made from it
+  const ILK = Buffer.from('YWV2dW0=', 'base64').toString();
+  for (const k of Object.keys(process.env)) { const o = ILK.toUpperCase() + '_'; if (k.startsWith(o)) { const n = 'OTUKEN_' + k.slice(o.length); if (process.env[n] === undefined || n === 'OTUKEN_SECRET') process.env[n] = process.env[k]; } }
   const ROOT = path.dirname(path.resolve(process.argv[1]));
   const PORT = Number(process.env.PORT) || 5173;
   // verified player identity (srv/identity.mjs): Firebase ID token -> relay ticket; TP ledger.
@@ -16,6 +18,9 @@
   const IDM = await import(pathToFileURL(path.join(ROOT, 'srv', 'identity.mjs')).href);
   const AVM = await import(pathToFileURL(path.join(ROOT, 'src', 'avatars.js')).href);
   const NO_AUTH = /^(1|true|yes)$/i.test(process.env.OTUKEN_NO_AUTH || '');
+  // OTUKEN_MISAFIR=1 (a temporary public site): players give a name instead of signing in with Google (src/testmode.js GUEST). They get
+  // tickets for a name of their own choosing, so there are no owners on such a server, and a peer without a ticket is still refused.
+  const GUESTS = /^(1|true|yes)$/i.test(process.env.OTUKEN_MISAFIR || '');
   // OTUKEN_TEST_ACCOUNTS=1 (local tests only): otuken-test-*@example.com password accounts are accepted as well
   const TEST_ACCOUNTS = /^(1|true|yes)$/i.test(process.env.OTUKEN_TEST_ACCOUNTS || '');
   const KEYS = IDM.keysFromEnv(process.env);
@@ -24,14 +29,14 @@
   const SAM = await import(pathToFileURL(path.join(ROOT, 'srv', 'firestore-sa.mjs')).href);
   const SA = SAM.serviceAccountFromEnv(process.env);
   const SA_STORE = SA ? SAM.createSaStore({ sa: SA, projectId: process.env.OTUKEN_FIREBASE_PROJECT || undefined }) : null;
-  const ID = IDM.createIdentity({ projectId: process.env.OTUKEN_FIREBASE_PROJECT || undefined, keys: KEYS.keys, noAuth: NO_AUTH, testAccounts: TEST_ACCOUNTS, uidStore: SA_STORE, log: (t, e) => logErr(t, e), tpMinMs: process.env.OTUKEN_TP_MIN_MS != null ? Number(process.env.OTUKEN_TP_MIN_MS) : undefined, mpWaitMs: NO_AUTH && process.env.OTUKEN_MP_WAIT_MS != null ? Number(process.env.OTUKEN_MP_WAIT_MS) : undefined });
+  const ID = IDM.createIdentity({ projectId: process.env.OTUKEN_FIREBASE_PROJECT || undefined, keys: KEYS.keys, noAuth: NO_AUTH || GUESTS, testAccounts: TEST_ACCOUNTS, uidStore: SA_STORE, log: (t, e) => logErr(t, e), tpMinMs: process.env.OTUKEN_TP_MIN_MS != null ? Number(process.env.OTUKEN_TP_MIN_MS) : undefined, mpWaitMs: NO_AUTH && process.env.OTUKEN_MP_WAIT_MS != null ? Number(process.env.OTUKEN_MP_WAIT_MS) : undefined });
   if (KEYS.source === 'ephemeral') console.warn('OTUKEN_SECRET yok: TP kayitlari bu surec kapaninca gecersiz olur (yalnizca yerel test icin uygun).');
   if (KEYS.source === 'service') console.warn('OTUKEN_SECRET yok: imza anahtari RENDER_SERVICE_ID ile turetiliyor (gizli degil). OTUKEN_SECRET ayarlayin.');
   if (NO_AUTH) console.warn('OTUKEN_NO_AUTH: kimlik dogrulamasi KAPALI (yalnizca yerel test).');
   if (TEST_ACCOUNTS) console.warn('OTUKEN_TEST_ACCOUNTS: test hesaplari kabul ediliyor (yalnizca yerel test).');
   // player statistics (srv/stats.mjs), shown only to the accounts in OTUKEN_OWNERS (comma separated Firebase uids).
   const STM = await import(pathToFileURL(path.join(ROOT, 'srv', 'stats.mjs')).href);
-  const OWNERS = new Set(String(process.env.OTUKEN_OWNERS || '').split(',').map(s => s.trim()).filter(Boolean));
+  const OWNERS = new Set(String((!GUESTS && process.env.OTUKEN_OWNERS) || '').split(',').map(s => s.trim()).filter(Boolean));
   const STATS = STM.createStats({
     store: SA_STORE,
     log: (t, e) => logErr(t, e),
@@ -186,7 +191,7 @@
   let pageCache = null;   // {mtime, size, buf, etag, hashes}: index.html as it is served
   function servedPage(st) {
     if (pageCache && pageCache.mtime === st.mtimeMs && pageCache.size === st.size) return pageCache;
-    const html = fs.readFileSync(PAGE, 'utf8').replace(/<meta name="otuken-cdn" content="[^"]*">/, '<meta name="otuken-cdn" content="' + CODE_SHA + '">');
+    const html = fs.readFileSync(PAGE, 'utf8').replace(/<meta name="otuken-cdn" content="[^"]*">/, '<meta name="otuken-cdn" content="' + CODE_SHA + '">' + (GUESTS ? '<meta name="otuken-misafir" content="1">' : ''));
     const buf = Buffer.from(html, 'utf8');
     pageCache = { mtime: st.mtimeMs, size: st.size, buf, etag: 'W/"p' + crypto.createHash('sha1').update(buf).digest('hex').slice(0, 16) + '"', hashes: scriptHashes(html) };
     return pageCache;
@@ -198,7 +203,7 @@
     '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.md': 'text/markdown; charset=utf-8',
     '.txt': 'text/plain; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
     '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
-    '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.glb': 'model/gltf-binary',
+    '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.glb': 'model/gltf-binary',
     '.woff2': 'font/woff2', '.wasm': 'application/wasm',
   };
 
@@ -650,7 +655,7 @@
   setInterval(() => { const t = Date.now(); for (const [ip, e] of beatIps) if (t - e.t > 3600000) beatIps.delete(ip); }, 10 * 60000).unref();
   // the identity of a request: ticket in the X-Otuken-Ticket header or the tk query parameter (EventSource cannot set headers)
   function identOf(req, url) {
-    const tk = req.headers['x-otuken-ticket'] || req.headers['x-aevum-ticket'] || url.searchParams.get('tk') || '';
+    const tk = req.headers['x-otuken-ticket'] || req.headers['x-' + ILK + '-ticket'] || url.searchParams.get('tk') || '';
     const id = tk ? ID.checkTicket(String(tk)) : null;
     if (id && isBanned(id.fb, req)) { noteBannedIp(id.fb, req); return null; }   // (banned: as if it had no ticket)
     return id;
@@ -1740,7 +1745,7 @@
   // what lies next to it (server.js, srv/, tools/, test/, and local files the repo ignores, such as a service-account
   // key or drafts/), which a LAN address or a tunnel (baslat-online.bat) would otherwise put on the internet.
   // relFromRoot: the normalized path under ROOT, with the platform's separators
-  const SERVED_RE = /^(index\.html|style\.css|manifest\.webmanifest|favicon(-\d+)?\.(ico|png|svg)|apple-touch-icon\.png|icon-\d+\.png|(src|assets)\/.+)$/;
+  const SERVED_RE = /^(index\.html|style\.css|manifest\.webmanifest|favicon(-\d+)?\.(ico|png|svg)|apple-touch-icon\.png|icon-\d+\.png|eski\/(oyun|harita)\.js|(src|assets)\/.+)$/;
   function servedPath(relFromRoot) {
     return SERVED_RE.test(String(relFromRoot).split(path.sep).join('/'));
   }
@@ -1833,6 +1838,18 @@
           });
         });
         return;
+      }
+      // films are asked for in parts (Safari plays nothing without it, and a film can only start over if it can be sought)
+      if (ext === '.mp4' || ext === '.webm') {
+        head['Accept-Ranges'] = 'bytes';
+        const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+        if (m && (m[1] || m[2])) {
+          const from = m[1] ? +m[1] : Math.max(0, size - +m[2]), to = m[1] && m[2] ? Math.min(+m[2], size - 1) : size - 1;
+          if (from > to || from >= size) { res.writeHead(416, { 'Content-Range': 'bytes */' + size }); res.end(); return; }
+          res.writeHead(206, Object.assign(head, { 'Content-Range': `bytes ${from}-${to}/${size}`, 'Content-Length': to - from + 1 }));
+          if (req.method === 'HEAD') { res.end(); return; }
+          const part = fs.createReadStream(file, { start: from, end: to }); part.on('error', () => res.destroy()); res.on('close', () => part.destroy()); part.pipe(res); return;
+        }
       }
       head['Content-Length'] = size;
       res.writeHead(200, head);

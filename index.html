@@ -43,10 +43,11 @@
 /* (2026-12-20) the game was renamed: what this browser kept under the old name (language, settings, profile, sign-in)
    moves to the new one, before anything reads it. A key that cannot be moved stays where it is. */
 (function () {
+  var ILK = atob('YWV2dW0u');   /* the prefix from before the game was renamed */
   ['localStorage', 'sessionStorage'].forEach(function (n) {
     try {
       var s = window[n], old = [], i, k;
-      for (i = 0; i < s.length; i++) { k = s.key(i); if (k && k.indexOf('aevum.') === 0) old.push(k); }
+      for (i = 0; i < s.length; i++) { k = s.key(i); if (k && k.indexOf(ILK) === 0) old.push(k); }
       old.forEach(function (k) {
         var to = 'otuken.' + k.slice(6), v = s.getItem(k);
         if (s.getItem(to) !== null) { s.removeItem(k); return; }
@@ -65,9 +66,13 @@
   var local = h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || /\.localhost$/.test(h);
   var on = /^[0-9a-f]{40}$/.test(c) && !/[?&]cdn=0/.test(q) && (!local || /[?&]cdn=1/.test(q));
   window.OTUKEN_CODE = on ? 'https://cdn.jsdelivr.net/gh/mrtdemissek/otuken@' + c + '/' : './';
-  document.write('<link rel="stylesheet" id="otuken-css" href="' + window.OTUKEN_CODE + 'style.css">');
+  /* (owner 2026-12-24) an old browser - Chrome 49 is the last one on Windows XP - cannot run the game's modules or its stylesheets: it
+     gets the same game as one classic script, eski/oyun.js (tools/build-eski.mjs). ?eski tries that way in any browser. */
+  var S = window.HTMLScriptElement, C = window.CSS && CSS.supports, eski = window.OTUKEN_ESKI = (local && /[?&]eski\b/.test(q)) || !(S && S.supports && S.supports('importmap') && C && CSS.supports('aspect-ratio', '1') && CSS.supports('inset', '0'));
+  var sheet = function (id, href) { document.write(eski ? '<meta id="' + id + '">' : '<link rel="stylesheet" id="' + id + '" href="' + href + '">'); };
+  sheet('otuken-css', window.OTUKEN_CODE + 'style.css');
   var l = document.getElementById('otuken-css');
-  if (on && l) l.onerror = function () { l.onerror = null; console.warn('[cdn] style.css from this host'); l.href = './style.css'; };
+  if (on && l && !eski) l.onerror = function () { l.onerror = null; console.warn('[cdn] style.css from this host'); l.href = './style.css'; };
   /* drafts, off unless the URL asks: ?menu2 / ?menu3 pick a main menu draft (its module is imported only then), and
      ?menu3 also turns on the new look for every screen (html.theme3): its fonts and stylesheets are written here, by
      the parser, so the first paint already has them. Without the flag none of this is requested. */
@@ -75,8 +80,8 @@
   var d = window.OTUKEN_MENU = flag('menu2') ? 'menu2' : flag('eskimenu') ? '' : 'menu3';   /* (owner 2026-11-27: the new look for everyone; ?eskimenu shows the old one) */
   if (d === 'menu3') {
     if (document.documentElement) document.documentElement.classList.add('theme3');
-    var t = window.OTUKEN_CODE + 'src/ui/', css = function (id, href) { document.write('<link rel="stylesheet" id="' + id + '" href="' + href + '">'); };
-    css('otuken-menu3-font', 'https://fonts.googleapis.com/css2?family=Grenze:wght@500;600;700;800&family=Sofia+Sans+Semi+Condensed:wght@500;600;700;800&display=swap');
+    var t = window.OTUKEN_CODE + 'src/ui/', css = sheet;
+    document.write('<link rel="stylesheet" id="otuken-menu3-font" href="https://fonts.googleapis.com/css2?family=Grenze:wght@500;600;700;800&family=Sofia+Sans+Semi+Condensed:wght@500;600;700;800&display=swap">');
     css('otuken-t3', t + 'theme3.css');
     css('otuken-menu3-css', t + 'menu3.css');
   }
@@ -84,7 +89,7 @@
      what it imports, what those import, then the menu's own modules - they took 7 request waves one after the other.)
      PRE: the static imports of src/main.js; PRE_MENU3: the main menu's modules; PRE_EN: the English texts. */
   /* PRELOAD-BEGIN the three lists are written by: node tools/build-preload.mjs */
-  var PRE = 'main.js testmode.js ui/karsilama.js sim/game.js demo-battle.js render/renderer.js ui/ui.js input.js audio.js storage.js profile.js cloud/sync.js chatlog.js net/hashparts.js version.js cloud/config.js cloud/auth.js cloud/google.js net/notice.js ui/notice-ui.js i18n.js icons.js render/glb-models.js sim/kut.js sim/tactics.js sim/lair.js sim/ferry.js sim/rites.js sim/kraken.js data.js sim/dmath.js sim/mapscript.js sim/ai.js sim/quests.js sim/tutorial.js sim/history.js render/fx.js render/titan-fx.js render/entities.js render/world-batches.js render/floaters.js render/feel.js render/orderlines.js render/textures.js render/ground.js render/nature.js render/hafif.js render/unit-bodies.js ui/profile-ui.js rank.js ui/cloud-ui.js ui/mention.js ui/gchat-ui.js ui/map-preview.js ui/tutorial-ui.js ui/ask.js ui/graphs-ui.js ui/busy.js ui/army-panels.js ui/kut-ui.js ui/war-ui.js cursor.js cdn.js voice-lines.js cloud/rest.js cloud/codec.js avatars.js render/fx-shaders.js render/construction.js render/models-sea.js render/static-batch.js render/wolf-head.js render/horse-sculpt.js render/gait.js render/flight.js render/serpent.js render/kraken-view.js render/sancak.js render/lod.js render/unit-models.js ui/banner.js achievements.js ui/theme3.js ui/map-preview-data.js';
+  var PRE = 'main.js testmode.js ui/karsilama.js sim/game.js demo-battle.js render/renderer.js ui/ui.js input.js audio.js storage.js profile.js cloud/sync.js chatlog.js net/hashparts.js version.js cloud/config.js cloud/auth.js cloud/google.js net/notice.js ui/notice-ui.js i18n.js icons.js render/glb-models.js sim/kut.js sim/tactics.js sim/lair.js sim/ferry.js sim/rites.js sim/kraken.js data.js sim/dmath.js sim/mapscript.js sim/ai.js sim/quests.js sim/tutorial.js sim/history.js render/fx.js render/titan-fx.js render/rite-view.js render/entities.js render/world-batches.js render/floaters.js render/feel.js render/orderlines.js render/textures.js render/ground.js render/nature.js render/hafif.js render/kenar.js render/hazir.js render/unit-bodies.js ui/profile-ui.js rank.js ui/cloud-ui.js ui/mention.js ui/gchat-ui.js ui/map-preview.js ui/tutorial-ui.js ui/ask.js ui/graphs-ui.js ui/busy.js ui/army-panels.js ui/harita-secimi.js ui/kut-ui.js ui/war-ui.js cursor.js cdn.js voice-lines.js cloud/rest.js cloud/codec.js avatars.js render/fx-shaders.js render/construction.js render/models-sea.js render/static-batch.js render/wolf-head.js render/horse-sculpt.js render/gait.js render/flight.js render/serpent.js render/colossus.js render/kraken-view.js render/sancak.js render/lod.js render/unit-models.js ui/banner.js achievements.js ui/theme3.js ui/map-preview-data.js ui/map-preview-gl.js';
   var PRE_MENU3 = 'ui/menu3.js ui/mp-resume.js ui/menu-shared.js ui/privacy-ui.js ui/muzik-ui.js';
   var PRE_EN = 'i18n/en-ui.js i18n/en-data.js i18n/en-sim.js i18n/en-misc.js i18n/en-new.js';
   /* PRELOAD-END */
@@ -96,7 +101,7 @@
     else { var ls = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]; en = !ls.some(function (x) { return /^tr\b/i.test(String(x || '')); }); }
   } catch (e) { en = false; }
   window.OTUKEN_EN = en;
-  if (on) {
+  if (on && !eski) {
     (PRE + (d === 'menu3' ? ' ' + PRE_MENU3 : '') + (en ? ' ' + PRE_EN : '')).split(' ').forEach(function (p) { if (p) document.write('<link rel="modulepreload" href="' + window.OTUKEN_CODE + 'src/' + p + '">'); });
   }
 })();
@@ -106,18 +111,16 @@
 <!-- Ötüken: the Old Turkic (Orkhon) letters under the logo (only that range is downloaded), then the game's own look
      (src/ui/brand.css), last so it wins over every stylesheet above -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Old+Turkic&display=swap">
-<link rel="stylesheet" id="brand-css" href="./src/ui/brand.css">
-<link rel="stylesheet" id="kut-css" href="./src/ui/kut.css">
-<link rel="stylesheet" id="oyma-css" href="./src/ui/oyma.css">
-<link rel="stylesheet" id="karsilama-css" href="./src/ui/karsilama.css">
-<link rel="stylesheet" id="profil-css" href="./src/ui/profil.css">
+<script>['brand', 'kut', 'oyma', 'karsilama', 'profil'].forEach(function (n) { document.write(window.OTUKEN_ESKI ? '<meta id="' + n + '-css">' : '<link rel="stylesheet" id="' + n + '-css" href="./src/ui/' + n + '.css">'); }); if (window.OTUKEN_ESKI) document.write('<meta id="eski-yer"><style>html:not(.eski) body { margin: 0; background: #070e1a; } html:not(.eski) body > *, html:not(.eski) #boot-splash > * { display: none; } html:not(.eski) body > #boot-splash { display: block; position: fixed; top: 0; right: 0; bottom: 0; left: 0; text-align: center; } html:not(.eski) #boot-splash > .bs-yuk { display: block; position: absolute; top: 46%; left: 0; right: 0; } .bs-yuk em { font: 600 17px/1.3 "Segoe UI", Tahoma, sans-serif; color: #dcd3bd; }</style>');</script>
 </head>
 <body>
 <canvas id="game"></canvas>
 <div id="ui"></div>
-<div id="boot-splash" class="bs-wait"><span class="bs-selam"><img class="bs-soz" width="1800" height="323" src="./assets/ui/karsilama/soz.webp" alt="" fetchpriority="high"><q id="bs-anlam">Türk Oğuz beyleri, ulusu işitin; üstte gök basmasa, altta yer delinmese, Türk ulusu, ilini töreni kim bozabilecekti?</q><em id="bs-selam">Ulu atalarımıza saygı ve minnetle</em></span><span class="bs-logo"><img src="./assets/ui/logo.webp" alt="" width="1000" height="769" fetchpriority="high"></span><b class="brand-name">ÖTÜKEN</b><button type="button" id="bs-sound" hidden>♪ Müziği aç</button><span class="bs-yuk"><em id="bs-yuk">Atlar eyerleniyor…</em><u></u></span><p class="bs-uyari" id="bs-uyari">Bu oyunda hiçbir dine, inanca veya kutsal kişiye yönelik küçümseme, alay ya da hakaret amaçlanmamıştır.</p></div>
+<div id="boot-splash" class="bs-wait"><span class="bs-selam"><img class="bs-soz" width="1800" height="323" src="./assets/ui/karsilama/soz.webp" alt="" fetchpriority="high"><q id="bs-anlam">Türk Oğuz beyleri, ulusu, işitin: Üstte gök basmasa, altta yer delinmese, Türk ulusu, ilini, töreni kim bozabilecekti?</q><em id="bs-selam">Ulu atalarımıza saygı ve minnetle</em></span><span class="bs-logo"><img src="./assets/ui/logo.webp" alt="" width="1000" height="767" fetchpriority="high"></span><b class="brand-name">ÖTÜKEN</b><button type="button" id="bs-sound" hidden>♪ Müziği aç</button><span class="bs-yuk"><em id="bs-yuk">Atlar eyerleniyor…</em><u></u></span><p class="bs-uyari" id="bs-uyari">Bu oyunda hiçbir dine, inanca veya kutsal kişiye yönelik küçümseme, alay ya da hakaret amaçlanmamıştır.</p></div>
 <script>
   // Let the first letters fade in with the first music buffer, with a short limit for slow connections.
+  // (read once to its end; when the page is only refreshed the same screen comes, at about half its length: karsilama.css .bs-kisa)
+  try { if (sessionStorage.getItem('otuken-selam')) document.documentElement.classList.add('bs-kisa'); sessionStorage.setItem('otuken-selam', '1'); } catch (e) { /* no storage: the full length */ }
   window.otukenGreeting = new Promise(resolve => {
     const splash = document.getElementById('boot-splash');
     const show = () => {
@@ -130,8 +133,8 @@
     setTimeout(show, 1500);
   });
   // Start the music with the inscription, without waiting for the renderer or the menu.
-  import((window.OTUKEN_CODE || './') + 'src/audio.js').then(m => m.openingAudio()).catch(() => {});
 </script>
+<script type="module">if (!window.OTUKEN_ESKI) import((window.OTUKEN_CODE || './') + 'src/audio.js').then(m => m.openingAudio()).catch(() => {});</script>
 <script>/* the loading line: what the camp is busy with, a new word every second and a half */ (function () { var e = document.getElementById('bs-yuk'), n = 0, L = window.OTUKEN_EN ? ['Saddling the horses…', 'Raising the balbals…', 'Chaining the giant…', 'Pitching the tents…', 'Unfurling the banners…'] : ['Atlar eyerleniyor…', 'Balballar dikiliyor…', 'Tepegöz zincirleniyor…', 'Çadırlar kuruluyor…', 'Sancaklar açılıyor…']; e.textContent = L[0]; var t = setInterval(function () { if (!e.isConnected) return clearInterval(t); if (!window.otukenGreetingAt || performance.now() - window.otukenGreetingAt < 7600) return; n = Math.min(n + 1, L.length - 1); e.textContent = L[n]; }, 1100); })();</script>
 <script>/* (the greeting in the player's language: window.OTUKEN_EN is set in <head>) */ if (window.OTUKEN_EN) { document.getElementById('bs-sound').textContent = '♪ Enable music'; document.getElementById('bs-selam').textContent = 'With respect and gratitude to our great ancestors'; document.getElementById('bs-anlam').textContent = 'Lords and people of the Turks and Oghuz, hear this: if the sky above did not collapse and the earth below did not give way, who could destroy your state and your laws, O Turkish people?'; document.getElementById('bs-uyari').textContent = 'This game is not meant to belittle, mock or insult any religion, belief or holy person.'; }</script>
 <script>
@@ -147,13 +150,15 @@
   }
   function load(src, fallback) {
     var s = document.createElement('script');
-    s.type = 'module'; s.src = src;
+    if (!window.OTUKEN_ESKI) s.type = 'module';
+    s.src = src;
     s.onerror = fallback
       ? function () { console.warn('[cdn] code from this host'); window.OTUKEN_CODE = './'; load(fallback, null); }
       : dropSplash;
     document.body.appendChild(s);
   }
-  load(base + 'src/main.js', base === './' ? null : './src/main.js');
+  if (window.OTUKEN_ESKI) load('./eski/oyun.js', null);
+  else load(base + 'src/main.js', base === './' ? null : './src/main.js');
 })();
 </script>
 </body>

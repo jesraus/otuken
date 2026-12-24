@@ -70,10 +70,12 @@ ok(a._ready && maxFlight <= 3, 'all effects and beds loaded, never more than 3 a
 const all = sfx(fetched);
 ok(new Set(all).size === all.length, 'no file fetched twice (' + all.length + ' effect files)');
 ok(['amb_water', 'amb_forest', 'amb_village', 'amb_meadow', 'chop1', 'horn_end'].every((f) => a.buffers.has(f)), 'beds and effects are there');
-for (let i = 0; i < 600 && fetched.filter((u) => u.includes('/vo/')).length < 100; i++) await sleep(5);
+for (let i = 0; i < 600 && fetched.filter((u) => u.includes('/vo/')).length < 72; i++) await sleep(5);
 await sleep(50);
-const vo = fetched.filter((u) => u.includes('/vo/'));
-ok(vo.length > 100 && vo.every((u) => /\/vo\/[a-z0-9]+_tr_/.test(u)) && new Set(vo).size === vo.length, 'then the voice lines of the language, each once (' + vo.length + ')');
+const vo = fetched.filter((u) => u.includes('/vo/') && !u.includes('/vo/tg_'));   // (tg: the giant's one sentence, an effect)
+// (2026-12-24: only the villagers' lines; a commander's and a soldier's when they are in the match, test/voices-test.mjs)
+const { VO_CAST } = await import('../src/voice-lines.js'), vill = [...VO_CAST.tr.erkek, ...VO_CAST.tr.kadin];
+ok(vo.length >= 60 && vo.every((u) => vill.includes(/\/vo\/([a-z0-9]+)_tr_/.exec(u)?.[1])) && new Set(vo).size === vo.length, 'then the villagers\' voice lines in the language, each once (' + vo.length + ')');
 
 console.log('a match starts before the background loading');
 fetched.length = 0; timers.length = 0; maxFlight = 0;
@@ -91,7 +93,7 @@ timers.shift()(); await sleep(10);
 ok(new Set(sfx(fetched)).size === sfx(fetched).length, 'the late timer fetches nothing twice');
 
 console.log('unit voice volume and mute');
-for (let i = 0; i < 600 && !a.buffers.has('vo/vm1_tr_move1'); i++) await sleep(5);
+for (let i = 0; i < 600 && !a.buffers.has('vo/' + vill[0] + '_tr_move1'); i++) await sleep(5);
 const fakeGame = { me: 0, getEntity(id) { return id === 4 ? { id: 4, kind: 'unit', type: 'villager', x: 3, z: 5, owner: 0, dead: false } : null; } };
 a.game = fakeGame;
 const s0 = started;

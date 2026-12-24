@@ -1,10 +1,10 @@
-// Ötüken - the menu's song, very small at the bottom of the welcome screen (owner 2026-12-23): its name, who made it (a link to
+// Ötüken - the menu's song, very small at the bottom of the welcome screen and of the multiplayer screens (owner 2026-12-23): its name, who made it (a link to
 // their page) and, with more than one song in src/audio.js MENU_TRACKS, the arrows to change it. The note turns the music off / on.
 import { tr } from '../i18n.js';
 import { MENU_TRACKS } from '../audio.js';
 
-export function songStrip(ui) {
-  const el = document.createElement('div'); el.className = 'sarki';
+export function songStrip(ui, cls = '') {
+  const el = document.createElement('div'); el.className = 'sarki' + (cls ? ' ' + cls : '');
   const audio = () => ui.app && ui.app.audio;
   const btn = (cls, txt, title, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = txt; b.title = title; b.setAttribute('aria-label', title); b.onclick = fn; return b; };
   const muted = () => !((ui.settings.vol.music ?? .7) > 0);

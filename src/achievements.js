@@ -90,7 +90,7 @@ export const ACHIEVEMENT_TRACKS = [
   {
     id: 'maxAge',
     name: 'Çağlar Fatihi',
-    sub: 'Gök Tengri Çağına ulaşılan maç',
+    sub: 'Titanlar Çağına ulaşılan maç',
     icon: 'c-ageup',
     unit: 'count',
     thresholds: [1, 10, 40, 120],

@@ -10,12 +10,15 @@ html #boot-splash b.brand-name { position: absolute; width: 1px; height: 1px; ov
 #boot-splash.bs-wait .bs-yuk u::before { animation-play-state: paused; }
 .bs-selam { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 14px; animation: ks-selam 7.2s ease both; }
 /* the words of the Kül Tigin stele, big, then what they say, then the greeting */
-.bs-soz { display: block; width: min(850px, 64vw, 157vh); height: auto; filter: drop-shadow(0 0 26px rgba(120, 190, 205, .38)); }
+.bs-soz { display: block; width: min(600px, 52vw, 110vh); height: auto; filter: drop-shadow(0 0 26px rgba(120, 190, 205, .38)); }
 .bs-selam q { quotes: none; max-width: 44em; padding: 0 24px; text-align: center; text-wrap: balance; font: 500 clamp(16px, 1.75vw, 26px)/1.5 "Grenze", Georgia, serif; color: #e8e2d2; }
 @media (max-aspect-ratio: 1/1) { .bs-soz { width: 69vw; } }
 .bs-selam em { font: 600 clamp(22px, 2.7vw, 38px)/1.3 "Grenze", Georgia, serif; font-style: normal; letter-spacing: .04em; text-align: center; text-wrap: balance; color: #dcd3bd; text-shadow: 0 0 28px rgba(139, 159, 171, .45); }
-.bs-logo { position: relative; display: block; grid-row: 1; align-self: center; width: min(560px, 74vw, 70vh); aspect-ratio: 1000 / 769; animation: ks-logo 1.5s cubic-bezier(.2, .75, .25, 1) 6.9s both; }
-.bs-logo img, .oy-logo img { display: block; width: 100%; height: auto; object-fit: contain; aspect-ratio: 1000 / 769; }
+.bs-logo { position: relative; display: block; grid-row: 1; align-self: center; width: min(560px, 74vw, 70vh); aspect-ratio: 1000 / 767; animation: ks-logo 1.5s cubic-bezier(.2, .75, .25, 1) 6.9s both; }
+.bs-logo img, .oy-logo img { display: block; width: 100%; height: auto; object-fit: contain; aspect-ratio: 1000 / 767; }
+/* a refresh: the same screen, shorter */
+.bs-kisa .bs-selam { animation-duration: 3.2s; } .bs-kisa .bs-logo { animation-duration: .8s; animation-delay: 2.9s; } .bs-kisa .bs-yuk { animation-delay: 2.9s; }
+.bs-kisa .bs-yuk u::before { animation-duration: 2.7s; animation-delay: 3.1s; } .bs-kisa .bs-uyari { animation-duration: 2.9s; animation-delay: 3s; }
 #boot-splash #bs-sound { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); z-index: 2; padding: 9px 14px; font: 500 14px/1.2 var(--sans, system-ui); color: #f3dfb4; border: 1px solid #99826180; border-radius: 6px; background: #101d2c; cursor: pointer; }
 #boot-splash #bs-sound[hidden] { display: none; }
 /* a streak of light runs over the metal */
@@ -49,13 +52,13 @@ html #boot-splash b.brand-name { position: absolute; width: 1px; height: 1px; ov
 
 /* ---------- the picture ---------- */
 #karsilama { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #050910; }
-#karsilama canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-#karsilama.duz { background: #050910 url(../../assets/ui/karsilama/bozkir-gunduz.webp) 54% 50% / cover no-repeat; }
+#karsilama { background: #050910 url(../../assets/ui/karsilama/bozkir-gunduz.webp) 50% 50% / cover no-repeat; }
+#karsilama video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 62%; opacity: 0; transition: opacity .5s; pointer-events: none; }
+#karsilama.oynuyor video { opacity: 1; }
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) { #karsilama { background-position: 28% 50%; } #karsilama video { object-position: 28% 62%; } }   /* a 4:3 window: the rider stands clear of the menu */
+/* (blurring what moves behind a panel is work for the graphics card in every frame: over the film the panels are plain tinted glass) */
+html.karsilama-on #ui *, html.karsilama-on #ui *::before, html.karsilama-on #ui *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 #karsilama::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(3, 7, 14, .72) 0%, rgba(3, 7, 14, .42) 22%, transparent 40%), linear-gradient(0deg, rgba(3, 7, 14, .5) 0%, transparent 16%); }
-/* the scene answers the pointer: a hand over what can be clicked, and a short word about it */
-html.ks-el, html.ks-el #ui .menu { cursor: pointer; }
-.ks-soz { position: absolute; z-index: 1; left: 54%; bottom: calc(74 * var(--p, .6px)); transform: translate(-50%, 8px); max-width: 44vw; padding: 9px 18px; border-radius: 8px; background: rgba(8, 14, 22, .62); font: 500 max(13px, calc(20 * var(--p, .6px)))/1.35 var(--sans, "Segoe UI", sans-serif); color: #d3dce3; text-align: center; opacity: 0; transition: opacity .35s ease, transform .35s ease; pointer-events: none; }
-.ks-soz b { color: #8fe6ee; font-weight: 700; } .ks-soz.on { opacity: 1; transform: translate(-50%, 0); }
 html.karsilama-on #ui .menu { background: none; }
 html.karsilama-on #ui .menu.m3-sub, html.karsilama-on #ui .menu:has(> .menu-box:not(.gate-night)) { background: rgba(4, 8, 15, .58); }
 html.karsilama-on #ui .menu > .gate-sky { display: none; }
@@ -139,6 +142,7 @@ html.theme3 #ui .yan .gc-form { flex: none; margin: 0; gap: calc(8 * var(--p)); 
 #ui .altlik-b:hover { color: #fff; } #ui .altlik-b.on { background: #1f7f8c; color: #fff; }
 /* the menu's song (src/ui/muzik-ui.js): one small line at the bottom left */
 #ui .sarki { position: absolute; z-index: 1; left: calc(30 * var(--p)); bottom: calc(26 * var(--p)); display: flex; align-items: center; gap: calc(6 * var(--p)); max-width: 46vw; pointer-events: auto; font: 500 max(11px, calc(15 * var(--p)))/1.2 var(--sans); color: #a9b7c2; text-shadow: 0 1px 4px #000; }
+#ui .sarki.sarki-mp { left: 14px; bottom: 8px; font-size: 11px; opacity: .85; } #ui .sarki.sarki-mp button { width: 20px; height: 20px; font-size: 13px; }
 #ui .sarki b { font-weight: 600; color: #d9e2e8; } #ui .sarki a { color: #6fd0da; text-decoration: none; } #ui .sarki a:hover { text-decoration: underline; }
 #ui .sarki-ad { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ui .sarki button { appearance: none; flex: none; display: grid; place-items: center; width: max(20px, calc(26 * var(--p))); height: max(20px, calc(26 * var(--p))); margin: 0; padding: 0; border: 0; border-radius: 50%; background: rgba(8, 14, 22, .46); box-shadow: none; color: #d9e2e8; font: 600 max(13px, calc(17 * var(--p)))/1 var(--sans); cursor: pointer; }
@@ -150,7 +154,7 @@ html.theme3 #ui .yan .gc-form { flex: none; margin: 0; gap: calc(8 * var(--p)); 
 /* ---------- signing in: the same picture, the card on the left ---------- */
 html .menu > .menu-box.acc-gate.gate-night { justify-self: start; align-self: center; margin-left: clamp(16px, 6vw, 110px); margin-right: auto; }
 html .menu > .gate-night .gate-brand .oy-logo { width: min(340px, 70vw); filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .7)); animation: ks-gir .8s ease-out both; }
-html.theme3 .menu > .gate-night .gate-card::before { border-radius: 0; background: none; box-shadow: none; border: 20px solid transparent; border-image: url(../../assets/ui/panel.webp) 86 fill / 34px stretch; }
+html.theme3 .menu > .gate-night .gate-card::before { border-radius: 0; background: none; box-shadow: none; border: 20px solid transparent; border-image: url(../../assets/ui/panel-cam.webp) 86 fill / 34px stretch; }
 html.theme3 .menu > .gate-night .gate-card::after { content: none; }
 html.theme3 .menu > .gate-night .gate-tag { font: 600 15px/1.3 var(--sans); letter-spacing: .02em; text-transform: none; color: #dad0ba; }
 
@@ -170,3 +174,82 @@ html.theme3 .menu > .gate-night .gate-tag { font: 600 15px/1.3 var(--sans); lett
 }
 @keyframes ks-selam-sade { 0%, 100% { opacity: 0; } 12%, 90% { opacity: 1; } }
 @keyframes ks-belir { from { opacity: 0; } to { opacity: 1; } }
+
+/* the first sign-in: where the data lives, then the two questions */
+.gate-veri { list-style: none; margin: 16px 0 0; padding: 0; text-align: left; font: 500 14px/1.45 var(--sans); color: #c5d0d9; }
+.gate-veri li { position: relative; padding: 2px 0 2px 16px; } .gate-veri li::before { content: ""; position: absolute; left: 1px; top: .72em; width: 6px; height: 6px; transform: rotate(45deg); background: #38b5c5; }
+.gate-ilk { display: flex; flex-direction: column; gap: 14px; } html .menu > .gate-night .gate-ilk h2 { margin: 0; }
+.gate-soru { display: block; text-align: left; font: 600 15px/1.3 var(--sans); color: #d9cfae; }
+html.theme3 #ui .gate-soru .mpinput { display: block; box-sizing: border-box; width: 100%; height: 42px; margin-top: 6px; padding: 0 12px; font-size: 17px; }
+html.theme3 #ui .gate-soru .seg { margin-top: 6px; grid-auto-columns: auto; grid-template-columns: 1fr 1fr 2.1fr; grid-auto-flow: row; } html.theme3 #ui .gate-soru .seg button { min-height: 38px; }
+html .menu > .gate-night .gate-ilk .gate-small { margin: 0; }
+
+/* ---------- Yeni Oyun: the picked place fills the window (owner 2026-12-24; src/ui/harita-secimi.js) ---------- */
+html.theme3 #ui .menu.sefer-ac { background: #070b12; }
+html.theme3 #ui .menu > .menu-box.sefer { position: absolute; inset: 0; isolation: isolate; background-color: transparent !important; box-sizing: border-box; width: 100% !important; max-width: none; height: 100%; max-height: none !important; margin: 0; border: 0; border-image: none; background: none; overflow: hidden; text-align: left; animation: none;
+  display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 424px; gap: 14px 30px; padding: calc(114 * var(--p, 1px)) 28px 22px 40px; }
+.sf-resim, .sf-resim i { position: absolute; inset: 0; } .sf-resim { z-index: -1; overflow: hidden; background: #0a0f18; }
+.sf-resim i { inset: -3%; background-position: 50% 45%; background-size: cover; opacity: 0; transition: opacity .7s; will-change: transform; } .sf-resim i.gel { opacity: 1; animation: sf-git 40s ease-in-out infinite alternate; } .sf-resim i.az { background-size: 400% 300%; transition-duration: .25s; filter: blur(14px); animation: none; }
+@keyframes sf-git { from { transform: scale(1) translateX(-.8%); } to { transform: scale(1.05) translateX(.8%); } }
+.sf-resim::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5, 9, 16, .78), rgba(5, 9, 16, .34) 42%, rgba(5, 9, 16, 0) 62%), linear-gradient(0deg, rgba(5, 9, 16, .88), rgba(5, 9, 16, 0) 46%), linear-gradient(180deg, rgba(5, 9, 16, .62), rgba(5, 9, 16, 0) 22%); }
+.sf-yer { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; }
+html.theme3 #ui .sf-yer h1 { margin: 0; max-width: 11ch; font: 700 clamp(44px, 5.4vw, 82px)/.95 var(--serif); color: #f4efe0; text-shadow: 0 2px 18px rgba(0, 0, 0, .6); text-wrap: balance; }
+.sf-soz { margin: 0; max-width: 46ch; font: 500 18px/1.45 var(--sans); color: #e3e8ec; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); text-wrap: pretty; }
+.sf-bilgi { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 22px; font: 500 16px/1.3 var(--sans); color: #a9b9c4; } .sf-bilgi b { margin-left: 6px; font-weight: 700; color: #f1ead4; } .sf-bilgi li > b:first-child { margin-left: 0; }
+.sf-yer.yeni > :is(h1, .sf-soz, .sf-bilgi) { animation: sf-gel .45s cubic-bezier(.2, .8, .2, 1) both; } .sf-yer.yeni > .sf-soz { animation-delay: .06s; } .sf-yer.yeni > .sf-bilgi { animation-delay: .1s; }
+@keyframes sf-gel { from { opacity: 0; transform: translateX(-18px); } }
+.sf-yerayar { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-top: 2px; } .sf-yerayar .sf-ayar { width: 316px; grid-template-columns: 108px minmax(0, 1fr); }
+/* the real map of that kind, lying like a sheet on a table */
+.sf-masa { position: absolute; right: 6%; top: 4%; width: clamp(190px, 19vw, 300px); aspect-ratio: 1; perspective: 900px; pointer-events: none; transition: opacity .4s; } .sf-masa.bos { opacity: 0; }
+.sf-harita { width: 100%; height: 100%; transform: rotateX(50deg) rotateZ(-24deg); border-radius: 3px; box-shadow: 0 0 0 5px #2b2118, 0 0 0 6px #6b5636, 5px 7px 0 5px #17110b, 26px 34px 40px rgba(0, 0, 0, .6); background: #1b2330; } .sf-harita canvas { display: block; width: 100%; height: 100%; border-radius: 2px; }
+/* the places */
+.sf-serit { min-width: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+html.theme3 #ui .sf-serit .su-card, html.theme3 #ui .lb-types .su-card { position: relative; display: block; padding: 0; border: 0; border-radius: 3px; overflow: hidden; background: #0b111b; box-shadow: 0 0 0 1px rgba(150, 172, 188, .34); cursor: pointer; transition: box-shadow .18s, transform .18s; }
+html.theme3 #ui .sf-serit .su-card:hover { box-shadow: 0 0 0 1px #cfe3ea; transform: translateY(-2px); }
+html.theme3 #ui .sf-serit .su-card.on, html.theme3 #ui .lb-types .su-card.on { background: #0b111b; box-shadow: 0 0 0 2px #59c3d1, 0 0 18px rgba(56, 181, 197, .4); }
+html.theme3 #ui .sf-kucuk { display: block; width: 100%; height: auto; aspect-ratio: 16 / 8; border: 0; border-radius: 0; background: #101722 url(../../assets/ui/haritalar/seri.webp) 0 0 / 400% 300%; filter: saturate(.75) brightness(.8); transition: filter .18s; }
+html.theme3 #ui .su-card:is(:hover, .on) > .sf-kucuk { filter: none; }
+html.theme3 #ui .sf-kucuk + .su-cname { position: absolute; inset: auto 0 0 0; padding: 20px 8px 6px; background: linear-gradient(0deg, rgba(4, 8, 14, .92), rgba(4, 8, 14, 0)); font: 600 15px/1.1 var(--sans); letter-spacing: 0; text-align: left; color: #e8edf0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.theme3 #ui .lb-types .sf-kucuk + .su-cname { font-size: 13px; }
+/* the match */
+.sf-yan { grid-row: 1 / span 2; grid-column: 2; min-height: 0; display: flex; flex-direction: column; padding: 18px 20px 18px; background: rgba(7, 12, 21, .62); box-shadow: inset 0 0 0 1px rgba(150, 172, 188, .26); border-radius: 4px; }
+html.theme3 #ui .sf-yan h2 { flex: none; margin: 0 0 12px; font: 700 26px/1 var(--serif); text-align: left; color: var(--gold-hi); }
+.sf-liste { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+html.theme3 #ui .sf-yan .civ-row { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; } html.theme3 #ui .sf-yan .civ-b { min-height: 0; padding: 7px 2px; background: rgba(120, 146, 166, .12); box-shadow: none; border-radius: 3px; } html.theme3 #ui .sf-yan .civ-b.on { background: rgba(56, 181, 197, .3); box-shadow: inset 0 0 0 2px #59c3d1; }
+.sf-yan .civ-b .civ-flag { width: 51px; height: 34px; } .sf-yan .civ-b > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html.theme3 #ui .sf-yan .civ-info { min-height: 150px; margin: 12px 0 8px; font-size: 15px; grid-template-columns: 76px minmax(0, 1fr); } html.theme3 #ui .sf-yan .civ-yuz .gi { width: 76px; height: 76px; }
+.sf-ayar { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; min-height: 38px; border-radius: 3px; outline-offset: 2px; } .sf-ayar:focus-visible { outline: 2px solid #8fd8d4; }
+.sf-yan .sf-ayar + .sf-ayar { box-shadow: 0 -1px 0 rgba(150, 172, 188, .14); }
+.sf-ad { font: 500 16px/1.15 var(--sans); color: #b6c4ce; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); } .sf-adim { display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; align-items: center; }
+html.theme3 #ui .sf-adim button { border: 0; padding: 0; background: none; color: #f4efe0; font: 700 17px/1.1 var(--sans); cursor: pointer; }
+html.theme3 #ui .sf-deger { display: grid; justify-items: center; gap: 5px; min-height: 34px; align-content: center; } .sf-deger > span { white-space: nowrap; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
+.sf-nokta { display: flex; gap: 4px; } .sf-nokta b { width: 9px; height: 2px; background: rgba(170, 190, 204, .34); } .sf-nokta b.on { background: #59c3d1; }
+html.theme3 #ui .sf-ok { height: 34px; border-radius: 3px; display: grid; place-items: center; } html.theme3 #ui .sf-ok:hover { background: rgba(89, 195, 209, .2); }
+.sf-ok::before { content: ""; width: 8px; height: 8px; border: solid #9fc9d3; border-width: 2px 2px 0 0; transform: translateX(-2px) rotate(45deg); } .sf-ok.geri::before { transform: translateX(2px) rotate(-135deg); }
+.sf-alt { flex: none; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding-top: 14px; } html.theme3 #ui .sf-alt .mbtn { margin: 0; width: auto; min-height: 52px; } html.theme3 #ui .sf-alt .mbtn.primary { font-size: 27px; }
+@media (max-height: 740px) { html.theme3 #ui .sf-yan .civ-info { min-height: 120px; margin: 8px 0 4px; } .sf-ayar { min-height: 34px; } .sf-yan { padding: 12px 16px; } html.theme3 #ui .sf-yer h1 { font-size: 46px; } }
+@media (max-width: 1080px) {
+  html.theme3 #ui .menu > .menu-box.sefer { overflow-y: auto; grid-template: auto auto auto / minmax(0, 1fr); padding-left: 18px; padding-right: 18px; } .sf-yan { grid-row: auto; grid-column: 1; } .sf-resim { position: fixed; } .sf-yan { min-height: auto; } .sf-liste { flex: none; min-height: auto; overflow: visible; display: flex; flex-wrap: wrap; justify-content: space-between; align-content: flex-start; } .sf-liste > * { flex: 0 0 100%; box-sizing: border-box; } .sf-liste > .sf-ayar { flex: 1 1 330px; margin-right: 24px; } html.theme3 #ui .sf-yan .civ-info { min-height: 0; }
+  .sf-yer { min-height: 26vh; } .sf-serit { display: flex; overflow-x: auto; padding: 4px 2px; } html.theme3 #ui .sf-serit > .su-card { flex: 0 0 150px; } .sf-masa { width: 150px; }
+}
+@media (max-width: 620px) { .sf-masa { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sf-resim i, .sf-yer > * { animation: none !important; } }
+
+/* ---------- the match is being built: the picked place, the whole window (src/ui/busy.js showLoading) ---------- */
+.yk { position: fixed; inset: 0; z-index: 99999; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 40px; padding: 5vh 5vw 6vh; background: #0a0f18; color: #eef1ea; opacity: 0; transition: opacity .4s; }
+.yk.on { opacity: 1; } .yk.done { opacity: 0; transition: opacity .9s ease .1s; pointer-events: none; }
+.yk-resim, .yk-resim i { position: absolute; inset: 0; } .yk-resim { animation: yk-git 14s ease-out both; will-change: transform; }
+.yk-resim i { background-position: 50% 45%; background-size: cover; } .yk-resim i.az { background-size: 400% 300%; filter: blur(14px); } .yk-resim i:not(.az) { opacity: 0; transition: opacity .5s; } .yk-resim i.gel { opacity: 1; }
+.yk::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(0deg, rgba(5, 9, 16, .9), rgba(5, 9, 16, .28) 48%, rgba(5, 9, 16, 0) 70%), linear-gradient(90deg, rgba(5, 9, 16, .5), rgba(5, 9, 16, 0) 60%); }
+@keyframes yk-git { from { transform: scale(1.1); } to { transform: scale(1); } }
+.yk-yer, .yk-harita { position: relative; z-index: 2; } .yk-yer { min-width: 0; max-width: 820px; }
+html.theme3 .yk h1 { margin: 0; font: 700 clamp(44px, 6vw, 92px)/.95 var(--serif); letter-spacing: 0; color: #f4efe0; text-shadow: 0 2px 18px rgba(0, 0, 0, .6); text-wrap: balance; }
+.yk p { margin: 14px 0 0; max-width: 48ch; font: 500 19px/1.45 var(--sans); color: #e3e8ec; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
+.yk-kim { list-style: none; display: flex; flex-wrap: wrap; gap: 12px 26px; margin: 24px 0 0; padding: 0; } .yk-kim li { display: flex; align-items: center; gap: 10px; font: 600 18px/1.2 var(--sans); }
+.yk-kim .gi { display: block; width: 52px; height: 52px; border-radius: 3px; object-fit: cover; box-shadow: 0 0 0 1px #05080e, 0 0 0 2px #627987; } .yk-kim .civ-flag { width: 45px; height: 30px; }
+.yk-cizgi { margin-top: 28px; } .yk-cizgi span { display: block; margin-bottom: 9px; font: 600 16px/1 var(--sans); color: #c9d5dc; }
+.yk-cizgi i { display: block; position: relative; height: 4px; border-radius: 2px; overflow: hidden; background: rgba(190, 210, 224, .22); } .yk-cizgi i::after { content: ""; position: absolute; inset: 0; background: #e8c77a; transform-origin: 0 50%; transform: scaleX(0); animation: yk-dol 5s cubic-bezier(.12, .7, .3, 1) both; }
+.yk.done .yk-cizgi i::after { animation: none; transform: none; } @keyframes yk-dol { to { transform: scaleX(.92); } }
+.yk-harita { width: clamp(200px, 22vw, 340px); aspect-ratio: 1; margin: 0 2vw 3vh 0; transform: perspective(900px) rotateX(46deg) rotateZ(-22deg); border-radius: 3px; background: #1b2330; box-shadow: 0 0 0 5px #2b2118, 0 0 0 6px #6b5636, 5px 7px 0 5px #17110b, 26px 34px 40px rgba(0, 0, 0, .6); } .yk-harita canvas { display: block; width: 100%; height: 100%; border-radius: 2px; }
+body.otk-intro .hud { opacity: 0 !important; transition: none !important; } body.otk-hudin .hud { transition: opacity .7s ease !important; }
+@media (max-width: 760px) { .yk { grid-template-columns: minmax(0, 1fr); padding: 24px 20px 34px; } .yk-harita { display: none; } .yk p { font-size: 17px; } }

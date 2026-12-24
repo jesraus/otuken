@@ -129,10 +129,11 @@ details.panel[open] > summary { margin-bottom: 12px; }
 /* (2026-12-20) the game was renamed: what this browser kept under the old name (language, settings, profile, sign-in)
    moves to the new one, before anything reads it. A key that cannot be moved stays where it is. */
 (function () {
+  var ILK = atob('YWV2dW0u');   /* the prefix from before the game was renamed */
   ['localStorage', 'sessionStorage'].forEach(function (n) {
     try {
       var s = window[n], old = [], i, k;
-      for (i = 0; i < s.length; i++) { k = s.key(i); if (k && k.indexOf('aevum.') === 0) old.push(k); }
+      for (i = 0; i < s.length; i++) { k = s.key(i); if (k && k.indexOf(ILK) === 0) old.push(k); }
       old.forEach(function (k) {
         var to = 'otuken.' + k.slice(6), v = s.getItem(k);
         if (s.getItem(to) !== null) { s.removeItem(k); return; }

@@ -2,6 +2,9 @@
 // anlaşılmıyor"). withBusy(btn, fn) marks the button on the click itself (class is-busy + a small CSS ring in the
 // button's own text colour: style.css .btn-spin), ignores further clicks and clears it all when fn settles. The
 // button keeps its size and its look; nothing else changes.
+import { assetUrls } from '../cdn.js';
+import { mapThumb } from './harita-secimi.js';
+
 const busy = new WeakSet();
 const quiet = (fn) => { try { return fn(); } catch (e) { return undefined; } };
 
@@ -59,7 +62,7 @@ export async function withBusy(btn, fn, opts) {
     }
     return await fn();
   } finally {
-    if (opts && opts.loading) hideLoading();
+    if (opts && opts.loading) hideLoading(opts.ready);
     hideBusy(btn);
     for (const x of also) x.disabled = false;
   }
@@ -73,61 +76,38 @@ export function busyOn(btn, r) {
 
 export default { withBusy, afterPaint, showBusy, hideBusy, isBusy, busyOn };
 
-// (owner 2026-12-11) match loading: the chosen map card lifts off the setup screen, grows in the middle with its
-// name and a thin gold line filling under it; when the world is ready the card dives in (grows and fades) onto the
-// first frame. Only transform/opacity animate, which the browser runs off the main thread, so it keeps moving while the
-// world is built synchronously.
+// Match loading (owner 2026-12-24: "o ekran açılarak yüklensin"): the picked place itself fills the window - the same picture, name and
+// small map as on the "Yeni Oyun" screen - with the players under it and a thin line that fills while the world is built behind it.
+// Only transform/opacity animate (off the main thread), so it keeps moving while the match is made. Look: src/ui/karsilama.css .yk.
+// card: { type, name, desc, facts: 'a: b · c', src: canvas of the small map, who: [{ flag, face, name }] }
 let veil = null;
+const mk = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
 export function showLoading(text, card) {
   if (typeof document === 'undefined') return;
-  if (!veil) {
-    const st = document.createElement('style');
-    st.textContent = '#aev-load{position:fixed;inset:0;z-index:99999;pointer-events:all;display:flex;align-items:center;justify-content:center}'
-      + '#aev-load .bd{position:absolute;inset:0;background:radial-gradient(ellipse at center,#16140f 0%,#0b0c0a 75%);opacity:0;transition:opacity .45s ease}'
-      + '#aev-load.on .bd{opacity:1}'
-      + '#aev-load .cd{position:relative;width:340px;display:flex;flex-direction:column;align-items:center;gap:16px;will-change:transform,opacity;transform-origin:50% 40%;transition:transform .6s cubic-bezier(.2,.8,.2,1),opacity .5s ease}'
-      + '#aev-load .pic{width:340px;height:340px;border-radius:14px;overflow:hidden;border:1px solid rgba(242,197,82,.55);box-shadow:0 24px 70px rgba(0,0,0,.7),0 0 0 6px rgba(242,197,82,.06);background:#0b0c0a;display:flex;align-items:center;justify-content:center;font:700 120px/1 var(--serif,Georgia,serif);color:rgba(242,197,82,.5)}'
-      + '#aev-load .pic canvas{width:100%;height:100%;display:block}'
-      + '#aev-load .nm{font:600 22px/1 var(--serif,Georgia,serif);letter-spacing:.14em;color:var(--gold,#f2c552)}'
-      + '#aev-load .sub{font:500 11px/1 var(--sans,system-ui,sans-serif);letter-spacing:.28em;text-transform:uppercase;color:rgba(201,212,230,.7);margin-top:-8px}'
-      + '#aev-load .ln{width:220px;height:2px;background:rgba(242,197,82,.15);border-radius:2px;overflow:hidden}'
-      + '#aev-load .ln i{display:block;height:100%;background:var(--gold,#f2c552);transform-origin:0 50%;transform:scaleX(0);will-change:transform}'
-      + '#aev-load.on .ln i{animation:aevln 3s cubic-bezier(.15,.7,.3,1) forwards}'
-      + '#aev-load.done .ln i{animation:none;transform:scaleX(1);transition:transform .2s ease}'
-      + '#aev-load.done .cd{transform:scale(1.9)!important;opacity:0;transition:transform .9s cubic-bezier(.4,0,.2,1),opacity .7s ease}'
-      + '#aev-load.done .bd{opacity:0;transition:opacity 1s ease .2s}'
-      + 'body.aev-intro .hud{opacity:0!important;transition:none!important}body.aev-hudin .hud{transition:opacity .7s ease!important}'
-      + '@keyframes aevln{to{transform:scaleX(.9)}}';
-    document.head.appendChild(st);
-    veil = document.createElement('div'); veil.id = 'aev-load';
-    veil.innerHTML = '<div class="bd"></div><div class="cd"><div class="pic"></div><div class="nm"></div><div class="sub"></div><div class="ln"><i></i></div></div>';
-  }
-  veil.className = '';
-  const pic = veil.querySelector('.pic'), cd = veil.querySelector('.cd');
-  pic.innerHTML = '';
-  const src = card && card.src;
-  if (src && src.width) { const k = document.createElement('canvas'); k.width = 680; k.height = 680; const x = k.getContext('2d'); x.imageSmoothingEnabled = true; x.drawImage(src, 0, 0, 680, 680); pic.append(k); }
-  else pic.textContent = '?';
-  veil.querySelector('.nm').textContent = (card && card.name) || '';
-  veil.querySelector('.sub').textContent = text || '';
-  document.body.classList.remove('aev-hudin'); document.body.classList.add('aev-intro');
-  if (!veil.isConnected) document.body.appendChild(veil);
-  // start where the card sat on the setup screen (FLIP), then glide to the middle
-  const from = card && card.el && card.el.getBoundingClientRect ? card.el.getBoundingClientRect() : null;
-  cd.style.transition = 'none';
-  if (from && from.width) {
-    const r = pic.getBoundingClientRect(), k = from.width / r.width;
-    cd.style.transform = 'translate(' + (from.left + from.width / 2 - (r.left + r.width / 2)) + 'px,' + (from.top + from.height / 2 - (r.top + r.height / 2)) + 'px) scale(' + k + ')';
-  } else { cd.style.transform = 'scale(.85)'; cd.style.opacity = '0'; }
-  void cd.offsetWidth;
-  cd.style.transition = ''; cd.style.transform = ''; cd.style.opacity = '';
-  veil.classList.add('on');
+  card = card || {}; if (veil) veil.remove();
+  veil = mk('div', 'yk'); veil.setAttribute('role', 'status');
+  const type = card.type || 'random', pic = mk('div', 'yk-resim'), low = mk('i', 'az'), full = mk('i'), at = mapThumb(type).style.backgroundPosition;
+  low.style.backgroundImage = `url(${assetUrls('ui/haritalar/seri.webp')[0]})`; low.style.backgroundPosition = at;
+  const im = new Image(); im.onload = () => { full.style.backgroundImage = `url(${im.src})`; full.classList.add('gel'); }; im.src = assetUrls('ui/haritalar/' + type + '.webp')[0];
+  pic.append(low, full);
+  const box = mk('div', 'yk-yer'); if (card.name) box.append(mk('h1', '', card.name)); if (card.desc) box.append(mk('p', '', card.desc));
+  if (card.who && card.who.length) { const w = mk('ul', 'yk-kim'); for (const p of card.who) { const li = mk('li'); li.innerHTML = (p.face || '') + (p.flag || ''); li.append(mk('b', '', p.name)); w.append(li); } box.append(w); }
+  const line = mk('div', 'yk-cizgi'); line.append(mk('span', '', text || ''), mk('i')); box.append(line);
+  veil.append(pic, box);
+  if (card.src && card.src.width) { const t = mk('div', 'yk-harita'), k = mk('canvas'); k.width = k.height = 480; const x = k.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(card.src, 0, 0, 480, 480); t.append(k); veil.append(t); }
+  document.body.classList.remove('otk-hudin'); document.body.classList.add('otk-intro'); document.body.appendChild(veil);
+  void veil.offsetWidth; veil.classList.add('on');
 }
-export function hideLoading() {
+// ready(): the match behind it has its models; the screen stays up until then (never longer than `most` ms), so the first thing seen is
+// the finished village and not one that is still putting itself together
+export function hideLoading(ready, most = 6000) {
   if (!veil || !veil.isConnected) return;
-  const v = veil;
-  // two frames after the build, so the first frame of the match is drawn behind it, then the card dives in
-  requestAnimationFrame(() => requestAnimationFrame(() => { v.classList.add('done');
-    setTimeout(() => { const b = document.body; b.classList.add('aev-hudin'); b.classList.remove('aev-intro'); }, 750);   // (the game's bars fade in after the world)
-    setTimeout(() => { if (v.classList.contains('done')) v.remove(); document.body.classList.remove('aev-hudin'); }, 1600); }));
+  const v = veil, t0 = performance.now();
+  const go = () => {
+    if (ready && performance.now() - t0 < most && !quiet(ready)) { setTimeout(go, 80); return; }
+    requestAnimationFrame(() => requestAnimationFrame(() => { v.classList.add('done');
+      setTimeout(() => { const b = document.body; b.classList.add('otk-hudin'); b.classList.remove('otk-intro'); }, 350);   // (the game's bars fade in after the world)
+      setTimeout(() => { v.remove(); document.body.classList.remove('otk-hudin'); }, 1300); }));
+  };
+  go();
 }

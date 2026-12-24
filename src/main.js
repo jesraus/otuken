@@ -1,5 +1,5 @@
 // Ötüken - application bootstrap and main loop.
-import { TEST_MODE, TEST_PROFILE } from './testmode.js';
+import { LOCAL_PROFILE, OLD_BROWSER, TEST_MODE, TEST_PROFILE } from './testmode.js';
 import { welcomeOn, welcomeShow } from './ui/karsilama.js';
 import { Game, CMD_METHODS } from './sim/game.js';
 import { startDemoBattle, demoBattleTick } from './demo-battle.js';
@@ -102,6 +102,7 @@ const app = {
   },
 
   newGame(cfg) {
+    if (app.noGL) { noGLNote(); return null; }
     const full = Object.assign({
       mapSize: 320, enemies: 1, difficulty: 'normal', startRes: 'normal',
       startAge: 0, sandbox: false, seed: (Math.random() * 1e9) | 0, fog: 'explored',
@@ -262,6 +263,7 @@ const app = {
   async loadGame(key) {
     if (app.net) return false;
     app.lastLoadError = '';
+    if (app.noGL) { app.lastLoadError = noGLText(); return false; }
     let rec;
     try { rec = await app.getSave(key); } catch (err) { app.lastLoadError = (err && err.message) || tr('Kayıt indirilemedi.'); return false; }
     try {
@@ -604,7 +606,7 @@ function initCloud() {
   try {
     cloud = new CloudSync({
       fetch: (u, init) => fetch(u, init), apiKey: FIREBASE.apiKey, projectId: FIREBASE.projectId, ls: LS, authTimers: true,
-      guestless: true,   // signing in is required: signing out leaves no local profile
+      guestless: !LOCAL_PROFILE,   // signing in is required: signing out leaves no local profile
       // sign in with Google: the Firebase SDK is loaded from gstatic only when the button is used
       google: new GoogleSignIn({ config: FIREBASE, ss: (() => { try { return window.sessionStorage; } catch (err) { return null; } })() }),
       profile: { get: () => app.getProfile(), set: p => app.replaceProfile(p), create: n => app.createProfile(n), clear: () => app.clearProfile() },
@@ -698,7 +700,17 @@ function startDemoWork(game) {
   }
 }
 
-function startDemo() {
+// (owner 2026-12-24: "it must open on a PC without a graphics card too") no WebGL at all: the opening and the menus still
+// come. They need no 3D (the welcome film covers it), so an empty renderer stands in and a match says why it cannot start.
+function noRenderer() {
+  const cam = { tx: 0, tz: 0, dist: 34, yaw: 0, pitch: 1 }, own = { cam, _c: cam, renderer: null, canvas: document.getElementById('game'), climate: {}, entityView: null, pick: () => null, unitsInRect: () => [], buildingsInRect: () => [] }, none = () => null;
+  return new Proxy(own, { get: (o, k) => (k in o ? o[k] : none) });
+}
+const noGLText = () => tr('Bu bilgisayarda 3B çizim (WebGL) açılamadı. Menüler çalışır ama maç başlamaz. Tarayıcı ayarlarından "Donanım hızlandırma" seçeneğini aç, ekran kartı sürücünü güncelle ve tarayıcıyı yeniden başlat.');
+const noGLNote = () => setTimeout(() => app.ui._menuMain(noGLText()), 0);
+function startDemo(first) {
+  // (the welcome film covers the menu: when the page opens, a weak computer does not build a village nobody sees)
+  if (first && (app.noGL || OLD_BROWSER || app.renderer.tier === 'low')) { app.demo = true; app.game = null; app.selection = []; return; }
   try {
     const cfg = {
       mapSize: 96, enemies: 1, difficulty: 'normal', startRes: 'high',
@@ -868,10 +880,12 @@ function frame(now) {
           warmSave(game, autosaveT >= AUTOSAVE_EVERY - SAVE_WARM_TICKS / 30 && !game.cfg.tutorial);
         }
       }
-      // drop dead / removed ids from the selection
-      if (app.selection.length) {
-        const alive = app.selection.filter(id => { const e = game.getEntity(id); return e && !e.dead; });
-        if (alive.length !== app.selection.length) app.select(alive, true, true);
+      // drop dead / removed ids from the selection without allocating when all remain alive
+      const sel = app.selection;
+      if (sel.length) {
+        let prune = false;
+        for (let i = 0; i < sel.length; i++) { const e = game.getEntity(sel[i]); if (!e || e.dead) { prune = true; break; } }
+        if (prune) app.select(sel.filter(id => { const e = game.getEntity(id); return e && !e.dead; }), true, true);
       }
       if (app.demo && app.ui?.settings?.menuSpin !== false) app.renderer.cam.yaw += dt * 0.04;
     }
@@ -940,17 +954,21 @@ function fontsReady() {
   return Promise.race([all, new Promise((r) => setTimeout(r, FONT_WAIT_MS))]);
 }
 // the greeting on the loading sign (the words of the Kül Tigin stele, index.html) is read to its end every time the page opens; a click or a key goes on at once
-const GREET_MS = 12000;   // (owner 2026-12-23: a longer opening that looks like a loading screen, src/ui/karsilama.css; the notice under it can be read)
+const GREET_MIN_MS = 3500, GREET_MS = 12000, GREET_AGAIN_MS = 6000;   // (owner 2026-12-23: a longer opening that looks like a loading screen, src/ui/karsilama.css; the notice under it can be read)
 function greeted() {
-  if (/[?&](oda|room|join|davet)=/.test(location.search)) return Promise.resolve();   // (called into a friend's room: no waiting)
+  let at0 = 0;
   return new Promise((done) => {
     const go = (event) => {
       // A first tap to enable the music should not skip the inscription.
       if (event && (event.target?.id === 'bs-sound' || document.getElementById('bs-sound')?.hidden === false)) return;
+      // (owner 2026-12-24: "it sometimes does not come when the page is refreshed": F5 held a moment too long, or the click on
+      // the browser's button, reached the new page and skipped it. The sign always stands for its first seconds, and only a
+      // fresh click, Enter, Space or Escape goes on.)
+      if (event && (!at0 || performance.now() - at0 < GREET_MIN_MS || event.repeat || (event.type === 'keydown' && !['Enter', ' ', 'Escape'].includes(event.key)))) return;
       removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); done();
     };
     addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
-    Promise.resolve(window.otukenGreeting).then(at => setTimeout(go, Math.max(0, (at || 0) + GREET_MS - performance.now())));
+    Promise.resolve(window.otukenGreeting).then(at => { at0 = at || performance.now(); setTimeout(go, Math.max(0, at0 + (document.documentElement.classList.contains('bs-kisa') ? GREET_AGAIN_MS : GREET_MS) - performance.now())); });
   });
 }
 let splashGoing = false;
@@ -967,7 +985,7 @@ function hideSplash() {
 
 function boot() {
   const canvas = document.getElementById('game');
-  app.renderer = new Renderer(canvas);
+  try { app.renderer = new Renderer(canvas); } catch (err) { if (err.code !== 'WEBGL_UNAVAILABLE') throw err; console.warn('[main] no WebGL', err); app.noGL = true; app.renderer = noRenderer(); }
   app.audio = openingAudio();
   initCloud();   // before the menu: the main menu shows the account line
   app.ui = new UI(app);
@@ -982,7 +1000,7 @@ function boot() {
     document.body.append(n);
   });
 
-  startDemo();
+  startDemo(true);
   app.ui.showMenu();
   setTimeout(preloadIcons, 1200);   // every picture icon into the cache before the first match (icons.js)
   // ?gizlilik (or ?privacy) opens the privacy policy right away: the address to give as the policy link
@@ -1037,6 +1055,8 @@ function boot() {
 // match the page asks before it is left, and the mouse's back/forward buttons do nothing. The game's own reloads
 // (update notice, language) set window.__otukenLeaving first: they ask in their own way.
 const inMatch = () => !!(app.game && !app.demo && !app.game.over && !TEST_MODE && !window.__otukenLeaving);
+// back or forward to a menu the browser kept: opened anew, with its opening
+addEventListener('pageshow', (e) => { if (e.persisted && !inMatch()) { window.__otukenLeaving = true; location.reload(); } });
 addEventListener('beforeunload', (e) => { if (inMatch()) { e.preventDefault(); e.returnValue = ''; } });
 for (const ev of ['mouseup', 'pointerup']) addEventListener(ev, (e) => { if ((e.button === 3 || e.button === 4) && inMatch()) e.preventDefault(); }, true);
 

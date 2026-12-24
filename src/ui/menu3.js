@@ -41,7 +41,7 @@ export function menu3Main(ui, note) {
   frameDemoCamera(ui, { dist: 46, pitch: 1.0 });
 
   ui.menuEl.innerHTML = '';
-  ui.menuEl.classList.remove('with-hud', 'm-left', 'm3-sub');
+  ui.menuEl.classList.remove('with-hud', 'm-left', 'm3-sub', 'sefer-ac');
 
   const cloud = ui.app.cloud;
   const prof = safe(() => ui.app.getProfile(), null);

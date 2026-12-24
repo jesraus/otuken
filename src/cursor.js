@@ -26,6 +26,8 @@ export function pickCursor(sel, t, me, isEnemy) {
 // 32x32 flat SVG icons, dark outline; hotspot per icon
 const O = 'stroke="#1a1208" stroke-linejoin="round" stroke-linecap="round"';   // (no stroke-width here: a repeated attribute makes the SVG invalid)
 const ICONS = {
+  board: [`<path d="M4 20 H28 L24 27 H9 Z" fill="#b5793f" ${O} stroke-width="2"/><path d="M12 3 H20 V10 H25 L16 18 L7 10 H12 Z" fill="#5fe0a0" ${O} stroke-width="2"/>`, 16, 17],
+  land: [`<path d="M3 27 Q10 21 17 24 T29 25 L29 29 H3 Z" fill="#d8b26a" ${O} stroke-width="2"/><path d="M12 4 H20 V11 H25 L16 20 L7 11 H12 Z" fill="#ffd35c" ${O} stroke-width="2"/>`, 16, 19],
   axe: [`<path d="M8 28 L22 10" ${O} stroke-width="5"/><path d="M8 28 L22 10" stroke="#a8743c" stroke-width="2.5" stroke-linecap="round"/><path d="M17 5 Q27 3 29 13 L21 14 Z" fill="#cfd6dc" ${O} stroke-width="2"/>`, 4, 4],
   pickaxe: [`<path d="M9 28 L22 11" ${O} stroke-width="5"/><path d="M9 28 L22 11" stroke="#a8743c" stroke-width="2.5" stroke-linecap="round"/><path d="M6 9 Q18 0 30 14 Q19 7 6 9 Z" fill="#b9c2ca" ${O} stroke-width="2"/>`, 4, 4],
   food: [`<path d="M6 27 L14 19" ${O} stroke-width="5"/><path d="M6 27 L14 19" stroke="#a8743c" stroke-width="2.5" stroke-linecap="round"/><path d="M13 20 Q8 6 20 4 Q30 4 28 15 Q26 9 20 9 Q14 10 16 18 Z" fill="#dfe5ea" ${O} stroke-width="2"/><circle cx="25" cy="24" r="3.5" fill="#d8343a" ${O} stroke-width="1.5"/>`, 4, 4],

@@ -1,5 +1,5 @@
 // Turkish myth content in the AI (2026-12-13): node test/titan-ai-test.mjs [minutes]
-// Two hard AIs from the Ergenekon Age (a watcher as player 0): both must gather bor and train titans (never more than
+// Two hard AIs from the Iron Age (a watcher as player 0): both must gather bor and train titans (never more than
 // TITAN_MAX at once), the Bozkurt and the Atlı Okçu; a Titansavar must go up; no NaN in any AI's villager split.
 import { Game, TITAN_MAX } from '../src/sim/game.js';
 import { UNITS } from '../src/data.js';
@@ -9,9 +9,9 @@ const fails = [];
 const ok = (c, m) => { if (!c) fails.push(m); console.log((c ? '  ok   ' : '  FAIL ') + m); };
 
 const g = new Game({
-  // (seed re-picked 2026-12-22 with the commander and the blessings: what an AI gets to in 40 minutes hangs on the match)
-  mapSize: 192, mapType: 'plains', seed: 47, difficulty: 'hard', startRes: 'high', startAge: 2, peaceTime: 25, mp: true,   // (mp: an all-AI match does not end at once)
-  players: [{ kind: 'human', team: 9, spectator: true, name: 'Watcher' }].concat([1, 2].map(t => ({ kind: 'ai', team: t, difficulty: 'hard' }))),
+  // (seed re-picked 2026-12-24, both Turks, for only they have the Bozkurt: what an AI gets to in 40 minutes hangs on the match)
+  mapSize: 192, mapType: 'plains', seed: 31, difficulty: 'hard', startRes: 'high', startAge: 2, peaceTime: 25, mp: true,   // (mp: an all-AI match does not end at once)
+  players: [{ kind: 'human', team: 9, spectator: true, name: 'Watcher' }].concat([1, 2].map(t => ({ kind: 'ai', team: t, difficulty: 'hard', civ: 'turk' }))),
 });
 // every villager split the AIs work out must be finite (a missing bor key would make it NaN silently)
 let nan = 0;

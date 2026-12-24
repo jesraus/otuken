@@ -82,5 +82,5 @@ By opening a pull request you agree that:
 
 ## Origin and name
 
-Ötüken is a modified version of the open-source game Aevum (https://github.com/flickrz/aevum-rts), changed since December 2026.
-The names and logos of both games are not licensed. Forks are welcome but must use another name.
+Ötüken is a modified version of an open-source game, changed since December 2026; source and licence notice: [assets/LICENSE.md](assets/LICENSE.md).
+The name and logo are not licensed. Forks are welcome but must use another name.

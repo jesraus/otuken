@@ -5,32 +5,14 @@
 import { Game } from '../sim/game.js';
 import { PLAYER_COLORS } from '../data.js';
 import { CLIMATES } from '../render/renderer.js';
-import { LATEST } from '../version.js';
 import { fetchAsset } from '../cdn.js';
-import { PREVIEW_TYPES } from './map-preview-data.js';
+import { PREVIEW_TYPES, encodeTiles } from './map-preview-data.js';
+import { paintRelief } from './map-preview-gl.js';
 
 const SIZE = 192, SEED = 424242;   // (owner 2026-12-11: at 112 tiles the map scripts drew other shapes than in the game)
 const cache = new Map();   // type|enemies|climate -> canvas
-// (owner 2026-12-11: "minimaplar niye çok yavaş yükleniyor") each picture is a whole map script run (~0.5 s), so a painted
-// picture is also kept in localStorage: the setup screen shows it at once on every later visit. The key carries the
-// game version, so a new map generator paints fresh ones.
-const VER = LATEST || 'v';
-const LS = 'aevMapPrev5|' + VER + '|';   // (4: 2026-12-14, Turan's sea round the edge and the Altay ridges - repaint without a version bump)
-function stored(key, cb) {
-  let url = null; try { url = localStorage.getItem(LS + key); } catch (e) { /* ignore */ }
-  if (!url) return false;
-  const im = new Image();
-  im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); cache.set(key, c); cb(c); };
-  im.onerror = () => { try { localStorage.removeItem(LS + key); } catch (e) { /* ignore */ } };
-  im.src = url;
-  return true;
-}
-function store(key, c) {
-  try {
-    for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('aevMapPrev') && !k.startsWith(LS)) localStorage.removeItem(k); }   // (old versions)
-    localStorage.setItem(LS + key, c.toDataURL('image/webp', 0.85));
-  } catch (e) { /* full or blocked: memory cache only */ }
-}
+// (pictures of older versions were kept in localStorage: free that room, the shader paints one in some ms)
+try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && /MapPrev\d*\|/.test(k)) localStorage.removeItem(k); } } catch (e) { /* ignore */ }
 const rgb = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
@@ -84,8 +66,27 @@ function build(type, enemies) {
   return { ok: true, N: g.map.size, tiles: g.map.tiles, heights: g.map.heights, res, spots: g.players.map((p) => [p.startX || 0, p.startZ || 0]) };
 }
 
+// the mines as small heaps, the start places as banners in the players' colours
+function marks(o, S, mines, spots) {
+  for (let j = 0; j < mines.length; j += 3) {
+    const x = mines[j] / 2 * S, y = mines[j + 1] / 2 * S, gold = mines[j + 2] === 2, r = S * .62;
+    o.fillStyle = 'rgba(10,14,10,.38)'; o.beginPath(); o.ellipse(x + r * .5, y + r * .45, r * 1.05, r * .6, 0, 0, 7); o.fill();
+    for (const [a, b, k] of [[-.45, .1, .62], [.42, .16, .56], [0, -.28, .7]]) { o.fillStyle = gold ? '#8d6a1c' : '#6d7076'; o.beginPath(); o.arc(x + a * r, y + b * r, r * k, 0, 7); o.fill(); o.fillStyle = gold ? '#f0c64a' : '#c9ccd2'; o.beginPath(); o.arc(x + a * r - r * .13, y + b * r - r * .15, r * k * .62, 0, 7); o.fill(); }
+  }
+  spots.forEach(([sx, sz], k) => {
+    const x = sx * S, y = sz * S, u = S * 1.5, c = '#' + (PLAYER_COLORS[k] ?? 0xffffff).toString(16).padStart(6, '0');
+    o.fillStyle = 'rgba(8,12,10,.42)'; o.beginPath(); o.ellipse(x + u * .5, y + u * .2, u * 1.7, u * .7, 0, 0, 7); o.fill();
+    o.strokeStyle = '#2a2018'; o.lineWidth = u * .34; o.lineCap = 'round'; o.beginPath(); o.moveTo(x, y); o.lineTo(x, y - u * 5.2); o.stroke();
+    o.beginPath(); o.moveTo(x, y - u * 5.1); o.quadraticCurveTo(x + u * 1.6, y - u * 5.7, x + u * 3.9, y - u * 4.8); o.lineTo(x + u * 2.9, y - u * 3.75); o.lineTo(x + u * 3.9, y - u * 2.6); o.quadraticCurveTo(x + u * 1.6, y - u * 3.2, x, y - u * 2.5); o.closePath();
+    o.fillStyle = c; o.fill(); o.strokeStyle = 'rgba(255,255,255,.9)'; o.lineWidth = u * .2; o.lineJoin = 'round'; o.stroke();
+  });
+}
+
 function paint(D, climate) {
   const C = CLIMATES[climate] || CLIMATES.temperate;
+  const P = D.baked ? { N: D.N, bytes: D.bytes, mines: D.mines } : Object.assign({ N: D.N }, encodeTiles(D));
+  let photo = null; try { photo = paintRelief(P, C); } catch (e) { console.warn('[map preview]', e); }
+  if (photo) { marks(photo.getContext('2d'), photo.width / D.N, P.mines, D.spots); return photo; }   // (else, without WebGL, the plain picture below)
   const N = D.N, V = N + 1, h = D.heights;
   const col = [C.mm[0], [126, 100, 66], rgb(C.sand || 0xd8c48a), rgb(C.shallow), rgb(C.deep), [128, 124, 118], C.mm[1]];
   const cv = document.createElement('canvas'); cv.width = N; cv.height = N;
@@ -152,14 +153,13 @@ function pump() {
   const dk = job.type + '|' + job.enemies;
   Promise.resolve(dataCache.get(dk) || data(job.type, job.enemies)).then((D) => {
     let c = cache.get(job.key);
-    if (!c && D) { dataCache.set(dk, D); try { c = paint(D, job.climate); } catch (e) { console.warn('[map preview]', e); c = null; } if (c) { cache.set(job.key, c); store(job.key, c); } }
+    if (!c && D) { dataCache.set(dk, D); try { c = paint(D, job.climate); } catch (e) { console.warn('[map preview]', e); c = null; } if (c) { cache.set(job.key, c); } }
     for (const cb of job.cbs) { try { cb(c); } catch (e) { /* ignore */ } }
   }).catch((e) => console.warn('[map preview]', e)).finally(() => { busy = false; setTimeout(pump, 0); });
 }
 export function mapPreview(type, enemies, climate, cb) {
   const key = type + '|' + enemies + '|' + climate;
   if (cache.has(key)) return cache.get(key);
-  if (!queue.find((q) => q.key === key) && stored(key, cb)) return null;
   const j = queue.find((q) => q.key === key);
   if (j) j.cbs.push(cb); else queue.push({ key, type, enemies, climate, cbs: [cb] });
   pump();

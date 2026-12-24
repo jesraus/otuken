@@ -1,6 +1,6 @@
 // Mouse / keyboard input: selection, commands, placement, camera.
 import { POWERS } from './sim/kut.js';
-import { BUILDINGS, UNITS, isDropCamp, isWorker, specOf, SPEC_JOBS } from './data.js';
+import { BUILDINGS, UNITS, MAX_HOUSES, isDropCamp, isWorker, specOf, SPEC_JOBS } from './data.js';
 import { RES_ICONS } from './icons.js';
 import { MINE_CAP, NO_ROTATE, cargoCap } from './sim/game.js';
 import { canMeet, onWay } from './sim/ferry.js';
@@ -252,9 +252,10 @@ export class Input {
       this.setLineLabel(plan.length && (this.placeDown || plan.length !== 1) ? plan : null);
       return;
     }
-    const valid = !!this.game.canPlace(this.placing, tx, tz, this.me()) && !!this.game.canAfford(this.me(), BUILDINGS[this.placing].cost);
+    const valid = !!this.game.canPlace(this.placing, tx, tz, this.me()) && !!this.game.canAfford(this.me(), BUILDINGS[this.placing].cost) && !this.housesFull();
     this.app.renderer.setGhost({ type: this.placing, tx, tz, valid, rot: this.placeRot | 0 });
   }
+  housesFull() { return this.placing === 'house' && this.game.houseCount(this.me()) >= MAX_HOUSES; }
   placeAt(tx, tz, queue = false) {
     const id = this.game.placeBuilding(this.me(), this.placing, tx, tz, this.ownVillagers(), !!queue, this.canTurn(this.placing) ? this.placeRot | 0 : 0);
     return id != null && id !== false;
@@ -305,13 +306,15 @@ export class Input {
     this.wallStart = null;
     if (placed) {
       this.sfx('place');
-      if (!e.shiftKey) this.cancelPlacement(); else this.shiftPlaced = true; // Shift held: keep placing, villagers queue the jobs
+      if (type === 'house' && !this.housesFull()) this.app.ui?.setPlacement?.(type);   // (the count in the bar)
+      if (!e.shiftKey || this.housesFull()) this.cancelPlacement(); else this.shiftPlaced = true; // Shift held: keep placing, villagers queue the jobs
     } else {
       this.sfx('error');
       try {
         const ui = this.app.ui, d = BUILDINGS[type];
         if (ui && ui.hint) {
-          if (d && d.cost && !this.game.canAfford(this.me(), d.cost)) ui.hint('afford', tr('⛔ Yetersiz kaynak: {0} için kaynağın yetmiyor', (d.name ? tr(d.name) : tr('bina'))));
+          if (this.housesFull()) { ui.hint('place', tr('En fazla {0} ev kurabilirsin', MAX_HOUSES)); this.cancelPlacement(); }
+          else if (d && d.cost && !this.game.canAfford(this.me(), d.cost)) ui.hint('afford', tr('⛔ Yetersiz kaynak: {0} için kaynağın yetmiyor', (d.name ? tr(d.name) : tr('bina'))));
           else if (type === 'dock') ui.hint('place', tr('⛔ Kıyıya yerleştir: bir kısmı suda olmalı'));
           else if (type === 'gate') ui.hint('place', tr('⛔ Kapı bitmiş bir sur parçasına ya da boş bir kareye konur'));
           else ui.hint('place', tr('⛔ Buraya inşa edilemez — boş ve keşfedilmiş bir alan seç'));
@@ -375,7 +378,7 @@ export class Input {
   }
 
   // ---------- mouse ----------
-  onDown(e) {
+  onDown(e) { this.shipSign(null);
     this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.inside = true;
     if (e.button === 1) {
       e.preventDefault();
@@ -494,8 +497,8 @@ export class Input {
     const now = performance.now();
     if (now - (this._curT || 0) < 50) return;
     this._curT = now;
-    if (this.targeting || this.flareArmed) { this._cur = null; return; }   // (they own the crosshair; re-set after)
-    let name = '';
+    if (this.targeting || this.flareArmed) { this._cur = null; this.shipSign(null); return; }   // (they own the crosshair; re-set after)
+    let name = '', sign = null;
     try {
       const busy = !this.active || this.placing || this.rot || this.mpan || (this.drag && this.drag.active) || (this.fdrag && this.fdrag.active)
         || e.target !== this.canvas || document.documentElement.classList.contains('touch');
@@ -506,10 +509,34 @@ export class Input {
           let t = this.ent(this.app.renderer.pick(e.clientX, e.clientY, { preferBehind: false, fallback: 'command' }));
           if (t && !this.game.isEntityVisible(t)) t = null;
           name = pickCursor(sel, t, this.me(), o => this.isEnemyOwner(o));
+          sign = this.shipHover(t, e); if (sign && sign.cur) name = sign.cur;
         }
       }
     } catch (err) { name = ''; }
+    this.shipSign(sign, e);
     if (name !== this._cur) { this._cur = name; try { this.canvas.style.cursor = cursorCss(name); } catch (err) { /* ignore */ } }
+  }
+
+  // (owner 2026-12-24: "bindirirken de işaret çıkmıyor bindirme yapılacağına dair") what a right click here means for ships and
+  // people: { cur: the cursor, text, bad } | null. View only
+  shipHover(t, e) {
+    const g = this.game, own = this.ownUnits().map(id => this.ent(id)), land = own.filter(u => !u.naval).length;
+    if (t && t.kind === 'unit' && t.type === 'transport' && t.owner === this.me()) {
+      if (!land) return null;
+      const n = (t.cargo || []).length, cap = cargoCap(t);
+      return n >= cap ? { cur: 'board', bad: 1, text: tr('Gemi dolu ({0}/{0})', cap) } : { cur: 'board', text: tr('Gemiye bindir: {0} birim', land), sub: tr('Gemide {0}/{1}', n, cap) };
+    }
+    if (land || !own.length) return null;
+    if (t && t.kind === 'lair' && own.some(u => u.naval)) return { cur: 'board', text: t.won ? tr('Hazine alındı') : tr('Hazineyi topla') };
+    const full = own.filter(u => u.type === 'transport' && (u.cargo || []).length); if (!full.length || (t && t.owner >= 0 && t.owner !== this.me())) return null;
+    const p = this.app.renderer.screenToGround(e.clientX, e.clientY); if (!p || !g._navWater || g._navWater(Math.floor(p.x), Math.floor(p.z)) || !(p.x >= 0 && p.z >= 0 && p.x < g.map.size && p.z < g.map.size)) return null;
+    return { cur: 'land', text: tr('Buraya indir: {0} birim', full.reduce((s, u) => s + u.cargo.length, 0)) };
+  }
+  shipSign(s, e) {
+    let b = this._sign; if (!s) { if (b && !b.hidden) b.hidden = true; return; }
+    if (!b) { b = this._sign = document.createElement('div'); b.className = 'gemi-isaret'; b.append(document.createElement('b'), document.createElement('span')); document.body.appendChild(b); }
+    const k = s.text + '|' + (s.sub || '') + (s.bad ? '!' : ''); if (b._k !== k) { b._k = k; b.firstChild.textContent = s.text; b.lastChild.textContent = s.sub || ''; b.classList.toggle('kotu', !!s.bad); b.classList.toggle('in', s.cur === 'land'); }
+    b.hidden = false; b.style.transform = `translate(${Math.min(e.clientX + 26, innerWidth - 230)}px, ${Math.min(e.clientY + 18, innerHeight - 60)}px)`;
   }
 
   // the formation arrow for a drag of `len` px: a shaft widening from 2 to 4.5 px, then a 22 px head 22 px wide
@@ -657,7 +684,7 @@ export class Input {
     const villagers = this.ownVillagers();
     // onto an own transport: everybody selected boards in one go, other selected transports take those beyond its room
     if (target && target.kind === 'unit' && target.owner === this.me() && target.type === 'transport' && !target.dead && units.some(id => { const u = this.ent(id); return u && !u.naval; })) {
-      if (game.cmdBoard?.(units, target.id)) { r.addMarker(target.x, target.z, C_GATHER); this.sfx('command'); } else { this.sfx('error'); app.ui?.hint?.('board', tr('Bu gemi seçili birimleri alamıyor: gemi dolu ya da kıyıya yanaşamıyor.'), 'warn', 3); }
+      if (game.cmdBoard?.(units, target.id)) { r.addMarker(target.x, target.z, C_GATHER); this.flash(target.id, C_GATHER); this.sfx('command'); } else { this.sfx('error'); app.ui?.hint?.('board', tr('Bu gemi seçili birimleri alamıyor: gemi dolu ya da kıyıya yanaşamıyor.'), 'warn', 3); }
       return;
     }
     // ships: their own commands; land units of a mixed selection continue below
@@ -769,6 +796,7 @@ export class Input {
         if (rest.length && g) game.cmdMove(rest, g.x, g.z, queue);
         return;
       }
+      if (target.kind === 'lair' && game.cmdLair?.(ships, target.id, queue)) { this.flash(target.id, C_GATHER); ok(target.x, target.z, C_GATHER); return; }   // (the sunken treasure)
       const fish = ships.filter(id => this.ent(id)?.type === 'fishboat');
       const others = ships.filter(id => !fish.includes(id));
       if (fish.length && target.kind === 'resource' && (target.type === 'fish' || target.res === 'fish')) {

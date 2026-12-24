@@ -1,11 +1,11 @@
 // Ötüken — headless simulation core (pure JS, no DOM/three)
-import { HERO, CIVS, POWERS, cleanPicks, aiPicks, kutFx, grantBoons, castPower, aiPowers, heroFall, heroTick, heroBoost } from './kut.js';
+import { HERO, CIVS, POWERS, cleanPicks, aiPicks, ageName, kutFx, grantBoons, castPower, aiPowers, heroFall, heroTick, heroBoost, fliesFor } from './kut.js';
 import { TACTICS, castTactic, tacAtk, tacRate, tacSpeed, tacGuard, tacShape, tacSpots, tacMoveFire, aiTactics } from './tactics.js';
-import { SERPENTS, placeLairs, lairTick, aiLairs, lairOrder, lairPostLost } from './lair.js';
+import { SERPENTS, placeLairs, lairTick, aiLairs, lairOrder } from './lair.js';
 import { boardOrder, boardStep, unloadOrder, unloadStep } from './ferry.js';
 import { ritualBack, ritualFade, ritualOrder, ritualReady, ritualStep, ritualUse } from './rites.js';
-import { denCost, hide, inDen, isSeaMap, krakenTick } from './kraken.js';
-import { AGES, RES, UNITS, BUILDINGS, TECHS, PLAYER_COLORS, FARM_SLOTS, isWorker, specOf, isDropCamp, SPEC_JOBS, SPEC_RATE, SPEC_CARRY, START_POP, MAX_POP, TOWER_UP } from '../data.js';
+import { atHoard, denCost, hide, inDen, isSeaMap, krakenTick } from './kraken.js';
+import { AGES, RES, UNITS, BUILDINGS, TECHS, PLAYER_COLORS, FARM_SLOTS, isWorker, specOf, isDropCamp, SPEC_JOBS, SPEC_RATE, SPEC_CARRY, START_POP, MAX_POP, MAX_HOUSES, TOWER_UP } from '../data.js';
 import { tr } from '../i18n.js';
 import { dsin, dcos, datan2, dhypot, sq } from './dmath.js';
 import { scriptNile, scriptLand } from './mapscript.js';
@@ -198,9 +198,9 @@ export const buildingRange = (b, p) => effectiveRange('building', b.type, p) + (
 export const CMD_METHODS = ['cmdMove', 'cmdAttack', 'cmdGather', 'cmdBuild', 'cmdRepair', 'cmdStop', 'cmdExplore', 'cmdBoard', 'cmdUnload', 'cmdLair', 'cmdRitual', 'cmdTowerUp', 'cmdReturn', 'placeBuilding', 'placeLine', 'train', 'research', 'ageUp', 'cmdPower', 'cmdTactic', 'cancelQueue', 'cmdQueueFront', 'cmdUnitQueue', 'setRally', 'trade', 'deleteEntity', 'cmdOpenGate', 'cmdTribute', 'cmdGroup', 'cmdStance', 'cmdFormation', 'cmdAttackMove', 'cmdPatrol', 'cmdRotateBuilding', 'cmdMoveBuilding', 'cmdTownBell', 'cmdSurrender'];
 const CMD_SET = new Set(CMD_METHODS);
 // buildings turn in quarter turns (b.rot 0..3, view only: footprints are square), except these
-export const NO_ROTATE = new Set(['wall', 'gate', 'farm', 'tower', 'dock', 'karakol']);   // (the renderer never turns a tower or a dock)
+export const NO_ROTATE = new Set(['wall', 'gate', 'farm', 'tower', 'dock']);   // (the renderer never turns a tower or a dock)
 // buildings that cannot be moved after construction (line / segment pieces and fortifications)
-export const NO_MOVE = new Set(['wall', 'gate', 'tower', 'castle', 'karakol']);
+export const NO_MOVE = new Set(['wall', 'gate', 'tower', 'castle']);
 export const MOVE_RANGE = 36;
 export const LEFT_DEFEAT_S = 60;
 // open-ended orders never finish on their own, so they stay at the tail of a unit's shift queue
@@ -401,7 +401,7 @@ export class Game {
   // queue progress (q.t) per game second of item q in building b; the HUD shows time left with it
   queueRate(b, q) {
     const p = this.players[b.owner];
-    return this.eco() * (this.cfg.sandbox && b.owner === 0 ? 2 : 1) / QUEUE_TIME_MUL * (q.kind === 'unit' ? 1 + p.mods.train + (b.type === 'factory' ? p.mods.factory : 0) : 1) * (this.cfg.tutorial && q.kind === 'age' && b.owner === 0 ? 4 : 1) * (this.devFast && b.owner === this.me ? 60 : 1);   // (tutorial: the age-up 4x faster; developer mode: 60x)
+    return this.eco() * (this.cfg.sandbox && b.owner === 0 ? 2 : 1) / QUEUE_TIME_MUL * (q.kind === 'unit' ? 1 + p.mods.train + (b.type === 'siege' ? p.mods.factory : 0) : 1) * (this.cfg.tutorial && q.kind === 'age' && b.owner === 0 ? 4 : 1) * (this.devFast && b.owner === this.me ? 60 : 1);   // (tutorial: the age-up 4x faster; developer mode: 60x)
   }
   isPeace() { const pt = this.cfg.peaceTime || 0; return pt > 0 && this.time < pt * 60; }
   _mpStarts(cp, N) {
@@ -419,7 +419,7 @@ export class Game {
     for (const e of this.entities.values()) {
       mix(e.id); mix(strHash(e.type)); mix(e.owner); mix(Math.round(e.x * 100)); mix(Math.round(e.z * 100)); mix(Math.round((e.hp || 0) * 10));
       if (e.kind === 'resource') mix(Math.round((e.amount || 0) * 10)); else if (e.dead) mix(7);
-      if (e.kind === 'lair') { mix(e.holder); mix(e.cap); if (e.post) mix(e.post); }
+      if (e.kind === 'lair') { mix(e.holder); mix(e.cap); }
       if (e.lv) mix(100 + e.lv);
       if (e.ritualMax) { mix(Math.round(e.ritual * 10)); mix(e.ritualBy || 0); }
       if (e.garrisoned) mix(e.garrisoned);
@@ -459,7 +459,7 @@ export class Game {
         a[0] = ids(a[0]); if (!a[0].length) return false; break;
       case 'cmdLair': case 'cmdRitual': a[0] = ids(a[0]); if (!a[0].length || !Number.isInteger(a[1]) || (method === 'cmdRitual' && !own(a[1]))) return false; a[2] = !!a[2]; a.length = 3; break;
       case 'cmdTowerUp': if (!own(a[0])) return false; a.length = 1; break;
-      case 'cmdUnload': if (!own(a[0]) || !fin(a[1]) || !fin(a[2])) return false; break;
+      case 'cmdUnload': if (!own(a[0]) || !fin(a[1]) || !fin(a[2])) return false; if (Array.isArray(a[3])) { a[3] = a[3].filter(Number.isInteger).slice(0, 60); if (!a[3].length) return false; a.length = 4; } else a.length = 3; break;
       case 'train': if (!own(a[0]) || !key(UNITS, a[1])) return false; break;
       case 'research': if (!own(a[0]) || !key(TECHS, a[1])) return false; break;
       case 'cancelQueue': if (!own(a[0]) || !Number.isInteger(a[1]) || a[1] < 0) return false; break;
@@ -1431,7 +1431,9 @@ export class Game {
   }
   // (the outer ring of tiles is impassable for land units: nothing can be built there, so a wall that reaches the
   //  map edge must close the way; otherwise armies walked around its end along the border)
-  _pass(tx, tz, owner) { if (this._navMode) return this._navPass(tx, tz); const m = this.map, N = m.size; if (tx < 1 || tz < 1 || tx >= N - 1 || tz >= N - 1) return false; const i = tz * N + tx, t = m.tiles[i]; if (t === 4 || t === 5) return false; const b = m.blocked[i]; return b === 0 || b === 2 || b === 3 || b === 10 + owner || (b >= 10 && owner >= 0 && this._tm !== undefined && this._tm[owner] >= 0 && this._tm[b - 10] === this._tm[owner]); }
+  _flies(u) { return (u.type === 'evren' || u.type === 'tugrul') && u.kind === 'unit' && fliesFor(u.type, this.players[u.owner] && this.players[u.owner].civ); }
+  // _airMode (set around a flying titan's own steps, as _navMode is for ships): water, mountains, woods and caves do not count
+  _pass(tx, tz, owner) { if (this._navMode) return this._navPass(tx, tz); const m = this.map, N = m.size; if (tx < 1 || tz < 1 || tx >= N - 1 || tz >= N - 1) return false; const i = tz * N + tx, t = m.tiles[i]; if (this._airMode) { if (!this._bAt[i]) return true; } else if (t === 4 || t === 5) return false; const b = m.blocked[i]; return b === 0 || b === 2 || b === 3 || b === 10 + owner || (b >= 10 && owner >= 0 && this._tm !== undefined && this._tm[owner] >= 0 && this._tm[b - 10] === this._tm[owner]); }
   _freeNear(x, z, owner) {
     const cx = Math.floor(x), cz = Math.floor(z);
     if (this._pass(cx, cz, owner)) return { x, z };
@@ -1556,10 +1558,11 @@ export class Game {
     }
     return false;
   }
-  // (owner 2026-12-23: 30 before the first house, houses raise it. The free game, the tutorial and matches saved before this rule keep the full limit)
+  // (owner 2026-12-23: 30 before the first house, houses raise it. 2026-12-24: the free game and the tutorial too; only matches saved before this rule keep the full limit)
+  houseCount(owner) { let n = 0; for (const b of this.buildings) if (b.owner === owner && b.type === 'house' && !b.dead) n++; return n; }   // (laid ones too)
   _popCap(p) {
     let c = 0; for (const b of this.buildings) if (b.owner === p.id && b.done) c += BUILDINGS[b.type].popCap;
-    p.popCap = !this.cfg.houses || this.cfg.sandbox || this.cfg.tutorial ? MAX_POP : Math.min(MAX_POP, Math.max(START_POP, c));
+    p.popCap = !this.cfg.houses ? MAX_POP : Math.min(MAX_POP, Math.max(START_POP, c));
   }
 
   // ---------- public queries ----------
@@ -1570,7 +1573,7 @@ export class Game {
   isUnlocked(owner, kind, id) {
     const p = this.players[owner]; if (!p) return false;
     const d = kind === 'unit' ? UNITS[id] : kind === 'building' ? BUILDINGS[id] : TECHS[id];
-    if (!d || d.heroOnly || d.age > p.age || (d.civ && d.civ !== p.civ)) return false;   // (a people's own soldiers, src/sim/kut.js)
+    if (!d || d.age > p.age || (d.civ && d.civ !== p.civ)) return false;   // (a people's own soldiers, src/sim/kut.js)
     if (kind === 'tech' && p.techs.has(id)) return false;
     if (kind === 'unit' && ((d.reqTech && !p.techs.has(d.reqTech)) || (d.upgradedBy && p.techs.has(d.upgradedBy)))) return false;   // (final-form lines, owner 2026-11-24)
     return true;
@@ -1578,7 +1581,8 @@ export class Game {
   unitsOf(owner) { return this.units.filter(u => u.owner === owner && !u.dead); }
   buildingsOf(owner) { return this.buildings.filter(b => b.owner === owner && !b.dead); }
   isEntityVisible(e) {
-    if (!e) return false; if (this.reveal || (this.players[this.me] && this.players[this.me].spectator)) return true; if (e.owner === this.me || this.isAlly(e.owner, this.me)) return true;
+    if (!e || e.hid) return false;   // (hid: the Kraken below, src/sim/kraken.js)
+    if (this.reveal || (this.players[this.me] && this.players[this.me].spectator)) return true; if (e.owner === this.me || this.isAlly(e.owner, this.me)) return true;
     if (e.revT !== undefined && this.time - e.revT < 4 && !e.dead && (e.revO === this.me || this.isAlly(e.revO, this.me))) return true;
     // (owner 2026-11-20) a rival's building plan - a foundation nobody has started on - is shown only to its own side
     if (e.kind === 'building' && !e.done && !(e.progress > 0)) return false;
@@ -1842,7 +1846,7 @@ export class Game {
     const d = BUILDINGS[type]; if (!d || !this.players[owner]) return null;
     if (typeof queue === 'number') { rot = queue; queue = false; }
     tx |= 0; tz |= 0;
-    if (!this.isUnlocked(owner, 'building', type) || !this.canPlace(type, tx, tz, owner) || !this.canAfford(owner, d.cost)) return null;
+    if (!this.isUnlocked(owner, 'building', type) || !this.canPlace(type, tx, tz, owner) || !this.canAfford(owner, d.cost) || (type === 'house' && this.houseCount(owner) >= MAX_HOUSES)) return null;
     const old = type === 'gate' ? this._wallToGate(tx, tz, owner) : null;
     if (old) this._dropBuilding(old);
     this._pay(owner, d.cost);
@@ -1988,13 +1992,14 @@ export class Game {
   cmdMove(ids, x, z, queue = false, mode = null, face = null) {
     const us = this._live(ids); if (!us.length) return false;
     const N = this.map.size; x = Math.min(N - 1.01, Math.max(1, x)); z = Math.min(N - 1.01, Math.max(1, z));
-    const land = us.filter(u => !u.naval), sea = us.filter(u => u.naval);
+    const air = us.filter(u => !u.naval && this._flies(u)), land = us.filter(u => !u.naval && !air.includes(u)), sea = us.filter(u => u.naval);
     // mixed land army: move together at the slowest military unit's speed (owner 2026-12-02)
     // (only for players' own selections: AI pushes and hunts keep each unit's own speed, the AI groups its army itself)
     let vmax = 0;
-    if (land.length > 1 && !(this.players[land[0].owner] && this.players[land[0].owner].isAI)) {
+    const foot = land.concat(air);   // (a flying titan keeps with the army it is sent with)
+    if (foot.length > 1 && !(this.players[foot[0].owner] && this.players[foot[0].owner].isAI)) {
       let lo = Infinity, hi = 0;
-      for (const u of land) {
+      for (const u of foot) {
         const d = UNITS[u.type];
         if (!(d.atk > 0) || d.cls === 'civil') continue;
         const s = this._baseSpeed(u);
@@ -2043,6 +2048,11 @@ export class Game {
         return { x: grp.sx + 0.5, z: grp.sz + 0.5 };
       };
       for (const s of this._formation(land, grp.sx + 0.5, grp.sz + 0.5, face)) { const p = spot(s.x, s.z); this._setOrder(s.u, mv(s.u, { type: 'move', x: p.x, z: p.z, grp }, vmax), queue); }
+    }
+    if (air.length) {
+      this._airMode = true;
+      try { for (const s of air.length > 1 ? this._formation(air, x, z, face) : [{ u: air[0], x, z }]) { const f = this._freeNear(s.x, s.z, s.u.owner); this._setOrder(s.u, mv(s.u, { type: 'move', x: f.x, z: f.z }, vmax), queue); } }
+      finally { this._airMode = false; }
     }
     if (sea.length) {
       this._navMode = true;
@@ -2602,7 +2612,7 @@ export class Game {
     const p = this.players[owner], a = p && AGES[p.age + 1]; if (!a || !a.minStay || this.cfg.tutorial) return 0;   // (tutorial: no minimum stay)
     return Math.max(0, (p.ageAt || 0) + a.minStay - this.time);
   }
-  _typesOwned(owner) { const s = new Set(); for (const b of this.buildings) if (b.owner === owner && b.done && !['house', 'wall', 'gate', 'towncenter', 'karakol'].includes(b.type)) s.add(b.type); return s.size; }
+  _typesOwned(owner) { const s = new Set(); for (const b of this.buildings) if (b.owner === owner && b.done && !['house', 'wall', 'gate', 'towncenter'].includes(b.type)) s.add(b.type); return s.size; }
   canAgeUp(owner) {
     const p = this.players[owner]; if (!p) return { ok: false, reason: 'Oyuncu yok' };
     if (p.age >= 4) return { ok: false, reason: 'Zaten son çağdasın' };
@@ -2611,7 +2621,7 @@ export class Game {
     const excl = { house: 1, wall: 1, gate: 1, towncenter: 1, dock: 1 };
     let avail = 0;
     for (const [id, b] of Object.entries(BUILDINGS)) {
-      if (excl[id] || b.heroOnly || (b.age | 0) > (p.age | 0)) continue;
+      if (excl[id] || (b.age | 0) > (p.age | 0)) continue;
       avail++;
     }
     const reqB = Math.min(a.reqBuildings, avail);
@@ -2631,7 +2641,7 @@ export class Game {
     for (const b of this.buildings) if (b.owner === p.id) for (let i = b.queue.length - 1; i >= 0; i--) if (b.queue[i].kind === 'age') b.queue.splice(i, 1);
     p.age = age; p.ageProgress = 0; p.ageAt = this.time; this._rescaleBuildings(p); this._popCap(p); this._bFogVer++;
     this.events.emit('ageUp', { owner: p.id, age, dev: true });
-    this.events.emit('notify', { text: tr('{0} (geliştirici modu)', tr(AGES[age].name)), type: 'good' });
+    this.events.emit('notify', { text: tr('{0} (geliştirici modu)', tr(ageName(age, p.civ))), type: 'good' });
     return true;
   }
   // developer mode test tools (owner 2026-12-13: "test sürümü için her şeyi hemen yapabileceğim seçenekler"), single player only:
@@ -2670,7 +2680,7 @@ export class Game {
     if (!this.canAgeUp(b.owner).ok) return false;
     const p = this.players[b.owner], a = AGES[p.age + 1];
     // (owner 2026-11-14: the age-up goes to the FRONT of the queue; a unit in training keeps its progress and goes on afterwards)
-    this._pay(b.owner, a.cost); const got = p.isAI && !picks ? aiPicks(this.cfg.seed, p.id, a.id) : cleanPicks(picks, a.id);
+    this._pay(b.owner, a.cost); const got = p.isAI && !picks ? aiPicks(this.cfg.seed, p.id, a.id, p.civ) : cleanPicks(picks, a.id, p.civ || 'turk');
     b.queue.unshift({ kind: 'age', id: a.id, t: 0, total: a.time, ...(got.length ? { picks: got } : {}) }); p.ageProgress = 0;
     this.events.emit('ageUpStart', { owner: b.owner }); return true;
   }
@@ -2850,7 +2860,7 @@ export class Game {
     if (!this._navMode) {
       const V = this._blkV || 0, pc = this._fpc || (this._fpc = new Map());
       if (this._fpcV !== V || pc.size > 512) { this._fpcV = V; pc.clear(); }
-      ck = owner + ',' + s0x + ',' + s0z + ',' + (escPt ? 1 : 0) + ',' + gx + ',' + gz + ',' + half;
+      ck = (this._airMode ? 'u' : '') + owner + ',' + s0x + ',' + s0z + ',' + (escPt ? 1 : 0) + ',' + gx + ',' + gz + ',' + half;
       const hit = pc.get(ck);
       if (hit) { this._pn = (this._pn || 0) + hit.n; return hit.p.slice(); }
     } else {
@@ -2981,6 +2991,7 @@ export class Game {
       const D = this._navCoastDist();
       if (D[uz * N + ux] >= 2 && D[tz * N + tx] >= 2 && this._pass(ux, uz, u.owner) && this._los(u.x, u.z, gx, gz, u.owner)) return [gx, gz];
     }
+    if (this._airMode && half < 0 && this._pass(gx | 0, gz | 0, u.owner) && this._los(u.x, u.z, gx, gz, u.owner)) return [gx, gz];   // (as the crow flies)
     if ((this._pn || 0) > 5000) {
       if (!force || (this._pnS || 0) >= 1) return null;
       this._pnS = (this._pnS || 0) + 1;
@@ -2996,8 +3007,8 @@ export class Game {
     const last = (u.queue && u.queue.length) ? u.queue[u.queue.length - 1] : u.order;
     if (last && last.x != null && last.z != null) { sx = last.x; sz = last.z; }
     else if (last && last.targetId != null) { const t = this.entities.get(last.targetId); if (t && !t.dead) { sx = t.x; sz = t.z; } }
-    const nm = this._navMode;
-    this._navMode = !!u.naval;
+    const nm = this._navMode, am = this._airMode;
+    this._navMode = !!u.naval; this._airMode = this._flies(u);
     try {
       const gtx = cl(gx), gtz = cl(gz), s0x = cl(sx), s0z = cl(sz);
       if (dhypot(gx - sx, gz - sz) < 0.8) return null;
@@ -3036,7 +3047,7 @@ export class Game {
       if (found >= 0) { p[p.length - 2] = gx; p[p.length - 1] = gz; }
       const sm = this._smooth(p, sx, sz, u.owner);
       return [sx, sz, ...sm];
-    } finally { this._navMode = nm; }
+    } finally { this._navMode = nm; this._airMode = am; }
   }
   // ---- flow field for move orders (2026-11-14: 300 soldiers stalled mid-route). A* stops after a node cap and then
   // returns a part route to the point nearest the goal, often a dead end in a forest, where units dropped their order.
@@ -3114,7 +3125,7 @@ export class Game {
   }
   // where owner can walk (or sail when _navMode is true), one byte per cell; kept up to date cell by cell (_blkMark)
   _passMap(owner) {
-    const nav = !!this._navMode, mapKey = nav ? -2 : owner;
+    const nav = !!this._navMode, mapKey = nav ? -2 : this._airMode ? 1000 + owner : owner;
     const N = this.map.size, c = this._pmc || (this._pmc = new Map()), key = nav ? 'nav' : (this._tm ? this._tm.join(',') : '');
     const e = c.get(mapKey);
     if (e && e.k === key && e.P.length === N * N) return e.P;
@@ -3133,16 +3144,17 @@ export class Game {
     }
     if (navHit) this._navBlkV = (this._navBlkV || 0) + 1;
     if (!this._pmc || !this._pmc.size) return;
-    const nm = this._navMode;
-    for (const [owner, e] of this._pmc) {
-      if (owner === -2 && !navHit) continue;
-      this._navMode = owner === -2;
+    const nm = this._navMode, am = this._airMode;
+    for (const [key, e] of this._pmc) {
+      if (key === -2 && !navHit) continue;
+      const owner = key >= 1000 ? key - 1000 : key;
+      this._navMode = key === -2; this._airMode = key >= 1000;
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
         const x = x0 + i, z = z0 + j; if (x < 0 || z < 0 || x >= N || z >= N) continue;
         e.P[z * N + x] = this._pass(x, z, owner) ? 1 : 0;
       }
     }
-    this._navMode = nm;
+    this._navMode = nm; this._airMode = am;
   }
   // breadth-first step counts from (sx, sz) over the cells owner can walk (8 directions, no corner cutting), -1 beyond
   // depth maxD; with want (cells), the sweep ends FF_MARGIN steps after the last of them is reached (_ffLim: the depth
@@ -3445,7 +3457,7 @@ export class Game {
     if (target.immT && this.time < target.immT) return;   // (the commander just back on his feet)
     if (this.isPeace() && killer && killer.owner >= 0 && target.owner >= 0 && this.isEnemy(killer.owner, target.owner)) return;
     if (target.tac) { const k = tacGuard(this, target, killer, proj); if (k !== 1) { const x = dmg * k + (target.tdf || 0); dmg = Math.floor(x); target.tdf = x - dmg; } }   // (battle tactics)
-    if (target.naval && target.kind === 'resource') { if (!target.live) return; dmg = hide(dmg); }   // (the Kraken; stones still in the air do nothing to a beaten one)
+    if (target.naval && target.kind === 'resource') { if (!target.live) return; if (target.hid || target.dnT) { if (killer && killer.id && !killer.dead) { target.foe = killer.id; target.foeT = this.time; } return; } dmg = hide(dmg); }   // (the Kraken; stones still in the air do nothing to a beaten one)
     target.hp -= dmg; target.hitT = this.time;
     if (target.live && killer && !killer.dead && killer.id && killer.kind === 'unit' && killer.owner >= 0) { target.foe = killer.id; target.foeT = this.time; }   // (predator retaliation, see PRED_FOE_T)
     // view only: the attacker shows through the victim team's fog for a few seconds (read by isEntityVisible, never by the sim)
@@ -3581,7 +3593,6 @@ export class Game {
       p.stats.buildingsLost++; if (kp) kp.stats.razed++;
       this.events.emit('death', { e, killer: killer || null });
       this.entities.delete(e.id); this.events.emit('remove', { e }); this._popCap(p);
-      if (e.lair) lairPostLost(this, e);
     } else {
       const N = this.map.size;
       if (PREY[e.type]) { const i = this.deer.indexOf(e); if (i >= 0) this.deer.splice(i, 1); }
@@ -3753,9 +3764,10 @@ export class Game {
 
   // ---------- unit update ----------
   _updateUnit(u, dt) {
+    if (!this._airMode && this._flies(u)) { this._airMode = true; try { this._updateUnit(u, dt); } finally { this._airMode = false; } return; }
     if (u.cd > 0) u.cd -= dt;
     // rescue any land unit stranded in deep water or mountain (tile 4 or 5) onto nearest open passable land
-    if (!u.naval) {
+    if (!u.naval && !this._airMode) {
       const N = this.map.size, ux = Math.min(N - 1, Math.max(0, u.x | 0)), uz = Math.min(N - 1, Math.max(0, u.z | 0));
       const mt = this.map.tiles[uz * N + ux];
       if (mt === 4 || mt === 5) {
@@ -4449,10 +4461,10 @@ export class Game {
       b.queue.shift(); p.age = Math.min(4, q.id); p.ageProgress = 0; p.ageAt = this.time; this._rescaleBuildings(p); this._popCap(p); this._bFogVer++;
       if (q.picks) grantBoons(this, p, b, q.picks);
       this.events.emit('ageUp', { owner: b.owner, age: p.age });
-      if (b.owner === this.me) { const cnt = o => Object.values(o).filter(x => x.age === p.age && x.id !== 'house' && !x.heroOnly).length, nb = cnt(BUILDINGS), nu = cnt(UNITS), nt = cnt(TECHS);
+      if (b.owner === this.me) { const cnt = o => Object.values(o).filter(x => x.age === p.age && x.id !== 'house').length, nb = cnt(BUILDINGS), nu = cnt(UNITS), nt = cnt(TECHS);
         this.events.emit('notify', { text: tr('Yeni çağ: {0} bina, {1} birlik ve {2} teknoloji açıldı. Tüm binaların güçlendi!', nb, nu, nt), type: 'good' }); }
       const mine = b.owner === this.me, ally = !mine && this.isAlly(b.owner, this.me), spec = !!(this.players[this.me] && this.players[this.me].spectator);
-      this.events.emit('notify', { text: mine ? tr('{0} başladı!', tr(AGES[p.age].name)) : spec ? tr('{0} {1} seviyesine ulaştı', p.name, tr(AGES[p.age].name)) : tr(ally ? 'Bir müttefik {0} seviyesine ulaştı' : 'Bir rakip {0} seviyesine ulaştı', tr(AGES[p.age].name)), type: mine || ally ? 'good' : spec ? 'info' : 'warn' });
+      this.events.emit('notify', { text: mine ? tr('{0} başladı!', tr(ageName(p.age, p.civ))) : spec ? tr('{0} {1} seviyesine ulaştı', p.name, tr(ageName(p.age, p.civ))) : tr(ally ? 'Bir müttefik {0} seviyesine ulaştı' : 'Bir rakip {0} seviyesine ulaştı', tr(ageName(p.age, p.civ))), type: mine || ally ? 'good' : spec ? 'info' : 'warn' });
     }
   }
 
@@ -4597,7 +4609,7 @@ export class Game {
       // pushed each other back as fast as they walk and never got through)
       if (mv && (px || pz)) { const L = dhypot(px, pz), c = Math.min(1.2, this._speed(u) * 0.5) / Math.max(1, L) / 1.2; px *= c; pz *= c; }
       if (war && (px || pz)) { const L = dhypot(px, pz); if (L > 0.8) { px *= 0.8 / L; pz *= 0.8 / L; } }   // (a crowd shoves a fighter aside, it does not throw him)
-      if (px || pz) { const nx = u.x + px * dt * 1.2, nz = u.z + pz * dt * 1.2; if (this._canStep(u.x, u.z, nx, nz, u.owner)) { u.x = nx; u.z = nz; } }
+      if (px || pz) { const nx = u.x + px * dt * 1.2, nz = u.z + pz * dt * 1.2; this._airMode = this._flies(u); if (this._canStep(u.x, u.z, nx, nz, u.owner)) { u.x = nx; u.z = nz; } this._airMode = false; }
     }
     const bs = this.buildings; for (let i = bs.length - 1; i >= 0; i--) { const b = bs[i]; if (b && !b.dead) this._updateBuilding(b, dt); }
     // healers: one pulse a second for all of them (see _healTick)
@@ -5139,7 +5151,7 @@ export class Game {
   }
   // boarding and landing with the transports: src/sim/ferry.js
   cmdBoard(unitIds, transportId) { return boardOrder(this, unitIds, transportId); }
-  cmdUnload(transportId, x, z) { return unloadOrder(this, transportId, x, z); }
+  cmdUnload(transportId, x, z, who = null) { return unloadOrder(this, transportId, x, z, who); }
   // right-click an own drop-off building:
   // - dock: loaded fishboats deliver there and resume fishing; other ships park next to it
   // - land drop-off (TC, storage, lumbercamp, minecamp, mill): carrying villagers drop off matching resources there
@@ -5275,7 +5287,7 @@ export class Game {
       else if (o && o.type === 'unload') { if (u.cd > 0) u.cd -= dt; unloadStep(this, u, o, dt); }
       else {
         this._updateUnit(u, dt);
-        if (u.type === 'fishboat' && !u.dead && !u.order && !u.queue.length) {
+        if (u.type === 'fishboat' && !u.dead && !u.order && !u.queue.length && !atHoard(this, u)) {
           u.idleFishT = (u.idleFishT || 0) + dt;
           if (u.idleFishT >= 1.5) {
             u.idleFishT = 0;
@@ -5513,6 +5525,7 @@ export class Game {
   // opts.mp === false: single-player load (clears any stale mp / demo flags from the saved cfg)
   static deserialize(obj, opts = null) {
     const o = typeof obj === 'string' ? JSON.parse(obj) : obj;
+    for (const b of o.buildings || []) if (b && b.type === 'factory') b.type = 'siege';   // (the foundry left the game on 2026-12-24)
     const cfg = Object.assign({}, o.cfg);
     if (opts && opts.me != null) cfg.me = opts.me | 0;
     if (opts && opts.mp === false) { cfg.mp = false; delete cfg.demo; }

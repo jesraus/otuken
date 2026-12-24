@@ -5,11 +5,13 @@ import { BOONS, CIVS, titanOf, CIV_IDS, boonsOf, PICK_MAX, HERO, HERO_REST, aiPi
 import { UNITS, BUILDINGS } from '../src/data.js';
 
 const fails = [];
+import { UNITS as UNITS_ } from '../src/data.js';
 const ok = (c, m) => { if (!c) fails.push(m); console.log((c ? '  ok   ' : '  FAIL ') + m); return !!c; };
 const make = (o = {}) => new Game({ mapSize: 160, enemies: 1, difficulty: 'easy', seed: 11, startRes: 'high', mapType: 'plains', ...o });
 const run = (g, s) => { for (let i = 0; i < s * 30; i++) g.update(1 / 30); };
 
-for (const a of [1, 2, 3, 4]) ok(boonsOf(a).length === 4, `age ${a}: four blessings`);
+for (const a of [1, 2, 3, 4]) for (const c of ['turk', 'viking']) ok(boonsOf(a, c).length === 4, `age ${a}: four blessings (${c})`);
+ok(boonsOf(1, 'viking').every(b => b.id !== 'bozkurt' && b.id !== 'asena') && UNITS_.bozkurt.civ === 'turk', 'the grey wolf is the Turks\' alone');
 ok(Object.values(BOONS).filter(b => b.power).length === 4, 'one power an age');
 
 { // the commander

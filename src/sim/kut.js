@@ -2,7 +2,7 @@
 // değişiminde ... özellikler seçebilmemiz için anlaşılabilir bir dilde seçimler, max 2 seçenek", "uygarlıklar ekle",
 // "kumandan ... ölmesin"). Pure data and simulation helpers: no DOM, no three, deterministic.
 import { dhypot } from './dmath.js';
-import { UNITS } from '../data.js';
+import { AGES, UNITS } from '../data.js';
 
 export const PICK_MAX = 2;
 export const HERO = 'kumandan', HERO_REST = 40, HERO_AURA_R = 9, HERO_AURA = 0.05;
@@ -33,14 +33,20 @@ export const TITANS = {
 // what a unit of this player is called: [name, description], or null for the names of data.js
 export const titanOf = (civ, type) => (civ && Object.prototype.hasOwnProperty.call(TITANS, civ) && TITANS[civ][type]) || null;
 
+// (owner 2026-12-24: "uçabilen titanlar engellere takılmamalı, binalar hariç") the giants with wings: over water, mountains and
+// woods they go straight on, only buildings stand in their way. The Kimera, the Hydra and the fox have no wings.
+export const fliesFor = (type, civ) => type === 'tugrul' ? civ !== 'bizans' && civ !== 'cin' : type === 'evren' ? civ !== 'bizans' : false;
+
 // what an age-up offers: four blessings an age, at most PICK_MAX of them. units / res arrive at the town centre when the
 // age lands; power: a one-time power of the gods the player aims himself (see POWERS)
 const B = (id, age, name, who, desc, o) => Object.assign({ id, age, name, who, desc }, o);
 export const BOONS = {
-  bozkurt: B('bozkurt', 1, 'Bozkurt Sürüsü', 'Bozkurt', '2 Bozkurt hemen ordana katılır.', { units: { bozkurt: 2 } }),
+  bozkurt: B('bozkurt', 1, 'Bozkurt Sürüsü', 'Bozkurt', '2 Bozkurt hemen ordana katılır.', { units: { bozkurt: 2 }, turk: 1 }),
+  oncu: B('oncu', 1, 'Öncü Atlılar', 'Öncüler', '2 Akıncı hemen ordana katılır.', { units: { lightcav: 2 }, turk: 0 }),
   umay: B('umay', 1, 'Umay’ın Şifası', 'Umay Ana', 'Köylü canı +%8. Bir kez kullanılır güç: seçtiğin yerdeki askerlerini biraz iyileştirir.', { fx: { vhp: 0.08 }, power: 'umay' }),
   yersu: B('yersu', 1, 'Yer-Su Bereketi', 'Yer-Su', 'Yiyecek ve odun %4 daha hızlı toplanır.', { fx: { gather: { food: 0.04, wood: 0.04 } } }),
-  asena: B('asena', 1, 'Asena’nın Sütü', 'Asena', 'Yaya askerlerin canı +%4. Askerler %4 daha hızlı yetişir.', { fx: { hp: { infantry: 0.04 }, train: 0.04 } }),
+  asena: B('asena', 1, 'Asena’nın Sütü', 'Asena', 'Yaya askerlerin canı +%4. Askerler %4 daha hızlı yetişir.', { fx: { hp: { infantry: 0.04 }, train: 0.04 }, turk: 1 }),
+  ocak: B('ocak', 1, 'Savaşçı Ocağı', 'Eski Savaşçılar', 'Yaya askerlerin canı +%4. Askerler %4 daha hızlı yetişir.', { fx: { hp: { infantry: 0.04 }, train: 0.04 }, turk: 0 }),
   demirci: B('demirci', 2, 'Demir Dağın Ustaları', 'Ergenekon', 'Yaya ve atlı askerlerin vuruşu %5 daha güçlü.', { fx: { atkMul: { infantry: 0.05, cavalry: 0.05 } } }),
   kayin: B('kayin', 2, 'Kutsal Kayın', 'Kayın Ana', 'Hemen 300 yiyecek ve 300 odun gelir.', { res: { food: 300, wood: 300 } }),
   kervan: B('kervan', 2, 'İpek Yolu Kervanı', 'Kervan', 'Hemen 200 altın gelir. Altın %4 daha hızlı toplanır.', { res: { gold: 200 }, fx: { gather: { gold: 0.04 } } }),
@@ -54,7 +60,10 @@ export const BOONS = {
   ejder: B('ejder', 4, 'Evren’in Ateşi', 'Evren', 'Kuşatma silahlarının vuruşu %8 daha güçlü.', { fx: { atkMul: { siege: 0.08 } } }),
   kurgan: B('kurgan', 4, 'Yer Sarsıntısı', 'Büyük Kurgan', 'Bir kez kullanılır güç: seçtiğin yerdeki düşman binaları sarsılır, biraz hasar alır.', { power: 'kurgan' }),
 };
-export const boonsOf = (age) => Object.values(BOONS).filter((b) => b.age === (age | 0));
+// (turk: 1 only for the Turks - the grey wolf is theirs alone, owner 2026-12-24 -, 0 only for the others, unset: for all)
+export const boonsOf = (age, civ = 'turk') => Object.values(BOONS).filter((b) => b.age === (age | 0) && (b.turk === undefined || !!b.turk === ((civ || 'turk') === 'turk')));
+// what each people calls the five ages (the Turks: AGES in data.js)
+export const ageName = (i) => (AGES[i] ? AGES[i].name : '');   // (owner 2026-12-24: the same five names for every people)
 
 export const POWERS = {
   umay: { id: 'umay', name: 'Umay’ın Şifası', desc: 'Seçtiğin yerdeki kendi askerlerin ve müttefiklerin canlarının %25’ini geri alır.', r: 8, help: true },
@@ -64,14 +73,14 @@ export const POWERS = {
 };
 
 // the picks a player may take into this age: known ids of the age, each once, at most PICK_MAX
-export function cleanPicks(picks, age) {
+export function cleanPicks(picks, age, civ = null) {
   const out = [];
-  if (Array.isArray(picks)) for (const id of picks) if (typeof id === 'string' && Object.prototype.hasOwnProperty.call(BOONS, id) && BOONS[id].age === age && !out.includes(id) && out.length < PICK_MAX) out.push(id);
+  if (Array.isArray(picks)) for (const id of picks) if (typeof id === 'string' && Object.prototype.hasOwnProperty.call(BOONS, id) && BOONS[id].age === age && (!civ || BOONS[id].turk === undefined || !!BOONS[id].turk === (civ === 'turk')) && !out.includes(id) && out.length < PICK_MAX) out.push(id);
   return out;
 }
 // an AI's picks: fixed by the match's seed, so every client takes the same ones
-export function aiPicks(seed, pid, age) {
-  const l = boonsOf(age), k = ((Math.imul((seed | 0) ^ 0x5bd1e995, 31 + pid * 17 + age * 7) >>> 8) % l.length), step = 1 + ((k + pid + age) % (l.length - 1));
+export function aiPicks(seed, pid, age, civ = 'turk') {
+  const l = boonsOf(age, civ), k = ((Math.imul((seed | 0) ^ 0x5bd1e995, 31 + pid * 17 + age * 7) >>> 8) % l.length), step = 1 + ((k + pid + age) % (l.length - 1));
   return [l[k].id, l[(k + step) % l.length].id];
 }
 // every fx a player has besides his techs

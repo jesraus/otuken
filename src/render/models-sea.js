@@ -44,8 +44,8 @@ const M = {
 };
 const FOAM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .45, depthWrite: false });
 const RIPPLE = new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: .85, depthWrite: false });
-// (owner 2026-11-25: fish easier to see) dark backs of the shoal just under the surface, always shown
-const SHOAL = new THREE.MeshBasicMaterial({ color: 0xd8eef4, transparent: true, opacity: .8, depthWrite: false });
+// (owner 2026-11-25: fish easier to see) dark fish shapes of the shoal just under the surface, always shown
+const SHOAL = new THREE.MeshBasicMaterial({ color: 0x0b2f42, transparent: true, opacity: .55, depthWrite: false });
 
 function mk(geo, p, m, sx, sy, sz, x, y, z) {
   const o = new THREE.Mesh(geo, m);
@@ -321,38 +321,64 @@ function herdAnim(herd, dt, t) {
 }
 
 // ---------- fish shoal resource ----------
+// (owner 2026-12-24: the leaping fish sweeter) a round little carp: blue-green back, pale gold belly, orange fins and a big eye,
+// its tail a part of its own that beats. It leaps in one long bow, a crown of drops where it leaves the water and where it dives in
+const FISH_M = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .08, side: THREE.DoubleSide });
+const DROP_M = new THREE.MeshBasicMaterial({ color: 0xeefaff, transparent: true, opacity: .8, depthWrite: false });
+const FISH_G = (() => {
+  const P = [], C = [], I = [], back = [.012, .10, .17], side = [.10, .36, .40], belly = [.95, .66, .26], fin = [.92, .17, .02];
+  const put = (x, y, z, c) => { P.push(x, y, z); C.push(...c); return P.length / 3 - 1; }, lerp = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  const RZ = [[.30, .015], [.275, .055], [.21, .092], [.10, .118], [-.02, .108], [-.13, .072], [-.21, .038], [-.24, .030]], K = 10, r0 = [];
+  RZ.forEach(([z, r]) => { r0.push(P.length / 3); for (let i = 0; i < K; i++) { const a = i / K * 2 * PI, y = Math.sin(a); put(Math.cos(a) * r * .66, y * r, z, y > .25 ? lerp(side, back, Math.min(1, (y - .25) * 2)) : lerp(belly, side, Math.max(0, (y + .6) / .85))); } });
+  for (let j = 0; j + 1 < RZ.length; j++) for (let i = 0; i < K; i++) { const u = r0[j] + i, v = r0[j] + (i + 1) % K, w = r0[j + 1] + i, x = r0[j + 1] + (i + 1) % K; I.push(u, v, w, v, x, w); }
+  const flap = (pts) => { const n = pts.map((q) => put(q[0], q[1], q[2], q[3] || fin)); for (let i = 1; i + 1 < n.length; i++) I.push(n[0], n[i], n[i + 1]); };
+  flap([[0, .10, .12, back], [0, .19, .04], [0, .17, -.05], [0, .085, -.09, back]]); flap([[0, -.095, -.01, belly], [0, -.15, -.06], [0, -.07, -.12, belly]]);
+  for (const s of [-1, 1]) {
+    flap([[s * .065, -.02, .13, side], [s * .14, -.07, .04], [s * .10, -.075, .0], [s * .066, -.045, .07, side]]);
+    const e = put(s * .066, .032, .222, [.03, .03, .04]), m = []; for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * PI; m.push(put(s * .058, .032 + Math.sin(a) * .024, .222 + Math.cos(a) * .024, [1, .97, .86])); } for (let i = 0; i < 8; i++) I.push(e, m[i], m[(i + 1) % 8]);
+  }
+  const body = new THREE.BufferGeometry(); body.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); body.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); body.setIndex(I); body.computeVertexNormals();
+  const tail = new THREE.BufferGeometry(); tail.setAttribute('position', new THREE.Float32BufferAttribute([0, .028, .02, 0, -.028, .02, 0, .125, -.15, 0, .0, -.085, 0, -.125, -.15], 3));
+  tail.setAttribute('color', new THREE.Float32BufferAttribute([...side, ...side, ...fin, ...fin, ...fin], 3)); tail.setIndex([0, 2, 3, 0, 3, 1, 1, 3, 4]); tail.computeVertexNormals();
+  const dp = [], di = []; for (let i = 0; i < 9; i++) { const a = i * 2.4, r = .12 + (i % 3) * .06, x = Math.cos(a) * r, z = Math.sin(a) * r, y = .10 + (i * 37 % 11) / 11 * .22, q = .016 + (i % 3) * .007, n = dp.length / 3; dp.push(x, y + q * 1.5, z, x + q, y, z, x, y, z + q, x - q, y, z, x, y, z - q, x, y - q, z); di.push(n, n + 2, n + 1, n, n + 3, n + 2, n, n + 4, n + 3, n, n + 1, n + 4, n + 5, n + 1, n + 2, n + 5, n + 2, n + 3, n + 5, n + 3, n + 4, n + 5, n + 4, n + 1); }
+  const drops = new THREE.BufferGeometry(); drops.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); drops.setIndex(di); drops.computeVertexNormals();
+  return { body, tail, drops };
+})();
+const RING2 = new THREE.RingGeometry(.484, .5, 44).rotateX(-PI / 2), RIPPLE2 = new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: .34, depthWrite: false });
+const LEAP = 1.15;   // seconds in the air
 export function makeFish(e) {
   const root = new THREE.Group(), g = new THREE.Group(); root.add(g);
-  const rings = [];
-  for (let i = 0; i < 3; i++) { const r = mk(G.ring, g, RIPPLE, 2, 1, 2, (i - 1) * .35, .02, (i & 1) * .3 - .15); r.castShadow = false; r.receiveShadow = false; rings.push(r); }
-  const backs = [];
-  for (let i = 0; i < 9; i++) { const b = mk(G.sph, g, SHOAL, .22, .015, .6, Math.cos(i * 2.4) * (.3 + (i % 3) * .25), .035, Math.sin(i * 2.4) * (.3 + (i % 3) * .25)); b.castShadow = false; b.receiveShadow = false; b.userData.ph = i * .9 + e.id * .37; b.userData.r = .3 + (i % 3) * .25; backs.push(b); }
-  const fish = [], n = 5 + (e.id % 3);
-  for (let i = 0; i < n; i++) {
-    const f = new THREE.Group(); g.add(f);
-    mk(G.sph, f, M.fish, .1, .11, .32, 0, 0, 0);
-    const tl = bx(f, M.fish, .015, .13, .1, 0, -.06, -.18); tl.castShadow = false;
-    f.visible = false; f.userData.ph = i * 1.37 + e.id * .31; f.userData.a = i * 2.1;
+  const flat = (o) => { o.castShadow = false; o.receiveShadow = false; return o; }, rings = [], backs = [], fish = [];
+  for (let i = 0; i < 2; i++) rings.push(flat(mk(RING2, g, RIPPLE2, 2, 1, 2, (i - .5) * .5, .02, (i & 1) * .3 - .15)));
+  for (let i = 0; i < 6; i++) { const b = flat(mk(FISH_G.body, g, SHOAL, 1.15, .05, 1.2, 0, .035, 0)); b.userData.ph = i * 1.05 + e.id * .37; b.userData.r = .34 + (i % 3) * .24; backs.push(b); }
+  for (let i = 0, n = 3 + (e.id % 2); i < n; i++) {
+    const f = new THREE.Group(); g.add(f); mk(FISH_G.body, f, FISH_M, 1, 1, 1, 0, 0, 0); f.scale.setScalar(1.15 + (i * 7 + e.id) % 4 * .14);
+    const U = f.userData; U.tail = flat(mk(FISH_G.tail, f, FISH_M, 1, 1, 1, 0, 0, -.225)); U.ph = i * 1.63 + e.id * .71; U.a = i * 2.1 + e.id; U.per = 3.1 + i * .8; f.visible = false;
+    U.sp = [0, 1].map(() => { const q = new THREE.Group(); g.add(q); q.visible = false; q.userData.d = flat(mk(FISH_G.drops, q, DROP_M, 1, 1, 1, 0, 0, 0)); q.userData.r = flat(mk(RING2, q, RIPPLE2, 1, 1, 1, 0, .03, 0)); return q; });
     fish.push(f);
   }
-  root.userData.g = g; root.userData.rings = rings; root.userData.fish = fish; root.userData.backs = backs; root.userData.fishShoal = true;
+  Object.assign(root.userData, { g, rings, fish, backs, fishShoal: true });
   return root;
 }
 export function seaAnimFish(v, t) {
   const U = v.root.userData; if (!U.fishShoal) return;
   v.root.position.y = .02;
-  const rings = U.rings;
-  for (let i = 0; i < rings.length; i++) { const k = ((t * .35 + i / rings.length) % 1); const s = .8 + k * 2; rings[i].scale.set(s, 1, s); }
-  const backs = U.backs;
-  if (backs) for (let i = 0; i < backs.length; i++) { const b = backs[i], a = t * (.5 + (i % 3) * .12) * (i & 1 ? 1 : -1) + b.userData.ph; b.position.set(Math.cos(a) * b.userData.r, .035, Math.sin(a) * b.userData.r); b.rotation.y = -a + (i & 1 ? 0 : PI); }
-  const fish = U.fish;
+  const rings = U.rings, backs = U.backs, fish = U.fish;
+  for (let i = 0; i < rings.length; i++) { const k = ((t * .28 + i / rings.length) % 1), s = .8 + k * 2; rings[i].scale.set(s, 1, s); }
+  for (let i = 0; i < backs.length; i++) { const b = backs[i], a = t * (.42 + (i % 3) * .1) * (i & 1 ? 1 : -1) + b.userData.ph, r = b.userData.r * (1 + .12 * Math.sin(t * .7 + i)); b.position.set(Math.cos(a) * r, .035, Math.sin(a) * r); b.rotation.y = -a + (i & 1 ? 0 : PI) + .18 * Math.sin(t * 7 + i * 2); }
   for (let i = 0; i < fish.length; i++) {
-    const f = fish[i], per = 2.2 + (i % 3) * .6, q = ((t + f.userData.ph) % per) / .7;
-    if (q >= 1) { f.visible = false; continue; }
-    f.visible = true;
-    const a = f.userData.a + Math.floor((t + f.userData.ph) / per) * 1.9, r = .25 + (i % 2) * .15;
-    f.position.set(Math.cos(a) * r + (q - .5) * .3 * Math.sin(a), Math.sin(q * PI) * .35 - .04, Math.sin(a) * r - (q - .5) * .3 * Math.cos(a));
-    f.rotation.set(-(q - .5) * 2.2, a + PI / 2, 0);
+    const f = fish[i], F = f.userData, n = Math.floor((t + F.ph) / F.per), s = t + F.ph - n * F.per, q = s / LEAP, a = F.a + n * 1.9, sx = Math.sin(a), cx = Math.cos(a), L = .95, H = .62;
+    // where it leaves the water and where it comes down, about the middle of the shoal
+    const ox = -sx * L / 2 + cx * .22, oz = -cx * L / 2 - sx * .22;
+    f.visible = q < 1;
+    if (f.visible) {   // along the bow, the nose always where it is going; a quarter roll at the top
+      f.position.set(ox + sx * L * q, 4 * H * q * (1 - q) - .10, oz + cx * L * q); f.rotation.order = 'YXZ';
+      f.rotation.set(-Math.atan2(4 * H * (1 - 2 * q), L), a, .45 * Math.sin(q * PI) * (i & 1 ? 1 : -1)); F.tail.rotation.y = .55 * Math.sin(s * 26) * (1 - .4 * q);
+    }
+    for (let j = 0; j < 2; j++) {   // drops thrown up and falling back, the ring running out
+      const o = F.sp[j], k = (s - (j ? LEAP * .93 : LEAP * .05)) / .75; o.visible = k > 0 && k < 1; if (!o.visible) continue;
+      o.position.set(ox + sx * L * (j ? .95 : .05), 0, oz + cx * L * (j ? .95 : .05)); const w = .5 + k * 1.1, u = Math.max(.02, 4 * k * (1 - k)) * (j ? 1.35 : 1); o.userData.d.scale.set(w, u, w); o.userData.d.position.y = -.10 * k; const r = .3 + k * 1.5; o.userData.r.scale.set(r, 1, r);
+    }
   }
 }
 

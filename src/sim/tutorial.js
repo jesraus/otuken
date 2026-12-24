@@ -141,9 +141,9 @@ const CHAPTERS = [
     stuck: (g) => { if (soldiers(g).length < 3) { const c = nearTc(g); spawn(g, 'spearman', 0, 3, c.x + 3, c.z); } return { text: tr('Askerleri seç, Ctrl ile 1\'e birlikte bas. Diziliş düğmesine Kare yazana kadar bas. Savunma duruşu G tuşunda.') }; },
   },
   {
-    id: 'age', title: tr('Tunç Ustaları'), objective: tr('Şehir Merkezinden Bozkurt Çağına geç'), desc: tr('Şehir Merkezinden çağ atla'),
+    id: 'age', title: tr('Tunç Ustaları'), objective: tr('Şehir Merkezinden Yükseliş Çağına geç'), desc: tr('Şehir Merkezinden çağ atla'),
     lines: [tr('Güneyden tüccarlar geldi; tunç işlemeyi biliyorlar. Çağ atlama zamanı!'),
-      tr('Şehir Merkezini seç ve kartta parlayan Çağ Atla düğmesine bas. Bozkurt Çağı için üç farklı bina türü ve bir Kışla gerekir; ikisi de sende var.'),
+      tr('Şehir Merkezini seç ve kartta parlayan Çağ Atla düğmesine bas. Yükseliş Çağı için üç farklı bina türü ve bir Kışla gerekir; ikisi de sende var.'),
       tr('Beklerken köylülerin çalışmaya devam etsin.')],
     hl: ['age'],
     enter: (g) => { if (topUp(g, { food: 1000, wood: 500 })) g.events.emit('notify', { text: tr('Tüccarlar erzak bıraktı'), type: 'good' }); },

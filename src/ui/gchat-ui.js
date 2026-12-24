@@ -3,6 +3,7 @@
 // opens, then each new line through the inbox long-poll the game already keeps (main.js -> gchatIn), so it costs no
 // extra connection. Community rules are shown once before the first line. A name opens a small profile card with
 // "Arkadaş Ekle" and "Davet Et". Every name and line goes in via textContent.
+import { GUEST } from '../testmode.js';
 import { avatarEl, rankBadge, placementBadge } from './cloud-ui.js';
 import { levelOf } from '../rank.js';
 import { logChat, clipChat, FB_MAX, chatMax } from '../chatlog.js';
@@ -452,7 +453,7 @@ export function gchatPanel(ui, opts) {
     }, 300000);
   }
   if (!cloud || !cloud.loggedIn) {
-    list.append(h('div', 'prof-dim gc-empty', tr('Sohbet için giriş yap.')));
+    list.append(h('div', 'prof-dim gc-empty', GUEST ? tr('Misafir girişinde sohbet kapalı. Oda kurup arkadaşınla oynayabilirsin.') : tr('Sohbet için giriş yap.')));
     form.classList.add('hidden');
     return wrap;
   }

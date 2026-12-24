@@ -3,17 +3,20 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Fx } from './fx.js';
 import { TitanFx } from './titan-fx.js';
+import { RiteView } from './rite-view.js';
 import { EntityView } from './entities.js';
 import { WorldBatches, Scenery } from './world-batches.js';
 import { Floaters } from './floaters.js';
 import { Shake, DamageNumbers, TIER, fallTier } from './feel.js';
 import { OrderLines } from './orderlines.js';
 import { PLAYER_COLORS, BUILDINGS, UNITS } from '../data.js';
-import { glbWarm } from './glb-models.js';
+import { glbWarm, eraSettled, setGlbFastPrep } from './glb-models.js';
 import { texturize } from './textures.js';
 import { GroundPaint, groundMaterial, groundTextures, setLayers, LAY } from './ground.js';
 import { loadNature, natureVersion, natureGeo, plainNature, leafMaterial, rockMaterial, TREES_OF } from './nature.js';
-import { SoftFog, TIERS, firstTier, saveTier } from './hafif.js';
+import { ONE, SoftFog, TIERS, firstTier, oldGL, saveTier } from './hafif.js';
+import { SmoothEdges } from './kenar.js';
+import { ReadyPrograms } from './hazir.js';
 
 const HORIZON = 0xc4dcee;
 const ZENITH = 0x3a7bd0;
@@ -92,13 +95,13 @@ const SUN_BASE = 2.6;
 const NIGHT = { exposure: 0.92, hemi: [0x6a8cc4, 0x141c2c], hemiI: 0.62, moon: 0xaac6f0, moonI: 1.8, fog: 0x1c3456, zenith: 0x050a13, glow: 0xffa04a, glowMax: 4 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const TREE_CHUNK = 24;   // tiles per side of one tree draw chunk (see _buildTrees)
+const TREE_CHUNK = 16;   // tiles per side of one tree draw chunk (merged into one draw per species by WorldBatches)
 const WORLD_MACRO = 96;  // tiles per side of a spatial group of tree / decor chunks (frustum + shadow culled)
 // The ground of a map bigger than TERRAIN_WHOLE tiles is drawn in chunks of TERRAIN_CHUNK x TERRAIN_CHUNK tiles
 // that share the one set of vertices (position, normal, uv, colour) and only split the triangle list, so the
 // camera skips what it does not see; the same vertices and triangles, so the same picture and no seams.
 // (TERRAIN_WHOLE = Infinity: one never-culled mesh of the whole map, as before)
-const TERRAIN_CHUNK = 64, TERRAIN_WHOLE = 128;
+const TERRAIN_CHUNK = 32, TERRAIN_WHOLE = 64;
 
 function hash2(x, z) {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
@@ -263,15 +266,18 @@ export class Renderer {
         throw e;
       }
     }
+    oldGL(r);
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.05;
     r.outputColorSpace = THREE.SRGBColorSpace;
     // Shadow-only batches set their camera count to zero in onBeforeRender.
     // Three r160 otherwise binds a program, uniforms and VAO before noticing
     // the empty draw. Keep both passes' object callbacks and uploads intact.
-    const submit = r.renderBufferDirect;
+    const submit = r.renderBufferDirect, ready = this.ready = new ReadyPrograms(r); this.eraSettled = eraSettled;      // (the loading screen of ui.js asks)
+    r.debug.checkShaderErrors = typeof location !== 'undefined' && /[?&]gldebug\b/.test(location.search);   // (asking for errors waits for the driver)
     r.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
       if (geometry.drawRange.count === 0 || (object.isInstancedMesh && object.count === 0)) return;
+      if (!ready.ok(material, object)) return;
       return submit.call(this, camera, scene, geometry, material, object, group);
     };
     r.shadowMap.enabled = TIERS[this.tier].shadow > 0;
@@ -280,7 +286,7 @@ export class Renderer {
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, TIERS[this.tier].pr));
     // a lost WebGL context (driver reset, GPU memory) shows a black canvas: let the browser restore it
     canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); console.warn('[Renderer] WebGL context lost'); this._ctxLost = true; }, false);
-    canvas.addEventListener('webglcontextrestored', () => { console.warn('[Renderer] WebGL context restored'); this._ctxLost = false; this._arAvg = null; this._softFog.lost(); }, false);
+    canvas.addEventListener('webglcontextrestored', () => { console.warn('[Renderer] WebGL context restored'); this._ctxLost = false; this._arAvg = null; this._softFog.lost(); if (this._edges) this._edges.lost(); this.ready.lost(); }, false);
 
     this.scene = new THREE.Scene();
     // (Three.js Object3D.updateMatrix() sets matrixWorldNeedsUpdate = true, which forces every child in the scene
@@ -297,7 +303,7 @@ export class Renderer {
     this._c = { tx: 48, tz: 48, dist: 26, yaw: 0, pitch: 0.87 };
 
     // shared uniforms (fog of war, time)
-    this._blankFow = new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.RedFormat, THREE.UnsignedByteType);
+    this._blankFow = new THREE.DataTexture(new Uint8Array([255]), 1, 1, ONE.data, THREE.UnsignedByteType);
     this._blankFow.needsUpdate = true;
     this._softFog = new SoftFog();
     this.shared = { uFow: { value: this._blankFow }, uFowS: { value: this._blankFow }, uMapSize: { value: 96 }, uTime: { value: 0 }, uEdge: { value: 0 } };
@@ -309,10 +315,10 @@ export class Renderer {
     const sun = (this.sun = new THREE.DirectionalLight(0xffedcf, 3.0));
     sun.castShadow = TIERS[this.tier].shadow > 0;
     sun.shadow.mapSize.setScalar(TIERS[this.tier].shadow || 1024);
-    sun.shadow.bias = -0.0005;
-    sun.shadow.normalBias = 0.06;
-    sun.shadow.camera.near = 1;
-    sun.shadow.camera.far = 300;
+    sun.shadow.bias = -0.00035;
+    sun.shadow.normalBias = 0.032;
+    sun.shadow.camera.near = 20;
+    sun.shadow.camera.far = 260;
     this.scene.add(sun);
     this.scene.add(sun.target);
     this._shadowHalf = 0;
@@ -333,7 +339,7 @@ export class Renderer {
     this.scene.add(this.sky);
 
     this.fx = new Fx(this.scene);
-    this.titanFx = new TitanFx(this.scene, this.fx, (x, z) => this.groundY(x, z)); this.titanFx.quality = this.tier; this._mouth = new THREE.Vector3();
+    this.titanFx = new TitanFx(this.scene, this.fx, (x, z) => this.groundY(x, z)); this.titanFx.quality = this.tier; this._mouth = new THREE.Vector3(); this.riteView = new RiteView(this.scene, (x, z) => this.groundY(x, z));
     this._atmoAge = -1; this._atmoT = { h: new THREE.Color(HORIZON), z: new THREE.Color(ZENITH), s: new THREE.Color(0xffedcf), d: FOG_DENSITY };
     this._fogD = FOG_DENSITY; this._sunBoost = 0; this._celebrate = [];
     this.world = null;
@@ -355,6 +361,7 @@ export class Renderer {
     this._worldMacro = null;
     this._warned = false;
 
+    this._drawScene = () => this.renderer.render(this.scene, this.camera);
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -396,10 +403,11 @@ export class Renderer {
       sh.uniforms.uFow = u.uFow; sh.uniforms.uFowS = u.uFowS; sh.uniforms.uMapSize = u.uMapSize; sh.uniforms.uTime = u.uTime; sh.uniforms.uEdge = u.uEdge;
       let bv = '#include <begin_vertex>\n';
       if (sway > 0) {
+        sh.uniforms.uSway = { value: sway };
         bv += `#ifdef USE_INSTANCING
         float swP = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 0.93;
-        transformed.x += sin(uTime * 1.7 + swP) * ${sway.toFixed(4)} * position.y;
-        transformed.z += cos(uTime * 1.3 + swP * 1.3) * ${(sway * 0.7).toFixed(4)} * position.y;
+        transformed.x += sin(uTime * 1.7 + swP) * uSway * position.y;
+        transformed.z += cos(uTime * 1.3 + swP * 1.3) * (uSway * 0.7) * position.y;
         #endif\n`;
       }
       if (hide) {
@@ -407,7 +415,7 @@ export class Renderer {
         transformed *= step(0.02, texture2D(uFow, instanceMatrix[3].xz / uMapSize).r);   // (owner 2026-12-12: no seed-like growing as the fog fades in; full size once explored)
         #endif\n`;
       }
-      sh.vertexShader = 'uniform sampler2D uFow;\nuniform float uMapSize;\nuniform float uTime;\nvarying vec2 vFowUv;\n' +
+      sh.vertexShader = 'uniform sampler2D uFow;\nuniform float uMapSize;\nuniform float uTime;\n' + (sway > 0 ? 'uniform float uSway;\n' : '') + 'varying vec2 vFowUv;\n' +
         sh.vertexShader
           .replace('#include <begin_vertex>', bv)
           .replace('#include <project_vertex>', `#include <project_vertex>
@@ -433,7 +441,7 @@ export class Renderer {
       sh.fragmentShader = 'uniform sampler2D uFow;\nuniform sampler2D uFowS;\nuniform float uMapSize;\nuniform float uEdge;\nvarying vec2 vFowUv;\n' +
         sh.fragmentShader.replace('#include <dithering_fragment>', fowLine + '#include <dithering_fragment>');
     };
-    mat.customProgramCacheKey = () => 'otuken_' + sway.toFixed(4) + '_' + (hide ? 1 : 0) + (opt.outside ? '_out' : '') + (prevKey ? '_' + prevKey : '');
+    mat.customProgramCacheKey = () => 'otuken_' + (sway > 0 ? 1 : 0) + '_' + (hide ? 1 : 0) + (opt.outside ? '_out' : '') + (prevKey ? '_' + prevKey : '');
     return mat;
   }
 
@@ -547,7 +555,7 @@ export class Renderer {
     this._fowSums = [new Uint16Array(n), new Uint16Array(n)];
     this._fowLo = [new Int32Array(N), new Int32Array(N)];
     this._fowHi = [new Int32Array(N), new Int32Array(N)];
-    const t = (this.fowTex = new THREE.DataTexture(this._fowBlur, N, N, THREE.RedFormat, THREE.UnsignedByteType));
+    const t = (this.fowTex = new THREE.DataTexture(this._fowBlur, N, N, ONE.data, THREE.UnsignedByteType));
     t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter;
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     t.needsUpdate = true;
@@ -1123,7 +1131,7 @@ export class Renderer {
     const N = this.N, W = N + 1, H = this._heights || this.game.map.heights;
     const d = new Uint8Array(W * W);
     for (let i = 0; i < d.length; i++) d[i] = clamp(-H[i] / 1.4, 0, 1) * 255;
-    const dt = (this.depthTex = new THREE.DataTexture(d, W, W, THREE.RedFormat, THREE.UnsignedByteType));
+    const dt = (this.depthTex = new THREE.DataTexture(d, W, W, ONE.data, THREE.UnsignedByteType));
     dt.magFilter = dt.minFilter = THREE.LinearFilter;
     dt.needsUpdate = true;
     this.waterU = {
@@ -1324,7 +1332,7 @@ export class Renderer {
     const rnd = mulberry((this.game.cfg && this.game.cfg.seed) || 1337);
     const d = this._dummy;
     const KD = this.climate || CLIMATES.temperate;
-    const CH = 32, cs = Math.ceil(N / CH);
+    const CH = 16, cs = Math.ceil(N / CH);
     const put = (map, x, y, z, matEl, col, rad, sink) => {
       const ck = Math.floor(z / CH) * cs + Math.floor(x / CH);
       let c = map.get(ck);
@@ -1446,17 +1454,26 @@ export class Renderer {
     const vis = (x, z) => this._fogAt(x, z) === 2;
     // the camera trembles for what falls or lands near where the player looks (never over the menu's village)
     const jolt = (k, x, z) => { if (!this._night) this.shake.hit(k, Math.hypot(x - this._c.tx, z - this._c.tz), this._c.dist); };
+    // how strong a titan's blow is, with all its owner has learnt, against the same titan fresh from the gate
+    const titanPow = (a) => { const U = UNITS[a.type], p = g.players[a.owner], m = p && p.mods; return m ? Math.min(1.7, Math.pow((U.atk + ((m.atk && m.atk[U.cls]) || 0)) * (1 + ((m.atkMul && m.atkMul[U.cls]) || 0)) / U.atk, 1.4) * Math.pow(U.atk / 48, .3)) : 1; };
+    this.titanFx.clear(); this.riteView.clear();
+    this.titanFx.onLand = (x, z, hard, strong, of) => { if (!vis(x, z)) return; jolt(Math.min(.95, TIER.titanHit * hard * (this.tier === 'low' ? .6 : 1)), x, z); if (strong > 0 && this.entityView) this.entityView.toss(x, z, 2.6 * strong, strong, of); };
+    if (this.entityView) { this.entityView.onStep = (x, z, big) => { this.titanFx.step(x, z, Math.min(1.7, big / 3.4)); jolt(.10, x, z); }; this.entityView.onSlam = (x, z) => { jolt(TIER.titanHit * 1.2, x, z); }; }
+    on('titan-rise', ({ id, type, owner, x, z }) => {
+      if (this.entityView) this.entityView.rise(id, x, z); if (!vis(x, z)) return;
+      const c = (g.players[owner] || {}).civ || ''; this.titanFx.rise(c, x, z, type === 'evren' || (type === 'tugrul' && c !== 'bizans' && c !== 'cin'));
+    });
     // a titan strikes (titan-fx.js): the giant's club lands before him, the flying ones' breath takes its time to the target
     on('attack', ({ attacker: a, target: t }) => {
       const U = a && t && UNITS[a.type]; if (!U || !U.titan || !vis(t.x, t.z)) return;
       const dx = t.x - a.x, dz = t.z - a.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, civ = (g.players[a.owner] || {}).civ || '';
       if (a.type !== 'tugrul' && a.type !== 'evren') {
-        const r = Math.max(1.2, Math.min(d, 3)); jolt(TIER.titanHit, t.x, t.z);
-        this.titanFx.strike(a.type, civ, a.x + ux * r, a.z + uz * r, ux, uz, t.kind === 'building'); return;
+        const r = Math.max(1.6, Math.min(d, 3.4));
+        this.titanFx.strike(a.type, civ, a.x + ux * r, a.z + uz * r, ux, uz, t.kind === 'building', this.entityView ? this.entityView.blowDelay(a.id) : 0, titanPow(a), a.owner); return;
       }
-      const T = Math.max(0.14, 0.1 + d / 22), m = this.entityView && this.entityView.mouthOf(a.id, this._mouth);
+      const T = Math.max(0.14, 0.1 + d / 22) + (this.entityView ? this.entityView.blowDelay(a.id) * .5 : 0), m = this.entityView && this.entityView.mouthOf(a.id, this._mouth);
       if (m) this.titanFx.breath(a.type, civ, m.x, m.y, m.z, t.x, this.groundY(t.x, t.z) + 0.7, t.z, T);
-      this.titanFx.strike(a.type, civ, t.x, t.z, ux, uz, t.kind === 'building', T); jolt(TIER.titanHit, t.x, t.z);
+      this.titanFx.strike(a.type, civ, t.x, t.z, ux, uz, t.kind === 'building', T, titanPow(a), a.owner);
     });
     on('hit', ({ target, x, y, z, proj, dmg }) => {
       const px = x != null ? x : target && target.x, pz = z != null ? z : target && target.z;
@@ -1499,7 +1516,7 @@ export class Renderer {
     on('death', ({ e }) => {
       if (!e || !vis(e.x, e.z)) return;
       const y = this.groundY(e.x, e.z);
-      if (e.kind === 'building') jolt(fallTier(e.size || 2), e.x, e.z); else if (UNITS[e.type]?.titan) { jolt(TIER.titanFall, e.x, e.z); this.titanFx.fall(e.type, (g.players[e.owner] || {}).civ || '', e.x, e.z); }
+      if (e.kind === 'building') jolt(fallTier(e.size || 2), e.x, e.z); else if (UNITS[e.type]?.titan) { this.titanFx.fall(e.type, (g.players[e.owner] || {}).civ || '', e.x, e.z, 1.05); }
       if (e.kind === 'building') {
         const s = (e.size || 2) * 0.35;
         for (let i = 0; i < 4; i++) {
@@ -1513,7 +1530,7 @@ export class Renderer {
           this.fx.burst(i % 3 === 0 ? 'build' : 'debris', e.x + ox, y + 0.3 + Math.random() * 1.2, e.z + oz);
           if (i % 2 === 0) this.fx.burst('dust', e.x + ox, y + 0.2, e.z + oz);
         }
-      } else if (e.kind === 'unit') {
+      } else if (e.kind === 'unit' && (e.naval || UNITS[e.type]?.titan || UNITS[e.type]?.siege)) {      // (people and beasts raise theirs when they strike the ground: entities.js _thrown)
         this.fx.burst('dust', e.x, y + 0.2, e.z);
       }
     });
@@ -1599,22 +1616,39 @@ export class Renderer {
     this.quality = TIERS[q] ? q : 'auto';
     this._setTier(this.quality === 'auto' ? firstTier() : this.quality);
   }
-  _setTier(t) {
+  // a match is loading: what a step down in the last match left for later (see _setTier) is done now, behind the loading screen
+  settleTier() { if (this._later) { const t = this.tier; this._later = this._shOff = false; this._tierSet = null; this._setTier(t); } }
+  // inPlay: the game itself steps down in the middle of a match. Turning the shadow maps off, or changing their kind, builds every program
+  // of the scene again (a stop of 1.5-2.5 s on a weak chip, or a picture without the village until they are ready): the programs stay as they
+  // are, the shadows are only no longer drawn (_shOff: their matrix points outside the map, so the shaders skip the reads)
+  _setTier(t, inPlay) {
     const T = TIERS[t] || TIERS.mid, low = t === 'low', was = this._tierSet;
     this.tier = this._tierSet = t; if (this.titanFx) this.titanFx.quality = t; this._arStep = null; this._arAvg = null; this._arT = performance.now();
     // (low quality also drops the HUD's frosted-glass blur: it costs GPU time every frame over the map; theme3.css .gfx-low)
     if (typeof document !== 'undefined') document.documentElement.classList.toggle('gfx-low', low);
-    if (typeof document !== 'undefined') document.documentElement.classList.toggle('gfx-lite', !T.aa);
+    if (typeof document !== 'undefined') document.documentElement.classList.toggle('gfx-lite', t !== 'high');
     if (was === t) return;
+    const prevShEn = this.renderer.shadowMap.enabled, prevShType = this.renderer.shadowMap.type;
+    const keep = !!(inPlay && prevShEn); if (keep) this._later = true;
+    this._shOff = keep && !(T.shadow > 0);
+    const nextShEn = keep || T.shadow > 0, nextShType = keep ? prevShType : T.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, T.pr));
-    this.renderer.shadowMap.enabled = this.sun.castShadow = T.shadow > 0;
-    this.renderer.shadowMap.type = T.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.renderer.shadowMap.enabled = this.sun.castShadow = nextShEn;
+    this.renderer.shadowMap.type = nextShType;
     if (T.shadow && this.sun.shadow.mapSize.x !== T.shadow) { this.sun.shadow.mapSize.setScalar(T.shadow); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
     if (this.decor) {
       for (const m of this.decor.grass) m.visible = !low;
       for (const m of this.decor.flowers) m.visible = !low;
     }
-    this.scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
+    if (prevShEn !== nextShEn || (nextShEn && prevShType !== nextShType)) {
+      const seen = new Set();
+      this.scene.traverse((o) => {
+        const m = o.material;
+        if (!m || Array.isArray(m) || seen.has(m)) return;
+        seen.add(m);
+        if (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) m.needsUpdate = true;
+      });
+    }
     this.resize();
   }
 
@@ -1871,7 +1905,7 @@ export class Renderer {
     // sun: slow drift, shadow frustum follows camera target
     const az = 0.85, el = 0.92;   // (owner 2026-12-11: the slow sun drift turned the shadow map a hair every frame - shadows flickered; the sun now stands still)
     this.sunDir.set(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).normalize();
-    const half = Math.ceil(clamp(c.dist * 1.05, 16, 80) / 8) * 8;   // (in steps: a frustum that resizes every zoom frame made shadows shimmer)
+    const half = Math.ceil(clamp(c.dist * 0.88, 16, 72) / 4) * 4;   // tight view-fitted shadow bounds: sharper texels and fewer off-screen casters
     const sc = this.sun.shadow.camera;
     if (Math.abs(half - this._shadowHalf) > 0.5) {
       this._shadowHalf = half;
@@ -1970,9 +2004,19 @@ export class Renderer {
     this._updateCamera(dt);
     const camFr = this._camFr.setFromProjectionMatrix(this._frM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
     let shFr = null;
-    if (this.renderer.shadowMap.enabled && this.sun.castShadow) {
-      this.sun.updateMatrixWorld();
-      this.sun.shadow.updateMatrices(this.sun);
+    if (this._shOff) {
+      this.renderer.shadowMap.autoUpdate = this.renderer.shadowMap.needsUpdate = false; if (this._shLast) this._shLast.x = 1e9;
+      this.sun.shadow.matrix.set(0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1);
+    } else if (this.renderer.shadowMap.enabled && this.sun.castShadow) {
+      // (2026-12-24) the shadows cost about as much as the picture itself: below the top tier they are drawn anew every other
+      // frame only. In between the old map stays with the old light matrix, so nothing slides; a camera jump draws them at once
+      const sm = this.renderer.shadowMap, sp = this.sun.target.position, L = this._shLast || (this._shLast = { x: 1e9, z: 0, d: 0, n: 0 }), d = this._c ? this._c.dist : 0;
+      const now = this.tier === 'high' || ++L.n > 1 || Math.abs(sp.x - L.x) + Math.abs(sp.z - L.z) > 1.5 || Math.abs(d - L.d) > 1.5;
+      sm.autoUpdate = false;
+      if (now) {
+        this.sun.updateMatrixWorld(); this.sun.shadow.updateMatrices(this.sun);
+        sm.needsUpdate = true; L.n = 0; L.x = sp.x; L.z = sp.z; L.d = d;
+      }
       shFr = this.sun.shadow.getFrustum();
     }
     if (this.game) {
@@ -1992,15 +2036,19 @@ export class Renderer {
     this._updateFlashes(dt);
     this._updateAtmosphere(dt);
     this.fx.scale = (this._h * this.renderer.getPixelRatio() * 0.5) / Math.tan((this.camera.fov * Math.PI) / 360);
-    this.fx.update(dt); this.titanFx.update(dt);
+    this.fx.update(dt); this.titanFx.update(dt); this.riteView.update(dt, this.game, this._riteSeen || (this._riteSeen = (x, z) => this._fogAt(x, z) === 2));
     this.floaters.update(dt, this._fv);
     this.dmgNums.update(dt, this._fv); this.shake.update(dt);
     // (a resolution change clears the canvas: it happens right before drawing, so no frame is left black)
     this._adaptResolution();
-    try { glbWarm(this.renderer); } catch (err) { /* warming is only a head start */ }
+    const isLoading = performance.now() < (this.loadingTo || 0);
+    setGlbFastPrep(isLoading);
+    try { glbWarm(this.renderer, this.scene, this.camera, this.ready, isLoading); } catch (err) { /* warming is only a head start */ }
     try {
       this.shared.uFowS.value = this._softFog.update(this.renderer, this.fowTex, this.N) || this._blankFow;
-      this.shake.draw(this.camera, this._c.dist, () => this.renderer.render(this.scene, this.camera));
+      this.shake.draw(this.camera, this._c.dist, this._drawScene);
+      if (TIERS[this.tier].fx && !gl.getContextAttributes().antialias) (this._edges || (this._edges = new SmoothEdges())).draw(this.renderer);
+      this.ready.step(this.scene, this.camera, isLoading);
     } catch (err) {
       // Loss can occur inside the draw, before webglcontextlost is dispatched.
       // Three r160 passes a null createShader result straight to shaderSource.
@@ -2029,7 +2077,7 @@ export class Renderer {
   _stepDown() {
     const t = this.tier === 'high' ? 'mid' : 'low';
     if (!this._td) this._td = { tier: this.tier, avg: this._arAvg };
-    saveTier(t); this._setTier(t);
+    saveTier(t); this._setTier(t, true);
   }
   // Dynamic resolution: when frames stay slow (under ~45 fps for 2 s) the render resolution steps down a little,
   // and it steps back up once frames are fast again for a while. Smoothness first; the HUD is not affected.
@@ -2054,7 +2102,7 @@ export class Renderer {
       else if (pr <= minPr + 0.01) {
         this._arT = now; const cap = this._arCapAvg = this._arAvg, td = this._td; this._arStep = null; this._td = null;
         // (no tier was any faster either: it is not the drawing. Back to the look it started with)
-        if (td && cap > td.avg * 0.9) { saveTier(td.tier); this._setTier(td.tier); this._arCapAvg = cap; return; }
+        if (td && cap > td.avg * 0.9) { saveTier(td.tier); this._setTier(td.tier, true); this._arCapAvg = cap; return; }
         this.renderer.setPixelRatio(st.pr); this.resize();
         return;
       }

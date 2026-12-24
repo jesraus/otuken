@@ -40,12 +40,12 @@ ok(html.indexOf('<script type="importmap">') < html.indexOf('<link rel="modulepr
 
 console.log('what the loader writes');
 const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
-function run({ sha = 'a'.repeat(40), host = 'otuken.example', search = '', lang = ['tr-TR'], stored = null } = {}) {
+function run({ sha = 'a'.repeat(40), host = 'otuken.example', search = '', lang = ['tr-TR'], stored = null, old = false } = {}) {
   const written = [];
   const document = {
     querySelector: () => ({ content: sha }), write: (s) => written.push(s), getElementById: () => null, documentElement: { classList: { add() {} } },
   };
-  const ctx = vm.createContext({ window: {}, document, location: { hostname: host, search }, console, navigator: { languages: lang, language: lang[0] }, localStorage: { getItem: () => stored } });
+  const ctx = vm.createContext({ atob, window: old ? {} : { CSS: { supports: () => true }, HTMLScriptElement: { supports: () => true } }, CSS: { supports: () => true }, document, location: { hostname: host, search }, console, navigator: { languages: lang, language: lang[0] }, localStorage: { getItem: () => stored } });
   vm.runInContext(inline[1], ctx);
   return written.filter((w) => w.includes('modulepreload')).map((w) => /href="([^"]+)"/.exec(w)[1]);
 }
@@ -62,6 +62,8 @@ ok(!w.some((u) => u.includes('/i18n/en-')), 'Turkish among the browser\'s langua
 w = run({ search: '?eskimenu' });
 ok(w.length === p.PRE.length, '?eskimenu: without the new menu\'s modules');
 ok(run({ sha: '' }).length === 0 && run({ host: 'localhost' }).length === 0, 'no commit / a local server: nothing is preloaded from the CDN');
+
+ok(run({ old: true }).length === 0, 'an old browser: no modules, it gets eski/oyun.js');
 
 console.log('nothing waits in a module\'s top level');
 const topAwait = (rel) => /^(?:const|let|var)?[^\n]*\bawait\b/m.test(stripComments(fs.readFileSync(path.join(ROOT, rel), 'utf8')).split(/\r?\n/).filter((l) => /^\S/.test(l) && !/^(async |export async |function |export function )/.test(l)).join('\n'));

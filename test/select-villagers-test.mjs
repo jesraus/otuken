@@ -70,8 +70,8 @@ if (Audio) {
   a.ctx.createBiquadFilter = () => ({ frequency: {}, Q: {}, connect() {}, disconnect() {} });
   a.gains = { sfx: {} }; a.background = false; a.demo = false;
   a.game = { getEntity: () => ({ kind: 'unit', dead: false, owner: 0, type: 'villager', id: 1, x: 10, z: 10 }) };
-  a._isMine = () => true; a._voFor = () => 'vm1'; a._want = () => {};
-  a.buffers = new Map([['vo/vm1_tr_food1', { n: 1 }], ['vo/vm1_tr_food2', { n: 2 }]]);
+  a._isMine = () => true; a._voFor = () => 'e1'; a._want = () => {};
+  a.buffers = new Map([['vo/e1_tr_food1', { n: 1 }], ['vo/e1_tr_food2', { n: 2 }]]);
   const picks = [];
   for (let i = 0; i < 12; i++) {
     a._vo = { end: 0, src: null, at: -10, hist: a._vo ? a._vo.hist : {} };

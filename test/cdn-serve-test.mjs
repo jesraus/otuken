@@ -1,4 +1,4 @@
-// Ötüken - how the page is served (README: How the live site is served): with RENDER_GIT_COMMIT the server fills the
+// Ötüken - how the page is served (README: How the live site is served): with OTUKEN_CDN_COMMIT the server fills the
 // commit into index.html and the page's loaders take style.css and src/main.js from jsDelivr at that commit, with this
 // host as the fallback; without it the page is the file on disk and everything comes from the host. Also: the CSP
 // hashes match the served inline scripts, ETag / 304 / gzip of the page, the favicons stay on the host, and the two
@@ -47,8 +47,8 @@ function runLoaders(html, { host = 'otuken.onrender.com', search = '', failCdn =
     createElement: () => ({ type: '', src: '', onerror: null }),
     body: { appendChild: (s) => { scripts.push(s.src); if (failCdn && s.src.startsWith('https://') && s.onerror) s.onerror(); } },
   };
-  const window = {};
-  const ctx = vm.createContext({ window, document, location: { hostname: host, search }, console: { warn: (t) => warns.push(t) } });
+  const CSS = { supports: () => true }, window = { CSS, HTMLScriptElement: { supports: () => true } };   // (a present-day browser; an old one gets eski/oyun.js)
+  const ctx = vm.createContext({ atob, CSS, window, document, location: { hostname: host, search }, console: { warn: (t) => warns.push(t) } });
   vm.runInContext(head, ctx);
   const cssFirst = cssEl && cssEl.href;
   if (failCdn && cssEl && cssEl.onerror) cssEl.onerror();
@@ -57,10 +57,10 @@ function runLoaders(html, { host = 'otuken.onrender.com', search = '', failCdn =
 }
 
 const disk = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const live = await startServer({ RENDER_GIT_COMMIT: SHA });
+const live = await startServer({ OTUKEN_CDN_COMMIT: SHA });
 const plain = await startServer({});
 try {
-  console.log('with RENDER_GIT_COMMIT');
+  console.log('with OTUKEN_CDN_COMMIT');
   const r = await fetch(live.base + '/', { headers: { 'accept-encoding': 'identity' } });
   const html = await r.text(), csp = r.headers.get('content-security-policy-report-only') || '', etag = r.headers.get('etag');
   ok(r.status === 200 && html.includes('<meta name="otuken-cdn" content="' + SHA + '">'), 'the commit is filled into index.html');
@@ -110,10 +110,10 @@ try {
   ok(L.css === './style.css' && L.scripts.join(' ') === './src/main.js', '?cdn=1 without a commit: still the host');
 
   console.log('a bad commit value');
-  const bad = await startServer({ RENDER_GIT_COMMIT: 'abc"><script>' });
+  const bad = await startServer({ OTUKEN_CDN_COMMIT: 'abc"><script>' });
   try {
     const h3 = await (await fetch(bad.base + '/')).text();
-    ok(h3 === disk, 'a RENDER_GIT_COMMIT that is not 40 hex digits is ignored');
+    ok(h3 === disk, 'an OTUKEN_CDN_COMMIT that is not 40 hex digits is ignored');
   } finally { bad.p.kill(); }
 } finally {
   live.p.kill(); plain.p.kill();

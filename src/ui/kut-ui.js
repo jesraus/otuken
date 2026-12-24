@@ -1,7 +1,7 @@
 // The age-up choice (four blessings, at most two), the gods' one-time powers in the HUD and the civilization picker
 // (owner 2026-12-22). The rules are in src/sim/kut.js; pictures: assets/cards/<id>.webp. DOM only.
-import { BOONS, CIVS, CIV_IDS, POWERS, PICK_MAX, boonsOf, titanOf } from '../sim/kut.js';
-import { AGES, UNITS } from '../data.js';
+import { BOONS, CIVS, CIV_IDS, POWERS, PICK_MAX, boonsOf, titanOf, ageName } from '../sim/kut.js';
+import { UNITS } from '../data.js';
 import { ico, IMG_ICONS } from '../icons.js';
 import { assetUrls } from '../cdn.js';
 import { tr } from '../i18n.js';
@@ -21,10 +21,10 @@ export const cardArt = (id, emblem) => {
 // opens the choice for `age`; onGo(ids) starts the age-up. The match goes on behind it (it also runs in multiplayer).
 export function ageChoice(ui, age, onGo) {
   ui.kutClose?.();
-  const a = AGES[age], picks = [];
+  const civ = ui.game?.players?.[ui._me()]?.civ || 'turk', picks = [];
   const o = el('div', 'kut-ov'), box = el('div', 'kut-box'); ui.kutEl = o; o.append(box); ui.root.classList.add('kut-acik');   // (the HUD steps aside: only the land and the four cards)
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
-  box.append(el('div', 'kut-kicker', tr('Yeni çağ: {0}', tr(a.name))), el('h2', 'kut-title', tr('Güçlerini seç')),
+  box.append(el('div', 'kut-kicker', tr('Yeni çağ: {0}', tr(ageName(age, civ)))), el('h2', 'kut-title', tr('Güçlerini seç')),
     el('p', 'kut-sub', tr('Çağ atlayınca kazanacağın en fazla {0} özelliği seç. Bu seçim maç boyunca geçerli.', PICK_MAX)));
   const row = el('div', 'kut-cards'); box.append(row);
   const foot = el('div', 'kut-foot'), no = el('button', 'mbtn kut-no', tr('Vazgeç')), go = el('button', 'mbtn primary kut-go');
@@ -34,7 +34,7 @@ export function ageChoice(ui, age, onGo) {
     go.textContent = picks.length ? tr('Çağ atla ({0}/{1})', picks.length, PICK_MAX) : tr('Önce seçimini yap');
     go.disabled = !picks.length;
   };
-  boonsOf(age).forEach((b, i) => {
+  boonsOf(age, civ).forEach((b, i) => {
     const c = el('button', 'kut-card'); c.type = 'button'; c.style.setProperty('--i', String(i));
     c.append(cardArt(b.id), el('span', 'kut-who', tr(b.who)), el('b', 'kut-name', tr(b.name)), el('span', 'kut-desc', tr(b.desc)));
     c.append(el('i', 'kut-key', String(i + 1)), el('i', 'kut-tik', tr('Seçildi')));

@@ -1,0 +1,9 @@
+/* Ötüken - what only an old, weak computer gets (tools/build-eski.mjs): no blur, no endless animation, no heavy shadow */
+.eski #boot-splash { align-items: center; }
+.eski *, .eski *::before, .eski *::after { -webkit-backdrop-filter: none !important; }
+.bs-uyari { max-width: none !important; }
+input[type=range] { -webkit-appearance: none; height: 20px; background: transparent; }
+input[type=range]::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: rgba(214, 200, 164, .55); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #f1e7c8; }
+.modal.t3-pause > .mbtn { max-height: 44px; }
+@media (max-width: 1100px) { .selpanel .scs .sc .gi, .selpanel .scs .sc b i { display: none; } }

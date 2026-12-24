@@ -10,7 +10,7 @@ const warn = (c, m) => { if (!c) warns.push(m); };
 // ---- data checks
 ok(AGES.length === 5 && RES.length === 4 && PLAYER_COLORS.length >= 8, 'data arrays');
 for (const id of ['villager', 'spearman', 'swordsman', 'archer', 'lightcav', 'heavyinf', 'crossbow', 'knight', 'ram', 'catapult', 'musketeer', 'cannon', 'cuirassier', 'rifleman', 'artillery']) ok(UNITS[id], 'unit ' + id);
-for (const id of ['towncenter', 'house', 'farm', 'barracks', 'archery', 'stable', 'blacksmith', 'market', 'storage', 'tower', 'wall', 'gate', 'university', 'castle', 'siege', 'factory']) ok(BUILDINGS[id], 'building ' + id);
+for (const id of ['towncenter', 'house', 'farm', 'barracks', 'archery', 'stable', 'blacksmith', 'market', 'storage', 'tower', 'wall', 'gate', 'university', 'castle', 'siege']) ok(BUILDINGS[id], 'building ' + id);
 for (const b of Object.values(BUILDINGS)) { for (const u of b.trains || []) ok(UNITS[u], b.id + ' trains unknown ' + u); for (const t of b.researches || []) ok(TECHS[t], b.id + ' researches unknown ' + t); }
 
 let g = new Game({ mapSize: 256, enemies: 1, difficulty: 'hard', startRes: 'normal', startAge: 0, sandbox: false, seed: 7 });   // (the smallest size since 2026-11-13)
@@ -81,7 +81,7 @@ function human(game) {
   if (cnt('pasture') < 1) build(game, 'pasture');   // (the first age's food building)
   if (cnt('barracks') < 1 && cnt('farm') + cnt('pasture') >= 1) build(game, 'barracks');
   if (cnt('storage') < 1 && cnt('barracks') >= 1) build(game, 'storage');
-  for (const t of ['archery', 'stable', 'blacksmith', 'market', 'tower', 'university', 'siege', 'castle', 'factory']) if (cnt(t) < 1 && cnt('barracks') >= 1) build(game, t);
+  for (const t of ['archery', 'stable', 'blacksmith', 'market', 'tower', 'university', 'siege', 'castle']) if (cnt(t) < 1 && cnt('barracks') >= 1) build(game, t);
   const army = game.unitsOf(0).filter(u => UNITS[u.type].cls !== 'civil');
   for (const b of bs) {
     if (!b.done || b.type === 'towncenter') continue;

@@ -143,6 +143,18 @@ function vertices(W) {
   return hv;
 }
 
+// (owner 2026-12-24: "sular bazı yerlerde kurak kalmış") a water tile lies under water with all four corners: thin rivers and
+// lake shores were painted as water while the ground between them stood dry above the waterline
+function wet(W, hv) {
+  const M = W.M, MV = M + 1;
+  for (let k = 0; k < M * M; k++) {
+    const t = W.t[k]; if (t !== 3 && t !== 4) continue;
+    const top = t === 4 ? -0.5 : -0.3, v = ((k / M) | 0) * MV + k % M;
+    for (const c of [v, v + 1, v + MV, v + MV + 1]) if (hv[c] > top) hv[c] = top;
+  }
+  return hv;
+}
+
 // Nile Valley: one great river across the desert from horizon to horizon, its green floodplain with palm groves and
 // fords, dune seas, flat-topped mesas and escarpments, palm oases; far out, the mesas grow into a broken plateau
 export function scriptNile({ N, V, seed, starts, heights, tiles }) {
@@ -220,7 +232,7 @@ export function scriptNile({ N, V, seed, starts, heights, tiles }) {
   }
 
   // out: the playable window into the world, and the whole world for the view beyond the edge
-  const hv = vertices(W), MV = M + 1;
+  const hv = wet(W, vertices(W)), MV = M + 1;
   for (let vz = 0; vz < V; vz++) for (let vx = 0; vx < V; vx++) heights[vz * V + vx] = hv[(vz + B) * MV + vx + B];
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) tiles[z * N + x] = W.t[(z + B) * M + x + B];
   return { B, M, hv, t: W.t };
@@ -279,7 +291,7 @@ const LAYOUT = {
   continent: { sea: 'out', mt: [1, 3] },
   inlandsea: { sea: 'in', mt: [1, 3] },
   islands: { sea: 'all', mt: [0, 2] },
-  // (owner 2026-12-23) far more water than land: small home islands round a wide open sea, the Kraken in its middle
+  // (owner 2026-12-23) far more water than land: the home islands and many islets round a wide open sea, the Kraken in its middle
   kraken: { sea: 'all', open: 1, mt: [0, 1], hill: 0.8 },
   highlands: { mt: [10, 14], hill: 1.8, lakes: 2, riverP: 0.3 },   // (2026-12-14: "Dağ: çok" - was [4, 7], 2-6 % mountain, as much as the other maps; the count grows with the map, below)
   plains: { mt: [0, 1], hill: 0.5, lakes: 1, riverP: 0.4 },
@@ -415,10 +427,13 @@ export function scriptLand(type, { N, V, seed, starts, heights, tiles }) {
 
   // water layout
   if (L.open) {
-    const free = Math.max(24, N * 0.23), C = M / 2, off = c => c.filter(k => dhypot((k % M) - C, ((k / M) | 0) - C) > free);
-    const big = Math.max(19, Math.min(33, Math.sqrt(0.24 * N * N / (PI * S.length))));   // (home islands: about a quarter of the map in all)
-    for (const s of S) { const r = big * R(0.85, 1); W.paint(off(W.clump(s[0], s[1], PI * Math.min(r, 22) * Math.min(r, 22), 0.8, 0.5).concat(isle(s[0], s[1], PI * r * r))), LAND); }
-    for (let i = 0, n = RI(2, 5) + Math.round(M * M / 30000), t = 0; i < n && t < 900; t++) { const p = anyW(), c = off(isle(p[0], p[1], R(90, 700))); if (c.length < 60 || !W.fits(c, { player: 30, land: 8 })) continue; W.paint(c, LAND); i++; }
+    // (owner 2026-12-24: "ana adayı bir tık daha büyüt, çevre adacıkları da çoğalt") the home islands take about three tenths of the
+    // map, and a scatter of islets lies between them, inside the map; the Kraken's own water in the middle stays clear
+    const C = M / 2, off = (c, free) => c.filter(k => dhypot((k % M) - C, ((k / M) | 0) - C) > free), home = Math.max(24, N * 0.2), islet = Math.max(22, N * 0.16);
+    const own = (c, s) => c.filter(k => { const x = k % M, z = (k / M) | 0, d = dhypot(x - s[0], z - s[1]); return S.every(o => o === s || dhypot(x - o[0], z - o[1]) > d + 9); });   // (a strait between two homes)
+    const big = Math.max(21, Math.min(41, Math.sqrt(0.31 * N * N / (PI * S.length))));
+    for (const s of S) { const r = big * R(0.9, 1); W.paint(own(off(W.clump(s[0], s[1], PI * Math.min(r, 24) * Math.min(r, 24), 0.8, 0.5).concat(isle(s[0], s[1], PI * r * r)), home), s), LAND); }
+    for (let i = 0, n = RI(5, 7) + Math.round(N / 26), t = 0; i < n && t < 1500; t++) { const p = anyIn(), c = off(isle(p[0], p[1], R(80, t < 500 ? 420 : 200)), islet); if (c.length < 50 || !W.fits(c, { player: 10, land: 6 })) continue; W.paint(c, LAND); i++; }
   } else if (L.sea === 'all') {
     for (const s of S) { const r = R(30, 40); W.paint(W.clump(s[0], s[1], PI * 24 * 24, 0.8, 0.5).concat(isle(s[0], s[1], PI * r * r)), LAND); }
     isles(RI(4, 8) + Math.round(M * M / 16000), 900, anyW, () => R(120, 1400), { player: 34, land: 7 });
@@ -446,7 +461,7 @@ export function scriptLand(type, { N, V, seed, starts, heights, tiles }) {
   for (let i = 0; i < rivers; i++) {
     const path = riverPath(W, S, R(0.15, 0.5)), line = new Uint8Array(M * M);
     for (const [x, z] of path) line[(z | 0) * M + (x | 0)] = 1;
-    const D = distField(M, line), wv = (i ? 0.6 : 1) * R(1.6, 4), rc = [], vc = [];
+    const D = distField(M, line), wv = i ? R(2.4, 2.9) : R(2.8, 4), rc = [], vc = [];
     for (let k = 0; k < M * M; k++) { if (D[k] <= wv) rc.push(k); if (D[k] <= wv + 7) vc.push(k); }
     W.paint(vc.filter(k => W.t[k] !== 4), { h: 0.7, blend: 6 });
     W.paint(rc, { h: -1.0, blend: 2, t: 4, layers: [[2, 1]], cls: 'water' });
@@ -510,7 +525,7 @@ export function scriptLand(type, { N, V, seed, starts, heights, tiles }) {
     let t = Math.max(0, Math.min(1, (d - 13) / 9)); t = t * t * (3 - 2 * t); W.h[k] = s[2] + (W.h[k] - s[2]) * t;
     if (d >= 14 && W.h[k] > -0.3 && (W.t[k] === 3 || W.t[k] === 4)) W.t[k] = 2;
   }
-  const hv = vertices(W), MV = M + 1;
+  const hv = wet(W, vertices(W)), MV = M + 1;
   for (let vz = 0; vz < V; vz++) for (let vx = 0; vx < V; vx++) heights[vz * V + vx] = hv[(vz + B) * MV + vx + B];
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) tiles[z * N + x] = W.t[(z + B) * M + x + B];
   return { B, M, hv, t: W.t };

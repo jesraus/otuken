@@ -5,10 +5,12 @@
 // strokes) and lies flat when it travels (legs tucked, neck out, a few strokes and then a glide); it rises while the wings
 // go down and sinks while they come up; it leans into a turn and the tail follows later; the head stays steady.
 import * as THREE from 'three';
+import { LOD, withLod, useLod } from './lod.js';
 
 const PI = Math.PI, sin = Math.sin, cos = Math.cos, max = Math.max, min = Math.min;
 const cl = (x) => x < 0 ? 0 : x > 1 ? 1 : x, ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 
+const FLY_GEO = new WeakMap();
 // the bones of a model under g; the skin takes the picture and the owner's colour from `material`
 export function makeFlyer(g, P, M, material) {
   const m = P.m = {}, list = []; let root = null;
@@ -16,7 +18,27 @@ export function makeFlyer(g, P, M, material) {
     const b = m[q.n] = new THREE.Bone(); b.position.set(q.p[0], q.p[1], q.p[2]); list.push(b);
     if (q.a) m[q.a].add(b); else root = b;
   }
-  const mesh = new THREE.SkinnedMesh(M.parts.body.geo, material);
+  const src = M.parts.body.geo, L = withLod(src, 0.48, 0.26);
+  let geo = src;
+  if (L) {
+    geo = FLY_GEO.get(src);
+    if (!geo) {
+      geo = new THREE.BufferGeometry();
+      for (const k in src.attributes) geo.setAttribute(k, src.attributes[k]);
+      geo.setIndex(L.index); geo.boundingSphere = src.boundingSphere; geo.boundingBox = src.boundingBox;
+      geo.setDrawRange(0, L.full);
+      FLY_GEO.set(src, geo);
+    }
+  }
+  const mesh = new THREE.SkinnedMesh(geo, material);
+  if (L) {
+    useLod(mesh, L);
+    mesh.onBeforeRender = () => {
+      const far = LOD.low || (L.r * LOD.px < LOD.near * 2.2);
+      mesh.userData.far = far;
+      geo.setDrawRange(far ? L.visStart : 0, far ? L.vis : L.full);
+    };
+  }
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
   mesh.add(root); g.add(mesh); mesh.bind(new THREE.Skeleton(list));
   P.skin = 1; P.fly = 1; P.kind = M.kind; P.y0 = root.position.y;

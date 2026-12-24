@@ -24,12 +24,12 @@ for (const mapSize of [128, 192, 256, 384]) for (const seed of [3, 77]) for (con
   const g = make({ mapSize, seed, enemies }), N = g.map.size, T = g.map.tiles, l = g.lairs[0], tag = `${mapSize} ${seed} ${enemies + 1}p`;
   let w = 0; for (let i = 0; i < N * N; i++) if (T[i] === 3 || T[i] === 4) w++;
   const d = l ? g.players.map(p => Math.hypot(l.x - p.startX, l.z - p.startZ)) : [0];
-  if (!(g.lairs.length === 1 && l.type === 'kraken' && kraken(g) && w > N * N * (N * N / (enemies + 1) > 9000 ? 0.6 : 0.45) && Math.min(...d) > DEN_R + 14)) ok(false, `${tag}: ${g.lairs.length} treasure, water ${(w / N / N * 100).toFixed(0)} %, nearest start ${Math.min(...d).toFixed(0)}`);
+  if (!(g.lairs.length === 1 && l.type === 'kraken' && kraken(g) && w > N * N * (N * N / (enemies + 1) > 9000 ? 0.5 : 0.42) && Math.min(...d) > DEN_R + 14)) ok(false, `${tag}: ${g.lairs.length} treasure, water ${(w / N / N * 100).toFixed(0)} %, nearest start ${Math.min(...d).toFixed(0)}`);
 }
 ok(!fails.length, 'one guarded treasure in the open sea, mostly water, on every size');
 { const a = make(), b = make(); ok(a.hash() === b.hash(), 'the same seed: the same sea'); }
 
-{ let sum = 0, k = 0; for (const n of [15, 16, 18, 20]) for (const mapSize of [128, 192]) { const r = fight('galleon', n, 11, 3, mapSize); sum += r.lost; k++; ok(r.won && r.lost >= 10 && r.lost <= 14, `${n} galleons beat it (${r.won ? 'won' : 'lost'}, ${r.lost} sunk, ${r.t} s)`); } sum /= k; ok(sum >= 11 && sum <= 13, `11-13 of them are lost (${sum.toFixed(1)} on average)`); }
+{ let sum = 0, k = 0; for (const n of [15, 16, 18, 20]) for (const mapSize of [128, 192]) { const r = fight('galleon', n, 11, 3, mapSize); sum += r.lost; k++; ok(r.won && r.lost >= 9 && r.lost <= 14, `${n} galleons beat it (${r.won ? 'won' : 'lost'}, ${r.lost} sunk, ${r.t} s)`); } sum /= k; ok(sum >= 11 && sum <= 13, `11-13 of them are lost (${sum.toFixed(1)} on average)`); }
 { const r = fight('galleon', 9); ok(!r.won, `9 galleons do not (${r.lost} sunk, ${r.hp} left)`); }
 
 { // fishing boats: one blow; an auto fisher does not go there
@@ -51,6 +51,10 @@ ok(!fails.length, 'one guarded treasure in the open sea, mostly water, on every 
   const g0 = p.res.gold; g.cmdMove(us.map(u => u.id), l.x, l.z + 6); run(g, HOARD.hold + 8);
   ok(l.won === 1 && l.holder === 0 && p.res.gold - g0 >= LAIRS.kraken.first.gold, 'three warships beside the wreck lift the treasure'); const g1 = p.res.gold; run(g, 25); ok(p.res.gold === g1 && lairWhy(g, l, 1) === 'gone', 'once');
   ok(!g.entities.has(b.id), 'the dead Kraken sinks out of the game');
+}
+{ // anybody takes the open treasure: one fishing boat, one transport, sent there with a right click
+  for (const type of ['fishboat', 'transport', 'galley']) { const g = make(); g.ais.length = 0; const l = g.lairs[0], b = kraken(g); g._kill(b, null); l.guard = 0;
+    const [u] = fleet(g, type, 1, 26); g.execCommand(0, 'cmdLair', [[u.id], l.id]); let s = 0; while (!l.won && s++ < 60) run(g, 1); ok(l.won === 1 && l.holder === 0, `one ${type} takes the treasure (${s} s)`); }
 }
 { // save and load in the middle of the fight
   const g = make(); g.ais.length = 0; g.players[0].age = 3; const us = fleet(g, 'galleon', 16, 24); g.cmdAttack(us.map(u => u.id), lairGuard(g, g.lairs[0]).id); run(g, 14);

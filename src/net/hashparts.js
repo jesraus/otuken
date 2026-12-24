@@ -21,7 +21,7 @@ export function hashParts(game) {
       mix(s.hp, e.id); mix(s.hp, Math.round((e.hp || 0) * 10)); if (e.dead) mix(s.hp, 7);
       const q = e.order; mix(s.ord, e.id); mix(s.ord, q ? strHash(q.type) : 0); mix(s.ord, q && q.targetId ? q.targetId : 0);
       if (e.kind === 'building') { mix(s.ord, (e.queue || []).length); mix(s.ord, Math.round((e.progress || 0) * 1000)); if (e.lv) mix(s.ord, e.lv); if (e.ritualMax) { mix(s.ord, Math.round(e.ritual * 10)); mix(s.ord, e.ritualBy || 0); } }
-      if (e.kind === 'lair') { mix(s.ord, e.holder); mix(s.ord, e.cap); mix(s.ord, e.post || 0); }
+      if (e.kind === 'lair') { mix(s.ord, e.holder); mix(s.ord, e.cap); }
     }
     return {
       tick: game.tick | 0, ents: game.entities.size, units: game.units.length, blds: game.buildings.length, proj: (game.projectiles || []).length, deer,

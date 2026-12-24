@@ -118,7 +118,7 @@ export class ArmyPanels {
     return h;
   }
   _unitRow(uid) {
-    const u = UNITS[uid];
+    const u = this.ui._udef(uid);
     const row = el('div', 'up-row' + (isWorker(uid) ? ' wk' : ''));
     const pick = el('button', 'up-pick', `${u.icon || ico('u-' + uid)}<span class="up-name">${tr(u.short || u.name)}</span>`); pick.type = 'button';
     pick.onclick = (ev) => {
@@ -184,7 +184,7 @@ export class ArmyPanels {
     if (this.prodEl.classList.contains('lift') !== hit) this.prodEl.classList.toggle('lift', hit);
   }
   _prodRow(uid) {
-    const u = UNITS[uid];
+    const u = this.ui._udef(uid);
     const row = el('button', 'pp-row'); row.type = 'button';
     row.innerHTML = `${u.icon || ico('u-' + uid)}<span class="pp-name">${tr(u.short || u.name)}</span>`;
     row._n = el('b', 'pp-n'); row._t = el('span', 'pp-t'); row._all = el('small', 'pp-all');

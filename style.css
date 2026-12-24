@@ -199,22 +199,8 @@ table.st th:first-child, table.st td:first-child { text-align: left; color: var(
 table.st th { color: var(--gold); font-weight: 600; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
 
-.ageup { position: absolute; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; display: flex; align-items: center; justify-content: center; flex-direction: column; background: radial-gradient(ellipse at center, rgba(40,28,6,.55), rgba(0,0,0,.8)); animation: ageFade 4.6s ease forwards; }
-@keyframes ageFade { 0% { opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
-.ageup::before, .ageup::after { content: ""; position: absolute; left: 0; right: 0; height: calc(12vh / var(--zv, 1)); background: #000; animation: bars 4.6s ease forwards; }
-.ageup::before { top: 0; transform-origin: top; }
-.ageup::after { bottom: 0; transform-origin: bottom; }
-@keyframes bars { 0% { transform: scaleY(0); } 10% { transform: scaleY(1); } 88% { transform: scaleY(1); } 100% { transform: scaleY(0); } }
-.rays { position: absolute; width: 160vmax; height: 160vmax; left: 50%; top: 50%; margin: -80vmax 0 0 -80vmax; background: repeating-conic-gradient(from 0deg, rgba(232,194,106,.16) 0deg 6deg, transparent 6deg 18deg); animation: spin 26s linear infinite; -webkit-mask-image: radial-gradient(circle, #000 0, transparent 55%); mask-image: radial-gradient(circle, #000 0, transparent 55%); }
 @keyframes spin { to { transform: rotate(360deg); } }
-.ageup .lab { position: relative; letter-spacing: 8px; color: var(--dim); text-transform: uppercase; font-size: 14px; animation: rise 1s ease both .2s; }
-.ageup .big { position: relative; font-size: clamp(48px, calc(9vw / var(--zv, 1)), 120px); font-weight: 200; letter-spacing: 12px; background: linear-gradient(180deg, #fff6d8, var(--gold) 50%, var(--gold2)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 30px rgba(232,194,106,.55)); animation: bigIn 1.4s cubic-bezier(.2,.8,.2,1) both .3s; }
-@keyframes bigIn { from { opacity: 0; letter-spacing: 40px; transform: scale(1.25); } to { opacity: 1; letter-spacing: 12px; transform: none; } }
-.ageup ul { position: relative; list-style: none; padding: 0; margin: 18px 0 0; text-align: center; }
-.ageup li { color: #e7dcc0; font-size: 15px; margin: 4px 0; opacity: 0; animation: rise .6s ease forwards; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-.spark { position: absolute; bottom: -10px; width: 4px; height: 4px; border-radius: 50%; background: #ffe7a6; box-shadow: 0 0 8px 2px rgba(255,220,130,.8); animation: sparkUp linear forwards; }
-@keyframes sparkUp { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-110vh) translateX(40px); opacity: 0; } }
 
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 ::-webkit-scrollbar { width: 8px; }
@@ -273,24 +259,6 @@ table.st th { color: var(--gold); font-weight: 600; }
 .seldesc.bfx::before { content: "✦ "; color: var(--gold); }
 
 /* ---------- AGE-UP cinematic (extended) ---------- */
-.ageup.long { pointer-events: auto; cursor: pointer; animation: ageFadeL 6.4s ease forwards; }
-.ageup.long::before, .ageup.long::after { animation-duration: 6.4s; }
-.ageup.long.out { transition: opacity .3s ease; opacity: 0 !important; animation: none; }
-@keyframes ageFadeL { 0% { opacity: 0; } 6% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; } }
-.ageup.age-0 { background: radial-gradient(ellipse at center, rgba(40,38,32,.55), rgba(0,0,0,.8)); }
-.ageup.age-1 { background: radial-gradient(ellipse at center, rgba(60,32,8,.58), rgba(0,0,0,.8)); }
-.ageup.age-2 { background: radial-gradient(ellipse at center, rgba(12,26,64,.60), rgba(0,0,0,.8)); }
-.ageup.age-3 { background: radial-gradient(ellipse at center, rgba(70,12,8,.58), rgba(0,0,0,.8)); }
-.ageup.age-4 { background: radial-gradient(ellipse at center, rgba(40,34,22,.60), rgba(0,0,0,.82)); }
-.aurows { position: relative; margin-top: 22px; display: flex; flex-direction: column; gap: 12px; align-items: center; max-width: min(1100px, calc(94vw / var(--zv, 1))); }
-.aurow { display: flex; flex-direction: column; align-items: center; gap: 6px; opacity: 0; animation: rise .6s ease forwards; }
-.aul { font-size: 11px; letter-spacing: 4px; text-transform: uppercase; color: var(--gold); }
-.aui { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.auit { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 78px; padding: 6px 4px; border: 1px solid var(--line); border-radius: 8px; background: rgba(10,14,22,.6); opacity: 0; animation: rise .5s ease forwards; }
-.auit i { font-style: normal; font-size: 24px; line-height: 1.1; }
-.auit em { font-style: normal; font-size: 10.5px; color: #e7dcc0; text-align: center; line-height: 1.15; }
-.aumore { align-self: center; color: var(--dim); font-size: 13px; padding: 0 6px; }
-.auskip { position: absolute; bottom: calc(14vh / var(--zv, 1)); left: 0; right: 0; text-align: center; color: var(--dim); font-size: 11px; letter-spacing: 3px; text-transform: uppercase; opacity: .6; }
 
 /* ---------- TECHNOLOGY TREE ---------- */
 .modal.techmodal { width: min(1240px, calc(97vw / var(--zv, 1))); max-height: calc(92vh / var(--zv, 1)); padding: 20px 22px; }
@@ -323,9 +291,6 @@ table.st th { color: var(--gold); font-weight: 600; }
 .techlegend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin: 12px 0 4px; font-size: 11.5px; color: var(--dim); }
 .techlegend .lg.done { color: var(--green); } .techlegend .lg.ok { color: var(--gold); } .techlegend .lg.prog { color: #9cc8ff; }
 @media (max-height: 760px) {
-  .ageup.long .big { font-size: clamp(36px, calc(6vw / var(--zv, 1)), 64px); }
-  .aurows { margin-top: 10px; gap: 6px; }
-  .auit { width: 66px; padding: 3px 2px; } .auit i { font-size: 18px; } .auit em { font-size: 9.5px; }
 }
 
 /* narrow windows: keep the whole top bar on screen (one row, ~560px wide) */
@@ -1443,6 +1408,6 @@ html.touch .gchat.menu-chat { display: none; }
 :root { --uiz: 1; --pz: 1; }
 .hud, #ui > .tooltip, .menu > .menu-box, .menu > .mp-wrap, #ui > .overlay > .modal,
 .gc-modal:not(.hud *), .dm-modal:not(.hud *), .news-modal:not(.hud *), .netbanner:not(.hud *), .updbanner:not(.hud *),
-.invites:not(.hud *), .storage-blocked, .ageup:not(.hud *) {
+.invites:not(.hud *), .storage-blocked, .cagatla:not(.hud *) {
   zoom: var(--uiz); --zv: var(--uiz); --p: calc(var(--pz) * 1px);
 }

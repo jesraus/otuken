@@ -22,13 +22,13 @@ const B3 = B2.concat(['academy', 'bank']);
 const WALLS = ['wallseg', 'wallpost', 'gatehouse'];
 // the pasture (an empty pen: the game's own sheep walk in it) in every age, the farm's middle building from the Bronze Age
 const FILES = { 0: BASE.concat(['pasture', 'temple']),   /* (2026-11-21: the temple opens in the Stone Age) */ 1: B1.concat(WALLS, ['pasture', 'farmmill']), 2: B2.concat(WALLS, ['pasture', 'farmmill']),
-  3: B3.concat(WALLS, ['pasture', 'farmmill']), 4: B3.concat(['factory'], WALLS, ['pasture', 'farmmill']) };
+  3: B3.concat(WALLS, ['pasture', 'farmmill']), 4: B3.concat(WALLS, ['pasture', 'farmmill']) };
 // (2026-12-13, Turkish myth reskin: "binalarda da türk mitolojisini hissedelim") the generated models of these are
 // European half-timbered houses under slate roofs: they are drawn procedurally instead, as steppe camps of felt yurts,
 // tuğ standards and balbal stones (entities.js BUILD). Their files are no longer loaded. Remove a type from this set to
 // bring its generated model back. (Every era keeps at least one file, so eraSettled() still fires.)
 const STEPPE = new Set(['towncenter', 'house', 'barracks', 'storage', 'lumbercamp', 'minecamp', 'archery', 'stable', 'blacksmith',
-  'market', 'temple', 'university', 'castle', 'siege', 'academy', 'bank', 'factory']);
+  'market', 'temple', 'university', 'castle', 'siege', 'academy', 'bank']);
 // (owner 2026-12-16: "surları da taştan yapalım tahta sur beğenmedim") walls, gates and towers are drawn procedurally
 // in stone in every age (entities.js wallStyle) instead of the Bozkurt Age's palisade files below; ?sur=ahsap brings
 // the palisade back
@@ -47,7 +47,7 @@ const own0 = (era, type) => (era | 0) === 0 && Object.prototype.hasOwnProperty.c
 // every type has its own file now, made with calm pictures by tools/make-houses.py; early ones change with every age.
 // YAPI: type -> the first age it is drawn in.
 const YAPI = { towncenter: 0, house: 0, barracks: 0, storage: 0, lumbercamp: 0, minecamp: 0, temple: 0, pasture: 0, archery: 1, stable: 1, blacksmith: 1, market: 1, farmmill: 1,
-  university: 2, castle: 2, siege: 2, academy: 2, otuken: 2, bank: 3, factory: 4 };
+  university: 2, castle: 2, siege: 2, academy: 2, otuken: 2, bank: 3 };
 const isYapi = (type) => Object.prototype.hasOwnProperty.call(YAPI, type);
 // (owner 2026-12-23: "okçu kuleleri uzun olmalı duvarlarla tam uyumlu olmalı duvarlar çağa göre değişmeli", "kuleler
 // duvarlardan bile uzun ... uzun ince") the walls, corner towers, gates and archer towers of an age come from one set
@@ -63,7 +63,7 @@ for (const k in FILES) { FILES[k] = FILES[k].filter(t => !isYapi(t) && (!STEPPE.
 const PALISADE = { wallseg: 1, wallpost: 1, gatehouse: 1, tower: 1, farmmill: 1 };
 export const wallEra = (era) => Math.min(era | 0, 1);
 const PIECE = { wallseg: 1, wallpost: 1, gatehouse: 1 };
-const LATE_ALIAS = { academy: 'university', bank: 'market', factory: 'siege' };   // (Askeri Okul, Hazine, Dökümhane; see loadEra)
+const LATE_ALIAS = { academy: 'university', bank: 'market' };   // (Askeri Okul, Hazine; see loadEra)
 // which horizontal axis of a piece's file runs along the wall line ('z': turned a quarter round on load);
 // default: the longer one (a gatehouse); per-file overrides where the piece is about as long as it is thick
 const RUN_Z = {};
@@ -257,21 +257,25 @@ function prepOwn(geo, side) {
   geo.scale(1 / side, 1 / side, 1 / side);
   const sal = geo.attributes.sal; if (sal) for (let i = 0; i < sal.array.length; i++) { const t = sal.array[i] * .25, k = Math.min(1, Math.max(0, (t - .04) / .035)); sal.array[i] = t * (1.5 + 1.5 * k) / side; }   // (felt walls breathe, awnings and hung cloth blow)
     // (WIND of tools/cutlib.py: 1 = .25 tiles)
-  const p = geo.attributes.position.array, n = p.length / 3, F = new Float32Array(n), N = new Float32Array(n * 3), at = new Map();   // F: 3 numbers per face
+  const p = geo.attributes.position.array, n = p.length / 3, F = new Float32Array(n), N = new Float32Array(n * 3);   // F: 3 numbers per face
+  const at = new Map(), next = new Int32Array(n).fill(-1), faceOf = new Int32Array(n), cnt = new Map();
   for (let i = 0; i < n; i += 3) {
     const a = i * 3, ux = p[a + 3] - p[a], uy = p[a + 4] - p[a + 1], uz = p[a + 5] - p[a + 2], vx = p[a + 6] - p[a], vy = p[a + 7] - p[a + 1], vz = p[a + 8] - p[a + 2];
     const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1;
     F[i] = x / l; F[i + 1] = y / l; F[i + 2] = z / l;
     for (let c = 0; c < 3; c++) {
-      const q = a + c * 3, k = (Math.round(p[q] * 4000) + 8192) * 268435456 + (Math.round(p[q + 1] * 4000) + 1024) * 16384 + Math.round(p[q + 2] * 4000) + 8192, L = at.get(k);
-      if (L) L.push(i); else at.set(k, [i]);
+      const vi = i + c, q = a + c * 3, k = (Math.round(p[q] * 4000) + 8192) * 268435456 + (Math.round(p[q + 1] * 4000) + 1024) * 16384 + Math.round(p[q + 2] * 4000) + 8192;
+      const cur = cnt.get(k) || 0;
+      if (cur < 48) { faceOf[vi] = i; const h = at.get(k); next[vi] = h === undefined ? -1 : h; at.set(k, vi); cnt.set(k, cur + 1); }
     }
   }
-  for (const [, L] of at) L.length > 48 && (L.length = 48);
   for (let i = 0; i < n; i++) {
     const q = i * 3, f = i - i % 3, k = (Math.round(p[q] * 4000) + 8192) * 268435456 + (Math.round(p[q + 1] * 4000) + 1024) * 16384 + Math.round(p[q + 2] * 4000) + 8192;
     let x = 0, y = 0, z = 0;
-    for (const g of at.get(k)) if (F[f] * F[g] + F[f + 1] * F[g + 1] + F[f + 2] * F[g + 2] > .77) { x += F[g]; y += F[g + 1]; z += F[g + 2]; }
+    for (let idx = at.get(k); idx !== undefined && idx !== -1; idx = next[idx]) {
+      const g = faceOf[idx];
+      if (F[f] * F[g] + F[f + 1] * F[g + 1] + F[f + 2] * F[g + 2] > .77) { x += F[g]; y += F[g + 1]; z += F[g + 2]; }
+    }
     const l = Math.sqrt(x * x + y * y + z * z);
     if (l > 1e-6) { N[q] = x / l; N[q + 1] = y / l; N[q + 2] = z / l; } else { N[q] = F[f]; N[q + 1] = F[f + 1]; N[q + 2] = F[f + 2]; }
   }
@@ -369,27 +373,27 @@ function prepMask(geo, map) {
 // Files that arrive together are prepared one per task (2026-11-18: an era loading in the background made
 // 50-230 ms main-thread stalls mid-match when several models were prepared back to back in one task)
 const PREP_Q = [];
-let prepBusy = false;
+let prepBusy = false, prepFast = true;
+export function setGlbFastPrep(on) { prepFast = !!on; }
 function prepLater(job, next) {   // (next: right after the running job, so a started model finishes first)
   if (next) PREP_Q.unshift(job); else PREP_Q.push(job);
-  if (!prepBusy) { prepBusy = true; setTimeout(prepPump, 0); }
+  if (!prepBusy) { prepBusy = true; setTimeout(prepPump, prepFast ? 0 : 12); }
 }
 function prepPump() {
   const job = PREP_Q.shift();
   if (job) job();
-  if (PREP_Q.length) setTimeout(prepPump, 0); else prepBusy = false;
+  if (PREP_Q.length) setTimeout(prepPump, prepFast ? 0 : 12); else prepBusy = false;
 }
 
 // A prepared model is drawn once into a 1x1 target on a later frame (one model a frame), so its geometry, texture
 // and shader are on the GPU before a building first uses it (2026-11-18: an age-up's first frame was 75 ms, half of
 // it these first uploads). Nothing on screen changes.
-// (drawn to the canvas through a 1x1 viewport right before the frame's own render, which clears it: the same light
-// set-up as the game scene, so the same shader program is compiled; one shared material, never disposed, keeps it)
+// (its picture goes to the card and its program is built in the light of the game's own scene, so nothing is left to do when it is first seen)
 const WARM_Q = [];
 const WARMED = new Set();
+const WARMED_PROGS = new Set();
 let warmCols = [];
-let warmScene = null, warmCam = null, warmStd = null;
-const _vp = new THREE.Vector4();
+let warmStd = null, warmTick = 0;
 function queueWarm(id, r, key = id) {   // (id: the look it stands for; ages that share a file warm it once)
   if (!r) return;
   if (warmCols.length) {
@@ -411,16 +415,17 @@ export function glbWarmColors(cols) {
   warmCols = [...new Set((cols || []).map(c => c & 0xffffff))];
   for (const [key, r] of GEO) queueWarm(r.sk || key, r, key);
 }
-export function glbWarm(renderer) {
-  const it = WARM_Q.shift();
-  if (!it || !renderer) return;
-  const r = it.r;
-  if (!warmScene) {
-    warmScene = new THREE.Scene(); warmCam = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10);
-    const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true;
-    warmScene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1), sun, sun.target);
-    warmStd = new THREE.MeshStandardMaterial({ roughness: .9, metalness: 0 });
+// (2026-12-24) made ready in the light of the world itself: a scene of its own had other lights, so the graphics program built there was
+// not the one the match needed, and that one was built in the middle of play (50-190 ms each on a weak chip)
+export function glbWarm(renderer, scene, camera, ready = null, loading = false) {
+  if (!WARM_Q.length || !renderer) return;
+  if (!loading) {
+    if (ready && ready.busy > 0) return;
+    if ((++warmTick & 3) !== 0) return;
   }
+  const it = WARM_Q.shift();
+  const r = it.r;
+  if (!warmStd) warmStd = new THREE.MeshStandardMaterial({ roughness: .9, metalness: 0 });
   let geo = r.geo, mat = VC_MAT;
   if (it.col != null && GEO.has(it.key)) {
     const L = look(it.key, it.col);
@@ -428,13 +433,14 @@ export function glbWarm(renderer) {
   } else if (r.img) {
     mat = warmStd; if (mat.map !== r.map) { mat.map = r.map; mat.needsUpdate = !mat.userData.mapped; mat.userData.mapped = true; }
   }
-  const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.receiveShadow = true;
-  warmScene.add(m);
-  const sh = renderer.shadowMap.autoUpdate;
-  renderer.getViewport(_vp); renderer.shadowMap.autoUpdate = false;
-  renderer.setViewport(0, 0, 1, 1);
-  try { renderer.render(warmScene, warmCam); }
-  finally { renderer.setViewport(_vp); renderer.shadowMap.autoUpdate = sh; warmScene.remove(m); }
+  if (mat.map && mat.map.image) renderer.initTexture(mat.map);
+  const pk = (mat.customProgramCacheKey ? mat.customProgramCacheKey() : '') + '|' + (mat.map ? 1 : 0) + '|' + (mat.vertexColors ? 1 : 0);
+  if (!WARMED_PROGS.has(pk)) {
+    WARMED_PROGS.add(pk);
+    const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.receiveShadow = true;
+    if (ready && ready.on && !loading) ready.ok(mat, m);
+    else renderer.compile(m, camera, scene);
+  }
 }
 
 // start loading one era's models (once): a building of that era is being drawn (pre: a head start, nothing asked yet)
@@ -483,7 +489,7 @@ export function loadEra(era, pre) {
       loadGlb('yapi/' + file + '.glb', (gltf) => file === 'towncenter' ? loadCrests().then(() => ready(gltf.scene)) : ready(gltf.scene), (err) => { console.warn('[glb] load failed', file, err && err.message); ready(null); });
       continue;
     }
-    // (2026-12-13, Turkish myth: no gunpowder or industry) the last two ages draw the Ergenekon Age (era 2) models; the
+    // (2026-12-13, Turkish myth: no gunpowder or industry) the last two ages draw the Iron Age (era 2) models; the
     // three buildings that only those ages have take the look of an era-2 building of the same kind
     const srcEra = PALISADE[type] ? wallEra(era) : era >= 3 ? 2 : era, srcType = era >= 3 ? (LATE_ALIAS[type] || type) : type;
     loadGlb(srcEra + '/' + srcType + '.glb', (gltf) => prepLater(() => {
@@ -561,8 +567,9 @@ function look(key, color) {
         }
         const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').putImageData(out, 0, 0);
         tex = new THREE.CanvasTexture(cv);
-        tex.flipY = base.flipY; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+        tex.flipY = base.flipY; tex.colorSpace = THREE.SRGBColorSpace;
       }
+      if (tex && tex.anisotropy < 8) { tex.anisotropy = 8; tex.needsUpdate = true; }
       m = fowMat(new THREE.MeshStandardMaterial({ map: tex, roughness: .9, metalness: 0 }));
       if (base.geo.attributes.sal) fxSal(m);
       MATS.set(k, m);

@@ -64,7 +64,7 @@ void main(){
 }`;
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
-const R = (a, b) => a + Math.random() * (b - a);
+const R = (a, b) => a + Math.random() * (b - a), R_ = R;
 
 export class TitanFx {
   constructor(scene, fx, groundY) {
@@ -91,7 +91,8 @@ export class TitanFx {
     const fg = new THREE.PlaneGeometry(.34, 1, 1, 2); { const p = fg.attributes.position; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i)) > .4) p.setX(i, p.getX(i) * .25); }
     this.plume = this._inst(fg, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), PLUMES);
     // blows that have begun but not landed yet: role, civ, x, z, dx, dz, big, when
-    this.wait = Array.from({ length: WAIT }, () => ({ at: 0, role: '', civ: '', x: 0, z: 0, dx: 0, dz: 0, big: false }));
+    this.wait = Array.from({ length: WAIT }, () => ({ at: 0, role: '', civ: '', x: 0, z: 0, dx: 0, dz: 0, big: false, pow: 1, of: -1 }));
+    this.rises = []; this.onLand = null;   // onLand(x, z, how hard, how strong, whose): the ground shakes, small ones are thrown (renderer.js)
   }
   _inst(geo, mat, max) {
     const m = new THREE.InstancedMesh(geo, mat, max); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, _c.setRGB(1, 1, 1)); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
@@ -124,14 +125,17 @@ export class TitanFx {
   }
 
   // a blow begins now and lands after `delay` seconds
-  strike(role, civ, x, z, dx, dz, big, delay = 0) {
-    if (!this.fx.enabled) return;
-    if (!(delay > 0)) return this._land(role, civ, x, z, dx, dz, big);
+  // pow: how strong this titan is with all it has learnt (1: as it comes out of the gate), of: its owner
+  strike(role, civ, x, z, dx, dz, big, delay = 0, pow = 1, of = -1) {
+    if (!(delay > 0)) return this._land(role, civ, x, z, dx, dz, big, pow, of);
     let w = this.wait[0]; for (const o of this.wait) { if (!o.at) { w = o; break; } if (o.at < w.at) w = o; }
-    w.at = this.t + delay; w.role = role; w.civ = civ; w.x = x; w.z = z; w.dx = dx; w.dz = dz; w.big = big;
+    w.at = this.t + delay; w.role = role; w.civ = civ; w.x = x; w.z = z; w.dx = dx; w.dz = dz; w.big = big; w.pow = pow; w.of = of;
   }
-  _land(role, civ, x, z, dx, dz, big) {
+  _land(role, civ, x, z, dx, dz, big, pow = 1, of = -1) {
+    if (this.onLand) this.onLand(x, z, role === 'fall' ? 2.4 : pow * (role === 'tepegoz' ? 1.15 : .9), role === 'fall' ? 0 : pow * (role === 'tugrul' ? .7 : 1), of);
+    if (!this.fx.enabled) return; if (role === 'fall') return this._fall(big, civ, x, z);
     const L = lookOf(civ), y = this.groundY(x, z), few = this.few, P = this.fx.normal, A = this.fx.additive;
+    if (role === 'tugrul' && (civ === 'bizans' || civ === 'cin')) role = 'evren';   // (the Chimera and the fox throw fire)
     if (role === 'tugrul') {   // wings: crossing slashes, whirling dust, feathers coming down
       this._disc(SLASH, x, z, 3.2, .55, L.w, .9); if (few) return;
       this._disc(RING, x, z, 3.4, .5, L.w); this._dust(x, z, 12, .5, 3.4, .55, L.d, .9);
@@ -149,9 +153,9 @@ export class TitanFx {
       return;
     }
     // the giant: the ground bursts, a ring runs out, stones fly and come down again
-    const k = big ? 1.15 : 1;
-    this._disc(RING, x, z, 4.7 * k, .6, L.g); this._disc(CRACK, x, z, 3.1 * k, 3.2, L.g); this._dust(x, z, 18, .8, 4.6, .8, L.d);
-    const n = few ? 5 : big ? 13 : 10;
+    const k = (big ? 1.15 : 1) * pow;
+    this._disc(RING, x, z, 4.7 * k, .6, L.g); this._disc(CRACK, x, z, 3.1 * k, 3.2, L.g); this._dust(x, z, Math.round(18 * pow), .8, 4.6 * pow, .8 * pow, L.d); if (pow > 1.12) this._disc(RING, x, z, 6.4 * k, .85, L.d, .07, .12);
+    const n = few ? 5 : Math.round((big ? 13 : 10) * pow);
     for (let i = 0; i < n; i++) { const a = R(0, PI2), v = R(1.4, 4.2); this._throw(this.rock, x + Math.cos(a) * .5, y + .2, z + Math.sin(a) * .5, Math.cos(a) * v + dx * 1.2, R(4, 8.5), Math.sin(a) * v + dz * 1.2, R(.1, .3) * (i < 2 ? 1.35 : 1), R(1.6, 2.6), L.r); }
     if (few) return;
     for (let i = 0; i < 16; i++) { const a = R(0, PI2), v = R(3, 8); A.spawn(x, y + .3, z, Math.cos(a) * v, R(1.5, 5), Math.sin(a) * v, L.g[0], L.g[1], L.g[2], 1, R(.07, .16), R(.25, .55), 9, 1, 0); }
@@ -173,8 +177,26 @@ export class TitanFx {
     for (let i = 0; i < 6; i++) { const a = i / 6 * PI2 + R(-.3, .3), g = R(.5, .64); P.spawn(x + Math.cos(a) * .35 * size, y, z + Math.sin(a) * .35 * size, Math.cos(a) * 1.3 * size, R(.2, .6), Math.sin(a) * 1.3 * size, g, g * .87, g * .66, .32, R(.3, .5) * size, R(.5, .9), -.1, 2.6, 1.6); }
   }
   // a titan falls
-  fall(role, civ, x, z) {
-    if (!this.fx.enabled) return;
+  fall(role, civ, x, z, delay = 0) { if (delay > 0) this.strike('fall', civ, x, z, 0, 0, role, delay); else this._land('fall', civ, x, z, 0, 0, role); }
+  // a titan comes out of the ground: the earth cracks and trembles, dust and light burst up, stones fly; `burst`: a flyer (all at once)
+  rise(civ, x, z, burst) {
+    this.rises.push({ t: 0, n: 0, x, z, L: lookOf(civ), T: burst ? .55 : 2.5, done: false, step: 0 }); if (this.rises.length > 4) this.rises.shift();
+    if (!this.fx.enabled) return; const L = lookOf(civ); this._disc(CRACK, x, z, 5.4, 7, L.g); this._disc(CRACK, x, z, 3.4, 6, L.g, .09, .3); this._disc(RING, x, z, 7, 1.2, L.d);
+  }
+  _rise(R, dt) {
+    R.t += dt; const L = R.L, x = R.x, z = R.z;
+    if (R.t >= R.step && !R.done) {
+      R.step += .16; if (this.onLand) this.onLand(x, z, .8 + .7 * R.t / R.T, 0, -1);
+      if (this.fx.enabled) {
+        const y = this.groundY(x, z), n = this.few ? 2 : 6; this._dust(x, z, this.few ? 4 : 8, R_(1, 2.4), 2.2, .9, L.d, 1.6);
+        for (let i = 0; i < n; i++) { const a = R_(0, PI2), r = R_(.2, 1.7); this.fx.additive.spawn(x + Math.cos(a) * r, y + .2, z + Math.sin(a) * r, 0, R_(3, 7), 0, L.g[0], L.g[1], L.g[2], .8, R_(.12, .4), R_(.5, 1), -1, .4, .3); }
+        for (let i = 0; i < (this.few ? 1 : 2); i++) { const a = R_(0, PI2), v = R_(1.5, 3.5); this._throw(this.rock, x + Math.cos(a) * 1.4, y + .3, z + Math.sin(a) * 1.4, Math.cos(a) * v, R_(4, 8), Math.sin(a) * v, R_(.12, .3), R_(1.8, 2.8), L.r); }
+      }
+    }
+    if (!R.done && R.t >= R.T) { R.done = true; if (this.onLand) this.onLand(x, z, 2.6, 0, -1); if (this.fx.enabled) { this._disc(RING, x, z, 9.5, 1.2, L.g); this._disc(RING, x, z, 7, 1, L.d, .07, .15); this._dust(x, z, 30, 2, 6.5, 1.3, L.d, 2); } }
+    return !R.done;
+  }
+  _fall(role, civ, x, z) {
     const L = lookOf(civ), y = this.groundY(x, z);
     this._disc(RING, x, z, 8.5, 1.1, L.g); this._disc(CRACK, x, z, 4.6, 5, L.g); this._disc(RING, x, z, 6.5, .9, L.d, .07, .16); this._dust(x, z, 34, 1.6, 6, 1.2, L.d, 1.9);
     for (let i = 0, n = this.few ? 6 : 18; i < n; i++) { const a = R(0, PI2), v = R(2, 6); this._throw(this.rock, x + Math.cos(a), y + .3, z + Math.sin(a), Math.cos(a) * v, R(4, 10), Math.sin(a) * v, R(.12, .36), R(2, 3.2), L.r); }
@@ -183,7 +205,8 @@ export class TitanFx {
   update(dt) {
     this.t += dt; if (this.t > 4000 && !this.discs.visible) { this.t -= 4000; this.until = 0; this.info.fill(-99); this.aInfo.needsUpdate = true; for (const w of this.wait) if (w.at) w.at -= 4000; }
     this.uT.value = this.t;
-    for (const w of this.wait) if (w.at && this.t >= w.at) { w.at = 0; this._land(w.role, w.civ, w.x, w.z, w.dx, w.dz, w.big); }
+    for (const w of this.wait) if (w.at && this.t >= w.at) { w.at = 0; this._land(w.role, w.civ, w.x, w.z, w.dx, w.dz, w.big, w.pow, w.of); }
+    if (this.rises.length) this.rises = this.rises.filter((r) => this._rise(r, dt));
     if (this.discs.visible && this.t >= this.until) this.discs.visible = false;
     if (this.rock.n) this._move(this.rock, dt, false); if (this.plume.n) this._move(this.plume, dt, true);
   }
@@ -207,6 +230,6 @@ export class TitanFx {
     S.m.count = S.n; S.m.instanceMatrix.needsUpdate = true;
     if (!live) { S.n = S.next = 0; S.m.count = 0; S.m.visible = false; }
   }
-  clear() { this.until = 0; this.discs.visible = false; this.info.fill(-99); this.aInfo.needsUpdate = true; for (const w of this.wait) w.at = 0; for (const S of [this.rock, this.plume]) { S.d.fill(0); S.n = S.next = 0; S.m.count = 0; S.m.visible = false; } }
+  clear() { this.rises.length = 0; this.until = 0; this.discs.visible = false; this.info.fill(-99); this.aInfo.needsUpdate = true; for (const w of this.wait) w.at = 0; for (const S of [this.rock, this.plume]) { S.d.fill(0); S.n = S.next = 0; S.m.count = 0; S.m.visible = false; } }
   dispose() { for (const m of [this.discs, this.rock.m, this.plume.m]) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); if (m.dispose) m.dispose(); } }
 }

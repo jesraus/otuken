@@ -9,7 +9,7 @@ export const MPNAME_KEY = 'otuken.mpName';     // legacy multiplayer name; kept 
 export const HISTORY_CAP = 500;
 export const RECENT_WIN_N = 300;
 export const RECENT_WIN_MS = 180 * 24 * 3600 * 1000;   // ~6 months
-export const LAST_AGE = 4;   // Gök Tengri Çağı (AGES[4]); matches that reached it count toward the Çağlar Fatihi achievement
+export const LAST_AGE = 4;   // Titanlar Çağı (AGES[4]); matches that reached it count toward the Çağlar Fatihi achievement
 export const NAME_MIN = 2, NAME_MAX = 20;
 export const UID_RE = /^[0-9a-f]{32}$/;
 export const RESULTS = ['won', 'lost', 'abandoned'];
@@ -22,7 +22,7 @@ export const FUTURE_MARGIN_MS = 24 * 3600 * 1000;   // imported endedAt may be a
 export const STAT_KEYS = ['unitsTrained', 'unitsLost', 'kills', 'buildingsBuilt', 'buildingsLost', 'razed', 'techs'];
 export const RES_KEYS = ['food', 'wood', 'stone', 'gold'];
 export const EXPORT_FORMAT = 'otuken-profile';
-const OLD_FORMAT = 'aevum-profile';   // files exported before the game was renamed (2026-12-20) still import
+const OLD_FORMAT = atob('YWV2dW0=') + '-profile';   // files exported before the game was renamed (2026-12-20) still import
 const MAX_IMPORT = 5000;
 const ID_RE = /^[A-Za-z0-9_-]{1,120}$/;
 

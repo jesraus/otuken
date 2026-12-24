@@ -62,7 +62,7 @@ const ROLE_W = [
   { inf: 0.2, gun: 0.28, bow: 0.1, cav: 0.25, hcav: 0.07, wolf: 0.04, siege: 0.12 },
   { inf: 0.1, gun: 0.4, cav: 0.28, hcav: 0.06, wolf: 0.03, siege: 0.18 },
 ];
-const MIL_B = ['barracks', 'archery', 'stable', 'siege', 'factory'];
+const MIL_B = ['barracks', 'archery', 'stable', 'siege'];
 const SPREAD_B = MIL_B.concat(['blacksmith', 'temple', 'university', 'academy', 'bank', 'storage']);
 const ECO_TECHS = ['basket', 'axe', 'plow', 'wheelbarrow', 'pickaxe', 'crop', 'loom', 'breeding', 'saw', 'shaft', 'irrigation', 'handcart', 'banking', 'steam', 'guilds', 'nets', 'assembly', 'coinage',
   // (2026-11-20) the pasture's own line and the later-age eco steps; town-center ones go through _tcTech
@@ -577,7 +577,6 @@ export class AIController {
     if (age >= d.tc2Age && vn >= 18) want('towncenter', Math.max(2, Math.min(d.tcs[age] || 2, 1 + Math.floor((vn - 6) / 12))));
     if (age >= 2) { want('otuken', 1, true); want('temple', 1); want('siege', 1, true); want('university', 1); }   // (temple: titans, 2026-12-13)
     if (age >= 3) { want('academy', 1); want('bank', 1); }
-    if (age >= 4) want('factory', 1, true);
     if (age >= 2 && cnt('storage') < 1) want('storage', 1);
     const prod = MIL_B.reduce((s, t) => s + cnt(t), 0);
     // floating resources and every production building busy: one more, up to a cap that grows with the age
@@ -585,7 +584,7 @@ export class AIController {
     const busy = prodB.length > 0 && prodB.filter(b => !(b.queue || []).length).length <= Math.floor(prodB.length / 4);
     const prodWant = c.surge && busy ? Math.min(d.prodMax[age], prod + 1) : d.prod[age];
     if (prod < prodWant) {
-      const rot0 = age >= 4 ? ['factory', 'barracks', 'stable', 'archery', 'siege', 'barracks', 'stable', 'factory'] : age >= 2 ? ['barracks', 'stable', 'archery', 'siege', 'barracks', 'stable'] : ['barracks', 'archery', 'stable', 'barracks'];
+      const rot0 = age >= 4 ? ['siege', 'barracks', 'stable', 'archery', 'siege', 'barracks', 'stable'] : age >= 2 ? ['barracks', 'stable', 'archery', 'siege', 'barracks', 'stable'] : ['barracks', 'archery', 'stable', 'barracks'];
       const rot = rot0.concat(rot0);
       const have = {}; for (const t of rot) have[t] = cnt(t);
       for (const t of rot) { if (have[t] > 0) { have[t]--; continue; } if (this.unlocked('building', t) && !out.some(p => p.type === t)) { out.push({ type: t, ess: false, extra: true }); break; } }
@@ -916,7 +915,7 @@ export class AIController {
 
   // ---------- Turkish myth (2026-12-13): titans from the temple, the Titansavar against the enemy's ----------
   // how many titans in all this AI keeps at most (the rule allows TITAN_MAX of each; the AI keeps 3 in all, fewer for
-  // the easy one and in the Ergenekon Age)
+  // the easy one and in the Iron Age)
   _titanCap(c) { return this.difficulty === 'easy' ? 1 : Math.min(TITAN_MAX, c.age >= 4 ? 3 : 2); }
   // the next titan to train (null: none wanted now): Evren once, then whichever of Tepegöz / Tuğrul it has fewer of
   // (noTemple: for the shopping list, so the bor is gathered while the temple still goes up)
@@ -1156,7 +1155,7 @@ export class AIController {
         if (!u) continue;
         let w = W[role] || 0;
         if (role === 'pike' && !w && b.type === 'barracks' && !this._bestUnitOfRole('inf', b) && !this._bestUnitOfRole('gun', b)) w = 0.3;
-        if (role === 'siege' && b.type === 'factory' && UNITS[u].age < 4 && this.unlocked('unit', 'artillery')) continue;
+        if (role === 'siege' && b.type === 'siege' && UNITS[u].age < 4 && u !== 'ram' && this.unlocked('unit', 'artillery')) continue;
         if (w <= 0) continue;
         const wantRangedSiege = !!(c.enemySeen && c.enemySeen.towers > 0), smod = wantRangedSiege ? 3 : 2;
         if (u === 'ram' && (have.siege || 0) % smod !== 0 && this.unlocked('unit', 'catapult') && def.trains.includes('catapult')) u = 'catapult';
@@ -1209,7 +1208,7 @@ export class AIController {
     if (floating >= 2 && c.pendingB < d.builds) {
       const prod = MIL_B.reduce((n, t) => n + this.countB(c, t), 0);
       if (age >= 1 && !this.countB(c, 'temple') && this.unlocked('building', 'temple')) this._buildType(c, 'temple');
-      else if (prod < d.prod[age] + 2) { const t = ['barracks', 'stable', 'archery'][prod % 3]; this._buildType(c, age >= 4 && prod % 2 ? 'factory' : t); }
+      else if (prod < d.prod[age] + 2) { const t = ['barracks', 'stable', 'archery'][prod % 3]; this._buildType(c, age >= 4 && prod % 4 === 1 ? 'siege' : t); }
     }
     if (floatOf('gold') > 0 || floatOf('stone') > 0) {
       const has = t => me.techs.has(t) || (me.pending || []).includes(t);
@@ -2316,7 +2315,7 @@ export class AIController {
     }
     this._edgeWaitT = null;
     // from the middle ages a push against buildings takes siege along: wait up to 90 s for it
-    if (c.age >= 2 && this.countB(c, 'siege', true) + this.countB(c, 'factory', true) > 0 && !pool.some(u => UNITS[u.type].cls === 'siege')) {
+    if (c.age >= 2 && this.countB(c, 'siege', true) > 0 && !pool.some(u => UNITS[u.type].cls === 'siege')) {
       if (this._siegeWaitT == null) this._siegeWaitT = now;
       if (now - this._siegeWaitT < 90) return;
     }

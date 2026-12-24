@@ -1,7 +1,8 @@
 // The two serpent caves (src/sim/lair.js, owner 2026-12-22). node test/lair-test.mjs
 import { Game } from '../src/sim/game.js';
-import { LAIRS, LAIR_MEN, LAIR_HOLD, LAIR_PAY, SERPENTS, lairWhy, lairGuard, lairPost } from '../src/sim/lair.js';
+import { LAIRS, LAIR_GONE, LAIR_HOLD, SERPENTS, lairWhy, lairGuard } from '../src/sim/lair.js';
 import { HERO } from '../src/sim/kut.js';
+const LAIR_MEN = 15;   // (a real army against the serpent; the cave itself asks for no number of soldiers since 2026-12-24)
 
 const fails = [];
 const ok = (c, m) => { if (!c) fails.push(m); console.log((c ? '  ok   ' : '  FAIL ') + m); return !!c; };
@@ -42,27 +43,21 @@ const put = (l) => { at(hero, l); men.forEach((u, i) => { at(u, l, i + 1); u.hp 
 { // taking it
   const gold = p.res.gold, bor = p.res.bor; abra.cap = 0; put(abra);
   hero.x += 40; run(g, 2); ok(lairWhy(g, abra, 0) === 'hero' && !abra.cap, 'not without the commander');
-  put(abra); const far = men.slice(0, 3); for (const u of far) { u.x = p.startX; u.z = p.startZ; } run(g, 2); ok(lairWhy(g, abra, 0) === 'men' && !abra.cap, `not with fewer than ${LAIR_MEN} soldiers`);
+  put(abra); const far = men; for (const u of far) { u.x = p.startX; u.z = p.startZ; } run(g, 2); ok(lairWhy(g, abra, 0) === '' && abra.cap >= 1, 'the commander alone is enough'); abra.cap = 0;
   put(abra); run(g, 5); ok(abra.cap >= 4 && abra.holder < 0, 'with both it is being taken');
   const s = Game.deserialize(g.serialize()); s.ais.length = 0; ok(s.lairs.length === 2 && s.lairs[0].cap === g.lairs[0].cap && s.hash() === g.hash(), 'saved and loaded alike');
   const foe = g._addUnit('archer', 1, abra.x + abra.dx * 6, abra.z + abra.dz * 6); foe.hp = foe.maxHp = 1e6; const c = abra.cap; run(g, 2);
   ok(lairWhy(g, abra, 0) === 'foe' && abra.cap < c, 'an enemy soldier there stops it'); g._kill(foe, null);
   put(abra); for (let i = 0; i < 4 && abra.holder < 0; i++) { put(abra); run(g, LAIR_HOLD / 2); }
-  ok(abra.holder === 0, 'held long enough: it is his');
-  ok(p.res.gold >= gold + LAIRS.abra.first.gold && p.res.bor >= bor + LAIRS.abra.first.bor, 'the treasure is paid');
-  const g1 = p.res.gold; run(g, LAIR_PAY * 2 + 1); ok(p.res.gold >= g1 + LAIRS.abra.pay.gold * 2 && p.res.gold <= g1 + LAIRS.abra.pay.gold * 4, 'and a small income after that');
+  ok(abra.holder === 0 && abra.won === 1, 'held long enough: the treasure is his');
+  ok(p.res.gold >= gold + LAIRS.abra.first.gold && p.res.bor >= bor + LAIRS.abra.first.bor && p.res.gold < gold + LAIRS.abra.first.gold * 2, 'it is in his stores, once');
 }
-{ // the other side can take it back, the treasure is not paid twice
-  for (const u of men.concat(hero)) { u.x = p.startX; u.z = p.startZ + 2; u.order = null; }
-  const q = g.players[1], h2 = g.units.find(u => u.type === HERO && u.owner === 1), gold = q.res.gold; q.age = 2;
-  const m2 = []; for (let i = 0; i < LAIR_MEN; i++) m2.push(g._addUnit('swordsman', 1, 30, 30));
-  for (let j = 0; j < 2; j++) q.res.stone = q.res.wood = 500;
-  at(h2, abra); m2.forEach((u, j) => at(u, abra, j + 1)); run(g, 3); ok(lairWhy(g, abra, 1) === 'post' && abra.holder === 0, 'not while the first one\'s outpost stands');
-  g._kill(lairPost(g, abra), h2); ok(abra.holder === -1, 'the outpost falls: the cave is free');
-  for (let i = 0; i < 5 && abra.holder !== 1; i++) { at(h2, abra); m2.forEach((u, j) => at(u, abra, j + 1)); run(g, LAIR_HOLD / 2); }
-  ok(abra.holder === 1, 'the other side takes it'); ok(q.res.gold < gold + LAIRS.abra.first.gold, 'without a second treasure');
-  ok(lairWhy(g, yutpa, 1) === 'age', 'Yutpa still sleeps for the third age');
-  g.players[1].defeated = true; run(g, 2); ok(abra.holder === -1, 'a beaten side loses its cave');
+{ // the emptied cave is gone, for everybody
+  const at0 = abra.tz * g.map.size + abra.tx; let gone = 0; g.events.on('remove', ({ e }) => { if (e === abra) gone++; });
+  ok(lairWhy(g, abra, 0) === 'gone' && lairWhy(g, abra, 1) === 'gone' && !g.cmdLair([hero.id], abra.id), 'nobody can take it again');
+  const s = Game.deserialize(g.serialize()); s.ais.length = 0; run(g, LAIR_GONE + 2); run(s, LAIR_GONE + 2);
+  ok(gone === 1 && g.lairs.length === 1 && !g.entities.get(abra.id), 'the cave falls in and is gone'); ok(!g.map.blocked[at0] && g.canPlace('house', abra.tx, abra.tz, 0) !== undefined, 'its ground is open again');
+  ok(s.hash() === g.hash() && s.lairs.length === 1, 'saved while it falls: loaded alike'); ok(lairWhy(g, yutpa, 1) === 'age', 'Yutpa still sleeps');
 }
 ok(SERPENTS.abra.hp < SERPENTS.yutpa.hp, 'Yutpa is the greater one');
 console.log(fails.length ? `\n${fails.length} FAILED` : '\nall ok'); process.exit(fails.length ? 1 : 0);

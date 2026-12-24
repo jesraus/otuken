@@ -1,0 +1,27 @@
+{
+ "kraken-govde": {
+  "fit": "y",
+  "size": 2.0,
+  "tris": 7000,
+  "tex": 1024,
+  "gain": 1.55,
+  "sat": 1.15,
+  "open": 0.02,
+  "fine": [
+   0,
+   1.15,
+   0.6,
+   0.55
+  ]
+ },
+ "kraken-hazine": {
+  "fit": "y",
+  "size": 2.0,
+  "turn": [],
+  "tris": 7500,
+  "tex": 1024,
+  "gain": 1.6,
+  "sat": 1.0,
+  "blue": 0.3
+ }
+}

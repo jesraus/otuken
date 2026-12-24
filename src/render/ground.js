@@ -24,7 +24,7 @@ export function groundTextures() {
   TEX = ['zemin-a', 'zemin-b'].map((f) => {
     const t = new THREE.Texture(), c = document.createElement('canvas'); c.width = c.height = 1;
     const g = c.getContext('2d'); g.fillStyle = 'rgb(137,137,188)'; g.fillRect(0, 0, 1, 1);   // (plain until the file is in: linear .25, .25, .5)
-    t.image = c; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true;
+    t.image = c; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true;
     const im = new Image(); im.crossOrigin = 'anonymous';
     im.onload = () => { t.dispose(); t.image = im; t.needsUpdate = true; };
     const urls = assetUrls('textures/ground/' + f + '.webp');
@@ -82,10 +82,11 @@ export function groundMaterial(K) {
   const U = { uGA: { value: a }, uGB: { value: b }, uEarth: mid(K.earth || EARTH, K.dry, .34), uRock: C(K.rock || ROCK), uLitter: mid(K.litter || LITTER, K.forest, .45), uSand: C(K.shore || K.sand || SAND), uSnow: C(SNOW) };
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.userData.groundU = U;
-  mat.onBeforeCompile = (sh) => {
+  mat.onBeforeCompile = (sh, r) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vLay = aLay; vSnow = aSnow; vGP = (modelMatrix * vec4(transformed, 1.0)).xyz; vGN = normal;');
     sh.fragmentShader = FRAG_HEAD + sh.fragmentShader.replace('#include <color_fragment>', FRAG);
+    if (r && !r.capabilities.isWebGL2) sh.fragmentShader = sh.fragmentShader.replace(/textureGrad\((\w+), (.+?), dx\.\w+ \* [\d.]+, dy\.\w+ \* [\d.]+\)/g, 'texture2D($1, $2)');   // (WebGL 1 has no textureGrad)
   };
   mat.customProgramCacheKey = () => 'zemin';
   return mat;

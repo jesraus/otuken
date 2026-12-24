@@ -152,8 +152,15 @@ export function boardStep(g, u, o, dt) {
 }
 
 // ---------- landing ----------
-export function unloadOrder(g, shipId, x, z) {
+// who: only these of its people step ashore, the others sail on (owner 2026-12-24: "tek tek indiremiyoruz askerleri")
+export function unloadOrder(g, shipId, x, z, who = null) {
   const t = g.entities.get(shipId); if (!isTp(t)) return false;
+  if (who) {
+    const w = who.filter((id) => (t.cargo || []).includes(id)); if (!w.length) return false;
+    const c = t.order; if (c && c.type === 'unload' && !c.wait) { if (c.who) for (const id of w) if (!c.who.includes(id)) c.who.push(id); return true; }   // (it is landing already)
+    const s = landAt(g, t, x, z); if (!s) return false;
+    g._setOrder(t, { type: 'unload', wx: s.wx, wz: s.wz, x: s.wx, z: s.wz, who: w }); return true;
+  }
   const way = onWay(g, t); if (!cargoOf(t) && !way.length) return false;
   const s = landAt(g, t, x, z); if (!s) return false;
   // it waits for those still walking to it; the same order once more: it leaves at once
@@ -174,7 +181,7 @@ export function unloadStep(g, t, o, dt) {
     for (const u of way) g._next(u);   // (too late: they stay)
     o.wait = 0; t.path = null; t.pk = null; for (const k of ['qe', 'qt', 'qw', 'fail', 'st']) delete o[k];
   }
-  if (!cargoOf(t)) return g._next(t);
+  if (!cargoOf(t) || (o.who && !o.who.some((id) => t.cargo.includes(id)))) return g._next(t);
   const arrived = g._navPt(t, o.wx, o.wz, dt, 0.5), left = dhypot(o.wx - t.x, o.wz - t.z);
   // (other ships in the way: from a few tiles off it lands them all the same)
   if (left < 7) o.nt = (o.nt || 0) + dt;
@@ -184,10 +191,10 @@ export function unloadStep(g, t, o, dt) {
     if (!arrived && !(o.nt > 9)) return;
     const n = (o.tries || 0) + 1, s = n < 4 ? landAt(g, t, o.wx + dcos(n * 2.1) * 6, o.wz + dsin(n * 2.1) * 6) : null;
     if (!s) return g._next(t);
-    g._setOrder(t, { type: 'unload', wx: s.wx, wz: s.wz, x: s.wx, z: s.wz, tries: n }); return;
+    g._setOrder(t, { type: 'unload', wx: s.wx, wz: s.wz, x: s.wx, z: s.wz, tries: n, ...(o.who ? { who: o.who } : {}) }); return;
   }
   // the first ones step ashore right at the ship, everybody walks on to a place of his own, so the shore is free again
-  const near = Math.max(1, spots.filter((s) => s.d < 4.6).length), out = [], ids = t.cargo.slice(); t.cargo = [];
+  const near = Math.max(1, spots.filter((s) => s.d < 4.6).length), out = [], ids = o.who ? t.cargo.filter((id) => o.who.includes(id)) : t.cargo.slice(); t.cargo = t.cargo.filter((id) => !ids.includes(id));
   ids.forEach((id, k) => {
     const e = g.entities.get(id); if (!e || e.dead) return;
     const s = spots[k % near], own = spots[k % spots.length], r = Math.min(0.35, Math.floor(k / near) * 0.12);

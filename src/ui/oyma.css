@@ -16,6 +16,7 @@ html.theme3 {
   --gold: #d9cfae; --gold-hi: #f1ead4; --gold2: #8fa2b0; --line: rgba(134, 158, 176, .34);
   --t3-gold-bg: linear-gradient(180deg, #37a3b0, #1f7f8c 55%, #155a66); --t3-gold-ink: #f3fbfc; --t3-gold-edge: #a9c3cb; --t3-gold-shadow: inset 0 1px 0 rgba(220, 244, 248, .4), 0 1px 3px rgba(0, 0, 0, .5);
   --oy-frame: url(../../assets/ui/panel.webp);
+  --oy-pit: #070c15;
   --oy-wood: linear-gradient(180deg, #1b2a40, #101b2c 55%, #0a121f);
   --oy-well: linear-gradient(180deg, #060a12, #0d1624);
   --oy-key: linear-gradient(180deg, #2d425e, #1a2a40 55%, #111c2d);
@@ -183,12 +184,12 @@ html.theme3 #ui .mbtn.primary, html.theme3 #ui .mbtn.primary:hover:not(:disabled
 html.theme3 #ui .mbtn.primary.small { font-size: 17px; }
 
 /* ---------- choices in a row (new game, settings, pause) ---------- */
-html.theme3 #ui :is(.su-seg, .seg) { padding: 3px; gap: 3px; border: 0; border-radius: 3px; background: #070c15; box-shadow: var(--oy-dent); }
+html.theme3 #ui :is(.su-seg, .seg) { padding: 3px; gap: 3px; border: 0; border-radius: 3px; background: var(--oy-pit); box-shadow: var(--oy-dent); }
 html.theme3 #ui :is(.su-seg, .seg) button { min-width: 0; border: 0 !important; border-radius: 2px; background: none; font: 600 15.5px/1.2 var(--sans) !important; color: var(--dim) !important; }
 html.theme3 #ui :is(.su-seg, .seg) button:hover:not(.on):not(:disabled) { background: rgba(56, 181, 197, .09); color: var(--ink) !important; }
 html.theme3 #ui :is(.su-seg, .seg) button.on { background: var(--oy-gold); box-shadow: var(--oy-rim-hot); color: #f3fbfc !important; font-weight: 700 !important; }
 html.theme3 #ui :is(.su-h, .su-row > label, .menu-box.stats .prof-h, .st-headrow) { font: 700 16px/1.25 var(--sans); letter-spacing: 0; text-transform: none; color: var(--gold); }
-html.theme3 #ui .su-big { border: 0; border-radius: 0; background: #070c15; box-shadow: var(--oy-dent); }
+html.theme3 #ui .su-big { border: 0; border-radius: 0; background: var(--oy-pit); box-shadow: var(--oy-dent); }
 html.theme3 #ui .su-bigpic, html.theme3 #ui .su-thumb { border-radius: 2px; }
 html.theme3 #ui .su-name { font: 700 30px/1.25 var(--serif); }
 html.theme3 #ui :is(.su-desc, .su-left .su-desc) { font-size: 16.5px; line-height: 1.4; color: var(--dim); }
@@ -228,10 +229,10 @@ html.theme3 #ui .modal.t3-over > table.st { grid-column: 1; grid-row: 3; margin:
 html.theme3 #ui .modal.t3-over > table.st :is(th, td) { padding-top: 4px; padding-bottom: 4px; }
 html.theme3 #ui .modal.t3-over > .m-btns { grid-row: 4; display: flex; justify-content: center; gap: 12px; margin-top: 16px; } html.theme3 #ui .modal.t3-over .m-btns .mbtn { margin: 0; }
 @media (max-width: 820px) { html.theme3 #ui .modal:is(.t3-pause, .t3-over) { display: block; } }
-html.theme3 #ui .modal.t3-pause > .t3-set { border: 0; border-radius: 0; background: #070c15; box-shadow: var(--oy-dent); }
+html.theme3 #ui .modal.t3-pause > .t3-set { border: 0; border-radius: 0; background: var(--oy-pit); box-shadow: var(--oy-dent); }
 html.theme3 #ui .frow { font-size: 16px; }
 html.theme3 #ui .frow .vol-mute { border: 0; border-radius: 3px; background: var(--oy-key); box-shadow: var(--oy-rim); }
-html.theme3 #ui :is(input, select, textarea):not([type=range]):not([type=checkbox]) { border: 0; border-radius: 3px; background: #070c15; box-shadow: var(--oy-dent); color: var(--ink); font-family: var(--sans); }
+html.theme3 #ui :is(input, select, textarea):not([type=range]):not([type=checkbox]) { border: 0; border-radius: 3px; background: var(--oy-pit); box-shadow: var(--oy-dent); color: var(--ink); font-family: var(--sans); }
 
 /* ---------- the main menu ---------- */
 html.theme3 #ui .m3-root .m3-topbar { background: none; border: 1px solid transparent; border-radius: 0; box-shadow: none; border-image: var(--oy-frame) 86 fill / calc(24 * var(--p)) stretch; -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -346,7 +347,83 @@ html.theme3 #ui .overlay > .modal > table.st :is(th, td) { padding-left: 8px; pa
 html.theme3 #ui .overlay > .modal > table.st th { font: 700 15px/1.2 var(--sans); letter-spacing: 0; color: var(--ink); vertical-align: bottom; }
 html.theme3 #ui .overlay > .modal > table.st td { font: 700 15px/1.25 var(--sans); } html.theme3 #ui .overlay > .modal > table.st td:first-child { font-weight: 600; color: var(--dim); }
 html.theme3 #ui table.st th .civ-flag { width: 30px; height: 20px; margin-right: 6px; vertical-align: -4px; } html.theme3 #ui table.st th .civ-flag.owned::before { width: 5px; }
-html.theme3 #ui .overlay > .modal > table.st { border: 0; border-radius: 0; background: #070c15; box-shadow: var(--oy-dent); }
-html.theme3 #ui .hg-plot svg { border: 0; border-radius: 0; background: #070c15; box-shadow: var(--oy-dent); }
+html.theme3 #ui .overlay > .modal > table.st { border: 0; border-radius: 0; background: var(--oy-pit); box-shadow: var(--oy-dent); }
+html.theme3 #ui .hg-plot svg { border: 0; border-radius: 0; background: var(--oy-pit); box-shadow: var(--oy-dent); }
 html.theme3 #ui .hg-ax { font-family: var(--sans); font-size: 12px; }
 html.theme3 #ui .hg-chip { border: 0; border-radius: 3px; background: var(--oy-key); box-shadow: var(--oy-rim); font: 600 14px/1.2 var(--sans); }
+
+/* ---------- the menus are glass (owner, 2026-12-23): every plate, button and well lets a little of the scene through, from the
+   new game screen to the settings; in a match the HUD keeps its solid plates, so nothing is hard to read in a fight ---------- */
+html.theme3 #ui .menu, html.theme3 .set-ov, html.theme3 #ui .m3-root {
+  --oy-frame: url(../../assets/ui/panel-cam.webp);
+  --oy-pit: rgba(5, 10, 18, .46);
+  --oy-well: linear-gradient(180deg, rgba(6, 10, 18, .46), rgba(13, 22, 36, .46));
+  --oy-key: linear-gradient(180deg, rgba(62, 90, 124, .58), rgba(32, 52, 80, .58) 55%, rgba(18, 31, 50, .60));
+  --oy-key-hot: linear-gradient(180deg, rgba(52, 140, 148, .76), rgba(32, 98, 108, .76) 55%, rgba(22, 68, 78, .78));
+  --oy-gold: linear-gradient(180deg, rgba(58, 170, 184, .80), rgba(33, 132, 146, .80) 55%, rgba(22, 94, 107, .82));
+  --oy-rim: inset 0 1px 0 rgba(214, 228, 238, .24), inset 0 0 0 1px rgba(146, 168, 186, .50), 0 0 0 1px rgba(5, 8, 14, .45);
+  --oy-rim-hot: inset 0 1px 0 rgba(224, 248, 252, .50), inset 0 0 0 1px rgba(142, 218, 228, .92), 0 0 0 1px rgba(5, 8, 14, .45);
+  --oy-dent: inset 0 1px 4px rgba(0, 0, 0, .50), inset 0 0 0 1px rgba(134, 158, 176, .20);
+}
+
+/* ---------- the words sit in the middle of their button: measured on the letters, not on the line they stand on.
+   (text-box: the newer browsers cut the empty air over and under the capitals; the others keep the old, near-middle place) ---------- */
+html.theme3 #ui :is(.menu, .overlay) .mbtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; line-height: 1.15; text-align: center; }
+html.theme3 #ui :is(.menu, .overlay) .mbtn.small { min-height: 34px; padding: 0 13px; }
+html.theme3 #ui :is(.menu, .overlay) .mbtn.primary { min-height: 46px; }
+html.theme3 #ui .menu :is(.su-seg, .seg), html.theme3 #ui .set-ov .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: stretch; }
+html.theme3 #ui .menu :is(.su-seg, .seg) button, html.theme3 #ui .set-ov .seg button { display: grid; place-items: center; box-sizing: border-box; min-height: 34px; padding: 0 6px !important; line-height: 1.1 !important; text-align: center; white-space: nowrap; }
+html.theme3 #ui .menu .su-row:not(.su-civ) .su-seg { display: grid; }
+html.theme3 #ui .menu .su-row:not(.su-civ) .su-seg:has(> :nth-child(7)) { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); }   /* the climates: whole rows, every cell as wide as the next */
+@supports (text-box: trim-both cap alphabetic) {
+  html.theme3 #ui :is(.menu, .overlay) :is(.mbtn, .su-seg button, .seg button) { text-box: trim-both cap alphabetic; }
+}
+html.theme3 #ui :is(.menu, .overlay) .frow { min-height: 46px; align-items: center; }
+html.theme3 #ui :is(.menu, .overlay) .frow .vol-mute { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; }
+/* the random people have no face: their one line takes the whole width */
+html.theme3 #ui .civ-info:not(:has(.civ-yuz)) { display: block; }
+@media (max-height: 760px) { html.theme3 #ui .menu .su-right { gap: 4px; } html.theme3 #ui .menu .setup .civ-info { min-height: 5.6em; margin-top: 6px; } html.theme3 #ui .menu :is(.su-seg, .seg) button { min-height: 30px; } html.theme3 #ui .setup .su-acts { padding-top: 9px; } }
+
+/* ---------- a new age (owner 2026-12-24: "çağ atlayınca arkaplandaki mavilik kalksın, yeni bir tema ile çağ atlansın") ----------
+   No veil over the land: a band of felt, dyed in the age's own colour, unrolls across the upper half with the people's flag on it,
+   and a warm light passes over the map. --z1 the felt, --z2 its dark edge, --z3 the metal of the letters */
+.cagatla { --z1: #6b4a2c; --z2: #35220f; --z3: #e8c78c; position: absolute; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; color: #fff3dc; animation: cagGel 6.4s ease both; }
+.cagatla.cag-0 { --z1: #66563f; --z2: #30281b; --z3: #e9d9b6; } .cagatla.cag-1 { --z1: #8a4a1c; --z2: #43200a; --z3: #ffc27d; } .cagatla.cag-2 { --z1: #57483d; --z2: #251c16; --z3: #f0d9c0; }
+.cagatla.cag-3 { --z1: #8c2118; --z2: #430d08; --z3: #ffd27a; } .cagatla.cag-4 { --z1: #936414; --z2: #452b05; --z3: #ffe9ad; }
+.cag-isik { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 60% at 50% 26%, rgba(255, 206, 120, .34), rgba(255, 180, 90, .10) 55%, transparent 75%); animation: cagIsik 6.4s ease both; }
+.cag-kusak { position: absolute; left: 0; right: 0; top: calc(11vh / var(--zv, 1)); padding: 30px 20px 26px; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: auto; cursor: pointer; animation: cagAc 1s cubic-bezier(.2, .75, .2, 1) both;
+  background: repeating-linear-gradient(94deg, rgba(255, 255, 255, .022) 0 2px, transparent 2px 5px), repeating-linear-gradient(3deg, rgba(0, 0, 0, .05) 0 2px, transparent 2px 6px), linear-gradient(180deg, var(--z2), var(--z1) 24%, var(--z1) 70%, var(--z2));
+  -webkit-mask-image: linear-gradient(90deg, transparent 2%, #000 24%, #000 76%, transparent 98%); mask-image: linear-gradient(90deg, transparent 2%, #000 24%, #000 76%, transparent 98%); }
+.cag-kusak::before, .cag-kusak::after { content: ''; position: absolute; left: 0; right: 0; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='14'%3E%3Cpath fill='%23221307' d='M0 0h42v14H0z'/%3E%3Cpath fill='%23d9a94e' d='M0 0h42v1.4H0zM0 12.6h42V14H0z'/%3E%3Cpath fill='%23efe2c4' d='M21 2.4 29 7l-8 4.6L13 7z'/%3E%3Cpath fill='%23a3301f' d='M21 4.7 25 7l-4 2.3L17 7z'/%3E%3Cpath fill='%23d9a94e' d='M0 2.6 7.4 7 0 11.4zM42 2.6 34.6 7 42 11.4z'/%3E%3C/svg%3E") center / 42px 14px repeat-x; }
+.cag-kusak::before { top: 0; } .cag-kusak::after { bottom: 0; }
+.cagatla .civ-flag { width: 108px; height: 72px; margin-bottom: 6px; animation: cagIn .7s ease both .35s; }
+.cag-ust { font: 600 17px/1.3 var(--sans, inherit); color: #ffe9c6; text-shadow: 0 1px 3px rgba(0, 0, 0, .55); animation: cagIn .7s ease both .5s; }
+.cag-ad { margin: 0 0 12px; font: 800 clamp(38px, calc(5vw / var(--zv, 1)), 74px)/1.12 var(--serif, serif); letter-spacing: .01em; color: var(--z3); background: linear-gradient(180deg, #fffbee 12%, var(--z3) 52%, #b9803a 96%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 1px rgba(20, 8, 0, .75)); animation: cagAd .9s cubic-bezier(.2, .8, .2, 1) both .55s; }
+.cag-yeni { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 30px; max-width: min(1240px, calc(84vw / var(--zv, 1))); }
+.cag-gr { display: flex; flex-direction: column; align-items: center; gap: 5px; animation: cagIn .6s ease both; }
+.cag-gr > b { font: 700 14px/1.2 var(--sans, inherit); color: #ffdda6; }
+.cag-gr > div { display: flex; justify-content: center; align-items: flex-start; gap: 6px; }
+.cag-yb { width: 74px; display: flex; flex-direction: column; align-items: center; gap: 3px; } .cag-yb i { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: rgba(24, 10, 2, .42); box-shadow: inset 0 0 0 1.5px var(--z3); font-style: normal; font-size: 24px; overflow: hidden; } .cag-yb i :is(svg, img, .gi) { width: 32px; height: 32px; }
+.cag-yb em { font: 600 12px/1.15 var(--sans, inherit); color: #fff3dc; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); } .cag-cok { align-self: center; font: 700 14px/1 var(--sans, inherit); color: #ffdda6; }
+.cag-kor { position: absolute; bottom: -10px; width: 4px; height: 4px; border-radius: 50%; background: #ffd79a; box-shadow: 0 0 8px 2px rgba(255, 150, 60, .75); animation: cagKor linear both; }
+.cagatla.out { transition: opacity .3s ease; opacity: 0; animation: none; }
+@keyframes cagGel { 0%, 93% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cagIsik { 0% { opacity: 0; } 14% { opacity: 1; } 60% { opacity: .55; } 100% { opacity: 0; } }
+@keyframes cagAc { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(0 0 0 0); } }
+@keyframes cagIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes cagAd { from { opacity: 0; transform: scale(1.14); } to { opacity: 1; transform: none; } }
+@keyframes cagKor { from { transform: none; opacity: 0; } 12% { opacity: 1; } to { transform: translate(26px, -78vh); opacity: 0; } }
+@media (max-width: 900px), (max-height: 620px) { .cagatla .civ-flag { width: 66px; height: 44px; } .cag-kusak { padding: 22px 10px 20px; } .cag-yb { width: 56px; } .cag-yb i { width: 34px; height: 34px; } .cag-yb em { font-size: 11px; } }
+@media (prefers-reduced-motion: reduce) { .cag-kusak, .cag-ad, .cag-gr, .cagatla .civ-flag, .cag-ust { animation: none; } .cag-kor { display: none; } }
+/* the choice before it: the same warm felt and metal, a little smaller, the land in full light behind it */
+html.theme3 #ui .kut-ov { background: linear-gradient(180deg, rgba(30, 14, 4, .46), rgba(30, 14, 4, .06) 34%, rgba(30, 14, 4, .06) 70%, rgba(30, 14, 4, .40)); }
+html.theme3 #ui .kut-box { width: min(1010px, 100%); }
+html.theme3 #ui .kut-kicker { color: #ffd595; } html.theme3 #ui .kut-who { color: #f0c27c; } html.theme3 #ui .kut-title { color: #fff6e2; } html.theme3 #ui .kut-sub { color: #fbeedb; } html.theme3 #ui .kut-desc { color: #f3e6d2; }
+html.theme3 #ui .kut-card { background: rgba(43, 24, 11, .80); box-shadow: inset 0 0 0 1px rgba(226, 182, 110, .38); }
+html.theme3 #ui .kut-card:hover { background: rgba(62, 35, 15, .86); box-shadow: inset 0 0 0 1px rgba(244, 206, 140, .7); }
+html.theme3 #ui .kut-card.on { background: rgba(112, 32, 20, .88); box-shadow: inset 0 0 0 3px #f0bf62, 0 10px 28px rgba(0, 0, 0, .42); }
+html.theme3 #ui .kut-card:focus-visible { outline-color: #ffd595; }
+html.theme3 #ui .kut-key { background: rgba(36, 18, 6, .82); } html.theme3 #ui .kut-card.on .kut-key, html.theme3 #ui .kut-tik { background: #f0bf62; color: #38190a; }
+html.theme3 #ui .kut-foot button.mbtn { border-image: none; border: 1px solid rgba(226, 182, 110, .55); border-radius: 6px; background: linear-gradient(180deg, #53351d, #38210f); color: #fff0d8; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+html.theme3 #ui .kut-foot button.mbtn:hover { background: linear-gradient(180deg, #6a4526, #472b15); }
+html.theme3 #ui .kut-foot button.kut-go { border-color: #f3cd7e; color: #fff3d6; -webkit-text-fill-color: #fff3d6; background: linear-gradient(180deg, #a83323, #741a10); } html.theme3 #ui .kut-foot button.kut-go:hover:not(:disabled) { background: linear-gradient(180deg, #c0402c, #872114); }
