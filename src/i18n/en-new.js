@@ -232,4 +232,7 @@ export default {
   'Üyelik gerekmez. Adın, puanın ve kayıtların bu tarayıcıda kalır; odaya girersen adını odadakiler görür.': 'No account needed. Your name, points and saves stay in this browser; if you join a room, the others in it see your name.',
   'Bu tarayıcıda Google girişi çalışmıyor. Tek başına oynayabilirsin, kayıtların bu bilgisayarda kalır.': 'Google sign-in does not work in this browser. You can play alone; your saves stay on this computer.',
   'Bu bilgisayarda 3B çizim (WebGL) açılamadı. Menüler çalışır ama maç başlamaz. Tarayıcı ayarlarından "Donanım hızlandırma" seçeneğini aç, ekran kartı sürücünü güncelle ve tarayıcıyı yeniden başlat.': 'This computer could not start 3D drawing (WebGL). The menus work, but a match cannot start. Turn on "Hardware acceleration" in the browser settings, update the graphics driver and restart the browser.',
+  'Hesaptan çık': 'Sign out',
+  '{0} adından çıkılsın mı?\nAdın ve kayıtların bu tarayıcıda durur. Giriş ekranında aynı adla devam edebilir ya da yeni bir ad seçebilirsin.': 'Sign out of {0}?\nYour name and saves stay in this browser. On the first screen you can go on with the same name or pick a new one.',
+  '{0} olarak devam et': 'Continue as {0}',
 };

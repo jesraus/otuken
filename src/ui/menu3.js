@@ -10,7 +10,7 @@ import { lastSaveText } from './mp-resume.js';
 import { ico, demir } from '../icons.js';
 import { tr } from '../i18n.js';
 import {
-  MENU3, safe, h, htmlEl, ensureCss, clickOf, frameDemoCamera, confirmLogout, buildMenuChat, warmMenuModules, SVG_TROPHY,
+  MENU3, safe, h, htmlEl, ensureCss, clickOf, frameDemoCamera, confirmLogout, canSignOut, buildMenuChat, warmMenuModules, SVG_TROPHY,
   SVG_GEAR, SVG_LOGOUT, SVG_BULB, SVG_MAIL, SVG_SEND,
 } from './menu-shared.js';
 import { withBusy } from './busy.js';
@@ -147,7 +147,7 @@ export function menu3Main(ui, note) {
     face.append(avatarEl(cur ? cur.avatar : null, cur ? cur.uid : ''));
   };
   const outBtn = roundBtn(SVG_LOGOUT, tr('Çıkış'), () => confirmLogout(ui));
-  if (cloud && cloud.loggedIn) topActs.append(outBtn);
+  if (canSignOut(ui)) topActs.append(outBtn);
   drawBanner();
   bannerDrawNow = () => { if (pCard.isConnected) drawBanner(); };
   if (!bannerListening) { bannerListening = true; addEventListener('otuken-banner', () => { if (bannerDrawNow) bannerDrawNow(); }); }

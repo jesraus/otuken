@@ -68,6 +68,10 @@ export function loadProfile(ls) {
   try { const p = JSON.parse(raw); return validProfile(p) ? withAvatar({ v: 1, uid: p.uid, name: checkName(p.name).name, created: p.created }, p.avatar) : null; } catch { return null; }
 }
 // signed out (accounts are mandatory): no local profile stays behind
+// a guest who signed out (no account): put away in this browser, the first screen offers the name again
+const LAST_GUEST = 'otuken.sonMisafir';
+export function keepLastGuest(ls, p) { return lsSet(ls, LAST_GUEST, JSON.stringify(p)); }
+export function lastGuest(ls) { try { const p = JSON.parse(lsGet(ls, LAST_GUEST)); return validProfile(p) ? p : null; } catch { return null; } }
 export function clearProfile(ls) { try { if (ls) ls.removeItem(PROFILE_KEY); } catch { /* ignore */ } }
 // the name to suggest in the first-launch dialog: the old multiplayer name, if usable
 export function defaultName(ls) {

@@ -5,6 +5,8 @@ import { demir } from '../icons.js';
 import { ask } from './ask.js';
 import { busyOn } from './busy.js';
 import { tr } from '../i18n.js';
+import { LOCAL_PROFILE } from '../testmode.js';
+import { keepLastGuest } from '../profile.js';
 
 function hasFlag(name) {
   try {
@@ -97,9 +99,23 @@ export function frameDemoCamera(ui, opts) {
   }
 }
 
+// guests have no account: signing out puts their name away in this browser (profile.js), the first screen offers it again
+export const canSignOut = (ui) => !!(LOCAL_PROFILE ? safe(() => ui.app.getProfile(), null) : ui.app.cloud && ui.app.cloud.loggedIn);
 export async function confirmLogout(ui) {
   const cloud = ui.app.cloud;
-  if (!cloud || !cloud.loggedIn) return;
+  if (!canSignOut(ui)) return;
+  if (LOCAL_PROFILE) {
+    const p = ui.app.getProfile();
+    if (!(await ask({
+      title: tr('Hesaptan çık'),
+      text: tr('{0} adından çıkılsın mı?\nAdın ve kayıtların bu tarayıcıda durur. Giriş ekranında aynı adla devam edebilir ya da yeni bir ad seçebilirsin.', p.name),
+      ok: tr('Çıkış Yap'),
+    }))) return;
+    if (ui.app.game && !ui.app.demo) safe(() => ui.app.toMenu());
+    safe(() => keepLastGuest(localStorage, p));
+    ui.app.clearProfile(); ui._menuMain();
+    return;
+  }
   if (!(await ask({
     title: tr('Çıkış'),
     text: tr('Çıkış yapılsın mı?\nProfilin, maç geçmişin ve kayıtların hesabında kalır.'),

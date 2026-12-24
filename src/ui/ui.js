@@ -15,6 +15,7 @@ import { TutorialUI } from './tutorial-ui.js';
 import { TUT_CFG } from '../sim/tutorial.js';
 import { ico, demir, IMG_ICONS, applyIcons, keepIcons, simgele, simgeYaz, stripIcons, RES_ICONS, CAT_ICONS, NATURE_ICONS } from '../icons.js';
 import { ask, askInput, askOpen, deleteConfirmText } from './ask.js';
+import { canSignOut, confirmLogout } from './menu-shared.js';
 import { interruptedEntry } from './notice-ui.js';
 import { tr, LANG, setLang, loc, pn } from '../i18n.js';
 import { graphPanel } from './graphs-ui.js';
@@ -1033,6 +1034,7 @@ export class UI {
   _menuSettings() {
     const box = this._menuBox('<h2>' + tr('Ayarlar') + '</h2>', 't3-settings');
     this._settingsBody(box);
+    if (canSignOut(this)) this._mbtn(box, tr('Hesaptan çık'), () => confirmLogout(this));   // (owner 2026-12-25)
     this._mbtn(box, tr('Geri'), () => this._menuMain());
   }
   // opens the settings panel as a modal over the current screen (used in multiplayer lobbies without leaving the room)

@@ -7,7 +7,7 @@ import { ico, demir } from '../icons.js';
 import { avatarById, avatarOf, defaultAvatar, isPhotoAvatar, AVATARS } from '../avatars.js';
 import { TP_RULES } from '../cloud/sync.js';
 import { levelOf, tierById, PLACEMENT_MATCHES } from '../rank.js';
-import { checkName, NAME_MAX } from '../profile.js';
+import { checkName, lastGuest, NAME_MAX } from '../profile.js';
 import { ask } from './ask.js';
 import { tr, loc } from '../i18n.js';
 import { GAME_NAME, GAME_RUNES } from './theme3.js';
@@ -236,6 +236,9 @@ export function firstScreen(ui, done) {
   const msg = h('div', 'mperr hidden'); msg.setAttribute('role', 'status');
   const say = (t) => { msg.textContent = t; msg.className = t ? 'mperr' : 'mperr hidden'; };
   const ok = h('button', 'mbtn primary', tr('Tamam')); ok.type = 'submit';
+  // signed out here before: one click goes on with the same name, points and saves
+  const old = LOCAL_PROFILE ? safe(() => lastGuest(localStorage), null) : null;
+  if (old) { const b = h('button', 'mbtn', tr('{0} olarak devam et', old.name)); b.type = 'button'; b.onclick = () => { safe(() => ui._click()); ui.app.replaceProfile(old); done(); }; card.append(b); }
   card.append(lbl, set, msg, ok, h('p', 'gate-small', GUEST ? tr('Üyelik gerekmez. Adın, puanın ve kayıtların bu tarayıcıda kalır; odaya girersen adını odadakiler görür.') : LOCAL_PROFILE ? tr('Bu tarayıcıda Google girişi çalışmıyor. Tek başına oynayabilirsin, kayıtların bu bilgisayarda kalır.') : tr('Cinsiyetin yalnızca ilk portreni seçer ve bu tarayıcıda kalır.')));
   card.onsubmit = async (ev) => {
     ev.preventDefault(); if (ok.disabled) return; safe(() => ui._click());
