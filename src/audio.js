@@ -3,6 +3,7 @@
 // from scratch by tools/gen-myth-audio.mjs (no samples).
 // Never throws: missing files / missing AudioContext simply result in silence.
 
+import { openingKnob } from './ui/ses-ui.js';
 import { fetchAsset } from './cdn.js';
 import { tr, LANG } from './i18n.js';
 import { VO_CAST, VO_COUNTS } from './voice-lines.js';
@@ -167,7 +168,7 @@ export const MENU_TRACKS = [
   { id: 'bir-at-gordum', file: 'music/bir-at-gordum.m4a', from: 17, title: 'Bir at gördüm', by: 'Angelo Tardanico', more: 'Doğukan, Orhun', link: 'https://www.youtube.com/@AngeloTardanicoMusicYT', on: true },
   { id: 'bozkirin-sesi', file: 'music/bozkirin-sesi.m4a', from: 0, title: 'Bozkırın Sesi', by: 'Ötüken', link: '', on: true },
 ].filter((t) => t.on);
-const MENU_LEVEL = 0.55, LS_SONG = 'otuken.sarki';
+const MENU_LEVEL = 0.32, LS_SONG = 'otuken.sarki';
 const CALM_TRACK = 'music/otuken-akini.m4a', CALM_LEVEL = 0.13, CALM_WAIT = 12;   // (seconds of quiet before it comes in)
 const LS_KEY = 'otuken.volume';
 const MAX_VOICES = 14;
@@ -462,7 +463,7 @@ export class AudioManager {
         const s = this.menuSong(); this._menuMus = this._webTrack(s.file, s.from);
       }
       const m = this._menuMus;
-      if (this._menuWanted) this._trackStart(m, MENU_LEVEL, m.onStarted ? .08 : 1.2);
+      if (this._menuWanted) this._trackStart(m, MENU_LEVEL, 1.2);   // (swells up; owner 2026-12-25: the opening was too loud)
       else if (m.on) this._trackStop(m, 1.0, 6);
     } catch (e) { /* never break the game for music */ }
   }
@@ -1015,9 +1016,9 @@ export function openingAudio() {
   audio.setMenuMusic(true);
   const ctx = audio.ctx, button = document.getElementById('bs-sound');
   const reveal = () => document.getElementById('boot-splash')?.dispatchEvent(new Event('otuken-ready'));
+  if (ctx) { try { openingKnob(audio); } catch (e) { /* the settings have it too */ } }
   if (!ctx || !button || !audio._menuMus) { reveal(); return audio; }
   audio._menuMus.onStarted = reveal;
-  audio._menuMus.wantTau = .08;
   const events = ['pointerdown', 'touchend', 'keydown', 'click'];
   const unlock = () => audio.resume();
   const stop = () => {

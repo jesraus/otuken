@@ -960,6 +960,7 @@ function greeted() {
   return new Promise((done) => {
     const go = (event) => {
       // A first tap to enable the music should not skip the inscription.
+      if (event && event.target && event.target.closest && event.target.closest('#acilis-ses')) return;   // (turning the sound down is not "go on")
       if (event && (event.target?.id === 'bs-sound' || document.getElementById('bs-sound')?.hidden === false)) return;
       // (owner 2026-12-24: "it sometimes does not come when the page is refreshed": F5 held a moment too long, or the click on
       // the browser's button, reached the new page and skipped it. The sign always stands for its first seconds, and only a

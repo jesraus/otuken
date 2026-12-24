@@ -2,6 +2,7 @@
 // their page) and, with more than one song in src/audio.js MENU_TRACKS, the arrows to change it. The note turns the music off / on.
 import { tr } from '../i18n.js';
 import { MENU_TRACKS } from '../audio.js';
+import { soundKnob } from './ses-ui.js';
 
 export function songStrip(ui, cls = '') {
   const el = document.createElement('div'); el.className = 'sarki' + (cls ? ' ' + cls : '');
@@ -20,6 +21,7 @@ export function songStrip(ui, cls = '') {
     if (s.link) { const a = document.createElement('a'); a.href = s.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = s.by; a.title = tr('Şarkıyı yapanın kanalı') + (s.more ? ` (${s.more})` : ''); say.append(a); } else say.append(s.by);
     note.classList.toggle('kapali', off); note.title = off ? tr('Müziği aç') : tr('Müziği kapat'); note.setAttribute('aria-label', note.title);
   }
+  if (audio()) el.append(soundKnob(audio()));
   el.append(note);
   if (MENU_TRACKS.length > 1) el.append(btn('sarki-o', '‹', tr('Önceki şarkı'), () => go(-1)), say, btn('sarki-o', '›', tr('Sonraki şarkı'), () => go(1))); else el.append(say);
   draw(); return el;

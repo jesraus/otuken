@@ -19,7 +19,7 @@ html #boot-splash b.brand-name { position: absolute; width: 1px; height: 1px; ov
 /* a refresh: the same screen, shorter */
 .bs-kisa .bs-selam { animation-duration: 3.2s; } .bs-kisa .bs-logo { animation-duration: .8s; animation-delay: 2.9s; } .bs-kisa .bs-yuk { animation-delay: 2.9s; }
 .bs-kisa .bs-yuk u::before { animation-duration: 2.7s; animation-delay: 3.1s; } .bs-kisa .bs-uyari { animation-duration: 2.9s; animation-delay: 3s; }
-#boot-splash #bs-sound { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); z-index: 2; padding: 9px 14px; font: 500 14px/1.2 var(--sans, system-ui); color: #f3dfb4; border: 1px solid #99826180; border-radius: 6px; background: #101d2c; cursor: pointer; }
+#boot-splash #bs-sound { position: absolute; top: max(76px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); z-index: 2; padding: 9px 14px; font: 500 14px/1.2 var(--sans, system-ui); color: #f3dfb4; border: 1px solid #99826180; border-radius: 6px; background: #101d2c; cursor: pointer; }
 #boot-splash #bs-sound[hidden] { display: none; }
 /* a streak of light runs over the metal */
 .bs-logo::after, .oy-logo::after {
@@ -253,3 +253,17 @@ html.theme3 .yk h1 { margin: 0; font: 700 clamp(44px, 6vw, 92px)/.95 var(--serif
 .yk-harita { width: clamp(200px, 22vw, 340px); aspect-ratio: 1; margin: 0 2vw 3vh 0; transform: perspective(900px) rotateX(46deg) rotateZ(-22deg); border-radius: 3px; background: #1b2330; box-shadow: 0 0 0 5px #2b2118, 0 0 0 6px #6b5636, 5px 7px 0 5px #17110b, 26px 34px 40px rgba(0, 0, 0, .6); } .yk-harita canvas { display: block; width: 100%; height: 100%; border-radius: 2px; }
 body.otk-intro .hud { opacity: 0 !important; transition: none !important; } body.otk-hudin .hud { transition: opacity .7s ease !important; }
 @media (max-width: 760px) { .yk { grid-template-columns: minmax(0, 1fr); padding: 24px 20px 34px; } .yk-harita { display: none; } .yk p { font-size: 17px; } }
+/* the loudspeaker and its slider (src/ui/ses-ui.js) */
+body:has(#acilis-ses.kapali) #boot-splash #bs-sound { display: none; }   /* (all sound is off: nothing to enable) */
+.ses { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+#acilis-ses { position: fixed; z-index: 99999; top: 16px; right: 18px; padding: 6px 14px 6px 6px; border-radius: 999px; background: rgba(10, 18, 28, .62); border: 1px solid rgba(160, 182, 198, .28); }
+.ses button, #ui .sarki .ses button { appearance: none; flex: none; display: grid; place-items: center; width: 34px; height: 34px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: #e8e2d2; cursor: pointer; }
+.ses button:hover { background: #1f7f8c; }
+.ses svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .ses .govde { fill: currentColor; stroke-width: 1.2; }
+.ses .yok, .ses.az .cok, .ses.kapali .az, .ses.kapali .cok { display: none; } .ses.kapali .yok { display: inline; } .ses.kapali button { color: #e08a72; }
+.ses input, #ui .sarki .ses input { -webkit-appearance: none; appearance: none; width: 96px; height: 18px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.ses input::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, #6fd0da var(--dolu, 80%), rgba(160, 182, 198, .3) var(--dolu, 80%)); }
+.ses input::-moz-range-track { height: 4px; border-radius: 4px; background: rgba(160, 182, 198, .3); } .ses input::-moz-range-progress { height: 4px; border-radius: 4px; background: #6fd0da; }
+.ses input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; border: 0; background: #e8e2d2; } .ses input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #e8e2d2; }
+.ses button:focus-visible, .ses input:focus-visible { outline: 2px solid #6fd0da; outline-offset: 2px; }
+#ui .sarki .ses { gap: 4px; margin-right: 4px; } #ui .sarki .ses button { width: max(22px, calc(28 * var(--p))); height: max(22px, calc(28 * var(--p))); } #ui .sarki .ses svg { width: 72%; height: 72%; } #ui .sarki .ses input { width: 70px; }
