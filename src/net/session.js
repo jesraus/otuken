@@ -819,7 +819,7 @@ export class NetSession {
       if (p.kind === 'ai') p.difficulty = s.difficulty || 'normal';
       else if (s.spectator) p.spectator = true;
       // (no pick: drawn from the match's seed, the same on every client)
-      if (!p.spectator) p.civ = CIV_IDS.includes(s.civ) ? s.civ : CIV_IDS[(((start.seed | 0) >>> 3) + i * 5) % CIV_IDS.length];
+      if (!p.spectator) p.civ = CIV_IDS.includes(s.civ) ? s.civ : CIV_IDS[(((start.seed | 0) >>> 3) + i) % CIV_IDS.length];
       return p;
     });
     const me = Math.max(0, start.slots.findIndex(s => s.kind === 'human' && s.peer === myPeer));

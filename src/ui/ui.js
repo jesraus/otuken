@@ -3351,6 +3351,14 @@ export class UI {
     if (!r.ok || !j.ticket) throw new Error(j.error || j.message || (tr('Sunucu arkadaş testine kapalı (baslat-arkadas.bat ile aç).') + ' ' + r.status));
     return j;
   }
+  // the open rooms for a guest (no account: the ticket is this browser's own)
+  async _guestRooms() {
+    const ask = async () => { this._gTicket = this._gTicket || await this._devTicket(); return fetch('/mp/rooms', { cache: 'no-store', headers: { 'X-Otuken-Ticket': this._gTicket.ticket } }); };
+    let r = await ask();
+    if (r.status === 401) { this._gTicket = null; r = await ask(); }   // (the server was started anew: old tickets are void)
+    if (!r.ok) throw new Error(tr('Oda listesi alınamadı ({0}).', r.status));
+    return r.json();
+  }
   // a NetSession under this account's verified identity (the relay checks the Google session: srv/identity.mjs)
   async _mpSession() {
     const cloud = this.app.cloud;
@@ -3387,7 +3395,7 @@ export class UI {
   _menuMulti(errText) {
     if (!this._signedIn()) { this._menuMain(); return; }
     this._mpWarm();
-    const box = this._menuBox(tr('<h2>Çok Oyunculu</h2><div class="mpnote">Bir oda kur, sağdaki listeden çevrimiçi oyuncuları davet et; daveti kabul eden lobine girer. Aynı takımda ya da karşı takımlarda oynayın, yapay zekâ rakipleri istediğin takıma ekle.</div>'));
+    const box = this._menuBox(GUEST ? tr('<h2>Çok Oyunculu</h2><div class="mpnote">Bir oda kur, beş harfli kodu arkadaşına gönder. Kodu yazan ya da odanı listede gören herkes katılabilir. Aynı takımda ya da karşı takımlarda oynayın, yapay zekâ rakipleri istediğin takıma ekle.</div>') : tr('<h2>Çok Oyunculu</h2><div class="mpnote">Bir oda kur, sağdaki listeden çevrimiçi oyuncuları davet et; daveti kabul eden lobine girer. Aynı takımda ya da karşı takımlarda oynayın, yapay zekâ rakipleri istediğin takıma ekle.</div>'));
     const p = safe(() => this.app.getProfile(), null);
     const who = el('div', 'mp-who');
     who.append(avatarEl(p?.avatar, p?.uid, 'av-sm'));
@@ -3435,7 +3443,7 @@ export class UI {
     codeRow.append(codeInp, codeBtn);
     box.append(codeRow);
     btns.push(codeBtn);
-    this._mbtn(box, tr('Arkadaşlar · Davet Et'), () => import('./friends-ui.js').then((m) => m.menuFriends(this)));
+    if (!GUEST) this._mbtn(box, tr('Arkadaşlar · Davet Et'), () => import('./friends-ui.js').then((m) => m.menuFriends(this)));
     // continue a saved multiplayer match (src/ui/mp-resume.js)
     btns.push(this._mbtn(box, tr('Kayıtlı Maça Devam Et'), () => import('./mp-resume.js').then((m) => m.menuResume(this)).catch((e) => fail(e))));
     this._mpRooms(box, go, btns);
@@ -3488,7 +3496,7 @@ export class UI {
     const load = async () => {
       const my = ++seq;
       let got;
-      try { got = (await cloud.openRooms()).rooms; } catch (e) { if (!rooms && my === seq) { list.textContent = String(e?.message || e); count.textContent = '-'; } return; }
+      try { got = (await (GUEST ? this._guestRooms() : cloud.openRooms())).rooms; } catch (e) { if (!rooms && my === seq) { list.textContent = String(e?.message || e); count.textContent = '-'; } return; }
       if (!wrap.isConnected || my !== seq) return;
       for (let i = btns.length - 1; i >= 0; i--) if (!btns[i].isConnected || btns[i].closest('.mp-rooms') === wrap) btns.splice(i, 1);
       rooms = dedupe(got); draw();
@@ -3505,10 +3513,10 @@ export class UI {
       const wrap = el('div', 'mp-wrap' + (roomChat ? ' mp-lobby' : ''));
       box.replaceWith(wrap);
       if (roomChat) {
-        wrap.append(m.onlinePanel(this));
+        if (!GUEST) wrap.append(m.onlinePanel(this));   // (guests: no accounts, so no list of who is online)
         safe(() => wrap.append(lobbyChatPanel(this, roomChat)));
         wrap.append(box);
-      } else {
+      } else if (GUEST) wrap.append(box); else {
         wrap.append(box, m.onlinePanel(this));
         safe(() => wrap.append(gchatPanel(this)));   // (owner 2026-11-26) the general chat here too
       }
@@ -3582,7 +3590,7 @@ export class UI {
       const host = session.isHost ?? (st.hostPeer != null && st.hostPeer === me);
       const priv = st.listed === false;
       const roomCode = st.code || session.room || '';
-      head.innerHTML = '<div class="lb-head-row"><h2>' + tr('Lobi') + '</h2></div><div class="lb-hint">' + (priv ? tr('Özel oda: listede görünmez, yalnızca davet veya oda koduyla katılınabilir.') : tr('Soldaki listeden çevrimiçi oyuncuları davet et; daveti kabul eden lobine girer.')) + '</div>';
+      head.innerHTML = '<div class="lb-head-row"><h2>' + tr('Lobi') + '</h2></div><div class="lb-hint">' + (priv ? tr('Özel oda: listede görünmez, yalnızca davet veya oda koduyla katılınabilir.') : GUEST ? tr('Yukarıdaki oda kodunu arkadaşına gönder; oda açık odalar listesinde de görünür.') : tr('Soldaki listeden çevrimiçi oyuncuları davet et; daveti kabul eden lobine girer.')) + '</div>';
       const hrow = head.querySelector('.lb-head-row');
       if (roomCode) {
         const cb = el('button', 'lb-code' + (priv ? ' priv' : ''), (priv ? demir('lock') + ' ' + tr('Özel Oda') + ' · ' : '') + tr('Kod: {0}', roomCode));

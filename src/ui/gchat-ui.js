@@ -591,7 +591,7 @@ export function lobbyChatPanel(ui, room) {
   tabRoom.append(dot);
   const tabGen = h('button', 'gc-tab', tr('Genel Sohbet'));
   tabGen.type = 'button'; tabGen.setAttribute('role', 'tab'); tabGen.setAttribute('aria-selected', 'false');
-  tabs.append(tabRoom, tabGen);
+  tabs.append(tabRoom); if (!GUEST) tabs.append(tabGen);
 
   // room chat pane
   const roomPane = h('div', 'gc-pane gc-pane-room');
@@ -603,7 +603,7 @@ export function lobbyChatPanel(ui, room) {
   inp.maxLength = FB_MAX;
   inp.autocomplete = 'off';
   inp.spellcheck = false;
-  inp.placeholder = tr('Odaya yaz… (@claude: hata / öneri)');
+  inp.placeholder = GUEST ? tr('Odaya yaz…') : tr('Odaya yaz… (@claude: hata / öneri)');
   inp.setAttribute('aria-label', tr('Oda sohbetine yaz'));
   inp.onkeydown = (ev) => ev.stopPropagation();
   inp.onkeyup = (ev) => ev.stopPropagation();
