@@ -191,7 +191,6 @@ export default {
   '{0} tamamlandı': '{0} completed',
   'Nüfus sınırı dolu ({0})!': 'Population limit reached ({0})!',
   'Nüfus sınırı dolu! Yeni birlikler için ev kur.': 'Population limit reached! Build houses for new units.',
-  '{0} araştırıldı': '{0} researched',
   'Yeni çağ: {0} bina, {1} birlik ve {2} teknoloji açıldı. Tüm binaların güçlendi!': 'New age: {0} buildings, {1} units and {2} technologies unlocked. All your buildings got stronger!',
   '{0} başladı!': 'The {0} has begun!',
   'Bir müttefik {0} seviyesine ulaştı': 'An ally has reached the {0}',

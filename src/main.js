@@ -663,6 +663,7 @@ function attachGame(game, demo) {
   if (demo) { cam.dist = 46; } else if (p && p.spectator) { cam.dist = 42; } else { cam.dist = 34; }
   try { app.audio.attach(game); } catch (err) { console.warn(err); }
   game.events.on('notify', ev => { if (ev && ev.x != null && ev.z != null) app.lastAlert = { x: ev.x, z: ev.z }; });
+  game.events.on('buildComplete', ({ e }) => { if (e && e.owner === game.me) app.lastAlert = { x: e.x, z: e.z }; });
   game.events.on('underAttack', ev => { if (ev) app.lastAlert = { x: ev.x, z: ev.z }; });
   if (!demo) {
     if (!game.mp) cloudSafe(c => c.startInbox());   // single-player matches still receive multiplayer invites

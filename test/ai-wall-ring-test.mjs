@@ -1,11 +1,11 @@
 // AI town walls are one connected ring (owner 2026-11-24: "the enemy AI doesn't know how to connect walls"):
-// node test/ai-wall-ring-test.mjs [minutes]. A hard AI (seed 33, 256 map) fences its town; stretches next to mines,
+// node test/ai-wall-ring-test.mjs [minutes]. A hard AI (seed 34, 256 map) fences its town; stretches next to mines,
 // berries and own buildings (and pieces that would shut something in) are closed with gate pieces instead of being
 // left open, so by the end an enemy can no longer walk from outside the ring to the town center.
 import { Game } from '../src/sim/game.js';
 const MIN = +(process.argv[2] || 70);   // (2026-11-30: walls cost 50 stone a piece, 10x before; the ring takes longer)
 const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ? '  ok   ' : '  FAIL ') + m); };
-const g = new Game({ mapSize: 256, enemies: 1, difficulty: 'normal', startRes: 'normal', startAge: 0, sandbox: false, seed: 33, mp: true });   // (seed 33 since the commander starts beside the town, 2026-12-22: a fixed match; on seed 31 the ring stays open with or without him)
+const g = new Game({ mapSize: 256, enemies: 1, difficulty: 'normal', startRes: 'normal', startAge: 0, sandbox: false, seed: 34, mp: true });   // (a fixed match in which his town lives to the end; with 25 people a house, 2026-12-25, the towns of seeds 32 and 33 fall, on 34-38 the ring closes)
 g.convertToAI(0, 'hard');
 const N = g.map.size;
 function enemyReachesTC(pid) {

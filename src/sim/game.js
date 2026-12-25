@@ -4535,7 +4535,6 @@ export class Game {
     if (v !== 3) { if (b.type === 'dock') this._navBlockDock(b, v); else this._block(b, v); this._repathAround(b); this._pushOut(b); }
     p.stats.buildingsBuilt++; this._popCap(p);
     this.events.emit('buildComplete', { e: b });
-    if (b.owner === this.me) this.events.emit('notify', { text: tr('{0} tamamlandı', tr(BUILDINGS[b.type].name)), type: 'good', x: b.x, z: b.z });
   }
   // ---------- building update ----------
   _updateBuilding(b, dt) {
@@ -4630,7 +4629,6 @@ export class Game {
       b.queue.shift(); p.techs.add(q.id); const i = p.pending.indexOf(q.id); if (i >= 0) p.pending.splice(i, 1);
       p.stats.techs++; this._mods(p); this._rescaleBuildings(p); if (TECHS[q.id].upgrade) this._upgradeLine(p, TECHS[q.id].upgrade); this._rescaleUnits(p);
       this.events.emit('researched', { owner: b.owner, tech: q.id });
-      if (b.owner === this.me) this.events.emit('notify', { text: tr('{0} araştırıldı', tr(TECHS[q.id].name)), type: 'good' });
     } else if (q.kind === 'lv') {
       b.queue.shift(); b.lv = q.id; const n = this._bMaxHp(b.type, b.owner, b.lv); b.hp += Math.max(0, n - b.maxHp); b.maxHp = n;
       this.events.emit('towerUp', { e: b, lv: b.lv });

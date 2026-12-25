@@ -1121,6 +1121,10 @@ export class UI {
     this.idleMilEl?.classList.add('hidden');
     if (this.idleEl) { this.idleEl.classList.add('hidden'); this.idleEl.classList.remove('has'); }
     this.toastsEl.innerHTML = ''; this._closeModal(true);
+    // (nothing of the last match stays on the screen of the new one)
+    this.ageUpEl?.remove(); this.ageUpEl = null; this.root.querySelectorAll('.pbanner').forEach((x) => x.remove()); clearTimeout(this._attackT);
+    if (this.attackEl) { this.attackEl.classList.remove('show'); this.attackEl.classList.add('hidden'); }
+    if (this.flashEl) this.flashEl.classList.remove('on');
     this.toastLog = []; if (this.toastLogEl) this.toastLogEl.classList.add('hidden'); if (this.logBtn) this.logBtn.classList.remove('on');
     this._setOvClose?.(); document.querySelector('.set-ov')?.remove();
     this._applySettings();
