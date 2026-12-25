@@ -168,7 +168,7 @@ if (only('D')) {
     let reach = false; for (let x = tc.tx - 1; x <= tc.tx + tc.size; x++) for (let z = tc.tz - 1; z <= tc.tz + tc.size; z++) if (d[z * N + x] >= 0) reach = true;
     ok(!reach && n > 100, `the town center sits shut in a ring of ${n} wall pieces, ${Math.round(Math.hypot(tc.x - p.startX, tc.z - p.startZ))} tiles from the start`);
   };
-  runHunt('walled town center', 5, ring, 12, shut);
+  runHunt('walled town center', 5, ring, 20, shut);   // (12 until 2026-12-25: normal pushes come further apart now, the second one ends it at 19)
   runHunt('walled town center (seed 9)', 9, ring, 12, shut);
   // scattered remains: a lone town center in a far corner and houses far apart, two villagers (since a
   // player with no town center at all loses after 2 minutes, so the remains keep one for the push to hunt down)
