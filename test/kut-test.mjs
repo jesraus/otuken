@@ -1,7 +1,7 @@
 // Civilizations, age-up blessings, the gods' powers and the undying commander (src/sim/kut.js, owner 2026-12-22).
 // node test/kut-test.mjs
 import { Game } from '../src/sim/game.js';
-import { BOONS, CIVS, titanOf, CIV_IDS, boonsOf, PICK_MAX, HERO, HERO_REST, aiPicks } from '../src/sim/kut.js';
+import { BOONS, CIVS, titanOf, CIV_IDS, boonsOf, PICK_MAX, HERO, HERO_REST, aiPicks, fainted } from '../src/sim/kut.js';
 import { UNITS, BUILDINGS } from '../src/data.js';
 
 const fails = [];
@@ -19,13 +19,18 @@ ok(Object.values(BOONS).filter(b => b.power).length === 4, 'one power an age');
   const h = g.units.find(u => u.type === HERO && u.owner === 0), foe = g.units.find(u => u.type === HERO && u.owner === 1);
   ok(!!h && !!foe && !g.units.some(u => u.type === 'spearman'), 'every side starts with a commander, no spearman');
   ok(!g.deleteEntity(h.id), 'he cannot be deleted');
+  const hx = h.x, hz = h.z; foe.x = h.x + 1; foe.z = h.z; g.cmdAttack([foe.id], h.id);
   g._applyDamage(h, 99999, foe);
-  ok(!h.dead && h.garrisoned, 'beaten: carried to the town centre, not dead');
-  const hp = h.hp; g._applyDamage(h, 50, foe); ok(h.hp === hp, 'out of reach there');
+  ok(!h.dead && fainted(h) && h.anim === 'die' && Math.abs(h.x - hx) < .01 && Math.abs(h.z - hz) < .01, 'beaten: he faints where he stands');
+  ok(HERO_REST === 120, 'for two minutes');
+  const hp = h.hp; g._applyDamage(h, 50, foe); ok(h.hp === hp, 'no damage while he lies there');
+  run(g, 1); ok(!(foe.order && foe.order.targetId === h.id), 'whoever struck him lets go'); ok(!g.cmdAttack([foe.id], h.id), 'nobody can aim at him');
+  g.cmdMove([h.id], hx + 5, hz); ok(!h.order, 'he takes no orders');
   const h2 = Game.deserialize(g.serialize()).units.find(u => u.id === h.id);
-  ok(h2 && h2.garrisoned && h2.heroT === h.heroT, 'the rest is saved');
-  run(g, HERO_REST + 2);
-  ok(!h.dead && !h.garrisoned && h.hp === h.maxHp, 'back on his feet at full health');
+  ok(fainted(h2) && h2.heroT === h.heroT, 'saved lying down');
+  run(g, HERO_REST - 6); ok(fainted(h), 'still down just before'); run(g, 8);
+  ok(!h.dead && !h.garrisoned && h.anim !== 'die' && h.hp === h.maxHp, 'back on his feet at full health');
+  g.cmdMove([h.id], hx + 5, hz); ok(!!h.order, 'and takes orders again');
   for (const b of g.buildings.slice()) if (b.owner === 0) g._kill(b, foe);
   h.immT = 0; g._applyDamage(h, 99999, foe); ok(!h.dead && h.hp > 0, 'without a town centre he survives too');
   g.update(1 / 30); run(g, 2); ok(g.over && !g.over.won, 'but he alone does not keep a side in the match');

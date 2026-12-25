@@ -14,7 +14,7 @@ import { glbWarm, eraSettled, setGlbFastPrep } from './glb-models.js';
 import { texturize } from './textures.js';
 import { GroundPaint, groundMaterial, groundTextures, setLayers, LAY } from './ground.js';
 import { loadNature, natureVersion, natureGeo, plainNature, leafMaterial, rockMaterial, TREES_OF } from './nature.js';
-import { ONE, SoftFog, TIERS, firstTier, oldGL, saveTier } from './hafif.js';
+import { ONE, SoftFog, TIERS, firstTier, oldGL, saveTier, savePr, startPr } from './hafif.js';
 import { SmoothEdges } from './kenar.js';
 import { ReadyPrograms } from './hazir.js';
 
@@ -283,7 +283,7 @@ export class Renderer {
     r.shadowMap.enabled = TIERS[this.tier].shadow > 0;
     r.localClippingEnabled = true; // construction sites reveal buildings course by course
     r.shadowMap.type = TIERS[this.tier].soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, TIERS[this.tier].pr));
+    r.setPixelRatio(startPr(this.tier));
     // a lost WebGL context (driver reset, GPU memory) shows a black canvas: let the browser restore it
     canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); console.warn('[Renderer] WebGL context lost'); this._ctxLost = true; }, false);
     canvas.addEventListener('webglcontextrestored', () => { console.warn('[Renderer] WebGL context restored'); this._ctxLost = false; this._arAvg = null; this._softFog.lost(); if (this._edges) this._edges.lost(); this.ready.lost(); }, false);
@@ -1632,7 +1632,7 @@ export class Renderer {
     const keep = !!(inPlay && prevShEn); if (keep) this._later = true;
     this._shOff = keep && !(T.shadow > 0);
     const nextShEn = keep || T.shadow > 0, nextShType = keep ? prevShType : T.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, T.pr));
+    this.renderer.setPixelRatio(startPr(TIERS[t] ? t : 'mid'));   // (what this machine managed last time)
     this.renderer.shadowMap.enabled = this.sun.castShadow = nextShEn;
     this.renderer.shadowMap.type = nextShType;
     if (T.shadow && this.sun.shadow.mapSize.x !== T.shadow) { this.sun.shadow.mapSize.setScalar(T.shadow); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
@@ -2079,42 +2079,42 @@ export class Renderer {
     if (!this._td) this._td = { tier: this.tier, avg: this._arAvg };
     saveTier(t); this._setTier(t, true);
   }
-  // Dynamic resolution: when frames stay slow (under ~45 fps for 2 s) the render resolution steps down a little,
-  // and it steps back up once frames are fast again for a while. Smoothness first; the HUD is not affected.
+  // Dynamic resolution. Every change makes the browser build the picture's memory again (a stop of 50-250 ms on an integrated chip), so there
+  // are as few as possible: judged by the middle frame of the last seconds (a hitch says nothing about the machine), straight to the size
+  // that fits instead of step by step, and remembered, so the next match starts with it. Smoothness first; the HUD is not affected.
   _adaptResolution() {
     const now = performance.now(), last = this._arLast || now;
     this._arLast = now;
     const ft = now - last;
     if (ft <= 0 || ft > 250) return;                       // (first frame, tab switch, a stall: not a measure)
-    this._arAvg = this._arAvg == null ? ft : this._arAvg * 0.95 + ft * 0.05;
-    // (judged on a steady average over 4 s, so a single hitch never changes it; going back up waits 30 s
-    //  after the last step down, so it does not flip back and forth)
-    if (now - (this._arT || 0) < 4000) return;
+    const F = this._arF || (this._arF = new Float32Array(240));
+    if (this._arAvg == null) { this._arN = 0; this._arAvg = ft; }
+    F[this._arN++ % 240] = ft;
+    if (now - (this._arT || 0) < 4000 || this._arN < 60 || this._arN % 30) return;
+    const a = F.slice(0, Math.min(240, this._arN)).sort(), mid = this._arAvg = a[a.length >> 1];
     const maxPr = Math.min(window.devicePixelRatio || 1, TIERS[this.tier].pr), minPr = Math.min(maxPr, TIERS[this.tier].min);
-    const pr = this.renderer.getPixelRatio();
+    const pr = this.renderer.getPixelRatio(), low = pr <= minPr + 0.01;
+    const go = (v) => { this._arT = now; this._arN = 0; savePr(this.tier, v); this.renderer.setPixelRatio(v); this.resize(); };
     // stepping all the way down did not make frames any faster (the browser holds the frame rate itself, e.g.
     // Chrome's Energy Saver caps every page at 30 fps): go back to the resolution the steps started from, and do not
     // step down again while frames stay about that slow
     const st = this._arStep;
     if (st) {
-      if (this._arAvg < st.avg * 0.9) this._arStep = null;   // (a gain: keep the lower resolution)
-      else if (pr <= minPr + 0.01 && this.quality === 'auto' && this.tier !== 'low') return this._stepDown();
-      else if (pr <= minPr + 0.01) {
-        this._arT = now; const cap = this._arCapAvg = this._arAvg, td = this._td; this._arStep = null; this._td = null;
+      if (mid < st.avg * 0.9) this._arStep = null;   // (a gain: keep the lower resolution)
+      else if (low && this.quality === 'auto' && this.tier !== 'low') return this._stepDown();
+      else if (low) {
+        this._arT = now; const cap = this._arCapAvg = mid, td = this._td; this._arStep = null; this._td = null;
         // (no tier was any faster either: it is not the drawing. Back to the look it started with)
         if (td && cap > td.avg * 0.9) { saveTier(td.tier); this._setTier(td.tier, true); this._arCapAvg = cap; return; }
-        this.renderer.setPixelRatio(st.pr); this.resize();
-        return;
+        return go(st.pr);
       }
     }
-    if (this._arCapAvg != null && this._arAvg < this._arCapAvg * 0.6) this._arCapAvg = null;   // (the cap is gone)
-    if (this._arAvg > 24 && pr > minPr + 0.01 && !(this._arCapAvg != null && this._arAvg < this._arCapAvg * 1.15)) {
-      this._arT = now; this._arSlowAt = now; if (!this._arStep) this._arStep = { pr, avg: this._arAvg };
-      this.renderer.setPixelRatio(Math.max(minPr, pr - 0.25)); this.resize();
-    } else if (this._arAvg > 30 && this.quality === 'auto' && this.tier !== 'low' && this._arCapAvg == null) this._stepDown();
-    else if (this._arAvg < 17.5 && pr < maxPr - 0.01 && now - (this._arSlowAt || 0) > 30000) {
-      this._arT = now;
-      this.renderer.setPixelRatio(Math.min(maxPr, pr + 0.25)); this.resize();
-    }
+    if (this._arCapAvg != null && mid < this._arCapAvg * 0.6) this._arCapAvg = null;   // (the cap is gone)
+    if (mid > 21 && !low && !(this._arCapAvg != null && mid < this._arCapAvg * 1.15)) {
+      if (!this._arStep) this._arStep = { pr, avg: mid };
+      if (this._arUp) { this._arUp = false; this._arWait = Math.min(600000, (this._arWait || 45000) * 3); }   // (the last raise was too much)
+      this._arSlowAt = now; go(Math.max(minPr, Math.min(pr - 0.15, Math.round(pr * Math.sqrt(15 / mid) * 20) / 20)));
+    } else if (mid > 30 && this.quality === 'auto' && this.tier !== 'low' && this._arCapAvg == null) this._stepDown();
+    else if (mid < 17.2 && pr < maxPr - 0.01 && now - Math.max(this._arSlowAt || 0, this._arT || 0) > (this._arWait || 45000)) { this._arUp = true; go(Math.min(maxPr, pr + 0.25)); }
   }
 }

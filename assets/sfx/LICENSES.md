@@ -1,6 +1,6 @@
 # Ötüken sound effects - sources and licences
 
-All files are real recordings (no synthesized or AI-generated audio), converted with ffmpeg to mono 44.1 kHz MP3, trimmed and peak-normalized.
+All files in this folder (not `menu/`, see the end) are real recordings (no synthesized or AI-generated audio), converted with ffmpeg to mono 44.1 kHz MP3, trimmed and peak-normalized.
 
 - **LIB** = the free "1000+ UR.FASTEDITOR SFX" pack (no explicit redistribution licence; these files are removed on the rights holder's request)
 - **KIT** = owner's normalized kit `D:/Elara/06-araclar/sfx/kit/` (derived from the same library)
@@ -118,3 +118,7 @@ Not available from allowed sources (left unmapped): birdsong loop, horse whinny 
 - Titan calls (2026-12-24): dev_hirilti1-3, dev_ofke1-2, ejder_kukre1-2, kartal_ofke1-2, kimera_kukre1, tilki_hirla1 - pitched and layered by `tools/gen-titan-sounds.sh` from our own synthesized tepegoz_*, evren_*, tugrul_* and wolf_* files, same licence as the game code.
 
 - Unit voices in Turkish (2026-12-24): `vo/{kuturk,kubizans,kucin,kusasani,kuviking,ya,ok,at,ks,si,sa,ge,e1,e2,k1,k2,tg}_tr_*` - the game's own lines, spoken with ElevenLabs text to speech in the project owner's account and cut by `tools/cut-voices.py` (the voice of each set is listed there). For use with this game, under ElevenLabs' terms; not CC0.
+
+## menu/ (the "Yeni Oyun" screen)
+
+Made by `tools/make-menu-sounds.py`. Wind, gulls, waves, dice, gong, the wordless chant, the Persian-style tune, the drum and horn are synthesized there from nothing (own work, CC0). The river, meadow, wolf, hoof, forge and Kraken sounds are mixed from the files listed above, under their licences.

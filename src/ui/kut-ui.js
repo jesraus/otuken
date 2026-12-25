@@ -90,7 +90,7 @@ const civGains = (c) => Object.keys(c.gather).map((r) => `${tr(GAIN[r])} +%${c.g
 const civMen = (c) => c.units.map((u) => tr(UNITS[u].name));
 const civGiants = (id) => ['tepegoz', 'tugrul', 'evren'].map((t) => tr((titanOf(id, t) || [UNITS[t].name])[0]));
 // civilization cards for the new game screen; `S.civ` holds the pick ('random' or an id of CIVS)
-export function civPicker(S, click) {
+export function civPicker(S, click, voice) {
   const box = el('div', 'civ-pick'), info = el('div', 'civ-info'), row = el('div', 'civ-row');
   const paint = () => {
     row.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.civ === S.civ));
@@ -99,7 +99,7 @@ export function civPicker(S, click) {
   if (!CIVS[S.civ]) S.civ = 'random';
   for (const id of ['random', ...CIV_IDS]) {
     const b = el('button', 'civ-b', `${civFlag(id)}<span>${tr(CIVS[id] ? CIVS[id].name : 'Rastgele')}</span>`); b.type = 'button'; b.dataset.civ = id;
-    b.onclick = () => { click(); S.civ = id; paint(); }; row.append(b);
+    b.onclick = () => { click(); if (S.civ !== id && voice) voice(id); S.civ = id; paint(); }; row.append(b);
   }
   box.append(row, info); paint(); return box;
 }

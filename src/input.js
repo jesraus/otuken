@@ -973,7 +973,7 @@ export class Input {
   }
 
   // M: the camera goes to the commander and he is selected (owner 2026-12-22: "kumandanı direkt oyunda görebilelim bir tuşla");
-  // Shift+M adds him to what is selected. While he rests in the Şehir Merkezi the camera shows where
+  // Shift+M adds him to what is selected. While he lies fainted the camera shows where
   goHero(add) {
     const app = this.app, game = this.game, me = this.me(), h = game && game.unitsOf(me).find(u => u.type === 'kumandan' && !u.dead);
     if (!h) return false;

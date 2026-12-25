@@ -63,7 +63,7 @@ function play(opts = {}) {
     const T = tc(), ids = (a) => a.map(u => u.id);
     switch (S.step) {
       case 0: tq.ack('cam'); if (g.time - S.playAt > 2) tq.ack('sel'); break;
-      case 1: if (!did.mv) { did.mv = true; g.cmdMove([S.ids.spear], S.ids.marker.x, S.ids.marker.z); } break;
+      case 1: if (!did.mv) { did.mv = true; g.cmdMove([S.ids.hero], S.ids.marker.x, S.ids.marker.z); } break;
       case 2: if (!did.g) {
         did.g = true; const v = vil(), c = { x: T.x, z: T.z };
         const tree = g.resourceNear(c.x, c.z, 25, 'tree'), ber = g.resourceNear(c.x, c.z, 25, 'berries'), st = g.resourceNear(c.x, c.z, 25, 'stone') || g.resourceNear(c.x, c.z, 25, 'gold');
@@ -72,8 +72,9 @@ function play(opts = {}) {
       case 3: if (!did.b) {
         did.b = true; const v = vil(), tree = g.resourceNear(T.x, T.z, 25, 'tree');
         const a = spotNear(g, 'lumbercamp', tree.x, tree.z, 2), b = spotNear(g, 'pasture', T.x, T.z, 6);
-        ok(!!a && !!b, 'chapter 4: building spots found');
-        g.placeBuilding(0, 'lumbercamp', a[0], a[1], ids(v.slice(0, 3))); g.placeBuilding(0, 'pasture', b[0], b[1], ids(v.slice(3, 6)));
+        g.placeBuilding(0, 'pasture', b[0], b[1], ids(v.slice(3, 6))); const h = spotNear(g, 'house', T.x, T.z, 5);
+        ok(!!a && !!b && !!h, 'chapter 4: building spots found');
+        g.placeBuilding(0, 'lumbercamp', a[0], a[1], ids(v.slice(0, 3))); g.placeBuilding(0, 'house', h[0], h[1], ids(v.slice(6, 8)));
       } break;
       case 4: {
         const br = g.buildingsOf(0).find(b => b.type === 'barracks');
@@ -81,7 +82,7 @@ function play(opts = {}) {
         if (br && br.done && !did.t) { did.t = true; for (let i = 0; i < 3; i++) g.train(br.id, 'spearman'); }
       } break;
       case 5: if (!did.w) { const m = ids(g.unitsOf(0).filter(isMil)); did.w = true; g.cmdGroup(0, 1, m); g.cmdFormation(m, 'box'); g.cmdStance(m, 'defensive'); } break;
-      case 6: if (!did.a) { did.a = g.ageUp(T.id); if (!did.a) ok(false, 'chapter 7: age-up refused: ' + g.canAgeUp(0).reason); } break;
+      case 6: if (!did.a) { did.a = g.ageUp(T.id, ['yersu', 'asena']); if (!did.a) ok(false, 'chapter 7: age-up refused: ' + g.canAgeUp(0).reason); } break;
       case 7: {
         const ar = g.buildingsOf(0).find(b => b.type === 'archery');
         if (!ar && !did.b) { did.b = true; const s = spotNear(g, 'archery', T.x - 4, T.z + 4, 6); ok(g.placeBuilding(0, 'archery', s[0], s[1], ids(vil().slice(10, 14))), 'chapter 8: archery range placed'); }
@@ -93,7 +94,8 @@ function play(opts = {}) {
           if (foe) g.cmdAttack(ids(g.unitsOf(0).filter(isMil)), foe.id);
         }
       } break;
-      case 8: if (g.time >= (did.atk || 0)) {
+      case 8: if (!did.p) { did.p = true; const u = g.unitsOf(0).filter(isMil).find(u => u.hp < u.maxHp); ok(!!u && g.cmdPower(0, 'umay', u.x, u.z) !== false, 'chapter 9: the power heals the wounded'); } break;
+      case 9: if (g.time >= (did.atk || 0)) {
         did.atk = g.time + 3;
         const etc = g.getEntity(S.ids.enemyTc), m = g.unitsOf(0).filter(isMil), guard = (S.ids.guards || []).map(id => g.getEntity(id)).filter(e => e && !e.dead)[0];
         const tgt = guard || etc; if (tgt && m.length) g.cmdAttack(ids(m), tgt.id);
@@ -115,7 +117,7 @@ function saveRoundTrip(g) {
   ok(g.unitsOf(1).length === 3 && g.unitsOf(1).every(u => u.type === 'spearman' && u.stance === 'defensive') && g.players[1].pop === 3, 'rival: villagers removed, 3 guards (pop 3)');
   ok(g.units.filter(u => u.owner === 1).length === 3 && [...g.entities.values()].filter(e => e.kind === 'unit' && e.owner === 1).length === 3, 'rival: removed units gone from units and entities');
   ok(g.buildingsOf(1).some(b => b.type === 'barracks' && b.done), 'rival: finished barracks');
-  ok(g.unitsOf(0).length === 21 && g.players[0].pop === 21, 'player: normal start (20 villagers + 1 spearman)');
+  ok(g.unitsOf(0).length === 21 && g.players[0].pop === 20, 'player: normal start (20 villagers + the commander)');
   ok(!!tc0 && !!tc1 && landPath(g, tc0, tc1), 'land path between the two Town Centers (seed ' + TUT_CFG.seed + ')');
   ok(tq.list.length === 1 && tq.s.msg && tq.s.msg.kind === 'intro', 'chapter 1 open with its story lines');
   // no trigger before "Devam", and the game does not end on its own

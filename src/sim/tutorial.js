@@ -7,6 +7,7 @@
 import { UNITS, BUILDINGS } from '../data.js';
 import { dhypot } from './dmath.js';
 import { tr } from '../i18n.js';
+import { HERO } from './kut.js';
 
 export const TUT_SEED = 41017;
 // the cfg the menu button starts (ui.js _menuHowto -> app.newGame)
@@ -46,7 +47,7 @@ const nearTc = (g) => { const tc = myTc(g), p = g.players[0]; return tc ? { x: t
 const CHAPTERS = [
   {
     id: 'cam', title: tr('Vadiye Bakış'), objective: tr('Kamerayı oynat, ardından en az 5 köylü seç'), desc: tr('Kamerayı kaydır ve en az 5 köylü seç'),
-    lines: [tr('Uyan evlat! Bahar geldi, Kartal Obası seni bekliyor.'),
+    lines: [tr('Uyan evlat! İlk kar düştü, Kartal Obası seni bekliyor.'),
       tr('Önce etrafına bir bak. W A S D ya da ok tuşlarıyla kamerayı kaydır, fare tekerleğiyle yaklaş.'),
       tr('Sonra köylülerimizi seç: sol tuşu basılı tutup en az beş köylünün etrafına bir kutu çiz.')],
     hl: [],
@@ -55,25 +56,21 @@ const CHAPTERS = [
     stuck: (g) => { const tc = myTc(g); return { text: tr('Fareyi basılı tutup köylülerin etrafında bir kutu çiz, evlat. Hepsi seçilir.'), x: tc && tc.x, z: tc && tc.z }; },
   },
   {
-    id: 'walk', title: tr('İlk Adımlar'), objective: tr('Mızrakçıyı işaretli noktaya yürüt'), desc: tr('Mızrakçıyı sağ tık ile işarete gönder'),
-    lines: [tr('Güzel. Şimdi mızrakçımız Doğan\'ı seç.'),
-      tr('Sağ tıkladığın yere yürür. Onu yerde parlayan işarete gönder.')],
-    hl: [],
+    id: 'walk', title: tr('Kumandan'), objective: tr('Kumandanı seç (M) ve parlayan işarete yürüt'), desc: tr('Kumandanı sağ tıkla işarete gönder'),
+    lines: [tr('Bu yiğit senin kumandanın. M tuşu onu hemen bulur ve seçer.'),
+      tr('Yanındaki askerler daha güçlü vurur. Kumandan ölmez: yenilirse bayılır, kimse ona dokunmaz, 2 dakika sonra ayağa kalkar.'),
+      tr('Şimdi M tuşuna bas, sonra yerde parlayan işarete sağ tıkla.')],
+    hl: ['hero'],
     enter: (g, s) => {
       const tc = myTc(g), b = tc || { x: g.players[0].startX, z: g.players[0].startZ };
       const m = g._freeNear(b.x + 10, b.z + 10, 0); s.ids.marker = { x: m.x, z: m.z };
-      const sp = g.unitsOf(0).find(u => u.type === 'spearman'); s.ids.spear = sp ? sp.id : null;
-      if (!sp) s.ids.spear = spawn(g, 'spearman', 0, 1, b.x + 4, b.z)[0];
-      g.events.emit('notify', { text: tr('Doğan\'ı buraya gönder'), type: 'info', x: m.x, z: m.z });
+      const h = g.unitsOf(0).find(u => u.type === HERO); s.ids.hero = h ? h.id : spawn(g, HERO, 0, 1, b.x + 4, b.z)[0];
+      g.events.emit('notify', { text: tr('Kumandanı buraya gönder'), type: 'info', x: m.x, z: m.z });
     },
     pings: (g, s) => [s.ids.marker],
-    check: (g, s) => { const u = g.getEntity(s.ids.spear), m = s.ids.marker; return !!u && !u.dead && !!m && dhypot(u.x - m.x, u.z - m.z) <= 3; },
-    prog: (g, s) => { const u = g.getEntity(s.ids.spear), m = s.ids.marker; return u && !u.dead && m ? tr('İşarete uzaklık: {0}', Math.max(0, Math.round(dhypot(u.x - m.x, u.z - m.z)))) : tr('Mızrakçı bekleniyor'); },
-    stuck: (g, s) => {
-      if (!alive(g, s.ids.spear)) { const c = nearTc(g); s.ids.spear = spawn(g, 'spearman', 0, 1, c.x, c.z)[0]; }
-      const m = s.ids.marker || {};
-      return { text: tr('Önce mızrakçıya sol tıkla, sonra işarete sağ tıkla. Kamerayı işarete götürmek için bildirime tıklayabilirsin.'), x: m.x, z: m.z };
-    },
+    check: (g, s) => { const u = g.getEntity(s.ids.hero), m = s.ids.marker; return !!u && !u.dead && !!m && dhypot(u.x - m.x, u.z - m.z) <= 3; },
+    prog: (g, s) => { const u = g.getEntity(s.ids.hero), m = s.ids.marker; return u && m ? tr('İşarete uzaklık: {0}', Math.max(0, Math.round(dhypot(u.x - m.x, u.z - m.z)))) : ''; },
+    stuck: (g, s) => { const m = s.ids.marker || {}; return { text: tr('M tuşuna bas: kumandan seçilir. Sonra parlayan işarete sağ tıkla. Üstteki bildirime tıklarsan kamera işarete gider.'), x: m.x, z: m.z }; },
   },
   {
     id: 'gather', title: tr('Kışa Hazırlık'), objective: tr('Odun, yiyecek, taş ve altın topla'),
@@ -96,19 +93,20 @@ const CHAPTERS = [
     },
   },
   {
-    id: 'build', title: tr('Obayı Büyüt'), objective: tr('Oduncu Kampı ve Ağıl kur'), desc: tr('Ormanın yanına Oduncu Kampı, bir de Ağıl kur'),
+    id: 'build', title: tr('Obayı Büyüt'), objective: tr('Oduncu Kampı, Ağıl ve Ev kur'), desc: tr('Oduncu Kampı, Ağıl ve bir Ev kur'),
     lines: [tr('Köylüler odunu ta merkeze taşıyor, yoruluyorlar. Ormanın yanına bir Oduncu Kampı kur.'),
       tr('Bir köylü seç, aşağıdaki kartta İnşa: Ekonomi düğmesine bas, binayı seç ve yere koy. Sağ tıkla vazgeçebilirsin.'),
-      tr('Bir de Ağıl kur: koyunlar kendiliğinden çoğalır, yiyecek verir.')],
-    hl: ['cat:eco', 'b:lumbercamp', 'b:pasture'],
-    enter: (g) => { if (topUp(g, { wood: 250 })) g.events.emit('notify', { text: tr('Komşu obadan hediye odun geldi'), type: 'good' }); },
-    check: (g) => cntB(g, ['lumbercamp', 'storage']) >= 1 && cntB(g, ['pasture']) >= 1,
-    prog: (g) => tr('Oduncu Kampı {0} · Ağıl {1}', frac(cntB(g, ['lumbercamp', 'storage']), 1), frac(cntB(g, ['pasture']), 1)),
+      tr('Bir de Ağıl kur: koyunlar kendiliğinden çoğalır, yiyecek verir.'),
+      tr('Oba 30 kişiyle sınırlı. Her Ev 25 kişilik yer açar; en fazla 900 kişi olabiliriz. Bir de Ev kur.')],
+    hl: ['cat:eco', 'b:lumbercamp', 'b:pasture', 'b:house'],
+    enter: (g) => { if (topUp(g, { wood: 300 })) g.events.emit('notify', { text: tr('Komşu obadan hediye odun geldi'), type: 'good' }); },
+    check: (g) => cntB(g, ['lumbercamp', 'storage']) >= 1 && cntB(g, ['pasture']) >= 1 && cntB(g, ['house']) >= 1,
+    prog: (g) => tr('Oduncu Kampı {0} · Ağıl {1} · Ev {2}', frac(cntB(g, ['lumbercamp', 'storage']), 1), frac(cntB(g, ['pasture']), 1), frac(cntB(g, ['house']), 1)),
     stuck: (g) => {
-      const f = g.buildingsOf(0).find(b => !b.done && ['lumbercamp', 'storage', 'pasture'].includes(b.type));
+      const f = g.buildingsOf(0).find(b => !b.done && ['lumbercamp', 'storage', 'pasture', 'house'].includes(b.type));
       if (f) return { text: tr('Temel hazır ama kimse çalışmıyor. Köylüleri seç ve temele sağ tıkla.'), x: f.x, z: f.z };
       topUp(g, { wood: 200 });
-      return { text: tr('Köylü seç, kartta İnşa: Ekonomi düğmesine bas, sonra Oduncu Kampını seç.') };
+      return { text: tr('Köylü seç, sağ alttaki kartta İnşa: Ekonomi düğmesine bas. Eksik kalan bina altın rengi parlıyor.') };
     },
   },
   {
@@ -141,9 +139,10 @@ const CHAPTERS = [
     stuck: (g) => { if (soldiers(g).length < 3) { const c = nearTc(g); spawn(g, 'spearman', 0, 3, c.x + 3, c.z); } return { text: tr('Askerleri seç, Ctrl ile 1\'e birlikte bas. Diziliş düğmesine Kare yazana kadar bas. Savunma duruşu G tuşunda.') }; },
   },
   {
-    id: 'age', title: tr('Tunç Ustaları'), objective: tr('Şehir Merkezinden Yükseliş Çağına geç'), desc: tr('Şehir Merkezinden çağ atla'),
+    id: 'age', title: tr('Tunç Ustaları'), objective: tr('Yükseliş Çağına geç ve iki kart seç'), desc: tr('Çağ atla, kartlarını seç'),
     lines: [tr('Güneyden tüccarlar geldi; tunç işlemeyi biliyorlar. Çağ atlama zamanı!'),
-      tr('Şehir Merkezini seç ve kartta parlayan Çağ Atla düğmesine bas. Yükseliş Çağı için üç farklı bina türü ve bir Kışla gerekir; ikisi de sende var.'),
+      tr('Sol alttaki parlayan oka bas. Yükseliş Çağı için üç farklı bina türü ve bir Kışla gerekir; hepsi sende var.'),
+      tr('Her çağda dört kart açılır, en çok ikisini seçersin. Bazısı hemen yardım getirir, bazısı bir kez kullanacağın bir güç verir.'),
       tr('Beklerken köylülerin çalışmaya devam etsin.')],
     hl: ['age'],
     enter: (g) => { if (topUp(g, { food: 1000, wood: 500 })) g.events.emit('notify', { text: tr('Tüccarlar erzak bıraktı'), type: 'good' }); },
@@ -155,7 +154,7 @@ const CHAPTERS = [
       const r = g.canAgeUp(0);
       if (!r.ok && r.reason === 'Yetersiz kaynak') topUp(g, { food: 1000, wood: 500 });
       if (!r.ok && r.reason !== 'Yetersiz kaynak') return { text: tr('Bir eksik var evlat: {0}.', tr(r.reason)), x: tc && tc.x, z: tc && tc.z };
-      return { text: tr('Şehir Merkezine sol tıkla. Kartta parlayan Çağ Atla düğmesine bas.'), x: tc && tc.x, z: tc && tc.z };
+      return { text: tr('Haritanın üstündeki kutuda parlayan oka bas, iki kart seç ve onayla.'), x: tc && tc.x, z: tc && tc.z };
     },
   },
   {
@@ -186,6 +185,22 @@ const CHAPTERS = [
     },
   },
   {
+    id: 'power', title: tr('Umay Ana’nın Eli'), objective: tr('Umay’ın Şifası gücünü yaralı askerlerinin üstünde kullan'), desc: tr('Yaralı askerlerini iyileştir'),
+    lines: [tr('Baskını püskürttük ama yaralılarımız var. Umay Ana bize elini uzattı.'),
+      tr('Güçlerin ekranın kenarında durur. Umay’ın Şifası’na tıkla, sonra yaralı askerlerinin üstüne tıkla.'),
+      tr('Her güç bir kez kullanılır. Sonraki çağlarda yıldırım düşüren, yer altından savaşçı çıkaran, yeri sarsan güçler de seçebilirsin.')],
+    hl: ['power'],
+    // everybody at home comes out of the raid wounded, and Umay's power is there even if its card was not taken
+    enter: (g, s) => {
+      const c = nearTc(g); if (soldiers(g).length < 4) spawn(g, 'spearman', 0, 4 - soldiers(g).length, c.x + 2, c.z);
+      wound(g); const p = g.players[0]; if (!(p.powers || []).includes('umay')) p.powers = (p.powers || []).concat('umay');
+    },
+    pings: (g) => { const u = soldiers(g)[0]; return u ? [{ x: u.x, z: u.z }] : []; },
+    check: (g, s) => s.cnt.power >= 1,
+    prog: (g, s) => tr('Güç kullanıldı {0}', frac(s.cnt.power, 1)),
+    stuck: (g) => { wound(g); const p = g.players[0], u = soldiers(g)[0]; if (!(p.powers || []).includes('umay')) p.powers = (p.powers || []).concat('umay'); return { text: tr('Parlayan yuvarlak düğmeye tıkla, sonra askerlerinin durduğu yere tıkla.'), x: u && u.x, z: u && u.z }; },
+  },
+  {
     id: 'final', title: tr('Karakurt\'un Ocağı'), objective: tr('Karakurt Şehir Merkezini yık'), desc: tr('Ordunu topla ve düşman Şehir Merkezine saldır'),
     lines: [tr('Börü kaçtı ama yine gelir. Bu işi bitirelim, evlat.'),
       tr('Ordunu topla ve Karakurt\'un Şehir Merkezine sağ tıkla. Mızrakçılar binaya zor vurur, sabırlı ol.'),
@@ -211,8 +226,11 @@ const CHAPTERS = [
     },
   },
 ];
-const END_LINES = [tr('Karakurt\'un ocağı söndü! Obamız bu kışı rahat geçirecek.'), tr('Bu hikâyeyi torunlarına sen anlatacaksın. Artık gerçek savaşlara hazırsın.'),
-  tr('Unutma: gerçek bir maçta rakibin asker ve köylü çıkaran bütün binalarını yıkman gerekir: Şehir Merkezi, Kışla, Okçu Meydanı, Ahır ve ötekiler.')];
+const END_LINES = [tr('Karakurt\'un ocağı söndü! Obamız bu kışı rahat geçirecek.'),
+  tr('Gerçek savaşta seni daha fazlası bekliyor. Askeri Okul’da taktik araştır: hilal, kalkan duvarı ve ötekiler, doğru asker sayısıyla çalışır.'),
+  tr('Haritadaki mağaraları yılanlar bekler. Yılanı yen, kumandanını içeri sok; ödül senin olur. Denizdeki hazineyi ise Kraken korur.'),
+  tr('İlerleyen çağlarda Titan Kapısı kur. Şaman 1 dakika ritüel yapınca bir titan çağırırsın; en çok üç titanın olabilir.'),
+  tr('Kazanmak için rakibin asker ve köylü çıkaran bütün binalarını yık. Yolun açık olsun!')];
 const LOSE_LINES = [tr('Bu sefer olmadı evlat. Yeniden dene.')];
 const DONE_LINES = [tr('Aferin evlat!')];
 export const TUT_CHAPTERS = CHAPTERS.length;
@@ -221,6 +239,7 @@ function chWar(g) {
   const sol = soldiers(g), set = new Set(sol.map(u => u.id)), cg = (g.players[0].cg || {})[1] || [];
   return { grp: cg.filter(id => set.has(id)).length >= 3, box: sol.filter(u => u.form === 'box').length >= 3, def: sol.filter(u => u.stance === 'defensive').length >= 3 };
 }
+const wound = (g) => { for (const u of soldiers(g)) if (!u.garrisoned) u.hp = Math.min(u.hp, Math.ceil(u.maxHp * .5)); };
 function say(s, kind, lines, x, z) { s.msg = { seq: (s.msg ? s.msg.seq : 0) + 1, kind, lines: lines.slice(), x: x == null ? null : x, z: z == null ? null : z }; }
 function startRaid(g, s) {
   const tc = myTc(g), e = g.getEntity(s.ids.enemyTc), p = g.players[0];
@@ -230,7 +249,7 @@ function startRaid(g, s) {
   s.ids.raid = ids; s.raidAt = g.time;
   if (tc) g.cmdAttack(ids, tc.id);
   g.events.emit('notify', { text: tr('Karakurt baskını! Şehir Merkezine saldırıyorlar.'), type: 'warn', x: px, z: pz });
-  say(s, 'info', [tr('Karakurt geliyor! Şehir Merkezi da ok atar. Askerlerini 1\'e basıp seç ve düşmana sağ tıkla!')], px, pz);
+  say(s, 'info', [tr('Karakurt geliyor! Şehir Merkezi de ok atar. 1 tuşuyla askerlerini seç ve düşmana sağ tıkla!')], px, pz);
 }
 
 export class TutorialSystem {
@@ -281,6 +300,7 @@ export class TutorialSystem {
       const a = p.amount || 0;
       if (p.res === 'wood') s.cnt.wood += a; else if (p.res === 'food') s.cnt.food += a; else if (p.res === 'stone' || p.res === 'gold') s.cnt.sg += a;
     });
+    ev.on('power', (p) => { if (p && p.owner === 0 && s.phase === 'play') s.cnt.power = (s.cnt.power | 0) + 1; });
     ev.on('trained', (p) => {
       const e = p && p.e; if (!e || e.owner !== 0 || (s.phase !== 'story' && s.phase !== 'play')) return;
       if (e.type === 'spearman') s.cnt.spear++; else if (e.type === 'archer') s.cnt.arch++;
@@ -305,7 +325,7 @@ export class TutorialSystem {
 
   _enter(step) {
     const g = this.game, s = this.s;
-    s.step = step; s.phase = 'story'; s.go = false; s.enteredAt = g.time; s.acks = {}; s.cnt = { wood: 0, food: 0, sg: 0, spear: 0, arch: 0 }; s.hint = null; s.arrived = false;
+    s.step = step; s.phase = 'story'; s.go = false; s.enteredAt = g.time; s.acks = {}; s.cnt = { wood: 0, food: 0, sg: 0, spear: 0, arch: 0, power: 0 }; s.hint = null; s.arrived = false;
     const ch = CHAPTERS[step];
     try { if (ch.enter) ch.enter(g, s); } catch (err) { console.error('tutorial enter', err); }
     let pings = []; try { pings = ch.pings ? ch.pings(g, s).filter(Boolean) : []; } catch (err) { pings = []; }

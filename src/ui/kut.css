@@ -54,7 +54,7 @@
 .lair-gain { display: flex; flex-wrap: wrap; gap: 2px 18px; } .lair-gain .gi { width: 16px; height: 16px; vertical-align: -3px; }
 .lair-need { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; margin-top: 3px; line-height: 1.3; } .lair-need .lair-hint { opacity: .75; }
 .herobtn { position: relative; } .herobtn s { position: absolute; left: 5px; right: 5px; bottom: 3px; height: 3px; border-radius: 2px; background: #0009; overflow: hidden; } .herobtn s i { display: block; height: 100%; background: #6fd16b; }
-.herobtn.rest { filter: saturate(.35); } .herobtn.rest s i { background: #277e89; }
+.herobtn.rest img { filter: saturate(.15) brightness(.55); } .herobtn.rest::after { content: attr(data-kalan); position: absolute; inset: 0 0 4px; display: grid; place-items: center; font: 700 13px/1 var(--sans); color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; } .herobtn.rest s i { background: #277e89; }
 /* the small banner of a people: cloth, two gold hems, the emblem, a swallow-tailed lower edge */
 .civ-flag { position: relative; display: inline-block; flex: none; width: 45px; height: 30px; background: url(../../assets/ui/bayrak.webp) var(--fx) var(--fy) / 300% 200% no-repeat; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
 .civ-flag.owned::before { content: ''; position: absolute; left: 1px; top: 1px; bottom: 1px; width: 13%; background: var(--fc); opacity: .9; box-shadow: 1px 0 0 #e9c56b; }

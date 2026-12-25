@@ -4,7 +4,7 @@ export default {
   'Vadiye Bakış': 'A Look at the Valley',
   'Kamerayı oynat, ardından en az 5 köylü seç': 'Move the camera, then select at least 5 villagers',
   'Kamerayı kaydır ve en az 5 köylü seç': 'Pan the camera and select at least 5 villagers',
-  'Uyan evlat! Bahar geldi, Kartal Obası seni bekliyor.': 'Wake up, child! Spring is here, and Eagle Camp is waiting for you.',
+  'Uyan evlat! İlk kar düştü, Kartal Obası seni bekliyor.': 'Wake up, child! The first snow has fallen, and Eagle Camp is waiting for you.',
   'Önce etrafına bir bak. W A S D ya da ok tuşlarıyla kamerayı kaydır, fare tekerleğiyle yaklaş.': 'First, take a look around. Pan the camera with W A S D or the arrow keys, and zoom in with the mouse wheel.',
   'Sonra köylülerimizi seç: sol tuşu basılı tutup en az beş köylünün etrafına bir kutu çiz.': 'Then select our villagers: hold the left button and drag a box around at least five villagers.',
   'Kamera {0} · Seçim {1}': 'Camera {0} · Selection {1}',

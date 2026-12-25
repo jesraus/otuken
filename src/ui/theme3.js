@@ -31,7 +31,7 @@ export function ensureTheme() {
   link('otuken-menu3-font', FONTS);
   link('otuken-t3', new URL('./theme3.css', import.meta.url).href);
   link('otuken-menu3-css', new URL('./menu3.css', import.meta.url).href);
-  link('brand-css', new URL('./brand.css', import.meta.url).href); link('oyma-css', new URL('./oyma.css', import.meta.url).href); link('profil-css', new URL('./profil.css', import.meta.url).href);   // (the Ötüken look; last, so it wins)
+  link('brand-css', new URL('./brand.css', import.meta.url).href); link('oyma-css', new URL('./oyma.css', import.meta.url).href); link('altbar-css', new URL('./altbar.css', import.meta.url).href); link('istatistik-css', new URL('./istatistik.css', import.meta.url).href); link('profil-css', new URL('./profil.css', import.meta.url).href);   // (the Ötüken look; last, so it wins)
 }
 
 // the main menu draft's entry: (ui, note) => void

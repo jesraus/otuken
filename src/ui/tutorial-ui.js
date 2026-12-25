@@ -83,6 +83,8 @@ export class TutorialUI {
       const [a, b] = k.split(':');
       if (a === 'idle') add(this.ui.idleEl);
       else if (a === 'grp') add(this.ui.grpEl);
+      else if (a === 'hero') add(this.ui.heroBtn);
+      else if (a === 'power') { for (const n of this.ui.powers?.el?.querySelectorAll('.kut-power') || []) add(n); }
       else {
         if (a === 'age') add(this.ui.ageBtn);   // (the age-up button of the next age box, bottom left)
         const name = a === 'cat' ? CAT_NAMES[b] : a === 'b' ? tr(BUILDINGS[b]?.name || '') : a === 'u' ? tr(UNITS[b]?.name || '') : a === 'st' ? STANCE_NAMES[b] : null;

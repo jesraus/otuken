@@ -253,31 +253,51 @@ function untaper(geo) {
 // (owner 2026-12-23: "bina modellerinin hepsi birbirine benziyor ve net değil") a building laid by hand from its own
 // drawing (tools/make-houses.py, mesh name ev<footprint>): made at the game's scale, its place and ground kept. Edges stay
 // sharp, round things (domes, tents) get smooth light: a corner shares the light of the faces less than ~40 degrees off.
+// reusable hash table for prepOwn vertex-normal clustering (avoids per-GLB Map allocations and double hashing)
+let _poCap = 0, _poGen = 0, _poStamp = null, _poKey = null, _poHead = null, _poCnt = null;
+let _poNext = null, _poSlot = null;
+function ensurePoTable(n) {
+  let cap = 256; while (cap < n * 2) cap <<= 1;
+  if (cap > _poCap) {
+    _poCap = cap; _poGen = 0;
+    _poStamp = new Int32Array(cap); _poKey = new Float64Array(cap);
+    _poHead = new Int32Array(cap); _poCnt = new Uint8Array(cap);
+  }
+  if (!_poNext || _poNext.length < n) { _poNext = new Int32Array(n); _poSlot = new Int32Array(n); }
+  if (++_poGen === 0x7fffffff) { _poStamp.fill(0); _poGen = 1; }
+  return cap - 1;
+}
 function prepOwn(geo, side) {
   geo.scale(1 / side, 1 / side, 1 / side);
   const sal = geo.attributes.sal; if (sal) for (let i = 0; i < sal.array.length; i++) { const t = sal.array[i] * .25, k = Math.min(1, Math.max(0, (t - .04) / .035)); sal.array[i] = t * (1.5 + 1.5 * k) / side; }   // (felt walls breathe, awnings and hung cloth blow)
     // (WIND of tools/cutlib.py: 1 = .25 tiles)
   const p = geo.attributes.position.array, n = p.length / 3, F = new Float32Array(n), N = new Float32Array(n * 3);   // F: 3 numbers per face
-  const at = new Map(), next = new Int32Array(n).fill(-1), faceOf = new Int32Array(n), cnt = new Map();
+  const mask = ensurePoTable(n), gen = _poGen, st = _poStamp, keys = _poKey, head = _poHead, cnt = _poCnt, next = _poNext, vSlot = _poSlot;
   for (let i = 0; i < n; i += 3) {
     const a = i * 3, ux = p[a + 3] - p[a], uy = p[a + 4] - p[a + 1], uz = p[a + 5] - p[a + 2], vx = p[a + 6] - p[a], vy = p[a + 7] - p[a + 1], vz = p[a + 8] - p[a + 2];
     const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1;
     F[i] = x / l; F[i + 1] = y / l; F[i + 2] = z / l;
     for (let c = 0; c < 3; c++) {
-      const vi = i + c, q = a + c * 3, k = (Math.round(p[q] * 4000) + 8192) * 268435456 + (Math.round(p[q + 1] * 4000) + 1024) * 16384 + Math.round(p[q + 2] * 4000) + 8192;
-      const cur = cnt.get(k) || 0;
-      if (cur < 48) { faceOf[vi] = i; const h = at.get(k); next[vi] = h === undefined ? -1 : h; at.set(k, vi); cnt.set(k, cur + 1); }
+      const vi = i + c, q = a + c * 3;
+      const qx = Math.round(p[q] * 4000), qy = Math.round(p[q + 1] * 4000), qz = Math.round(p[q + 2] * 4000);
+      const k = (qx + 8192) * 268435456 + (qy + 1024) * 16384 + qz + 8192;
+      let s = (Math.imul(qx, 73856093) ^ Math.imul(qy, 19349663) ^ Math.imul(qz, 83492791)) & mask;
+      while (st[s] === gen && keys[s] !== k) s = (s + 1) & mask;
+      if (st[s] !== gen) { st[s] = gen; keys[s] = k; head[s] = -1; cnt[s] = 0; }
+      vSlot[vi] = s;
+      const cur = cnt[s];
+      if (cur < 48) { next[vi] = head[s]; head[s] = vi; cnt[s] = cur + 1; }
     }
   }
   for (let i = 0; i < n; i++) {
-    const q = i * 3, f = i - i % 3, k = (Math.round(p[q] * 4000) + 8192) * 268435456 + (Math.round(p[q + 1] * 4000) + 1024) * 16384 + Math.round(p[q + 2] * 4000) + 8192;
+    const q = i * 3, f = i - (i % 3), fx = F[f], fy = F[f + 1], fz = F[f + 2];
     let x = 0, y = 0, z = 0;
-    for (let idx = at.get(k); idx !== undefined && idx !== -1; idx = next[idx]) {
-      const g = faceOf[idx];
-      if (F[f] * F[g] + F[f + 1] * F[g + 1] + F[f + 2] * F[g + 2] > .77) { x += F[g]; y += F[g + 1]; z += F[g + 2]; }
+    for (let idx = head[vSlot[i]]; idx !== -1; idx = next[idx]) {
+      const g = ((idx / 3) | 0) * 3;
+      if (fx * F[g] + fy * F[g + 1] + fz * F[g + 2] > .77) { x += F[g]; y += F[g + 1]; z += F[g + 2]; }
     }
     const l = Math.sqrt(x * x + y * y + z * z);
-    if (l > 1e-6) { N[q] = x / l; N[q + 1] = y / l; N[q + 2] = z / l; } else { N[q] = F[f]; N[q + 1] = F[f + 1]; N[q + 2] = F[f + 2]; }
+    if (l > 1e-6) { N[q] = x / l; N[q + 1] = y / l; N[q + 2] = z / l; } else { N[q] = fx; N[q + 1] = fy; N[q + 2] = fz; }
   }
   geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.computeBoundingBox();
 }
@@ -342,21 +362,30 @@ function detectChimneys(geo) {
   if (!out.length && cl.length) out.push(cl[0].sx / cl[0].n, H + .03, cl[0].sz / cl[0].n);
   return out.length ? out : null;
 }
+let _maskCv = null, _maskCx = null;
 function prepMask(geo, map) {
-  const r = { geo, img: null, blue: null, map: null };
+  const r = { geo, hasImg: false, img: null, blue: null, map: null };
   if (map && map.image) {
-    // texture: keep its pixels on a canvas so each player can get a repainted copy
+    // texture: scan once on a shared scratch canvas; keep pixel copy only if team-blue pixels exist
     const im = map.image, w = im.width, h = im.height;
-    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
-    const data = cx.getImageData(0, 0, w, h), px = data.data, idx = [];
-    // (the exact test runs only where blue is the brightest channel and bright enough: most pixels skip it)
-    for (let i = 0, j = 0; i < w * h; i++, j += 4) {
+    if (!_maskCv) { _maskCv = document.createElement('canvas'); _maskCx = _maskCv.getContext('2d', { willReadFrequently: true }); }
+    if (_maskCv.width !== w || _maskCv.height !== h) { _maskCv.width = w; _maskCv.height = h; }
+    else _maskCx.clearRect(0, 0, w, h);
+    _maskCx.drawImage(im, 0, 0);
+    const data = _maskCx.getImageData(0, 0, w, h), px = data.data, idx = [], total = w * h;
+    // inlined team-blue test (sat > .55, mx > .45, B == mx, 200 < hue < 245)
+    for (let i = 0, j = 0; i < total; i++, j += 4) {
       const R = px[j], G = px[j + 1], B = px[j + 2];
       if (B < R || B < G || B <= 114) continue;
-      if (isTeamBlue(R / 255, G / 255, B / 255)) idx.push(i);
+      const mn = R < G ? R : G, d = B - mn;
+      if (d <= B * .55) continue;
+      const rg = R - G;
+      if (rg * 3 > -2 * d && rg * 12 < d) idx.push(i);
     }
-    r.img = data; r.blue = idx.length ? Int32Array.from(idx) : null; r.map = map; r.flipY = map.flipY;
+    r.hasImg = true;
+    r.img = idx.length ? data : null;
+    r.blue = idx.length ? Int32Array.from(idx) : null;
+    r.map = map; r.flipY = map.flipY;
   } else if (geo.attributes.color) {
     // untextured (vertex-coloured) file: mark the team-colour vertices
     const c = geo.attributes.color.array, n = c.length / 3, idx = [], s = new THREE.Color();
@@ -370,19 +399,28 @@ function prepMask(geo, map) {
   return r;
 }
 
-// Files that arrive together are prepared one per task (2026-11-18: an era loading in the background made
+// Files that arrive together are prepared one per frame during play (2026-11-18: an era loading in the background made
 // 50-230 ms main-thread stalls mid-match when several models were prepared back to back in one task)
 const PREP_Q = [];
 let prepBusy = false, prepFast = true;
 export function setGlbFastPrep(on) { prepFast = !!on; }
+function schedulePrep() {
+  // 16 ms keeps at most ~1 prep job per 60 fps frame without delaying GLB arrival on slow GPUs
+  setTimeout(prepPump, prepFast ? 0 : 16);
+}
 function prepLater(job, next) {   // (next: right after the running job, so a started model finishes first)
   if (next) PREP_Q.unshift(job); else PREP_Q.push(job);
-  if (!prepBusy) { prepBusy = true; setTimeout(prepPump, prepFast ? 0 : 12); }
+  if (!prepBusy) { prepBusy = true; schedulePrep(); }
 }
 function prepPump() {
-  const job = PREP_Q.shift();
-  if (job) job();
-  if (PREP_Q.length) setTimeout(prepPump, prepFast ? 0 : 12); else prepBusy = false;
+  if (prepFast) {
+    const t0 = performance.now();
+    do { const job = PREP_Q.shift(); if (job) job(); } while (PREP_Q.length && prepFast && performance.now() - t0 < 6);
+  } else {
+    const job = PREP_Q.shift();
+    if (job) job();
+  }
+  if (PREP_Q.length) schedulePrep(); else prepBusy = false;
 }
 
 // A prepared model is drawn once into a 1x1 target on a later frame (one model a frame), so its geometry, texture
@@ -390,10 +428,48 @@ function prepPump() {
 // it these first uploads). Nothing on screen changes.
 // (its picture goes to the card and its program is built in the light of the game's own scene, so nothing is left to do when it is first seen)
 const WARM_Q = [];
+const WARM_TEX_Q = [];
 const WARMED = new Set();
 const WARMED_PROGS = new Set();
 let warmCols = [];
-let warmStd = null, warmTick = 0;
+let warmStd = null, warmTick = 0, depthWarmed = false;
+export function queueWarmTex(tex) {
+  if (!tex || (tex.userData && tex.userData._wt)) return;
+  if (!tex.userData) tex.userData = {};
+  tex.userData._wt = 1;
+  WARM_TEX_Q.push(tex);
+}
+function warmShadowDepth(renderer, camera, scene) {
+  if (depthWarmed || !renderer.shadowMap || !renderer.shadowMap.enabled) return;
+  depthWarmed = true;
+  let rt = null, dMat = null, gMesh = null, gSkin = null;
+  const prevRT = renderer.getRenderTarget();
+  try {
+    rt = new THREE.WebGLRenderTarget(1, 1);
+    rt.texture.colorSpace = THREE.NoColorSpace;
+    dMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    renderer.setRenderTarget(rt);
+    // plain mesh shadow depth program
+    gMesh = new THREE.BufferGeometry();
+    gMesh.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3));
+    const m = new THREE.Mesh(gMesh, dMat); m.frustumCulled = false;
+    renderer.compile(m, camera, scene);
+    // skinned mesh shadow depth program (titans: avoids first-spawn depth shader compile stall)
+    gSkin = new THREE.BufferGeometry();
+    gSkin.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3));
+    gSkin.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), 4));
+    gSkin.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), 4));
+    const bone = new THREE.Bone(), sm = new THREE.SkinnedMesh(gSkin, dMat);
+    sm.add(bone); sm.bind(new THREE.Skeleton([bone])); sm.frustumCulled = false;
+    renderer.compile(sm, camera, scene);
+  } catch (err) { /* precompile is best-effort */ } finally {
+    renderer.setRenderTarget(prevRT);
+    if (gMesh) gMesh.dispose();
+    if (gSkin) gSkin.dispose();
+    if (dMat) dMat.dispose();
+    if (rt) rt.dispose();
+  }
+}
 function queueWarm(id, r, key = id) {   // (id: the look it stands for; ages that share a file warm it once)
   if (!r) return;
   if (warmCols.length) {
@@ -415,14 +491,7 @@ export function glbWarmColors(cols) {
   warmCols = [...new Set((cols || []).map(c => c & 0xffffff))];
   for (const [key, r] of GEO) queueWarm(r.sk || key, r, key);
 }
-// (2026-12-24) made ready in the light of the world itself: a scene of its own had other lights, so the graphics program built there was
-// not the one the match needed, and that one was built in the middle of play (50-190 ms each on a weak chip)
-export function glbWarm(renderer, scene, camera, ready = null, loading = false) {
-  if (!WARM_Q.length || !renderer) return;
-  if (!loading) {
-    if (ready && ready.busy > 0) return;
-    if ((++warmTick & 3) !== 0) return;
-  }
+function warmOneModel(renderer, scene, camera, ready, loading) {
   const it = WARM_Q.shift();
   const r = it.r;
   if (!warmStd) warmStd = new THREE.MeshStandardMaterial({ roughness: .9, metalness: 0 });
@@ -430,7 +499,7 @@ export function glbWarm(renderer, scene, camera, ready = null, loading = false) 
   if (it.col != null && GEO.has(it.key)) {
     const L = look(it.key, it.col);
     geo = L.geo; mat = L.mat;
-  } else if (r.img) {
+  } else if (r.hasImg) {
     mat = warmStd; if (mat.map !== r.map) { mat.map = r.map; mat.needsUpdate = !mat.userData.mapped; mat.userData.mapped = true; }
   }
   if (mat.map && mat.map.image) renderer.initTexture(mat.map);
@@ -441,6 +510,25 @@ export function glbWarm(renderer, scene, camera, ready = null, loading = false) 
     if (ready && ready.on && !loading) ready.ok(mat, m);
     else renderer.compile(m, camera, scene);
   }
+}
+// (2026-12-24) made ready in the light of the world itself: a scene of its own had other lights, so the graphics program built there was
+// not the one the match needed, and that one was built in the middle of play (50-190 ms each on a weak chip)
+export function glbWarm(renderer, scene, camera, ready = null, loading = false) {
+  if (!renderer) return;
+  if (loading && !depthWarmed) warmShadowDepth(renderer, camera, scene);
+  if (!WARM_Q.length && !WARM_TEX_Q.length) return;
+  if (loading) {
+    const t0 = performance.now();
+    while ((WARM_Q.length || WARM_TEX_Q.length) && performance.now() - t0 < 8) {
+      if (WARM_Q.length) warmOneModel(renderer, scene, camera, ready, true);
+      else { const tex = WARM_TEX_Q.shift(); if (tex && tex.image) renderer.initTexture(tex); }
+    }
+    return;
+  }
+  if (ready && ready.busy > 0) return;
+  if ((++warmTick & 3) !== 0) return;
+  if (WARM_Q.length) warmOneModel(renderer, scene, camera, ready, false);
+  else if (WARM_TEX_Q.length) { const tex = WARM_TEX_Q.shift(); if (tex && tex.image) renderer.initTexture(tex); }
 }
 
 // start loading one era's models (once): a building of that era is being drawn (pre: a head start, nothing asked yet)
@@ -467,7 +555,7 @@ export function loadEra(era, pre) {
       if (S) { if (S.wait) S.wait.push(got); else setTimeout(() => got(S.r), 0); continue; }
       SHARED.set('sur|' + set, S = { r: null, wait: [got] });
       const fin = (r) => { S.r = r; const w = S.wait; S.wait = null; for (const f of w) f(r); };
-      loadGlb('sur/' + set + '.glb', (gltf) => prepLater(() => { let r = null; try { r = prepSur(gltf.scene, 'sur|' + set); } catch (err) { console.warn('[glb] prepare failed', set, err); } fin(r); }),
+      loadGlb('sur/' + set + '.glb', (gltf) => prepLater(() => { try { prepSur(gltf.scene, 'sur|' + set, fin); } catch (err) { console.warn('[glb] prepare failed', set, err); fin(null); } }),
         (err) => { console.warn('[glb] load failed', set, err && err.message); fin(null); });
       continue;
     }
@@ -551,21 +639,27 @@ export function glbPlanned(type, era) {
 
 // geometry + material for one model in one player's colour (cached per model and colour)
 const VC_GEO = new Map();
+const _paintCol = new THREE.Color();
+let _paintImg = null;
 function look(key, color) {
   const base = GEO.get(key), k = (base.sk || key) + '|' + color;
-  if (base.img) {
+  if (base.hasImg) {
     let m = MATS.get(k);
     if (!m) {
       let tex = base.map;
       if (base.blue) {
-        const { width: w, height: h } = base.img, out = new ImageData(new Uint8ClampedArray(base.img.data), w, h), px = out.data;
-        const tc = new THREE.Color(color).convertLinearToSRGB(), bi = base.blue;
+        const { width: w, height: h } = base.img;
+        if (!_paintImg || _paintImg.width !== w || _paintImg.height !== h) _paintImg = new ImageData(w, h);
+        const px = _paintImg.data; px.set(base.img.data);
+        const tc = _paintCol.setHex(color).convertLinearToSRGB(), bi = base.blue;
+        const tr = tc.r * 255, tg = tc.g * 255, tb = tc.b * 255;
         for (let idx = 0; idx < bi.length; idx++) {
           const o = bi[idx] << 2;
-          const l = Math.max(.55, Math.min(1.3, (px[o] + px[o + 1] + px[o + 2]) / 3 / 140));   // keep the cloth's shading
-          px[o] = Math.min(255, tc.r * 255 * l); px[o + 1] = Math.min(255, tc.g * 255 * l); px[o + 2] = Math.min(255, tc.b * 255 * l);
+          const l = Math.max(.55, Math.min(1.3, (px[o] + px[o + 1] + px[o + 2]) * (1 / 420)));   // keep the cloth's shading
+          const r0 = tr * l, g0 = tg * l, b0 = tb * l;
+          px[o] = r0 > 255 ? 255 : r0; px[o + 1] = g0 > 255 ? 255 : g0; px[o + 2] = b0 > 255 ? 255 : b0;
         }
-        const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').putImageData(out, 0, 0);
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').putImageData(_paintImg, 0, 0);
         tex = new THREE.CanvasTexture(cv);
         tex.flipY = base.flipY; tex.colorSpace = THREE.SRGBColorSpace;
       }
@@ -634,13 +728,22 @@ export function addSurPiece(body, name, era, color, x, z, rot, k = 1, kx = k) {
   body.add(m); return m;
 }
 // a wall set's file: every mesh is one piece, all share one picture (and so one material per player colour)
-function prepSur(scene, sk) {
-  const R = {}; let first = null;
-  scene.traverse((o) => {
-    if (!o.isMesh) return; const geo = plainGeo(o); geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere();
-    if (!first) { first = prepMask(geo, o.material && o.material.map); first.sk = sk; } R[o.name] = Object.assign({}, first, { geo });
-  });
-  return R;
+// split one piece per prepLater task so mid-match age-up never stalls on all wall pieces in one tick
+function prepSur(scene, sk, done) {
+  const meshes = [];
+  scene.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  const R = {}; let first = null, i = 0;
+  const step = () => {
+    if (i >= meshes.length) { done(R); return; }
+    const o = meshes[i++];
+    try {
+      const geo = plainGeo(o); geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere();
+      if (!first) { first = prepMask(geo, o.material && o.material.map); first.sk = sk; }
+      R[o.name] = Object.assign({}, first, { geo });
+    } catch (err) { console.warn('[glb] sur piece failed', sk, o.name, err); }
+    if (i < meshes.length) prepLater(step, true); else done(R);
+  };
+  step();
 }
 
 // ---------- farm crops ----------

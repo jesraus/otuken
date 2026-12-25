@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { natureMine, berryBush } from './nature.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BUILDINGS, UNITS } from '../data.js';
+import { HERO_LIES } from '../sim/kut.js';
 import { TEX_ON, YENI2, texturize } from './textures.js';
 import { updateConstruction, disposeConstruction, updateRepair } from './construction.js';
 import { SEA_BUILD, SEA_UNITS, makeSeaUnit, seaAnimUnit, seaAnimBuilding, makeFish, seaAnimFish, seaMask, pastureSheepK, flockReady, dockY, SEA_K, shipModelReady } from './models-sea.js';
@@ -960,7 +961,9 @@ const FIN_MARK = new THREE.MeshBasicMaterial({ visible: false });
 const WOLF_EYE = mat(0xd8201a, .3, 0, 0x7a0c00);
 function wolfHead(c, x, y, z, s, m, big = 1) {   // (big: the crowns' heads are drawn larger, their mark stays)
   const f = .2 * s * big;
-  mk(wolfHeadGeo(big === 1), c.roof, finMat(m), f, f, f, x, y, z).userData.sh = -.18;   // (lighter than the painted-in shade would leave it)
+  // use coarse wolf head while the building's GLB is still loading so temporary placeholders don't stall on high-res SDF
+  const lo = big === 1 || (glbPlanned(c.type, c.era) && !eraSettled(c.era));
+  mk(wolfHeadGeo(lo), c.roof, finMat(m), f, f, f, x, y, z).userData.sh = -.18;   // (lighter than the painted-in shade would leave it)
   for (const [ex, ey, ez] of WOLF_EYES) sp(c.roof, finMat(WOLF_EYE), .043 * f, x + ex * f, y + ey * f, z + ez * f);
   bx(c.roof, FIN_MARK, .01, .01, .01, x, y + .19 * s - .01, z);
 }
@@ -1466,10 +1469,11 @@ const BUILD = {
     {
       const live = new THREE.Group(); c.live = live; live.userData.herd = [];
       const coats = [0x7d4c2b, e >= 3 ? 0xb9b2a6 : 0x3b2a20];   // (not SM.horse's 0x7a4a2a: that one is painted as wood)
+      const useSculpt = SCULPT_HORSE && !(glbPlanned('stable', e) && !eraSettled(e));
       for (let i = 0; i < 2; i++) {
         const h = new THREE.Group(), P = {}; live.add(h);
-        // (owner 2026-12-16: "gerçekçi olsun") sculpted horses (horse-sculpt.js); ?at=eski: the boxed cavalry horse
-        if (SCULPT_HORSE) makeHorseSculpt(h, mat(coats[i], .88), mat(i && e >= 3 ? 0x5a544c : 0x1e1510, .9), mat(0x2a2420, .7), P, .62);
+        // skip heavy SDF horse sculpt while the stable GLB is still loading and about to replace this placeholder
+        if (useSculpt) makeHorseSculpt(h, mat(coats[i], .88), mat(i && e >= 3 ? 0x5a544c : 0x1e1510, .9), mat(0x2a2420, .7), P, .62);
         else makeHorse(h, coats[i], P, .62);
         const x0 = i ? .1 : -1.0, x1 = i ? 1.0 : -.1;   // (its half of the corral; the trough's corner is kept clear)
         h.position.set(i ? .5 : -.55, 0, i ? .45 : .7); h.rotation.y = i ? -2.3 : .9;
@@ -2131,9 +2135,10 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
   // group scales (construction rise, finish bounce) are unaffected.
   const big = bigScale(type, mask);
   if (big) for (const g of U.sur ? [scaf] : [body, roof, scaf]) g.scale.set(big[0], big[1], big[2]);   // (the wall sets are made at their own size)
-  // (painted-in light, see shadeGeo; the building's height from its parts before they are merged)
+  // (painted-in light, see shadeGeo; skip full 10k-tri Box3 scan when every mesh is a GLB skipped by bake)
   let SH = null;
-  if (DEPTH_ON) { const hb = new THREE.Box3().setFromObject(body).union(new THREE.Box3().setFromObject(roof)); SH = { H: hb.isEmpty() ? 1 : hb.max.y, seed: (seed | 0) + size * 7 + era * 131, size, noOrg: type === 'wall' || type === 'gate' }; }   // (walls and gates join their neighbours: no wave, it would open the joins)
+  const allGlb = U.glb && !slab.children.length && !roof.children.length && body.children.length > 0 && body.children.every(o => o.userData.glb);
+  if (DEPTH_ON && !allGlb) { const hb = new THREE.Box3().setFromObject(body).union(new THREE.Box3().setFromObject(roof)); SH = { H: hb.isEmpty() ? 1 : hb.max.y, seed: (seed | 0) + size * 7 + era * 131, size, noOrg: type === 'wall' || type === 'gate' }; }   // (walls and gates join their neighbours: no wave, it would open the joins)
   bake(slab, SH && Object.assign({}, SH, { slab: true })); bake(body, SH); bake(roof, SH); if (big) bake(scaf);   // (scaffold too: it rises with the wall)
   if (big) for (const g of [body, roof, scaf]) g.scale.set(1, 1, 1);
   U.slab = slab; U.body = body; U.roof = roof; U.scaf = scaf; U.chim = c.chim; U.spin = null; U.towerH = c.towerH || 0;
@@ -2502,7 +2507,10 @@ function makeHuman(g, color, k, P, age) {
 // figure, whose hands are at y -.34). The tools stay straight under the arm's pivot, the shader's role 7 needs that.
 function humanGear(P, k, A, V, cloth, M) {
   const hx = M ? M.hand[0] : 0, hy = M ? M.hand[1] + .35 : 0, hz = M ? M.hand[2] : 0, bz = M ? M.back : -.09;
-  const aR = M ? piv(P.armR, hx, hy, hz) : P.armR, aL = M ? piv(P.armL, -hx, hy, hz) : P.armL, sL = M ? piv(P.armL, -hx + .035, hy + .04, hz) : P.armL;
+  const aR = M ? piv(P.armR, hx, hy, hz) : P.armR, aL = M ? piv(P.armL, -hx, hy, hz) : P.armL;
+  // shield strapped along outer forearm (derived from hand/elbow geometry) so it stays upright at chest height
+  const sL = M ? piv(P.armL, -hx * .78 + .046, M.hand[1] * .82, hz * .78 + .012) : piv(P.armL, .07, -.24, .02);
+  if (M) sL.rotation.set(.92, -.30, 0);
   // (a generated figure's elbow and wrist move: his shafts point forward from the hanging fist, see src/render/gait.js)
   const shaft = (tip, at) => { if (!M) return aR; const h = piv(P.armR, M.hand[0], M.hand[1], M.hand[2]); h.rotation.x = tip * PI / 2; return piv(h, 0, at, -.03); };
   P.grip = { spear: 'long', pike: 'pike', staff: 'staff', axe: 'heavy', bow: 'bow', longbow: 'bow', xbow: 'gun', gun: 'gun' }[k.weapon] || 'blade'; P.shieldU = k.shield ? 1 : 0;
@@ -2517,9 +2525,14 @@ function humanGear(P, k, A, V, cloth, M) {
       if (A === 0) { bx(F, MT.dwood, .035, .05, .3, 0, -.025, .2); bx(F, wm, .02, .075, .24, 0, -.037, .22); }   // the first age: a wooden blade edged with stone
       else { mk(G.kilic, F, A === 1 ? wm : XM.celik, 1, 1, A === 1 ? .82 : 1, 0, 0, 0); bx(F, A >= 3 ? MT.gold : MT.bronze, .03, .11, .022, 0, -.055, .05); }
     } else if (w === 'bow' || w === 'longbow') {
-      const k2 = w === 'longbow' ? 1.35 : 1; mk(G.yay, B, MT.wood, k2, k2, k2, 0, 0, 0); bx(B, MT.leather, .034, .036, .09, 0, -.018, 0); bx(B, XM.linen, .005, .005, .655 * k2, 0, .083 * k2, 0);
-      { const Q = piv(F, 0, 0, 0); Q.rotation.y = -.2; const o = mk(G.cyl, Q, XM.linen, .012, .5, .012, 0, 0, -.03); o.rotation.x = PI / 2; cn(Q, wm, .014, .05, 0, 0, .46).rotation.x = PI / 2; bx(Q, cloth, .003, .034, .08, 0, -.017, .02); }   // the next arrow, nocked end in the fingers
-      P.bow = 1; bx(P.torso, MT.leather, .08, w === 'longbow' ? .32 : .28, .06, -.06, .07, bz - .03);
+      const k2 = w === 'longbow' ? 1.35 : 1; B.rotation.z = .76; mk(G.yay, B, MT.wood, k2, k2, k2, 0, 0, 0); bx(B, MT.leather, .034, .036, .09, 0, -.018, 0); bx(B, XM.linen, .005, .005, .655 * k2, 0, .083 * k2, 0);
+      // nocked arrow on the bow hand: shown only while drawing/aiming (hidden in idle/walk so nothing dangles)
+      P.arrow = piv(P.armL, 0, 0, 0); P.arrow.visible = false;
+      { const Q = piv(P.arrow, -M.hand[0], M.hand[1], M.hand[2]); Q.rotation.z = .76; mk(G.cyl, Q, XM.linen, .016, .46, .016, -.032, -.24, 0); cn(Q, wm, .016, .06, -.032, -.24, 0).rotation.x = PI; bx(Q, cloth, .003, .075, .034, -.032, .14, 0); }
+      P.bow = 1;
+      const qh = w === 'longbow' ? .32 : .28;
+      bx(P.torso, MT.leather, .08, qh, .06, -.06, .07, bz - .03);
+      for (const ox of [-.022, 0, .022]) { cy(P.torso, XM.linen, .006, .1, -.06 + ox, .07 + qh - .01, bz - .03); bx(P.torso, cloth, .016, .04, .004, -.06 + ox, .07 + qh + .05, bz - .03); }
     } else if (w === 'xbow') {
       bx(F, MT.wood, .04, .05, .5, 0, -.01, .13); bx(F, MT.dwood, .036, .075, .13, 0, -.045, -.12); P.gun = 1;
       for (const q of [-1, 1]) { const l = bx(F, MT.steel, .2, .026, .02, q * .09, .008, .335); l.rotation.y = q * .32; const c = bx(F, XM.linen, .2, .006, .006, q * .088, .03, .24); c.rotation.y = q * -.34; }
@@ -2542,12 +2555,12 @@ function humanGear(P, k, A, V, cloth, M) {
   else if (w === 'longbow') { mk(G.bow, aL, MT.wood, 1.9, 1.9, 1.9, 0, -.34, 0); P.bow = 1; bx(P.torso, MT.leather, .08, .32, .06, -.06, .06, bz - .03); }
   else if (w === 'xbow') { bx(aR, MT.wood, .04, .42, .05, 0, -.72, 0); bx(aR, MT.steel, .34, .03, .03, 0, -.7, 0); P.gun = 1; }
   else if (w === 'gun') { bx(aR, MT.wood, .04, .3, .05, 0, -.5, 0); cy(aR, MT.iron, .014, .42, 0, -.9, 0); if (A >= 4) cn(aR, MT.steel, .012, .12, 0, -.9, 0).rotation.x = PI; P.gun = 1; }
-  if (k.shield === 'tower') { bx(sL, MT.wood, .035, .55, .3, .07, -.6, .02); bx(sL, cloth, .04, .45, .22, .072, -.55, .02); bx(sL, MT.steel, .045, .06, .3, .074, -.36, .02); }
+  if (k.shield === 'tower') { bx(sL, MT.wood, .035, .50, .28, 0, -.27, 0); bx(sL, cloth, .04, .40, .20, .002, -.22, 0); bx(sL, MT.steel, .045, .06, .28, .004, -.04, 0); }
   else if (k.shield) {
-    if (A === 0) { mk(G.wheel, sL, MT.dwood, .03, .3, .3, .07, -.24, .02); bx(sL, XM.hide, .035, .14, .14, .072, -.31, .02); }
-    else if (A === 1) { mk(G.wheel, sL, MT.bronze, .03, .34, .34, .07, -.24, .02); mk(G.wheel, sL, cloth, .036, .25, .25, .07, -.24, .02); sp(sL, MT.bronze, .035, .09, -.24, .02); }
-    else if (A === 2) { bx(sL, MT.wood, .035, .3, .26, .065, -.36, .02); bx(sL, MT.wood, .035, .08, .15, .065, -.43, .02); bx(sL, cloth, .04, .2, .2, .07, -.31, .02); bx(sL, MT.white, .05, .2, .04, .07, -.31, .02); }
-    else if (A === 3) { mk(G.wheel, sL, MT.steel, .03, .22, .22, .07, -.26, .02); sp(sL, MT.gold, .03, .085, -.26, .02); }
+    if (A === 0) { mk(G.wheel, sL, MT.dwood, .03, .3, .3, 0, 0, 0); bx(sL, XM.hide, .035, .14, .14, .002, -.07, 0); }
+    else if (A === 1) { mk(G.wheel, sL, MT.bronze, .03, .34, .34, 0, 0, 0); mk(G.wheel, sL, cloth, .036, .25, .25, 0, 0, 0); sp(sL, MT.bronze, .035, .02, 0, 0); }
+    else if (A === 2) { bx(sL, MT.wood, .035, .28, .25, 0, -.12, 0); bx(sL, MT.wood, .035, .08, .14, 0, -.19, 0); bx(sL, cloth, .04, .19, .19, .005, -.08, 0); bx(sL, MT.white, .05, .19, .04, .005, -.08, 0); }
+    else if (A === 3) { mk(G.wheel, sL, MT.steel, .03, .22, .22, 0, 0, 0); sp(sL, MT.gold, .03, .015, 0, 0); }
   }
   if (k.falcon) { const T = M ? piv(P.torso, 0, -.2, 0) : P.torso; mk(BG.sph, T, UG.falcon, .13, .15, .16, .21, .5, 0); mk(BG.sph, T, UG.falcon, .08, .08, .08, .21, .6, .03); bx(T, MT.gold, .02, .02, .04, .21, .59, .07); bx(T, UG.falcon, .2, .03, .1, .21, .5, -.04); }   // Keskin Nişancı's falcon
   if (k.pennant) bx(sR, cloth, .012, .1, .18, 0, .14, -.09);   // Akıncı: a pennant near the lance's butt, flying back
@@ -2590,7 +2603,7 @@ function makeModelHuman(g, color, k, P, age, M) {
   P.legL = put('legL', g, .06, .38, 0); P.legR = put('legR', g, -.06, .38, 0);
   P.torso = put('torso', g, 0, .38, 0); P.head = put('head', P.torso, 0, .3, 0);
   P.armL = put('armL', P.torso, .2, .25, 0); P.armR = put('armR', P.torso, -.2, .25, 0);
-  P.gu = M.id;
+  P.gu = M.id; P.handAt = M.hand;
   if (k.healer) healerStaff(piv(P.armR, M.hand[0], M.hand[1] + .33, M.hand[2] - .03), P, Math.max(0, Math.min(4, age | 0)));
   else if (k.tepegoz) { if (CLUB.has(M.id)) giantClub(piv(P.armR, M.hand[0], M.hand[1] + .4, M.hand[2]), A); P.grip = 'club'; }
   else if (!k.evren && !k.tugrul) humanGear(P, k, A, !!k.villager, cloth, M);
@@ -3068,23 +3081,31 @@ mat4 uPrY(float a) { float c = cos(a), s = sin(a); return mat4(c, 0., -s, 0., 0.
 mat4 uPT(vec3 p) { return mat4(1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., p.x, p.y, p.z, 1.); }
 // a joint at height y0 of a limb: what lies under it turns by a, the skin round it follows softly
 mat4 uJoint(float y0, float a, float w) { return uPT(vec3(0., y0, 0.)) * uPrX(a * w) * uPT(vec3(0., -y0, 0.)); }
-const float uIn = 1.;
+const float uIn = .28;
 float uUnder(float y0, float soft) { return 1. - smoothstep(y0 - soft, y0 + soft, position.y); }
 mat4 uPose() {
   int role = int(iSeg.w + .5) - 1; vec3 pv = iSeg.xyz;
   if (role <= 0) return mat4(1.);
-  if (role == 1) return uPT(pv) * uPrX(iPB.z) * uJoint(-pv.y * .5, iPC.x, uUnder(-pv.y * .5, .06));
-  if (role == 2) return uPT(pv) * uPrX(iPB.w) * uJoint(-pv.y * .5, iPC.y, uUnder(-pv.y * .5, .06));
+  if (role == 1) return uPT(pv) * uPrX(iPB.z) * uJoint(-pv.y * .5, iPC.x, uUnder(-pv.y * .5, max(.06, pv.y * .18)));
+  if (role == 2) return uPT(pv) * uPrX(iPB.w) * uJoint(-pv.y * .5, iPC.y, uUnder(-pv.y * .5, max(.06, pv.y * .18)));
   float qE = floor(iPC.z), qT = floor(iPC.w), eL = qE / 256., eR = (iPC.z - qE) * 4., tw = qT / 256. - 2., wr = (iPC.w - qT) * 8. - 4.;   // (src/render/gait.js: bends)
   float gear = guv.x < .5 ? 1. : 0.;   // a weapon, a shield, a tool: goes with the forearm as a whole
   mat4 T = uPT(vec3(0., iPA.w, 0.)) * uPrY(tw) * uPrX(iPA.z);
-  if (role == 3) return T;
+  if (role == 3) {
+    // (2026-12-25) the coat below the hips: follows the stride on foot, drapes over the saddle/thighs when seated on a mount
+    float k = guv.x > .5 ? smoothstep(0., .12, -position.y) : 0.;
+    if (k <= 0.) return T;
+    float seated = step(iPB.z, -.75) * step(iPB.w, -.75);
+    float a = mix(iPB.w, iPB.z, smoothstep(-.07, .07, position.x));
+    a = mix(mix(max(a, 0.), min(a, 0.), smoothstep(-.05, .05, position.z)), mix(.30, -.52, smoothstep(-.05, .05, position.z)), seated);
+    return uPT(vec3(0., iPA.w, 0.)) * uPrY(tw * (1. - k)) * uPrX(iPA.z * (1. - k) + a * k);
+  }
   if (role == 4) return T * uPT(pv) * uPrY(iPB.x);
-  float hand = iSeg.w + .5 - floor(iSeg.w + .5) - .5, elb = -.512 * hand;   // (how far under the shoulder this figure's fist is: armSeg)
-  float under = max(gear, uUnder(elb, .05));
-  // (2026-12-24) an arm raised forward also comes in before the chest: both hands meet on the shaft, the bow stands in the line of the shot
-  if (role == 5) return T * uPT(pv) * uPrY(-.46 * max(0., -sin(iPA.x)) * uIn) * uPrX(iPA.x) * uJoint(elb, -eL, under);
-  mat4 A = T * uPT(vec3(pv.x, pv.y, iPB.y)) * uPrY(.46 * max(0., -sin(iPA.y)) * uIn) * uPrX(iPA.y) * uJoint(elb, -eR, under) * uPT(vec3(0., 0., pv.z)) * uJoint(-hand, -wr, gear) * uPT(vec3(0., 0., -pv.z));
+  float hand = iSeg.w + .5 - floor(iSeg.w + .5) - .5, elb = -.512 * hand, eSoft = max(.065, hand * .22);   // (how far under the shoulder this figure's fist is: armSeg)
+  float under = max(gear, uUnder(elb, eSoft)), shW = max(gear, uUnder(0., max(.07, hand * .24)));
+  // an arm raised forward comes in smoothly below the shoulder cap so the shoulder socket stays sealed
+  if (role == 5) return T * uPT(pv) * uPrY(-uIn * max(0., -sin(iPA.x)) * shW) * uPrX(iPA.x) * uJoint(elb, -eL, under);
+  mat4 A = T * uPT(vec3(pv.x, pv.y, iPB.y)) * uPrY(uIn * max(0., -sin(iPA.y)) * shW) * uPrX(iPA.y) * uJoint(elb, -eR, under) * uPT(vec3(0., 0., pv.z)) * uJoint(-hand, -wr, gear) * uPT(vec3(0., 0., -pv.z));
   return role == 6 ? A : A * uPT(vec3(0., -.34, 0.));
 }
 `;
@@ -3418,6 +3439,10 @@ function gpuPoseSetup(u, slots) {
     if (o.parent !== P.armR || !z3(o) || o.position.x !== 0 || o.position.y !== -.34 || o.position.z !== 0) return null;
     tools.add(o);
   }
+  if (P.arrow) {
+    if (P.arrow.parent !== P.armL || !z3(P.arrow) || P.arrow.position.x !== 0 || P.arrow.position.y !== 0 || P.arrow.position.z !== 0) return null;
+    tools.add(P.arrow);
+  }
   const ta = T.parent;
   const sg = (o, role) => new Float32Array([o.position.x, o.position.y, o.position.z, role + 1]);
   // an arm: w = role + 1 + how far down its fist is (under .49), z = how far before the arm's line the right fist is (the wrist turns there)
@@ -3432,6 +3457,7 @@ function gpuPoseSetup(u, slots) {
     else if (p === P.head) { s.a = ta; s.sg = sg(p, 4); }
     else if (p === P.armL) { s.a = ta; s.sg = armSeg(p, 5); }
     else if (p === P.armR) { s.a = ta; s.sg = armSeg(p, 6); }
+    else if (p === P.arrow) { s.a = ta; s.sg = armSeg(P.armL, 5); }
     else if (tools.has(p)) { s.a = ta; s.sg = armSeg(P.armR, 7); }
     else return null;
   }
@@ -3489,9 +3515,27 @@ function updVisMat(o, pmw) {
   const ch = o.children;
   for (let i = 0, l = ch.length; i < l; i++) updVisMat(ch[i], o.matrixWorld);
 }
+// an arrow (owner 2026-12-25: "okçuların atışlarını, ok tiplerini, hissiyatlarını arttır"; it was a plain stick): a shaft, a leaf of
+// iron, three feathers; one mesh with its colours in the corners, so a volley of a kind is one draw. It points along +z.
+const ARROW_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: 0, side: THREE.DoubleSide });
+function arrowGeo(L, r, wood, iron, plume, whistle = 0) {
+  const parts = [], add = (g, hex) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const n = g.attributes.position.count, c = new THREE.Color(hex), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); };
+  add(new THREE.CylinderGeometry(r, r, L * .86, 4, 1, true).rotateX(PI / 2).translate(0, 0, -L * .07), wood);
+  add(new THREE.ConeGeometry(r * 2.7, L * .19, 4).scale(1, 1, .45).rotateX(PI / 2).translate(0, 0, L * .42), iron);
+  if (whistle) add(new THREE.OctahedronGeometry(r * 2.2).scale(1, 1, 1.7).translate(0, 0, L * .27), 0xe9dfc6);
+  for (let i = 0; i < 3; i++) {   // a feather: a slanted leaf standing out from the shaft
+    const g = new THREE.BufferGeometry(), a = i * PI * 2 / 3, x = Math.cos(a), y = Math.sin(a), w = r * 3.6, z0 = -L * .5, z1 = -L * .24, P = [[r * .6, z0 + .02], [w, z0], [w, z0 + L * .15], [r * .6, z1]].map(([q, z]) => [x * q, y * q, z]);
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...P[0], ...P[1], ...P[2], ...P[0], ...P[2], ...P[3]]), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(12), 2)); g.computeVertexNormals(); add(g, plume);
+  }
+  const g = mergeGeometries(parts, false); g.computeBoundingSphere(); return g;
+}
+const ARROWS = { arrow: .62, atli: .60, kule: .84, bolt: .42 }, STUCK_S = 5.5, STUCK_MAX = 96;   // (how long an arrow stands in the ground, and how many at a time)
 const PROJ = {
-  arrow: [G.cbox, mat(0xc9a878, .8, 0), .03, .03, .58],     // a pale shaft so a volley reads from the RTS camera
-  bolt: [G.cbox, mat(0x9a7a52, .7, .1), .045, .045, .46],   // crossbow bolt: short and stubby, pale enough to read at its speed (sim: projectile.bolt)
+  arrow: [arrowGeo(.62, .013, 0xdcbf92, 0xb4bcc4, 0xf4ecd8), ARROW_MAT, 1, 1, 1],            // on foot: a pale shaft, grey goose feathers
+  atli: [arrowGeo(.60, .013, 0xc99a63, 0xb4bcc4, 0xc23a2c, 1), ARROW_MAT, 1, 1, 1],           // from the saddle: red feathers and the bone whistle of the steppe
+  kule: [arrowGeo(.84, .018, 0x9c7146, 0x7d868f, 0x3f5f86), ARROW_MAT, 1, 1, 1],              // from towers, castles and ships: long and heavy
+  bolt: [arrowGeo(.42, .020, 0x8a6238, 0x8d959c, 0x6b4a2c), ARROW_MAT, 1, 1, 1],              // crossbow bolt: short and stubby (sim: projectile.bolt)
+  iz: [new THREE.ConeGeometry(.018, 1, 4, 1, true).rotateX(-PI / 2).translate(0, 0, -.5), new THREE.MeshBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: .20, depthWrite: false }), 1, 1, 1],   // the streak behind it
   bullet: [G.cbox, mat(0xffe08a, .4, 0, 0xffc040), .025, .025, .55],
   stone: [G.sph, MT.stone, .2, .2, .2],
   cannonball: [G.sph, MT.black, .16, .16, .16],
@@ -4316,6 +4360,10 @@ export class EntityView {
 
   _animHuman(v, e, t, gt, riding, dt, ox, oz) {
     const P = v.P, tool = animPeople(v, e, t, gt, dt, ox, oz, riding, (UNITS[e.type] || {}).rof || 1.5);
+    if (P.arrow) {
+      const q = gt - (e.attackT == null ? -9 : e.attackT);
+      P.arrow.visible = e.anim === 'attack' && !(q >= 0 && q < .22);
+    }
     if (P.tools) {
       if (tool !== v.tool) { if (v.tool) P.tools[v.tool].visible = false; if (tool) P.tools[tool].visible = true; v.tool = tool; }
       const c = e.carry && e.carry.amount > 0 ? e.carry.type : '';
@@ -4429,7 +4477,8 @@ export class EntityView {
     }   // a hunted animal's carcass lies on its side
     v.wasUp = !e.dead && e.anim !== 'die';
     if (!v.wasUp) {
-      const d = Math.max(0, gt - (e.deathTime == null ? gt : e.deathTime)), p = Math.min(1, d / .5);
+      // (a fainted commander stays on the ground, and gets up the way he went down)
+      const d0 = Math.max(0, gt - (e.deathTime == null ? gt : e.deathTime)), d = e.garrisoned === HERO_LIES && !e.dead ? Math.min(d0, 2.4, Math.max(0, (e.heroT - gt) * 1.1)) : d0, p = Math.min(1, d / .5); if (!e.dead) v.lay = true;
       if (P.walk) {   // the knees give way, then the whole weight comes down
         const f = Math.max(0, Math.min(1, (d - .2) / 1.0)), a = f * f; if (P.kind === 'beast') inner.rotation.z = a * 1.35; else inner.rotation.x = a * 1.5;
         inner.position.y = d > 2.4 ? (d - 2.4) * -1.1 : 0; animColossus(v, P, t, dt, 9, 9, 0, 0, 1 - Math.min(1, d / 1.1), null, -1, null);
@@ -4452,6 +4501,7 @@ export class EntityView {
         inner.rotation.z = PI / 2 * p * (v.rig === 'cav' || v.rig === 'deer' || v.rig === 'cart' ? 1 : .35); inner.position.y = .12 * p - (d > 2 && e.kind !== 'resource' ? (d - 2) * .3 : 0); }   // (a predator carcass stays lying until hunted out)
       return y;
     }
+    if (v.lay) { v.lay = false; inner.rotation.set(0, 0, 0); inner.position.y = 0; v.thud = 0; }   // (he got up, perhaps out of view)
     const walking = e.anim === 'walk';
     switch (v.rig) {
       case 'human': this._animHuman(v, e, t, gt, false, dt, snap ? v.x : ox, snap ? v.z : oz); break;
@@ -4615,7 +4665,9 @@ export class EntityView {
         if (!b) { b = new IBatch(this.scene, s.g, s.u || UMAT, 0, s.g.userData.cast !== false, s.g.userData.recv !== false); b._k = s.g; this._ib.set(s.g, b); }
         s.b = b;
       }
-      b.pushP(s.a.matrixWorld.elements, s.sg, pa, hy, az, s.ang ? s.ang.rotation._x : 0, 0, s.leg >= 0 ? lb ? lb[s.leg] : 0 : s.ang === P.legL && B ? B[0] : s.ang === P.legR && B ? B[1] : 0, 0, arms, turn);
+      const angL = s.ang ? s.ang.rotation._x : (s.p === T ? P.legL.rotation._x : 0);
+      const angR = s.p === T ? P.legR.rotation._x : 0;
+      b.pushP(s.a.matrixWorld.elements, s.sg, pa, hy, az, angL, angR, s.leg >= 0 ? lb ? lb[s.leg] : 0 : s.ang === P.legL && B ? B[0] : s.ang === P.legR && B ? B[1] : 0, 0, arms, turn);
     }
     const bu = v.carryM && P.bundle;
     if (bu && bu.visible) {   // the carried load: its world matrix through the torso, on the CPU (carriers only)
@@ -4682,10 +4734,11 @@ export class EntityView {
       const p = arr[i];
       let r = this.projs.get(p.id);
       if (!r) {
-        const type = p.type === 'arrow' && p.bolt ? 'bolt' : PROJ[p.type] ? p.type : 'arrow';
+        let type = p.type === 'arrow' && p.bolt ? 'bolt' : PROJ[p.type] ? p.type : 'arrow';
+        if (type === 'arrow') { const s = this.game.entities.get(p.srcId); if (s) type = s.kind === 'building' || s.naval ? 'kule' : UNITS[s.type]?.cls === 'cavalry' ? 'atli' : type; }
         const hs = Math.imul(p.id ^ 0x9e3779b9, 0x85ebca6b) >>> 0, h1 = (hs & 1023) / 1023, h2 = ((hs >>> 10) & 1023) / 1023;
         r = { id: p.id, type, px: p.x, py: p.y, pz: p.z, qx: 0, qy: 0, qz: 0, qw: 1, seen: f, pt: p.t, off: 0, k: 1 + 0.2 * h1, w: (h2 - 0.5) * (type === 'bolt' ? 0.12 : 0.36) };
-        this.projs.set(p.id, r);
+        r.p = p; r.hs = hs; r.h1 = h1; r.h2 = h2; this.projs.set(p.id, r);
       }
       r.seen = f;
       let x = p.x, y = p.y, z = p.z, vx = p.x - r.px, vy = p.y - r.py, vz = p.z - r.pz;
@@ -4707,15 +4760,35 @@ export class EntityView {
       const tx = x | 0, tz = z | 0;
       if (!fog || tx < 0 || tz < 0 || tx >= N || tz >= N || fog[tz * N + tx] === 2) {
         const d = PROJ[r.type];
-        let b = this._pb.get(r.type);
-        if (!b) { b = new IBatch(this.scene, d[0], d[1], 0, true, false); b._k = r.type; this._pb.set(r.type, b); }
+        const b = this._projBatch(r.type);
         _m4.compose(_v.set(x, y, z), _q, _s.set(d[2], d[3], d[4]));
         b.push(_m4.elements);
+        if (ARROWS[r.type]) { _m4.compose(_v, _q, _s.set(1, 1, Math.min(.9, .25 + p.t * 3))); this._projBatch('iz').push(_m4.elements); }
       }
     }
     for (const r of this.projs.values()) {
-      if (r.seen !== f) this.projs.delete(r.id);
+      if (r.seen !== f) { this.projs.delete(r.id); if (ARROWS[r.type] && dt > 0) this._stickArrow(r); }
     }
+    const S = this._stuck;   // arrows standing in the ground where the volley fell; at the end they sink away
+    if (S && S.length) {
+      let n = 0;
+      for (const s of S) { s.t += dt; if (s.t >= STUCK_S) continue; S[n++] = s; if (s.t > STUCK_S - .8) s.m[13] -= dt * .5; const X = s.m[12] | 0, Z = s.m[14] | 0; if (!fog || fog[Z * N + X] === 2) this._projBatch(s.type).push(s.m); }
+      S.length = n;
+    }
+  }
+  _projBatch(type) {
+    let b = this._pb.get(type); const d = PROJ[type];
+    if (!b) { b = new IBatch(this.scene, d[0], d[1], type === 'iz' ? 3 : 0, type !== 'iz', false); b._k = type; this._pb.set(type, b); }
+    return b;
+  }
+  // an arrow has landed: most of them are seen standing in the earth beside the one they were shot at
+  _stickArrow(r) {
+    const p = r.p, map = this.game.map, t = this.game.entities.get(p.targetId); if ((r.hs >>> 21 & 3) === 0 || !t || t.kind === 'building') return;
+    const S = this._stuck || (this._stuck = []), dx = p.tx - p.sx, dz = p.tz - p.sz, L = Math.hypot(dx, dz) || 1, fx = dx / L, fz = dz / L, fwd = .1 + r.h1 * .55, sd = (r.h2 - .5) * .9, x = p.tx + fx * fwd - fz * sd, z = p.tz + fz * fwd + fx * sd;
+    if (!map.isWalkable(x | 0, z | 0)) return;
+    if (S.length >= STUCK_MAX) S.shift();
+    const a = .85 + r.h2 * .4, c = Math.cos(a), h = ARROWS[r.type] * .5 - .13; _v2.set(fx * c - fz * sd * .2, -Math.sin(a), fz * c + fx * sd * .2).normalize();
+    const y = map.heightAt(x, z) - _v2.y * h; _m4.lookAt(_v2, _v.set(0, 0, 0), _upY); _q.setFromRotationMatrix(_m4); _m4.compose(_v.set(x - _v2.x * h, y, z - _v2.z * h), _q, _s.set(1, 1, 1)); S.push({ type: r.type, t: 0, m: _m4.elements.slice() });
   }
 
   // (2026-12-13, units spawned late went invisible: one entity that threw here stopped the whole pass, so every unit
@@ -4736,7 +4809,7 @@ export class EntityView {
     let v = this.views.get(e.id);
     if (!v) v = this._create(e);
     v.e = e; v.seen = f;
-    const vis = !!this.game.isEntityVisible(e) && !e.aboard && !e.garrisoned;
+    const vis = !!this.game.isEntityVisible(e) && !e.aboard && !(e.garrisoned && e.garrisoned !== HERO_LIES);   // (a fainted commander lies in the open)
     if (vis !== v.vis) { v.vis = vis; v.root.visible = vis; }
     const sel = this.selected.size > 0 && this.selected.has(e.id);
     let y, fogd = false;

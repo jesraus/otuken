@@ -75,6 +75,7 @@ const DEF_LEASH = 5;
 // (2026-12-22: horses are drawn at their real size next to a man, so they keep more room; men and horses in a melee
 // are pushed apart too, FIGHT_SEP of their bodies, and a blow reaches over both bodies: see bodyReach)
 const SEP_R = { siege: 0.75, cavalry: 0.52, other: 0.3 }, FIGHT_SEP = 0.92;
+const UNIT_SEP_R = Object.fromEntries(Object.entries(UNITS).map(([k, d]) => [k, SEP_R[d.cls] || SEP_R.other]));
 const bodyR = (e) => e.kind === 'unit' && !e.naval ? SEP_R[UNITS[e.type].cls] || SEP_R.other : SEP_R.other;
 const bodyReach = (a, b) => bodyR(a) + bodyR(b) - 2 * SEP_R.other;
 // ship body radii matching the 3x drawn hulls (SEA_K) so ships do not overlap on water
@@ -84,7 +85,7 @@ const CELL = 4;
 const FF_GAP = 15;   // ticks between two rebuilds of one group's stale flow field (see _flowField)
 const FF_WALK = 1500;   // flow-field route cells walked per tick (300 units starting a long trip spread over a few ticks)
 const BG_CELL = 16;   // cell size of the building grid behind _acquire (see _bCand)
-const FP_KEEP = 1500;   // _findPath searches above this many nodes are kept for an identical repeat (see _fpc)
+const FP_KEEP = 64;     // _findPath searches above this many nodes are kept for an identical repeat (see _fpc)
 const FF_MARGIN = 32;   // a group's field reaches this many steps beyond its furthest unit (see _ffSweep)
 const FF_SEG = 64;   // cells of one flow-field route; a unit asks for the next stretch at its end (cheap: the field stays)
 const TRADE_VAL = { food: 1, wood: 1, stone: 1.3, gold: 2, bor: 4 };   // (bor: owner 2026-12-13 "bor madeni pazarda hiç yok"; dear, it is scarce)
@@ -386,6 +387,7 @@ export class Game {
     }
     this._tm = new Int16Array(Math.max(8, this.players.length)).fill(-1);
     for (const p of this.players) this._tm[p.id] = p.spectator ? -1 : p.team;
+    this._pmc = null; this._pmcLand = null; this._pmcAir = null; this._pmcNav = null; this._pmcLandNeg = null; this._fpc = null;
     if (this.me >= this.players.length) this.me = 0;
   }
   teamOf(pid) { return pid >= 0 && pid < this._tm.length ? this._tm[pid] : -1; }
@@ -433,7 +435,12 @@ export class Game {
   _sim(fn) {
     if (this._inSim) return fn();
     let saved = null;
-    for (const m of CMD_METHODS) if (Object.prototype.hasOwnProperty.call(this, m)) { try { const f = this[m]; if (delete this[m]) (saved || (saved = {}))[m] = f; } catch (err) { /* non-configurable: leave it */ } }
+    for (let i = 0, len = CMD_METHODS.length; i < len; i++) {
+      const m = CMD_METHODS[i];
+      if (Object.prototype.hasOwnProperty.call(this, m)) {
+        try { const f = this[m]; if (delete this[m]) (saved || (saved = {}))[m] = f; } catch (err) { /* non-configurable: leave it */ }
+      }
+    }
     this._inSim = true;
     try { return fn(); } finally { this._inSim = false; if (saved) for (const m in saved) this[m] = saved[m]; }
   }
@@ -871,7 +878,7 @@ export class Game {
       // never shown in the fog and the view keeps the look it had when last in sight - src/render/entities.js)
       b.known = 1;
       for (let k = 0; k < START_VILLAGERS; k++) { const col = k % 5, row = (k / 5) | 0; const f = this._freeNear(b.x + (col - 2) * 1.3, b.z + h + 1.5 + row * 1.2, p.id); this._addUnit('villager', p.id, f.x, f.z); }   // (rows of 5 in front of the town centre)
-      const f = this._freeNear(b.x + h + 1.5, b.z, p.id); this._addUnit(this.cfg.tutorial ? 'spearman' : HERO, p.id, f.x, f.z);
+      const f = this._freeNear(b.x + h + 1.5, b.z, p.id); this._addUnit(HERO, p.id, f.x, f.z);
       this._popCap(p);
     }
     placeLairs(this);   // (the two serpent caves, src/sim/lair.js: last, so everything before them is as it was)
@@ -1349,6 +1356,23 @@ export class Game {
         else if (g[row + tx] === b) g[row + tx] = null;
       }
     }
+    if (this._pmc && this._pmcAir) {
+      const nm = this._navMode, am = this._airMode;
+      this._navMode = false; this._airMode = true;
+      for (const [key, e] of this._pmc) {
+        if (key < 1000) continue;
+        const owner = key - 1000;
+        for (let j = 0; j < b.size; j++) {
+          const tz = b.tz + j; if (tz < 0 || tz >= N) continue;
+          const row = tz * N;
+          for (let i = 0; i < b.size; i++) {
+            const tx = b.tx + i; if (tx < 0 || tx >= N) continue;
+            e.P[row + tx] = this._passRaw(tx, tz, owner) ? 1 : 0;
+          }
+        }
+      }
+      this._navMode = nm; this._airMode = am;
+    }
   }
   // A foundation levels the ground under it (owner 2026-11-13): the footprint's corners take their average
   // height and a one-vertex ring around eases into the land. Part of the simulation (map.heights is saved and the
@@ -1433,7 +1457,8 @@ export class Game {
   //  map edge must close the way; otherwise armies walked around its end along the border)
   _flies(u) { return (u.type === 'evren' || u.type === 'tugrul') && u.kind === 'unit' && fliesFor(u.type, this.players[u.owner] && this.players[u.owner].civ); }
   // _airMode (set around a flying titan's own steps, as _navMode is for ships): water, mountains, woods and caves do not count
-  _pass(tx, tz, owner) { if (this._navMode) return this._navPass(tx, tz); const m = this.map, N = m.size; if (tx < 1 || tz < 1 || tx >= N - 1 || tz >= N - 1) return false; const i = tz * N + tx, t = m.tiles[i]; if (this._airMode) { if (!this._bAt[i]) return true; } else if (t === 4 || t === 5) return false; const b = m.blocked[i]; return b === 0 || b === 2 || b === 3 || b === 10 + owner || (b >= 10 && owner >= 0 && this._tm !== undefined && this._tm[owner] >= 0 && this._tm[b - 10] === this._tm[owner]); }
+  _passRaw(tx, tz, owner) { if (this._navMode) return this._navPass(tx, tz); const m = this.map, N = m.size; if (tx < 1 || tz < 1 || tx >= N - 1 || tz >= N - 1) return false; const i = tz * N + tx, t = m.tiles[i]; if (this._airMode) { if (!this._bAt[i]) return true; } else if (t === 4 || t === 5) return false; const b = m.blocked[i]; return b === 0 || b === 2 || b === 3 || b === 10 + owner || (b >= 10 && owner >= 0 && this._tm !== undefined && this._tm[owner] >= 0 && this._tm[b - 10] === this._tm[owner]); }
+  _pass(tx, tz, owner) { const N = this.map.size; if (tx < 0 || tz < 0 || tx >= N || tz >= N) return false; return this._passMap(owner)[tz * N + tx] === 1; }
   _freeNear(x, z, owner) {
     const cx = Math.floor(x), cz = Math.floor(z);
     if (this._pass(cx, cz, owner)) return { x, z };
@@ -2841,80 +2866,126 @@ export class Game {
 
   // ---------- pathfinding ----------
   _findPath(sx, sz, gx, gz, half, owner) {
-    const N = this.map.size, g = this._g, st = this._st, par = this._par, hn = this._hn, hf = this._hf;
-    const stamp = ++this._stamp; hn.length = 0; hf.length = 0;
+    const N = this.map.size, NN = N * N, g = this._g, st = this._st, par = this._par;
+    const P = this._passMap(owner);
+    const stamp = ++this._stamp;
     let s0x = Math.min(N - 1, Math.max(0, sx | 0)), s0z = Math.min(N - 1, Math.max(0, sz | 0));
     let escPt = null;
-    if (!this._pass(s0x, s0z, owner)) {
+    if (!P[s0z * N + s0x]) {
       // unit standing inside a blocked tile (e.g. corner clip or building interior): step to the nearest open passable tile first
       const esc = this._freeOpenNear(sx, sz, owner);
       const ex = Math.min(N - 1, Math.max(0, esc.x | 0)), ez = Math.min(N - 1, Math.max(0, esc.z | 0));
-      if ((ex !== s0x || ez !== s0z) && this._pass(ex, ez, owner)) { s0x = ex; s0z = ez; escPt = [ex + 0.5, ez + 0.5]; }
+      if ((ex !== s0x || ez !== s0z) && P[ez * N + ex]) { s0x = ex; s0z = ez; escPt = [ex + 0.5, ez + 0.5]; }
     }
     // Route cache (2026-12-01, lag with walls): a unit that cannot reach its target (a town centre inside a closed
     // wall ring) asks again every 0.6 s from the same tile and each ask ran a capped A* plus a whole-map sweep (20-50 ms).
     // The route is a pure function of the walkable map (unchanged while _blkV is), owner, start tile and goal, so a
-    // repeated big search returns a copy of the stored route and charges the same node count to the tick budget (_pn):
-    // the sim does exactly what it did before. Not saved; a fresh cache recomputes the same routes. Land routes only.
+    // repeated search returns a copy of the stored route and charges the same node count to the tick budget (_pn):
+    // the sim does exactly what it did before. Not saved; a fresh cache recomputes the same routes.
     let ck = null;
     if (!this._navMode) {
       const V = this._blkV || 0, pc = this._fpc || (this._fpc = new Map());
-      if (this._fpcV !== V || pc.size > 512) { this._fpcV = V; pc.clear(); }
+      if (this._fpcV !== V || pc.size > 4096) { this._fpcV = V; pc.clear(); }
       ck = (this._airMode ? 'u' : '') + owner + ',' + s0x + ',' + s0z + ',' + (escPt ? 1 : 0) + ',' + gx + ',' + gz + ',' + half;
       const hit = pc.get(ck);
       if (hit) { this._pn = (this._pn || 0) + hit.n; return hit.p.slice(); }
     } else {
       const V = this._navBlkV || 0, pc = this._nfpc || (this._nfpc = new Map());
-      if (this._nfpcV !== V || pc.size > 512) { this._nfpcV = V; pc.clear(); }
+      if (this._nfpcV !== V || pc.size > 4096) { this._nfpcV = V; pc.clear(); }
       ck = 'n,' + s0x + ',' + s0z + ',' + (escPt ? 1 : 0) + ',' + gx + ',' + gz + ',' + half;
       const hit = pc.get(ck);
       if (hit) { this._pn = (this._pn || 0) + hit.n; return hit.p.slice(); }
     }
-    const keep = (path, n) => { if (ck !== null && n > FP_KEEP) (this._navMode ? this._nfpc : this._fpc).set(ck, { p: path.slice(), n }); return path; };
-    const gtx = gx | 0, gtz = gz | 0, reach = half + 0.75;
-    const isGoal = half < 0 ? ((x, z) => x === gtx && z === gtz) : ((x, z) => Math.abs(x + 0.5 - gx) <= reach && Math.abs(z + 0.5 - gz) <= reach);
-    const hh = (x, z) => { const dx = Math.abs(x + 0.5 - gx), dz = Math.abs(z + 0.5 - gz); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
-    const push = (n, f) => { let i = hn.length; hn.push(n); hf.push(f); while (i > 0) { const p = (i - 1) >> 1; if (hf[p] <= f) break; hn[i] = hn[p]; hf[i] = hf[p]; i = p; } hn[i] = n; hf[i] = f; };
-    const pop = () => { const top = hn[0], n = hn.pop(), f = hf.pop(), len = hn.length; if (len > 0) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= len) break; if (c + 1 < len && hf[c + 1] < hf[c]) c++; if (hf[c] >= f) break; hn[i] = hn[c]; hf[i] = hf[c]; i = c; } hn[i] = n; hf[i] = f; } return top; };
-    const start = s0z * N + s0x; g[start] = 0; st[start] = stamp; par[start] = -1; push(start, hh(s0x, s0z));
+    const gtx = gx | 0, gtz = gz | 0, reach = half + 0.75, exactGoal = half < 0;
+    const cap = NN > 28000 ? NN >> 2 : 7000;
+    let hn = this._hnT, hf = this._hfT;
+    if (!hn || hn.length < NN) { hn = this._hnT = new Int32Array(Math.max(NN, 16384)); hf = this._hfT = new Float64Array(Math.max(NN, 16384)); }
+    let hLen = 0;
+    const start = s0z * N + s0x;
+    const sdx = Math.abs(s0x + 0.5 - gx), sdz = Math.abs(s0z + 0.5 - gz);
+    const startH = sdx > sdz ? sdx + 0.414 * sdz : sdz + 0.414 * sdx;
+    g[start] = 0; st[start] = stamp; par[start] = -1;
+    hn[0] = start; hf[0] = startH; hLen = 1;
     const navD = this._navMode ? this._navCostD() : null;
-    let best = start, bestH = hh(s0x, s0z), found = -1, count = 0;
-    while (hn.length) {
-      const cur = pop(), cx = cur % N, cz = (cur / N) | 0;
-      if (isGoal(cx, cz)) { found = cur; break; }
-      if (++count > (N * N > 28000 ? N * N >> 2 : 7000)) break;   // (bigger maps: a quarter of the tiles)
+    const N1 = N - 1;
+    let best = start, bestH = startH, found = -1, count = 0;
+    while (hLen > 0) {
+      // inline heap pop
+      const cur = hn[0];
+      hLen--;
+      if (hLen > 0) {
+        const mn = hn[hLen], mf = hf[hLen];
+        let i = 0;
+        for (;;) {
+          let c = (i << 1) + 1;
+          if (c >= hLen) break;
+          if (c + 1 < hLen && hf[c + 1] < hf[c]) c++;
+          if (hf[c] >= mf) break;
+          hn[i] = hn[c]; hf[i] = hf[c]; i = c;
+        }
+        hn[i] = mn; hf[i] = mf;
+      }
+      const cz = (cur / N) | 0, cx = cur - cz * N;
+      if (exactGoal ? (cx === gtx && cz === gtz) : (Math.abs(cx + 0.5 - gx) <= reach && Math.abs(cz + 0.5 - gz) <= reach)) { found = cur; break; }
+      if (++count > cap) break;
       const cg = g[cur];
-      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-        if (!dx && !dz) continue; const nx = cx + dx, nz = cz + dz;
-        if (!this._pass(nx, nz, owner)) continue;
-        if (dx && dz && (!this._pass(cx + dx, cz, owner) || !this._pass(cx, cz + dz, owner))) continue;
-        const ni = nz * N + nx;
+      const hasU = cz > 0, hasD = cz < N1, hasL = cx > 0, hasR = cx < N1;
+      const pU = hasU ? P[cur - N] : 0, pD = hasD ? P[cur + N] : 0, pL = hasL ? P[cur - 1] : 0, pR = hasR ? P[cur + 1] : 0;
+      // Visit 8 neighbors in exact original order: (dz=-1: -1,0,+1), (dz=0: -1,+1), (dz=+1: -1,0,+1)
+      for (let dir = 0; dir < 8; dir++) {
+        let ni, nx, nz, diag = false;
+        if (dir === 0) { if (!pU || !pL) continue; ni = cur - N - 1; if (!P[ni]) continue; nx = cx - 1; nz = cz - 1; diag = true; }
+        else if (dir === 1) { if (!pU) continue; ni = cur - N; nx = cx; nz = cz - 1; }
+        else if (dir === 2) { if (!pU || !pR) continue; ni = cur - N + 1; if (!P[ni]) continue; nx = cx + 1; nz = cz - 1; diag = true; }
+        else if (dir === 3) { if (!pL) continue; ni = cur - 1; nx = cx - 1; nz = cz; }
+        else if (dir === 4) { if (!pR) continue; ni = cur + 1; nx = cx + 1; nz = cz; }
+        else if (dir === 5) { if (!pD || !pL) continue; ni = cur + N - 1; if (!P[ni]) continue; nx = cx - 1; nz = cz + 1; diag = true; }
+        else if (dir === 6) { if (!pD) continue; ni = cur + N; nx = cx; nz = cz + 1; }
+        else { if (!pD || !pR) continue; ni = cur + N + 1; if (!P[ni]) continue; nx = cx + 1; nz = cz + 1; diag = true; }
         const pen = navD ? (navD[ni] >= 4 ? 0 : navD[ni] === 3 ? 0.8 : navD[ni] === 2 ? 2.5 : 6.0) : 0;
-        const ng = cg + (dx && dz ? 1.414 : 1) + pen;
+        const ng = cg + (diag ? 1.414 : 1) + pen;
         if (st[ni] === stamp && g[ni] <= ng) continue;
-        st[ni] = stamp; g[ni] = ng; par[ni] = cur; const h = hh(nx, nz);
+        st[ni] = stamp; g[ni] = ng; par[ni] = cur;
+        const hdx = Math.abs(nx + 0.5 - gx), hdz = Math.abs(nz + 0.5 - gz);
+        const h = hdx > hdz ? hdx + 0.414 * hdz : hdz + 0.414 * hdx;
         if (h < bestH) { bestH = h; best = ni; }
-        push(ni, ng + h);
+        const nf = ng + h;
+        if (hLen >= hn.length) {
+          const n2 = new Int32Array(hn.length << 1), f2 = new Float64Array(hf.length << 1);
+          n2.set(hn); f2.set(hf); hn = this._hnT = n2; hf = this._hfT = f2;
+        }
+        let i = hLen++;
+        while (i > 0) {
+          const p = (i - 1) >> 1;
+          if (hf[p] <= nf) break;
+          hn[i] = hn[p]; hf[i] = hf[p]; i = p;
+        }
+        hn[i] = ni; hf[i] = nf;
       }
     }
-    if (found < 0 && hn.length > 0) {
+    if (found < 0 && hLen > 0) {
       // A* hit its node cap around a large wall / building line / forest / island: fall back to BFS so units never stall on the near side
-      const P = this._passMap(owner);
-      const gk = half < 0 && gtx >= 0 && gtz >= 0 && gtx < N && gtz < N && P[gtz * N + gtx] ? [gtz * N + gtx] : null;
+      const gk = exactGoal && gtx >= 0 && gtz >= 0 && gtx < N && gtz < N && P[gtz * N + gtx] ? [gtz * N + gtx] : null;
       const d = this._ffSweep(s0x, s0z, owner, null, Infinity, gk);
       let goalK = -1, goalD = 1e9, nearK = -1, nearH = 1e9, nearD = 1e9;
       if (gk && d[gk[0]] >= 0) { goalK = gk[0]; goalD = d[goalK]; }
-      else for (let k = 0; k < N * N; k++) {
-        const dk = d[k]; if (dk < 0) continue;
-        const x = k % N, z = (k / N) | 0;
-        if (isGoal(x, z)) { if (dk < goalD) { goalD = dk; goalK = k; } }
-        else if (goalK < 0) { const h = hh(x, z); if (h < nearH || (h === nearH && dk < nearD)) { nearH = h; nearD = dk; nearK = k; } }
+      else for (let z = 0, k = 0; z < N; z++) {
+        for (let x = 0; x < N; x++, k++) {
+          const dk = d[k]; if (dk < 0) continue;
+          if (exactGoal ? (x === gtx && z === gtz) : (Math.abs(x + 0.5 - gx) <= reach && Math.abs(z + 0.5 - gz) <= reach)) {
+            if (dk < goalD) { goalD = dk; goalK = k; }
+          } else if (goalK < 0) {
+            const hdx = Math.abs(x + 0.5 - gx), hdz = Math.abs(z + 0.5 - gz);
+            const h = hdx > hdz ? hdx + 0.414 * hdz : hdz + 0.414 * hdx;
+            if (h < nearH || (h === nearH && dk < nearD)) { nearH = h; nearD = dk; nearK = k; }
+          }
+        }
       }
       const endK = goalK >= 0 ? goalK : nearK;
       if (endK >= 0 && endK !== start) {
         const rev = []; let c = endK;
         while (c !== start && d[c] > 0) {
-          const cx = c % N, cz = (c / N) | 0;
+          const cz = (c / N) | 0, cx = c - cz * N;
           rev.push(cz + 0.5, cx + 0.5);
           let next = -1, bestD = d[c];
           for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
@@ -2930,43 +3001,63 @@ export class Game {
         rev.reverse();
         const path = escPt ? [escPt[0], escPt[1]] : [];
         for (let i = 0; i < rev.length; i += 2) path.push(rev[i], rev[i + 1]);
-        if (goalK >= 0 && half < 0) { if (path.length >= 2) { path[path.length - 2] = gx; path[path.length - 1] = gz; } else path.push(gx, gz); }
+        if (goalK >= 0 && exactGoal) { if (path.length >= 2) { path[path.length - 2] = gx; path[path.length - 1] = gz; } else path.push(gx, gz); }
         this._pn = (this._pn || 0) + count;
-        return keep(path, count);
+        if (ck !== null && count > FP_KEEP) (this._navMode ? this._nfpc : this._fpc).set(ck, { p: path.slice(), n: count });
+        return path;
       }
     }
     let n = found >= 0 ? found : best; const out = [];
-    while (n !== start && n >= 0) { out.push((n / N | 0) + 0.5, (n % N) + 0.5); n = par[n]; }
+    while (n !== start && n >= 0) { const nz = (n / N) | 0; out.push(nz + 0.5, (n - nz * N) + 0.5); n = par[n]; }
     out.reverse(); // now [x,z,...] reversed pairs -> fix order
     const path = escPt ? [escPt[0], escPt[1]] : [];
     for (let i = 0; i < out.length; i += 2) path.push(out[i], out[i + 1]);
-    if (found >= 0 && half < 0) { if (path.length >= 2) { path[path.length - 2] = gx; path[path.length - 1] = gz; } else path.push(gx, gz); }
+    if (found >= 0 && exactGoal) { if (path.length >= 2) { path[path.length - 2] = gx; path[path.length - 1] = gz; } else path.push(gx, gz); }
     this._pn = (this._pn || 0) + count;
-    return keep(path, count);
+    if (ck !== null && count > FP_KEEP) (this._navMode ? this._nfpc : this._fpc).set(ck, { p: path.slice(), n: count });
+    return path;
   }
   // straight-line walkability (centre + two side samples so corners are not clipped; ships keep wider clearance matching 3x hulls)
   _los(x0, z0, x1, z1, owner) {
     const dx = x1 - x0, dz = z1 - z0, L = dhypot(dx, dz); if (L < 0.01) return true;
-    const nav = !!this._navMode;
+    const nav = !!this._navMode, N = this.map.size, P = this._passMap(owner);
     const n = Math.ceil(L / 0.25);
     if (!nav) {
       const ox = -dz / L * 0.3, oz = dx / L * 0.3;
+      const ax = Math.abs(ox), az = Math.abs(oz);
+      const minX = (x0 < x1 ? x0 : x1) - ax, maxX = (x0 > x1 ? x0 : x1) + ax;
+      const minZ = (z0 < z1 ? z0 : z1) - az, maxZ = (z0 > z1 ? z0 : z1) + az;
+      if (minX >= 0 && minZ >= 0 && maxX < N && maxZ < N) {
+        for (let i = 0; i <= n; i++) {
+          const x = x0 + dx * i / n, z = z0 + dz * i / n;
+          if (!P[(z | 0) * N + (x | 0)] || !P[((z + oz) | 0) * N + ((x + ox) | 0)] || !P[((z - oz) | 0) * N + ((x - ox) | 0)]) return false;
+        }
+        return true;
+      }
       for (let i = 0; i <= n; i++) {
         const x = x0 + dx * i / n, z = z0 + dz * i / n;
-        if (!this._pass(x | 0, z | 0, owner) || !this._pass((x + ox) | 0, (z + oz) | 0, owner) || !this._pass((x - ox) | 0, (z - oz) | 0, owner)) return false;
+        const tx = x | 0, tz = z | 0;
+        if (tx < 0 || tz < 0 || tx >= N || tz >= N || !P[tz * N + tx]) return false;
+        const px = (x + ox) | 0, pz = (z + oz) | 0;
+        if (px < 0 || pz < 0 || px >= N || pz >= N || !P[pz * N + px]) return false;
+        const mx = (x - ox) | 0, mz = (z - oz) | 0;
+        if (mx < 0 || mz < 0 || mx >= N || mz >= N || !P[mz * N + mx]) return false;
       }
       return true;
     }
-    const N = this.map.size, D = this._navCostD();
+    const D = this._navCostD();
     const cl = v => Math.min(N - 1, Math.max(0, v | 0));
     const minD = Math.min(3, D[cl(z0) * N + cl(x0)], D[cl(z1) * N + cl(x1)]);
     const w = minD >= 2 ? 1.5 : 0.3, ox = -dz / L * w, oz = dx / L * w;
     for (let i = 0; i <= n; i++) {
       const x = x0 + dx * i / n, z = z0 + dz * i / n;
       const tx = x | 0, tz = z | 0;
-      if (!this._pass(tx, tz, owner)) return false;
+      if (tx < 0 || tz < 0 || tx >= N || tz >= N || !P[tz * N + tx]) return false;
       if (minD >= 2 && D[tz * N + tx] < minD) return false;
-      if (!this._pass((x + ox) | 0, (z + oz) | 0, owner) || !this._pass((x - ox) | 0, (z - oz) | 0, owner)) return false;
+      const px = (x + ox) | 0, pz = (z + oz) | 0;
+      if (px < 0 || pz < 0 || px >= N || pz >= N || !P[pz * N + px]) return false;
+      const mx = (x - ox) | 0, mz = (z - oz) | 0;
+      if (mx < 0 || mz < 0 || mx >= N || mz >= N || !P[mz * N + mx]) return false;
     }
     return true;
   }
@@ -3125,13 +3216,28 @@ export class Game {
   }
   // where owner can walk (or sail when _navMode is true), one byte per cell; kept up to date cell by cell (_blkMark)
   _passMap(owner) {
-    const nav = !!this._navMode, mapKey = nav ? -2 : this._airMode ? 1000 + owner : owner;
-    const N = this.map.size, c = this._pmc || (this._pmc = new Map()), key = nav ? 'nav' : (this._tm ? this._tm.join(',') : '');
+    if (this._navMode) return this._pmcNav || this._buildPassMap(-2, owner);
+    if (this._airMode) {
+      if (owner >= 0 && this._pmcAir && this._pmcAir[owner]) return this._pmcAir[owner];
+      return this._buildPassMap(1000 + owner, owner);
+    }
+    if (owner >= 0) {
+      if (this._pmcLand && this._pmcLand[owner]) return this._pmcLand[owner];
+      return this._buildPassMap(owner, owner);
+    }
+    return this._pmcLandNeg || this._buildPassMap(-1, -1);
+  }
+  _buildPassMap(mapKey, owner) {
+    const N = this.map.size, c = this._pmc || (this._pmc = new Map());
     const e = c.get(mapKey);
-    if (e && e.k === key && e.P.length === N * N) return e.P;
     const P = e && e.P.length === N * N ? e.P : new Uint8Array(N * N);
-    for (let z = 0, k = 0; z < N; z++) for (let x = 0; x < N; x++, k++) P[k] = this._pass(x, z, owner) ? 1 : 0;
-    c.set(mapKey, { k: key, P }); return P;
+    for (let z = 0, k = 0; z < N; z++) for (let x = 0; x < N; x++, k++) P[k] = this._passRaw(x, z, owner) ? 1 : 0;
+    c.set(mapKey, { P });
+    if (mapKey === -2) this._pmcNav = P;
+    else if (mapKey >= 1000) (this._pmcAir || (this._pmcAir = []))[owner] = P;
+    else if (mapKey >= 0) (this._pmcLand || (this._pmcLand = []))[owner] = P;
+    else this._pmcLandNeg = P;
+    return P;
   }
   // something blocking changed in a w x h box: bump the version (flow fields go stale) and refresh the cached pass maps
   _blkMark(x0, z0, w, h) {
@@ -3151,7 +3257,7 @@ export class Game {
       this._navMode = key === -2; this._airMode = key >= 1000;
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
         const x = x0 + i, z = z0 + j; if (x < 0 || z < 0 || x >= N || z >= N) continue;
-        e.P[z * N + x] = this._pass(x, z, owner) ? 1 : 0;
+        e.P[z * N + x] = this._passRaw(x, z, owner) ? 1 : 0;
       }
     }
     this._navMode = nm; this._airMode = am;
@@ -3206,17 +3312,24 @@ export class Game {
     }
     const q = this._ffq && this._ffq.length === N * N ? this._ffq : (this._ffq = new Int32Array(N * N));
     if (ws && ws.has(s0) && --need === 0) lim = Math.min(lim, FF_MARGIN);
+    const N1 = N - 1;
     let h = 0, t = 0, cut = false; d[s0] = 0; q[t++] = s0;
     while (h < t) {
       const c = q[h++]; if (d[c] >= lim) { cut = true; break; }   // (breadth-first: every later cell is at least as deep)
-      const cx = c % N, cz = (c / N) | 0, nd = d[c] + 1;
-      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-        if (!dx && !dz) continue; const nx = cx + dx, nz = cz + dz;
-        if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
-        const k = nz * N + nx; if (d[k] >= 0 || !P[k]) continue;
-        if (dx && dz && (!P[cz * N + nx] || !P[nz * N + cx])) continue;
-        d[k] = nd; q[t++] = k;
-        if (need > 0 && ws.has(k) && --need === 0) lim = Math.min(lim, nd + FF_MARGIN);
+      const cz = (c / N) | 0, cx = c - cz * N, nd = d[c] + 1;
+      const pU = cz > 0 ? P[c - N] : 0, pD = cz < N1 ? P[c + N] : 0, pL = cx > 0 ? P[c - 1] : 0, pR = cx < N1 ? P[c + 1] : 0;
+      // Visit 8 neighbors in exact original order: (dz=-1: -1,0,+1), (dz=0: -1,+1), (dz=+1: -1,0,+1)
+      if (pU) {
+        if (pL) { const k = c - N - 1; if (d[k] < 0 && P[k]) { d[k] = nd; q[t++] = k; if (need > 0 && ws.has(k) && --need === 0) lim = Math.min(lim, nd + FF_MARGIN); } }
+        { const k = c - N; if (d[k] < 0) { d[k] = nd; q[t++] = k; if (need > 0 && ws.has(k) && --need === 0) lim = Math.min(lim, nd + FF_MARGIN); } }
+        if (pR) { const k = c - N + 1; if (d[k] < 0 && P[k]) { d[k] = nd; q[t++] = k; if (need > 0 && ws.has(k) && --need === 0) lim = Math.min(lim, nd + FF_MARGIN); } }
+      }
+      if (pL) { const k = c - 1; if (d[k] < 0) { d[k] = nd; q[t++] = k; if (need > 0 && ws.has(k) && --need === 0) lim = Math.min(lim, nd + FF_MARGIN); } }
+      if (pR) { const k = c + 1; if (d[k] < 0) { d[k] = nd; q[t++] = k; if (need > 0 && ws.has(k) && --need === 0) lim = Math.min(lim, nd + FF_MARGIN); } }
+      if (pD) {
+        if (pL) { const k = c + N - 1; if (d[k] < 0 && P[k]) { d[k] = nd; q[t++] = k; if (need > 0 && ws.has(k) && --need === 0) lim = Math.min(lim, nd + FF_MARGIN); } }
+        { const k = c + N; if (d[k] < 0) { d[k] = nd; q[t++] = k; if (need > 0 && ws.has(k) && --need === 0) lim = Math.min(lim, nd + FF_MARGIN); } }
+        if (pR) { const k = c + N + 1; if (d[k] < 0 && P[k]) { d[k] = nd; q[t++] = k; if (need > 0 && ws.has(k) && --need === 0) lim = Math.min(lim, nd + FF_MARGIN); } }
       }
     }
     this._ffLim = cut ? lim : Infinity;
@@ -3228,15 +3341,16 @@ export class Game {
   _fieldPath(u, o) {
     if ((this._fpn || 0) > FF_WALK) return false;   // this tick's budget is spent: wait (deterministic, like _pn)
     const N = this.map.size, d = this._flowField(o.grp, u.owner, u); if (!d) return false;
+    const P = this._passMap(u.owner);
     let c = Math.min(N - 1, Math.max(0, u.z | 0)) * N + Math.min(N - 1, Math.max(0, u.x | 0));
     let esc = false;
     if (d[c] < 0) {   // a cell joined to the rest only through a diagonal squeeze or blocked tile: step to an adjacent reachable cell without hopping across walls
-      const cx = c % N, cz = (c / N) | 0, blocked = !this._pass(cx, cz, u.owner); let bk = -1;
+      const cz = (c / N) | 0, cx = c - cz * N, blocked = !P[c]; let bk = -1;
       for (let j = -1; j <= 1 && bk < 0; j++) for (let i = -1; i <= 1; i++) {
         if (!i && !j) continue;
         const nx = cx + i, nz = cz + j; if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
         const k = nz * N + nx; if (d[k] < 0) continue;
-        if (!blocked && i && j && !this._pass(cx + i, cz, u.owner) && !this._pass(cx, cz + j, u.owner)) continue;
+        if (!blocked && i && j && !P[cz * N + nx] && !P[nz * N + cx]) continue;
         bk = k; break;
       }
       if (bk < 0) return null;
@@ -3250,13 +3364,13 @@ export class Game {
     let part = false;
     for (let guard = 0; d[c] > 0; guard++) {
       if (guard >= segment) { part = true; break; }
-      const cx = c % N, cz = (c / N) | 0; let bn = -1, bd = d[c], bc = 1e18, be = 1e18;
+      const cz = (c / N) | 0, cx = c - cz * N; let bn = -1, bd = d[c], bc = 1e18, be = 1e18;
       if (Math.abs(cx + 0.5 - o.x) + Math.abs(cz + 0.5 - o.z) < 12 && this._los(cx + 0.5, cz + 0.5, o.x, o.z, u.owner)) break;   // own spot in sight
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
         if (!dx && !dz) continue; const nx = cx + dx, nz = cz + dz;
         if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
         const k = nz * N + nx, dk = d[k]; if (dk < 0 || dk >= d[c] || dk > bd) continue;
-        if (dx && dz && (!this._pass(cx + dx, cz, u.owner) || !this._pass(cx, cz + dz, u.owner))) continue;
+        if (dx && dz && (!P[cz * N + nx] || !P[nz * N + cx])) continue;
         const wx = nx + 0.5, wz = nz + 0.5;
         const ct = Math.abs((wx - sx0) * vz0 - (wz - sz0) * vx0);
         const ed = sq(wx - gx0) + sq(wz - gz0);
@@ -3280,12 +3394,12 @@ export class Game {
           const tsx = ox + 0.5, tsz = oz + 0.5, tgx = o.grp.sx + 0.5, tgz = o.grp.sz + 0.5, tvx = tgx - tsx, tvz = tgz - tsz;
           for (let g2 = 0; d[tc] > 0 && g2 < 128; g2++) {
             tail.push((tc % N) + 0.5, ((tc / N) | 0) + 0.5);
-            const tcx = tc % N, tcz = (tc / N) | 0; let bn = -1, bd = d[tc], bc = 1e18, be = 1e18;
+            const tcz = (tc / N) | 0, tcx = tc - tcz * N; let bn = -1, bd = d[tc], bc = 1e18, be = 1e18;
             for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
               if (!dx && !dz) continue; const nx = tcx + dx, nz = tcz + dz;
               if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
               const k = nz * N + nx, dk = d[k]; if (dk < 0 || dk >= d[tc] || dk > bd) continue;
-              if (dx && dz && (!this._pass(tcx + dx, tcz, u.owner) || !this._pass(tcx, tcz + dz, u.owner))) continue;
+              if (dx && dz && (!P[tcz * N + nx] || !P[nz * N + tcx])) continue;
               const wx = nx + 0.5, wz = nz + 0.5;
               const ct = Math.abs((wx - tsx) * tvz - (wz - tsz) * tvx);
               const ed = sq(wx - tgx) + sq(wz - tgz);
@@ -3314,27 +3428,64 @@ export class Game {
   // slip between two blocked tiles that only touch at a corner (2026-11-24: a crowd pushed rams through the joint of a
   // diagonal wall line)
   _canStep(x, z, nx, nz, owner) {
-    const ax = x | 0, az = z | 0, bx = nx | 0, bz = nz | 0;
-    if (!this._pass(bx, bz, owner)) return false;
-    return ax === bx || az === bz || this._pass(bx, az, owner) || this._pass(ax, bz, owner);
+    const N = this.map.size, bx = nx | 0, bz = nz | 0;
+    if (bx < 0 || bz < 0 || bx >= N || bz >= N) return false;
+    const P = this._passMap(owner);
+    if (!P[bz * N + bx]) return false;
+    const ax = x | 0, az = z | 0;
+    if (ax === bx || az === bz) return true;
+    return (az >= 0 && az < N && P[az * N + bx] === 1) || (ax >= 0 && ax < N && P[bz * N + ax] === 1);
   }
   _baseSpeed(u) { const d = UNITS[u.type], m = this.players[u.owner].mods; let s = d.speed * (1 + (m.speed[d.cls] || 0)); if (isWorker(u.type)) s *= 1 + m.vspeed; return s; }
   // the Davulcu Şaman's drum (UNITS[].drum { r, k }): foes within r move k times as fast; the drummers are listed once per tick
-  _drumsNow() { if (this._drumT !== this.time) { this._drumT = this.time; this._drums = this.units.filter(e => !e.dead && !e.aboard && !e.garrisoned && UNITS[e.type] && UNITS[e.type].drum); } return this._drums; }
-  _speed(u) { let s = this._baseSpeed(u); if (u.tac) s *= tacSpeed(this, u);
-    const dr = this._drumsNow(); if (dr.length && !u.naval) for (const e of dr) { const D = UNITS[e.type].drum; if (this.isEnemy(e.owner, u.owner) && (e.x - u.x) * (e.x - u.x) + (e.z - u.z) * (e.z - u.z) <= D.r * D.r) { s *= D.k; break; } } if (u.order && u.order.type === 'move' && u.order.vmax > 0 && s > u.order.vmax) s = u.order.vmax; const t = this.map.tiles[(u.z | 0) * this.map.size + (u.x | 0)]; if (t === 3 && !u.naval) s *= 0.6; return s; }
+  _drumsNow() {
+    if (this._drumT !== this.time) {
+      this._drumT = this.time;
+      const dr = this._drums || (this._drums = []);
+      dr.length = 0;
+      const us = this.units;
+      for (let i = 0; i < us.length; i++) {
+        const e = us[i];
+        if (!e.dead && !e.aboard && !e.garrisoned && UNITS[e.type] && UNITS[e.type].drum) dr.push(e);
+      }
+    }
+    return this._drums;
+  }
+  _speed(u) {
+    const d = UNITS[u.type], m = this.players[u.owner].mods;
+    let s = d.speed * (1 + (m.speed[d.cls] || 0));
+    if (isWorker(u.type)) s *= 1 + m.vspeed;
+    if (u.tac) s *= tacSpeed(this, u);
+    const dr = this._drumT === this.time ? this._drums : this._drumsNow();
+    if (dr.length && !u.naval) {
+      for (let i = 0; i < dr.length; i++) {
+        const e = dr[i], D = UNITS[e.type].drum;
+        if (this.isEnemy(e.owner, u.owner) && (e.x - u.x) * (e.x - u.x) + (e.z - u.z) * (e.z - u.z) <= D.r * D.r) { s *= D.k; break; }
+      }
+    }
+    if (u.order && u.order.type === 'move' && u.order.vmax > 0 && s > u.order.vmax) s = u.order.vmax;
+    if (!u.naval && this.map.tiles[(u.z | 0) * this.map.size + (u.x | 0)] === 3) s *= 0.6;
+    return s;
+  }
   _step(u, dt) {
     if (!u.path || u.pi >= u.path.length) return true;
     const land = !this._navMode && !u.naval;
+    const N = this.map.size, P = land ? this._passMap(u.owner) : null;
     let d = this._speed(u) * dt;
     while (d > 0 && u.pi < u.path.length) {
       const px = u.path[u.pi], pz = u.path[u.pi + 1], dx = px - u.x, dz = pz - u.z, L = dhypot(dx, dz);
       const reach = L <= d, nx = reach ? px : u.x + dx / L * d, nz = reach ? pz : u.z + dz / L * d;
-      if (land && this._pass(u.x | 0, u.z | 0, u.owner) && !this._canStep(u.x, u.z, nx, nz, u.owner)) {
+      if (land) {
         const ax = u.x | 0, az = u.z | 0, bx = nx | 0, bz = nz | 0;
-        const isW = (tx, tz) => { const b = this.buildingAt(tx, tz); return !!(b && (b.type === 'wall' || b.type === 'gate' || b.type === 'tower')); };
-        if ((!this._pass(bx, bz, u.owner) && isW(bx, bz)) || (ax !== bx && az !== bz && (isW(bx, az) || isW(ax, bz)))) {
-          u.path = null; u.pk = null; return false;
+        if ((ax !== bx || az !== bz) && ax >= 0 && az >= 0 && ax < N && az < N && P[az * N + ax]) {
+          const passB = bx >= 0 && bz >= 0 && bx < N && bz < N && P[bz * N + bx] === 1;
+          const canStep = passB && (ax === bx || az === bz || P[az * N + bx] === 1 || P[bz * N + ax] === 1);
+          if (!canStep) {
+            const isW = (tx, tz) => { const b = this.buildingAt(tx, tz); return !!(b && (b.type === 'wall' || b.type === 'gate' || b.type === 'tower')); };
+            if ((!passB && isW(bx, bz)) || (ax !== bx && az !== bz && (isW(bx, az) || isW(ax, bz)))) {
+              u.path = null; u.pk = null; return false;
+            }
+          }
         }
       }
       u.x = nx; u.z = nz;
@@ -3367,8 +3518,8 @@ export class Game {
     return dhypot(dx, dz);
   }
   // walk toward entity t until within reach; true when in reach
-  _approach(u, t, dt, reach) {
-    const edge = this._edge(u, t);
+  _approach(u, t, dt, reach, knownEdge) {
+    const edge = knownEdge !== undefined ? knownEdge : this._edge(u, t);
     if (edge <= reach) { u.path = null; u.pk = null; if (u.order && u.order.apE != null) delete u.order.apE; return true; }
     // (owner 2026-12-11: a big fleet sent at one target shook in place: the ships at the back kept pushing into the
     // ones in front) a ship that has not got closer for a while waits where it is, like a queue, and tries again later
@@ -3380,10 +3531,12 @@ export class Game {
     }
     u.state = 'move'; u.anim = 'walk';
     const half = t.kind === 'building' ? t.size / 2 : (t.kind === 'resource' && !PREY[t.type]) ? 0.5 : 0;
-    const key = t.id + ':' + (t.x | 0) + ':' + (t.z | 0);
     const bv = this._bRemV || 0;
     const wantRem = u.path && this.time >= (u.pbT || 0) && this._pathRemHit(u, t.x, t.z);
-    if (!u.path || wantRem || (u.pk !== key && this.time >= u.rpT)) {
+    let key = null;
+    const needRepath = !u.path || wantRem || (this.time >= u.rpT && (key = t.id + ':' + (t.x | 0) + ':' + (t.z | 0), u.pk !== key));
+    if (needRepath) {
+      if (key === null) key = t.id + ':' + (t.x | 0) + ':' + (t.z | 0);
       if (wantRem) u.pbT = this.time + 1;
       const o = u.order;
       // (perf 2026-12-11: 20 ships shelling a coast stalled the game) a ship going for something on land paths to the
@@ -3654,26 +3807,43 @@ export class Game {
     const wr = src.kind === 'unit' && !melee && !src.naval ? this._wRange(src) : 0, wr2 = wr * wr, far = wr ? [] : null;
     let near = null, nd = wr2, nearCiv = null, ncd = wr2;
     const peace = this.isPeace();
-    const isMilU = (e) => { const ud = UNITS[e.type]; return !!(ud && ud.atk > 0 && ud.cls !== 'civil'); };
-    if (!noUnits && !peace) this._near(src.x, src.z, r, e => {
-      if (e.dead || !this.isEnemy(src.owner, e.owner) || (melee && e.naval)) return;
-      const d = sq(e.x - src.x) + sq(e.z - src.z), mil = isMilU(e);
-      if (wr && d <= wr2) {
-        if (mil) { if (d < nd || (d === nd && near && e.id < near.id) || !near) { nd = d; near = e; } }
-        else { if (d < ncd || (d === ncd && nearCiv && e.id < nearCiv.id) || !nearCiv) { ncd = d; nearCiv = e; } }
-        return;
+    const sx = src.x, sz = src.z, so = src.owner, tm = this._tm, tmLen = tm ? tm.length : 0;
+    const sTeam = so >= 0 && so < tmLen ? tm[so] : -1;
+    const r2 = r * r, nowT = this.time;
+    if (!noUnits && !peace && sTeam >= 0) {
+      const hc = this._hc, cells = this._cells;
+      const c0 = Math.max(0, ((sx - r) / CELL) | 0), c1 = Math.min(hc - 1, ((sx + r) / CELL) | 0);
+      const r0 = Math.max(0, ((sz - r) / CELL) | 0), r1 = Math.min(hc - 1, ((sz + r) / CELL) | 0);
+      for (let j = r0; j <= r1; j++) {
+        const row = j * hc;
+        for (let i = c0; i <= c1; i++) {
+          const c = cells[row + i];
+          for (let k = 0, cl = c.length; k < cl; k++) {
+            const e = c[k], eo = e.owner;
+            if (e.dead || eo === so || eo < 0 || eo >= tmLen) continue;
+            const et = tm[eo];
+            if (et < 0 || et === sTeam || (melee && e.naval)) continue;
+            const ex = e.x - sx, ez = e.z - sz, d = ex * ex + ez * ez;
+            const ud = UNITS[e.type], mil = !!(ud && ud.atk > 0 && ud.cls !== 'civil');
+            if (wr && d <= wr2) {
+              if (mil) { if (d < nd || (d === nd && near && e.id < near.id) || !near) { nd = d; near = e; } }
+              else { if (d < ncd || (d === ncd && nearCiv && e.id < nearCiv.id) || !nearCiv) { ncd = d; nearCiv = e; } }
+              continue;
+            }
+            if (nk && nowT < (e[nk] || 0)) continue;
+            if (melee && d < 9 && d < (mil ? bd : civBd) && this._walled(sx, sz, e.x, e.z, null)) continue;   // (just across a wall / gate: no blow lands there, owner 2026-11-15)
+            if (far) { if (d < r2) far.push([mil ? 0 : 1, d, e]); }
+            else if (mil) { if (d < bd || (d === bd && best && e.id < best.id)) { bd = d; best = e; } }
+            else { if (d < civBd || (d === civBd && civBest && e.id < civBest.id)) { civBd = d; civBest = e; } }
+          }
+        }
       }
-      if (nk && this.time < (e[nk] || 0)) return;
-      if (melee && d < 9 && d < (mil ? bd : civBd) && this._walled(src.x, src.z, e.x, e.z, null)) return;   // (just across a wall / gate: no blow lands there, owner 2026-11-15)
-      if (far) { if (d < r * r) far.push([mil ? 0 : 1, d, e]); }
-      else if (mil) { if (d < bd || (d === bd && best && e.id < best.id)) { bd = d; best = e; } }
-      else { if (d < civBd || (d === civBd && civBest && e.id < civBest.id)) { civBd = d; civBest = e; } }
-    });
-    if (!noUnits && src.owner >= 0) for (const e of this._angry) { if (!e.live || !this._foe(src.owner, e)) continue; const d = sq(e.x - src.x) + sq(e.z - src.z); if (d >= bd && !(wr && d <= wr2)) continue; if (wr && d <= wr2) { if (!near || d < nd) { nd = d; near = e; } } else if (far) far.push([0, d, e]); else { bd = d; best = e; } }
+    }
+    if (!noUnits && so >= 0) for (const e of this._angry) { if (!e.live || !this._foe(so, e)) continue; const d = sq(e.x - sx) + sq(e.z - sz); if (d >= bd && !(wr && d <= wr2)) continue; if (wr && d <= wr2) { if (!near || d < nd) { nd = d; near = e; } } else if (far) far.push([0, d, e]); else { bd = d; best = e; } }
     if (near) return near;
     if (far && far.length) {
       far.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2].id - b[2].id);
-      for (let i = 0; i < far.length && i < WALL_TRY; i++) if (!this._walled(src.x, src.z, far[i][2].x, far[i][2].z, null)) {
+      for (let i = 0; i < far.length && i < WALL_TRY; i++) if (!this._walled(sx, sz, far[i][2].x, far[i][2].z, null)) {
         if (far[i][0] === 0) best = far[i][2]; else if (!civBest) civBest = far[i][2];
         if (best) break;
       }
@@ -3688,22 +3858,22 @@ export class Game {
     // (2026-12-01, lag with many buildings: every idle soldier scanned every building of the map twice a second. Only
     // the buildings of the grid cells around it are visited now, in this.buildings order like before, with the same tests:
     // one outside these cells could not pass the distance test, so the chosen target and its tie-breaking are unchanged.)
-    const bs = this.buildings, cand = this._bCand(src.x, src.z, r + 2);
+    const bs = this.buildings, cand = this._bCand(sx, sz, r + 2);
     for (let k = 0; k < cand.length; k++) {
       const b = bs[cand[k]];
-      if (!this.isEnemy(src.owner, b.owner) || b.dead) continue;
+      if (!this.isEnemy(so, b.owner) || b.dead) continue;
       const bh = b.size / 2;
-      if (Math.abs(b.x - src.x) > r + bh + 1 || Math.abs(b.z - src.z) > r + bh + 1) continue;
+      if (Math.abs(b.x - sx) > r + bh + 1 || Math.abs(b.z - sz) > r + bh + 1) continue;
       const isWall = b.type === 'wall' || b.type === 'gate';
       if (isWall && skipWalls) continue;
       const d = this._edge(src, b);
-      if (nk && this.time < (b[nk] || 0) && !(wr && d <= wr)) continue;
+      if (nk && nowT < (b[nk] || 0) && !(wr && d <= wr)) continue;
       const isDef = !isSiege && b.done && b.type !== 'towncenter' && BUILDINGS[b.type] && BUILDINGS[b.type].atk > 0;
       if (isDef) {
-        if ((d < defBe || (d === defBe && defBest && b.id < defBest.id)) && (!wr || d <= wr || !this._walled(src.x, src.z, b.x, b.z, b))) { defBe = d; defBest = b; }
+        if ((d < defBe || (d === defBe && defBest && b.id < defBest.id)) && (!wr || d <= wr || !this._walled(sx, sz, b.x, b.z, b))) { defBe = d; defBest = b; }
       } else if (isWall && !isSiege) {
-        if ((d < wallBe || (d === wallBe && wallBest && b.id < wallBest.id)) && (!wr || d <= wr || !this._walled(src.x, src.z, b.x, b.z, b))) { wallBe = d; wallBest = b; }
-      } else if ((d < be || (d === be && best && b.id < best.id)) && (!wr || d <= wr || !this._walled(src.x, src.z, b.x, b.z, b))) { be = d; best = b; }
+        if ((d < wallBe || (d === wallBe && wallBest && b.id < wallBest.id)) && (!wr || d <= wr || !this._walled(sx, sz, b.x, b.z, b))) { wallBe = d; wallBest = b; }
+      } else if ((d < be || (d === be && best && b.id < best.id)) && (!wr || d <= wr || !this._walled(sx, sz, b.x, b.z, b))) { be = d; best = b; }
     }
     return civPick || defBest || best || wallBest;
   }
@@ -3751,20 +3921,20 @@ export class Game {
   _uLos(u) { const d = UNITS[u.type]; return d.cls === 'siege' && d.range > 0 ? Math.max(d.los, this._wRange(u) + 1) : d.los; }
   // a finished wall, gate or tower (other than ign; if owner is given, only enemy ones) on the straight line between two points: shooters stand behind it
   _walled(x0, z0, x1, z1, ign, owner = null) {
-    const dx = x1 - x0, dz = z1 - z0, n = Math.ceil(dhypot(dx, dz) / 0.25), N = this.map.size, bl = this.map.blocked;
+    const dx = x1 - x0, dz = z1 - z0, n = Math.ceil(dhypot(dx, dz) / 0.25), N = this.map.size, bl = this.map.blocked, bAt = this._bAt, rAt = this.resAt;
     let last = -1;
     for (let i = 1; i < n; i++) {
       const x = (x0 + dx * i / n) | 0, z = (z0 + dz * i / n) | 0; if (x < 0 || z < 0 || x >= N || z >= N) continue;
       const k = z * N + x; if (k === last) continue; last = k;
-      const v = bl[k]; if (!(v === 1 || v >= 10) || this.resAt[k]) continue;
-      const b = this.buildingAt(x, z); if (b && b !== ign && b.done && (b.type === 'wall' || b.type === 'gate' || b.type === 'tower') && (owner == null || this.isEnemy(owner, b.owner))) return true;
+      const b = bAt[k]; if (!b || b === ign || !b.done) continue;
+      const v = bl[k]; if (!(v === 1 || v >= 10) || rAt[k]) continue;
+      if ((b.type === 'wall' || b.type === 'gate' || b.type === 'tower') && (owner == null || this.isEnemy(owner, b.owner))) return true;
     }
     return false;
   }
 
   // ---------- unit update ----------
   _updateUnit(u, dt) {
-    if (!this._airMode && this._flies(u)) { this._airMode = true; try { this._updateUnit(u, dt); } finally { this._airMode = false; } return; }
     if (u.cd > 0) u.cd -= dt;
     // rescue any land unit stranded in deep water or mountain (tile 4 or 5) onto nearest open passable land
     if (!u.naval && !this._airMode) {
@@ -4052,18 +4222,19 @@ export class Game {
     const leash = o.mv ? MOVE_LEASH : o.auto && u.stance === 'defensive' && !o.chain ? DEF_LEASH : (o.lr || this._uLos(u)) + 5;
     if (o.auto && dhypot(u.x - o.ox, u.z - o.oz) > leash) return this._autoEnd(u, o);
     const range = d.range > 0 ? this._wRange(u) : 1.0 + bodyReach(u, t);
-    if (o.auto && u.stance === 'hold' && this._edge(u, t) > range + 0.05) return this._autoEnd(u, o);   // (holds its ground)
+    const edge = this._edge(u, t);
+    if (o.auto && u.stance === 'hold' && edge > range + 0.05) return this._autoEnd(u, o);   // (holds its ground)
     // a shooter on an auto attack does not leave its wall: a target out of range on the far side is dropped (checked
     // twice a second; an attack the player ordered still walks round)
-    if (o.auto && d.range > 0 && !u.naval && this.time >= (o.wt || 0) && this._edge(u, t) > range) { o.wt = this.time + 0.5; if (this._walled(u.x, u.z, t.x, t.z, t.kind === 'building' ? t : null)) return this._next(u); }
+    if (o.auto && d.range > 0 && !u.naval && this.time >= (o.wt || 0) && edge > range) { o.wt = this.time + 0.5; if (this._walled(u.x, u.z, t.x, t.z, t.kind === 'building' ? t : null)) return this._next(u); }
     // melee does not reach across a wall, gate or tower (owner 2026-11-15: both sides hit each other through a closed
     // gate): an auto target there is dropped, an ordered one is walked round to (the reach shrinks to touching)
     let reach = range;
-    if (!(d.range > 0) && !u.naval && this._edge(u, t) <= range + 0.6 && this._walled(u.x, u.z, t.x, t.z, t.kind === 'building' ? t : null)) {
+    if (!(d.range > 0) && !u.naval && edge <= range + 0.6 && this._walled(u.x, u.z, t.x, t.z, t.kind === 'building' ? t : null)) {
       if (o.auto) return this._next(u);
       reach = 0.05;
     }
-    if (this._approach(u, t, dt, reach)) {
+    if (this._approach(u, t, dt, reach, edge)) {
       u.state = 'attack'; u.anim = 'attack'; u.rot = datan2(t.x - u.x, t.z - u.z);
       if (u.cd <= 0) {
         u.cd = d.rof / tacRate(this, u); u.attackT = this.time;
@@ -4173,7 +4344,14 @@ export class Game {
     if (t.amount <= 0) this._kill(t, u);
   }
   // center-line walkability between two close points (local moves to a stand spot)
-  _losC(x0, z0, x1, z1, owner) { const L = dhypot(x1 - x0, z1 - z0), n = Math.ceil(L / 0.2); for (let i = 1; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; if (!this._pass(x | 0, z | 0, owner)) return false; } return true; }
+  _losC(x0, z0, x1, z1, owner) {
+    const dx = x1 - x0, dz = z1 - z0, L = dhypot(dx, dz), n = Math.ceil(L / 0.2), N = this.map.size, P = this._passMap(owner);
+    for (let i = 1; i <= n; i++) {
+      const tx = (x0 + dx * i / n) | 0, tz = (z0 + dz * i / n) | 0;
+      if (tx < 0 || tz < 0 || tx >= N || tz >= N || !P[tz * N + tx]) return false;
+    }
+    return true;
+  }
   // stand spots around a resource tile: 4 sides then 4 corners, only on tiles this owner can walk
   _spotCands(t, owner) { const out = []; for (let i = 0; i < 16; i += 2) { const x = t.x + SPOT_O[i], z = t.z + SPOT_O[i + 1]; if (this._pass(x | 0, z | 0, owner)) out.push(x, z); } return out; }
   // spots claimed by other gatherers near (x, z): derived from their orders every time, nothing stored besides the order itself
@@ -4472,7 +4650,18 @@ export class Game {
   update(dt) {
     if (this.over && !this.spectate) return; // spectate (single player only): keep simulating after the end so the map can be watched
     if (!(dt > 0)) return; if (dt > 0.1) dt = 0.1;
-    if (!this._inSim) return this._sim(() => this.update(dt));
+    if (this._inSim) return this._updateBody(dt);
+    let saved = null;
+    for (let i = 0, len = CMD_METHODS.length; i < len; i++) {
+      const m = CMD_METHODS[i];
+      if (Object.prototype.hasOwnProperty.call(this, m)) {
+        try { const f = this[m]; if (delete this[m]) (saved || (saved = {}))[m] = f; } catch (err) { /* non-configurable: leave it */ }
+      }
+    }
+    this._inSim = true;
+    try { return this._updateBody(dt); } finally { this._inSim = false; if (saved) for (const m in saved) this[m] = saved[m]; }
+  }
+  _updateBody(dt) {
     const pt = this.cfg.peaceTime || 0;
     const wasPeace = pt > 0 && this.time < pt * 60;
     this.tick++;
@@ -4491,56 +4680,146 @@ export class Game {
       if (this._shS) this._shS[c] = this._shE[c] = 0;
     }
     dirty.length = 0;
+    let hasShips = false, hasDrums = false;
     for (let i = 0; i < units.length; i++) {
       const u = units[i]; if (u.dead || u.aboard || u.garrisoned) continue;
+      if (u.naval) hasShips = true;
+      if (UNITS[u.type].drum) hasDrums = true;
       const ci = Math.min(hc - 1, (u.z / CELL) | 0) * hc + Math.min(hc - 1, (u.x / CELL) | 0);
       const cell = cells[ci];
       if (cell.length === 0) dirty.push(ci);
       cell.push(u);
     }
-    for (let i = 0; i < units.length; i++) { const u = units[i]; if (u.dead || u.aboard || u.garrisoned) continue; if (u.naval || (u.order && u.order.type === 'board')) this._navUpdateUnit(u, dt); else { this._updateUnit(u, dt); if (u.type === 'villager') this._idleVillager(u, dt); else if (UNITS[u.type].spec) this._idleSpec(u, dt); } }
-    // fine separation grid (1x1 cells, counting sort over the occupied cells only): land units, in unit order per cell
-    const sepN = this.map.size;
+    if (!hasDrums) { const dr = this._drums || (this._drums = []); dr.length = 0; this._drumT = this.time; }
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i]; if (u.dead || u.aboard || u.garrisoned) continue;
+      if (u.naval || (u.order && u.order.type === 'board')) { this._navUpdateUnit(u, dt); continue; }
+      if ((u.type === 'evren' || u.type === 'tugrul') && this._flies(u)) {
+        this._airMode = true;
+        try { this._updateUnit(u, dt); } finally { this._airMode = false; }
+      } else {
+        this._updateUnit(u, dt);
+      }
+      if (u.type === 'villager') this._idleVillager(u, dt);
+      else if (UNITS[u.type].spec) this._idleSpec(u, dt);
+    }
+    this._separateUnits(dt, hasShips);
+    // (separation moved to _separateUnits for clean TurboFan compilation and contiguous typed-array cache locality)
+    const bs = this.buildings; for (let i = bs.length - 1; i >= 0; i--) { const b = bs[i]; if (b && !b.dead) this._updateBuilding(b, dt); }
+    // healers: one pulse a second for all of them (see _healTick)
+    this._healT = (this._healT || 0) + dt; if (this._healT >= 1) { this._healT -= 1; this._healTick(); }
+    // projectiles
+    const pr = this.projectiles;
+    for (let i = pr.length - 1; i >= 0; i--) {
+      const p = pr[i]; p.t += dt; const t = this.entities.get(p.targetId);
+      if (t && !t.dead && !t.garrisoned && !t.aboard) { p.tx = t.x; p.tz = t.z; }
+      const f = Math.min(1, p.t / p.dur);
+      p.x = p.sx + (p.tx - p.sx) * f; p.z = p.sz + (p.tz - p.sz) * f; p.y = p.sy + (p.ty - p.sy) * f + (p.type === 'arrow' ? 4 * f * (1 - f) : dsin(f * Math.PI)) * p.arc;   // (arrows: a true parabola)
+      if (f >= 1) {
+        pr.splice(i, 1); const src = this.entities.get(p.srcId) || { owner: p.owner, dead: true, kind: 'unit', id: 0 };
+        if (t && !t.dead && !t.garrisoned && !t.aboard) this._applyDamage(t, p.dmg, src, p.type);
+        else this.events.emit('hit', { target: null, x: p.tx, y: p.ty, z: p.tz, dmg: 0, proj: p.type });
+        if (p.spl) { const R = p.spl, hit = []; this._near(p.tx, p.tz, R, e => { if (!e.dead && e !== t && (this.isEnemy(p.owner, e.owner) || (e.live && e.foe === p.srcId)) && dhypot(e.x - p.tx, e.z - p.tz) < R) hit.push(e); }); for (const e of hit) this._applyDamage(e, Math.max(1, Math.round(p.dmg * 0.5)), src, p.type); }
+        if (p.type === 'stone' || p.type === 'cannonball') { const hit = []; this._near(p.tx, p.tz, 1.6, e => { if (!e.dead && this.isEnemy(p.owner, e.owner) && e !== t && dhypot(e.x - p.tx, e.z - p.tz) < 1.6) hit.push(e); }); for (const e of hit) this._applyDamage(e, Math.max(1, Math.round(p.dmg * 0.4)), src, p.type); }
+      }
+    }
+    // deer wander: track active gather target IDs once per tick so non-hunted deer skip _near completely (bit-identical)
+    const gTgt = this._gatherTgts || (this._gatherTgts = new Set());
+    gTgt.clear();
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
+      if (!u.dead && u.order && u.order.type === 'gather' && u.order.targetId != null) gTgt.add(u.order.targetId);
+    }
+    this._angry.length = 0;
+    for (const d of this.deer) {
+      if (d.hunted || d.dead || d.alive === false) continue;   // (a carcass stays put)
+      if (d.live && this._predTick(d, dt)) continue;
+      // flee briefly from an approaching hunter (once per 9 s so it can still be caught)
+      if (!(this.time < d.fleeCd) && gTgt.has(d.id)) {
+        let hx = 0, hz = 0, hit = false;
+        const hc2 = this._hc, dx0 = Math.max(0, ((d.x - 3.5) / CELL) | 0), dx1 = Math.min(hc2 - 1, ((d.x + 3.5) / CELL) | 0);
+        const dz0 = Math.max(0, ((d.z - 3.5) / CELL) | 0), dz1 = Math.min(hc2 - 1, ((d.z + 3.5) / CELL) | 0);
+        for (let cj = dz0; cj <= dz1 && !hit; cj++) {
+          const row = cj * hc2;
+          for (let ci = dx0; ci <= dx1 && !hit; ci++) {
+            const c = cells[row + ci];
+            for (let k = 0; k < c.length; k++) {
+              const e = c[k];
+              if (e.dead || !e.order || e.order.type !== 'gather' || e.order.targetId !== d.id) continue;
+              const ex = e.x - d.x, ez = e.z - d.z;
+              if (ex * ex + ez * ez < 12.25) { hit = true; hx = e.x; hz = e.z; break; }
+            }
+          }
+        }
+        if (hit) {
+          d.fleeCd = this.time + 9; d.fleeT = this.time + 1.6; d.wt = this.time + 4;
+          const ax = d.x - hx, az = d.z - hz, al = dhypot(ax, az) || 1, nx = d.x + ax / al * 4, nz = d.z + az / al * 4;
+          if (this.map.isWalkable(nx | 0, nz | 0) && this.map.tiles[(nz | 0) * this.map.size + (nx | 0)] !== 3 && this._los(d.x, d.z, nx, nz, -1)) { d.wx = nx; d.wz = nz; } else d.fleeT = 0;
+        }
+      }
+      if (this.time >= d.wt) { d.wt = this.time + 3 + this.rand() * 6; const nx = d.x + (this.rand() * 2 - 1) * 2.5, nz = d.z + (this.rand() * 2 - 1) * 2.5; if (this.map.isWalkable(nx | 0, nz | 0) && this.map.tiles[(nz | 0) * this.map.size + (nx | 0)] !== 3) { d.wx = nx; d.wz = nz; } }
+      const dx = d.wx - d.x, dz = d.wz - d.z, L = dhypot(dx, dz);
+      if (L > 0.05) { const s = Math.min(L, (this.time < d.fleeT ? 2.2 : 0.6) * dt); d.x += dx / L * s; d.z += dz / L * s; d.rot = datan2(dx, dz); }
+    }
+    try { this._navTick(dt); } catch (err) { if (!this._navErr) { this._navErr = true; console.error('naval tick', err); } }
+    // remove corpses
+    let anyDead = false;
+    for (let i = 0; i < units.length; i++) { const u = units[i]; if (u.dead && this.time - u.deathTime > 4) { anyDead = true; this.entities.delete(u.id); u._rm = true; this.events.emit('remove', { e: u }); } }
+    if (anyDead) this.units = units.filter(u => !u._rm);
+    // banks: +1 gold per 3 s each (max 3 count), boosted by finance techs
+    this._bankT = (this._bankT || 0) + dt;
+    if (this._bankT >= 3) { this._bankT -= 3; for (const p of this.players) { if (p.defeated) continue; let n = 0; for (const b of this.buildings) if (b.owner === p.id && b.type === 'bank' && b.done) n++; if (!n) continue; p.bankAcc = (p.bankAcc || 0) + Math.min(3, n) * (1 + p.mods.bank) * this.eco(); const gd = p.bankAcc | 0; if (gd > 0) { p.bankAcc -= gd; this._credit(p, 'gold', gd); } } }
+    this._fogT -= dt; if (this._fogT <= 0) { this._fogT = 0.25; this._updateFog(); }
+    for (const ai of this.ais) { if (this.players[ai.playerId !== undefined ? ai.playerId : -1] && this.players[ai.playerId].defeated) continue; try { ai.update(dt); } catch (err) { if (!this._aiErr) { this._aiErr = true; console.error('AI update', err); } } }
+    try { this.quests.update(dt); } catch (err) { if (!this._qErr) { this._qErr = true; console.error('Quest update', err); } }
+    this._winT -= dt; if (this._winT <= 0) { this._winT = 1; heroTick(this); lairTick(this); { const s5 = Math.floor(this.time); if (s5 % 5 === 0) aiPowers(this); if (s5 % 5 === 2) aiTactics(this); if (s5 % 20 === 9) aiLairs(this); } this._checkWin(); histTick(this); }
+  }
+  _separateUnits(dt, hasShips) {
+    const units = this.units, uLen = units.length, sepN = this.map.size, sepN1 = sepN - 1;
     if (!this._sepS || this._sepS.length !== sepN * sepN) { this._sepS = new Int32Array(sepN * sepN); this._sepE = new Int32Array(sepN * sepN); this._sepC = new Int32Array(sepN * sepN); this._sepD = []; }
     const sepS = this._sepS, sepE = this._sepE, sepC = this._sepC, sepD = this._sepD;
     for (let i = 0; i < sepD.length; i++) { const c = sepD[i]; sepS[c] = 0; sepE[c] = 0; sepC[c] = 0; }
     sepD.length = 0;
+    if (!this._sepCell || this._sepCell.length < uLen) this._sepCell = new Int32Array(uLen * 2 + 64);
+    const sepCell = this._sepCell;
     let sepTot = 0;
-    for (let i = 0; i < units.length; i++) {
-      const e = units[i]; if (e.dead || e.aboard || e.garrisoned || e.naval) continue;
-      const c = Math.min(sepN - 1, Math.max(0, e.z | 0)) * sepN + Math.min(sepN - 1, Math.max(0, e.x | 0));
+    for (let i = 0; i < uLen; i++) {
+      const e = units[i];
+      if (e.dead || e.aboard || e.garrisoned || e.naval) { sepCell[i] = -1; continue; }
+      const ez = e.z | 0, ex = e.x | 0;
+      const c = (ez < 0 ? 0 : ez > sepN1 ? sepN1 : ez) * sepN + (ex < 0 ? 0 : ex > sepN1 ? sepN1 : ex);
+      sepCell[i] = c;
       if (sepC[c]++ === 0) sepD.push(c);
       sepTot++;
     }
     let acc = 0;
     for (let i = 0; i < sepD.length; i++) { const c = sepD[i]; sepS[c] = acc; acc += sepC[c]; sepE[c] = acc; sepC[c] = sepS[c]; }
-    if (!this._sepList || this._sepList.length < sepTot) { this._sepList = new Array(sepTot * 2 + 64); this._sepRad = new Float64Array(sepTot * 2 + 64); }
+    if (!this._sepList || this._sepList.length < sepTot) {
+      const sz = sepTot * 2 + 64;
+      this._sepList = new Array(sz); this._sepRad = new Float64Array(sz);
+    }
     const sepList = this._sepList, sepRad = this._sepRad;
-    for (let i = 0; i < units.length; i++) {
-      const e = units[i]; if (e.dead || e.aboard || e.garrisoned || e.naval) continue;
-      const k = sepC[Math.min(sepN - 1, Math.max(0, e.z | 0)) * sepN + Math.min(sepN - 1, Math.max(0, e.x | 0))]++;
-      sepList[k] = e; sepRad[k] = SEP_R[UNITS[e.type].cls] || SEP_R.other;
+    for (let i = 0; i < uLen; i++) {
+      const c = sepCell[i]; if (c < 0) continue;
+      const e = units[i], k = sepC[c]++;
+      sepList[k] = e; sepRad[k] = UNIT_SEP_R[e.type] || SEP_R.other;
     }
-    // ship separation: the same coarse cells in the same order, ships only (the land units in them are skipped
-    // up front instead of one by one; same result, bit-identical)
-    const shN = hc * hc;
-    if (!this._shS || this._shS.length !== shN) { this._shS = new Int32Array(shN); this._shE = new Int32Array(shN); this._shList = []; }
-    const shS = this._shS, shE = this._shE, shList = this._shList; shList.length = 0;
-    // Only occupied cells can contain ships. Queries still visit cells in
-    // row order and each slice retains the original unit order.
-    for (let i = 0; i < dirty.length; i++) {
-      const c = dirty[i], cell = cells[c];
-      shS[c] = shList.length;
-      for (let k = 0; k < cell.length; k++) if (cell[k].naval) shList.push(cell[k]);
-      shE[c] = shList.length;
+    let shS = this._shS, shE = this._shE, shList = this._shList;
+    const hc = this._hc, cells = this._cells, dirty = this._dirtyCells;
+    if (hasShips) {
+      const shN = hc * hc;
+      if (!shS || shS.length !== shN) { shS = this._shS = new Int32Array(shN); shE = this._shE = new Int32Array(shN); shList = this._shList = []; }
+      shList.length = 0;
+      for (let i = 0; i < dirty.length; i++) {
+        const c = dirty[i], cell = cells[c];
+        shS[c] = shList.length;
+        for (let k = 0; k < cell.length; k++) if (cell[k].naval) shList.push(cell[k]);
+        shE[c] = shList.length;
+      }
     }
-    // separation for idle units. Each unit has a body radius (SEP_R by class): two units are pushed apart when they
-    // are closer than the sum, so cannons and catapults no longer sit inside each other (2026-11-17 playtest: "the
-    // cannons clump up and lock together"); siege engines are also spread while they fire (they stand still then).
-    for (let i = 0; i < units.length; i++) {
+    for (let i = 0; i < uLen; i++) {
       const u = units[i]; if (u.dead || u.aboard || u.garrisoned) continue;
       if (u.naval) {
-        // ship separation on water matching 3x drawn hulls (SEA_K) so ships do not overlap while sailing, fighting, fishing or idle
         const ru = SHIP_SEP[u.type] || 1.7;
         const mv = !!u.order && u.state === 'move', gath = !!u.order && u.state === 'gather';
         const r = ru + 2.1 + 0.2, ux = u.x, uz = u.z;
@@ -4579,87 +4858,44 @@ export class Game {
         }
         continue;
       }
-      const ru = SEP_R[UNITS[u.type].cls] || SEP_R.other;
-      const war = !!u.order && u.state === 'attack' && ru !== SEP_R.siege;
       if (u.order && u.state !== 'move' && u.state !== 'attack') continue;
-      const mv = !!u.order && u.state === 'move';   // (a walking unit keeps the old small gap: a bigger push stalls slow siege)
+      const ru = UNIT_SEP_R[u.type] || SEP_R.other;
+      const war = !!u.order && u.state === 'attack' && ru !== SEP_R.siege;
+      const mv = !!u.order && u.state === 'move';
       let px = 0, pz = 0;
       const r = mv ? 0.7 : ru + SEP_R.siege + 0.15;
       const ux = u.x, uz = u.z, fixedSr = mv ? (u.order ? 0.42 : 0.55) : 0;
-      // (perf 2026-12-11) a fine 1x1 grid of the land units, built once per tick below: a unit only looks at the bodies
-      // within reach instead of every unit of the 4x4 cells (4000-unit battles spent half the tick here)
-      const fN = sepN, fc0 = Math.max(0, (ux - r) | 0), fc1 = Math.min(fN - 1, (ux + r) | 0);
-      const fr0 = Math.max(0, (uz - r) | 0), fr1 = Math.min(fN - 1, (uz + r) | 0);
+      let fc0 = (ux - r) | 0; if (fc0 < 0) fc0 = 0;
+      let fc1 = (ux + r) | 0; if (fc1 > sepN1) fc1 = sepN1;
+      let fr0 = (uz - r) | 0; if (fr0 < 0) fr0 = 0;
+      let fr1 = (uz + r) | 0; if (fr1 > sepN1) fr1 = sepN1;
       for (let cj = fr0; cj <= fr1; cj++) {
-        const row = cj * fN;
+        const row = cj * sepN;
         for (let ci = fc0; ci <= fc1; ci++) {
           const a0 = sepS[row + ci], a1 = sepE[row + ci];
           for (let k = a0; k < a1; k++) {
             const e = sepList[k];
-            if (e === u || e.dead) continue;
+            if (e === u) continue;
             let dx = ux - e.x, dz = uz - e.z;
             const sr = fixedSr || (war ? (ru + sepRad[k]) * FIGHT_SEP : ru + sepRad[k]);
             if (dx >= sr || dx <= -sr || dz >= sr || dz <= -sr) continue;
-            const d = dhypot(dx, dz);
+            const d2 = dx * dx + dz * dz;
+            if (d2 > sr * sr) continue;
+            const d = Math.sqrt(d2);
             if (d < sr) { if (d < 0.01) { const a = u.id * 2.39996; dx = dcos(a); dz = dsin(a); px += dx; pz += dz; } else { px += dx / d; pz += dz / d; } }
           }
         }
       }
-      // a walking unit is nudged at most at half its own speed, whatever the crowd (2026-11-17: four cannons at a ford
-      // pushed each other back as fast as they walk and never got through)
-      if (mv && (px || pz)) { const L = dhypot(px, pz), c = Math.min(1.2, this._speed(u) * 0.5) / Math.max(1, L) / 1.2; px *= c; pz *= c; }
-      if (war && (px || pz)) { const L = dhypot(px, pz); if (L > 0.8) { px *= 0.8 / L; pz *= 0.8 / L; } }   // (a crowd shoves a fighter aside, it does not throw him)
-      if (px || pz) { const nx = u.x + px * dt * 1.2, nz = u.z + pz * dt * 1.2; this._airMode = this._flies(u); if (this._canStep(u.x, u.z, nx, nz, u.owner)) { u.x = nx; u.z = nz; } this._airMode = false; }
-    }
-    const bs = this.buildings; for (let i = bs.length - 1; i >= 0; i--) { const b = bs[i]; if (b && !b.dead) this._updateBuilding(b, dt); }
-    // healers: one pulse a second for all of them (see _healTick)
-    this._healT = (this._healT || 0) + dt; if (this._healT >= 1) { this._healT -= 1; this._healTick(); }
-    // projectiles
-    const pr = this.projectiles;
-    for (let i = pr.length - 1; i >= 0; i--) {
-      const p = pr[i]; p.t += dt; const t = this.entities.get(p.targetId);
-      if (t && !t.dead && !t.garrisoned && !t.aboard) { p.tx = t.x; p.tz = t.z; }
-      const f = Math.min(1, p.t / p.dur);
-      p.x = p.sx + (p.tx - p.sx) * f; p.z = p.sz + (p.tz - p.sz) * f; p.y = p.sy + (p.ty - p.sy) * f + (p.type === 'arrow' ? 4 * f * (1 - f) : dsin(f * Math.PI)) * p.arc;   // (arrows: a true parabola)
-      if (f >= 1) {
-        pr.splice(i, 1); const src = this.entities.get(p.srcId) || { owner: p.owner, dead: true, kind: 'unit', id: 0 };
-        if (t && !t.dead && !t.garrisoned && !t.aboard) this._applyDamage(t, p.dmg, src, p.type);
-        else this.events.emit('hit', { target: null, x: p.tx, y: p.ty, z: p.tz, dmg: 0, proj: p.type });
-        if (p.spl) { const R = p.spl, hit = []; this._near(p.tx, p.tz, R, e => { if (!e.dead && e !== t && (this.isEnemy(p.owner, e.owner) || (e.live && e.foe === p.srcId)) && dhypot(e.x - p.tx, e.z - p.tz) < R) hit.push(e); }); for (const e of hit) this._applyDamage(e, Math.max(1, Math.round(p.dmg * 0.5)), src, p.type); }
-        if (p.type === 'stone' || p.type === 'cannonball') { const hit = []; this._near(p.tx, p.tz, 1.6, e => { if (!e.dead && this.isEnemy(p.owner, e.owner) && e !== t && dhypot(e.x - p.tx, e.z - p.tz) < 1.6) hit.push(e); }); for (const e of hit) this._applyDamage(e, Math.max(1, Math.round(p.dmg * 0.4)), src, p.type); }
+      if (px || pz) {
+        if (mv) { const L = dhypot(px, pz), c = Math.min(1.2, this._speed(u) * 0.5) / Math.max(1, L) / 1.2; px *= c; pz *= c; }
+        if (war) { const L = dhypot(px, pz); if (L > 0.8) { px *= 0.8 / L; pz *= 0.8 / L; } }
+        const nx = ux + px * dt * 1.2, nz = uz + pz * dt * 1.2;
+        const flies = (u.type === 'evren' || u.type === 'tugrul') && this._flies(u);
+        if (flies) this._airMode = true;
+        if (this._canStep(ux, uz, nx, nz, u.owner)) { u.x = nx; u.z = nz; }
+        if (flies) this._airMode = false;
       }
     }
-    // deer wander
-    this._angry.length = 0;
-    for (const d of this.deer) {
-      if (d.hunted || d.dead || d.alive === false) continue;   // (a carcass stays put)
-      if (d.live && this._predTick(d, dt)) continue;
-      // flee briefly from an approaching hunter (once per 9 s so it can still be caught)
-      if (!(this.time < d.fleeCd)) {
-        let hx = 0, hz = 0, hit = false;
-        this._near(d.x, d.z, 3.5, e => { if (hit || e.dead || !e.order || e.order.type !== 'gather' || e.order.targetId !== d.id) return; if (sq(e.x - d.x) + sq(e.z - d.z) < 12.25) { hit = true; hx = e.x; hz = e.z; } });
-        if (hit) {
-          d.fleeCd = this.time + 9; d.fleeT = this.time + 1.6; d.wt = this.time + 4;
-          const ax = d.x - hx, az = d.z - hz, al = dhypot(ax, az) || 1, nx = d.x + ax / al * 4, nz = d.z + az / al * 4;
-          if (this.map.isWalkable(nx | 0, nz | 0) && this.map.tiles[(nz | 0) * this.map.size + (nx | 0)] !== 3 && this._los(d.x, d.z, nx, nz, -1)) { d.wx = nx; d.wz = nz; } else d.fleeT = 0;
-        }
-      }
-      if (this.time >= d.wt) { d.wt = this.time + 3 + this.rand() * 6; const nx = d.x + (this.rand() * 2 - 1) * 2.5, nz = d.z + (this.rand() * 2 - 1) * 2.5; if (this.map.isWalkable(nx | 0, nz | 0) && this.map.tiles[(nz | 0) * this.map.size + (nx | 0)] !== 3) { d.wx = nx; d.wz = nz; } }
-      const dx = d.wx - d.x, dz = d.wz - d.z, L = dhypot(dx, dz);
-      if (L > 0.05) { const s = Math.min(L, (this.time < d.fleeT ? 2.2 : 0.6) * dt); d.x += dx / L * s; d.z += dz / L * s; d.rot = datan2(dx, dz); }
-    }
-    try { this._navTick(dt); } catch (err) { if (!this._navErr) { this._navErr = true; console.error('naval tick', err); } }
-    // remove corpses
-    let anyDead = false;
-    for (let i = 0; i < units.length; i++) { const u = units[i]; if (u.dead && this.time - u.deathTime > 4) { anyDead = true; this.entities.delete(u.id); u._rm = true; this.events.emit('remove', { e: u }); } }
-    if (anyDead) this.units = units.filter(u => !u._rm);
-    // banks: +1 gold per 3 s each (max 3 count), boosted by finance techs
-    this._bankT = (this._bankT || 0) + dt;
-    if (this._bankT >= 3) { this._bankT -= 3; for (const p of this.players) { if (p.defeated) continue; let n = 0; for (const b of this.buildings) if (b.owner === p.id && b.type === 'bank' && b.done) n++; if (!n) continue; p.bankAcc = (p.bankAcc || 0) + Math.min(3, n) * (1 + p.mods.bank) * this.eco(); const gd = p.bankAcc | 0; if (gd > 0) { p.bankAcc -= gd; this._credit(p, 'gold', gd); } } }
-    this._fogT -= dt; if (this._fogT <= 0) { this._fogT = 0.25; this._updateFog(); }
-    for (const ai of this.ais) { if (this.players[ai.playerId !== undefined ? ai.playerId : -1] && this.players[ai.playerId].defeated) continue; try { ai.update(dt); } catch (err) { if (!this._aiErr) { this._aiErr = true; console.error('AI update', err); } } }
-    try { this.quests.update(dt); } catch (err) { if (!this._qErr) { this._qErr = true; console.error('Quest update', err); } }
-    this._winT -= dt; if (this._winT <= 0) { this._winT = 1; heroTick(this); lairTick(this); { const s5 = Math.floor(this.time); if (s5 % 5 === 0) aiPowers(this); if (s5 % 5 === 2) aiTactics(this); if (s5 % 20 === 9) aiLairs(this); } this._checkWin(); histTick(this); }
   }
   // per-team vision grids (0 unexplored, 1 explored, 2 visible) live in the sim (this._tv, fixed cadence);
   // this.fog is only a COPY of the local player's team grid for the view (shared vision with allies)
@@ -4687,32 +4923,20 @@ export class Game {
         for (let i = 0; i < g.length; i++) if (g[i] === 2) g[i] = 1;
       }
     }
-    // units: stamp discs inline (no per-unit closure)
-    const units = this.units;
-    for (let ui = 0; ui < units.length; ui++) {
-      const u = units[ui]; if (u.dead || u.garrisoned || !(u.owner >= 0)) continue;
-      const gr = tv.get(this.teamOf(u.owner)); if (!gr) continue;
-      const r = unitLos(u.type, this.players[u.owner]), r2 = r * r, ux = u.x, uz = u.z;
-      const z0 = Math.max(0, Math.ceil(uz - 0.5 - r)), z1 = Math.min(N - 1, Math.floor(uz - 0.5 + r));
-      for (let tz = z0; tz <= z1; tz++) {
-        const dz = tz + 0.5 - uz, h2 = r2 - dz * dz; if (h2 < 0) continue;
-        const h = Math.sqrt(h2), a = Math.max(0, Math.ceil(ux - 0.5 - h)), b = Math.min(N - 1, Math.floor(ux - 0.5 + h));
-        if (a <= b) gr.fill(2, tz * N + a, tz * N + b + 1);
-      }
-    }
     // finished buildings: cache merged per-team row spans until a building finishes/dies or an age/blos mod changes
     const bs = this.buildings, ps = this.players;
     let bDone = 0;
     for (let i = 0; i < bs.length; i++) if (bs[i].done) bDone++;
-    let pSig = '';
-    for (let i = 0; i < ps.length; i++) pSig += ps[i].age + ',' + (ps[i].mods ? ps[i].mods.blos : 0) + ';';
-    if (!this._tvBld || this._tvBldVer !== this._bFogVer || this._tvBldDone !== bDone || this._tvBldPSig !== pSig) {
-      this._tvBldVer = this._bFogVer; this._tvBldDone = bDone; this._tvBldPSig = pSig;
-      // (2026-12-01, lag with many buildings: one wall dying rebuilt every team's spans over the whole map. A team whose
-      // finished buildings - position and sight, in array order - are what its spans were made from keeps them (they are
-      // a function of exactly that list); the scratch grid is kept all-zero between uses so only the rows written are
-      // read and cleared. Same spans as before.)
-      const tb = this._tvBld || (this._tvBld = new Map()), tk = this._tvBldK || (this._tvBldK = new Map());
+    const pSigArr = this._tvBldPSigArr || (this._tvBldPSigArr = []);
+    let pSame = pSigArr.length === ps.length * 2;
+    for (let i = 0; i < ps.length; i++) {
+      const a = ps[i].age, bl = ps[i].mods ? ps[i].mods.blos : 0, k = i * 2;
+      if (pSigArr[k] !== a || pSigArr[k + 1] !== bl) { pSame = false; pSigArr[k] = a; pSigArr[k + 1] = bl; }
+    }
+    pSigArr.length = ps.length * 2;
+    if (!this._tvBld || this._tvBldVer !== this._bFogVer || this._tvBldDone !== bDone || !pSame) {
+      this._tvBldVer = this._bFogVer; this._tvBldDone = bDone;
+      const tb = this._tvBld || (this._tvBld = new Map()), tk = this._tvBldK || (this._tvBldK = new Map()), td = this._tvBldDom || (this._tvBldDom = new Map());
       const tmp = this._fogTmp && this._fogTmp.length === NN ? this._fogTmp : (this._fogTmp = new Uint8Array(NN));
       for (const team of tv.keys()) {
         let key = tk.get(team); if (!key) tk.set(team, key = []);
@@ -4725,9 +4949,12 @@ export class Game {
         }
         if (key.length !== n) { same = false; key.length = n; }
         if (same) continue;
+        // High-sight building dominators (r >= 8: TC, tower, castle - excludes walls so per-unit check is tiny)
+        const dom = [];
         let any = false, lo = NN, hi = 0;
         for (let ki = 0; ki < n; ki += 3) {
           const r = key[ki + 2], r2 = r * r, bx = key[ki], bz = key[ki + 1];
+          if (r >= 8) dom.push(bx, bz, r);
           const z0 = Math.max(0, Math.ceil(bz - 0.5 - r)), z1 = Math.min(N - 1, Math.floor(bz - 0.5 + r));
           for (let tz = z0; tz <= z1; tz++) {
             const dz = tz + 0.5 - bz, h2 = r2 - dz * dz; if (h2 < 0) continue;
@@ -4735,6 +4962,7 @@ export class Game {
             if (a <= bb) { const s0 = tz * N + a, s1 = tz * N + bb + 1; tmp.fill(1, s0, s1); any = true; if (s0 < lo) lo = s0; if (s1 > hi) hi = s1; }
           }
         }
+        td.set(team, dom.length ? Float64Array.from(dom) : null);
         if (!any) { tb.set(team, null); continue; }
         const spans = [];
         let i = lo;
@@ -4748,14 +4976,110 @@ export class Game {
         tb.set(team, Int32Array.from(spans));
       }
     }
+    // apply building spans first (commutative OR of 2) so units fully inside friendly building sight can be skipped safely
     for (const [team, gr] of tv) {
       const sp = this._tvBld.get(team);
       if (sp) for (let i = 0; i < sp.length; i += 2) gr.fill(2, sp[i], sp[i + 1]);
     }
+    // units: two-pass zero-allocation stamping (high-sight units r >= 9 first so nearby lower-sight
+    // soldiers/villagers of the same team are skipped in O(1); OR of 2 is commutative & bit-identical)
+    const pGrid = this._fogPGrid || (this._fogPGrid = []);
+    const pDom = this._fogPDom || (this._fogPDom = []);
+    const pUDom = this._fogPUDom || (this._fogPUDom = []);
+    const pUDomN = this._fogPUDomN || (this._fogPUDomN = new Int32Array(16));
+    const td = this._tvBldDom;
+    for (let i = 0; i < ps.length; i++) {
+      const t = this.teamOf(i);
+      pGrid[i] = t >= 0 ? tv.get(t) : null;
+      pDom[i] = t >= 0 && td ? td.get(t) : null;
+      if (t >= 0 && t < 16) {
+        if (!pUDom[t]) pUDom[t] = new Float64Array(48);
+        pUDomN[t] = 0;
+      }
+    }
+    const units = this.units, uLen = units.length;
+    if (!this._fogLow || this._fogLow.length < uLen) this._fogLow = new Int32Array(uLen * 2 + 64);
+    const low = this._fogLow;
+    let lowN = 0;
+    for (let ui = 0; ui < uLen; ui++) {
+      const u = units[ui]; if (u.dead || u.garrisoned || !(u.owner >= 0)) continue;
+      const r = unitLos(u.type, ps[u.owner]);
+      if (r < 9) { low[lowN++] = ui; continue; }
+      const gr = pGrid[u.owner]; if (!gr) continue;
+      const ux = u.x, uz = u.z;
+      const dom = pDom[u.owner];
+      let covered = false;
+      if (dom) {
+        for (let ki = 0, kl = dom.length; ki < kl; ki += 3) {
+          const dr = dom[ki + 2] - r - 1e-6;
+          if (dr <= 0) continue;
+          const dx = ux - dom[ki], dz = uz - dom[ki + 1];
+          if (dx * dx + dz * dz <= dr * dr) { covered = true; break; }
+        }
+        if (covered) continue;
+      }
+      const tm = this.teamOf(u.owner);
+      const ud = tm >= 0 && tm < 16 ? pUDom[tm] : null;
+      const un = ud ? pUDomN[tm] : 0;
+      for (let ki = 0; ki < un; ki += 3) {
+        const dr = ud[ki + 2] - r - 1e-6;
+        if (dr <= 0) continue;
+        const dx = ux - ud[ki], dz = uz - ud[ki + 1];
+        if (dx * dx + dz * dz <= dr * dr) { covered = true; break; }
+      }
+      if (covered) continue;
+      if (ud && un < 48) { ud[un] = ux; ud[un + 1] = uz; ud[un + 2] = r; pUDomN[tm] = un + 3; }
+      const r2 = r * r;
+      const z0 = Math.max(0, Math.ceil(uz - 0.5 - r)), z1 = Math.min(N - 1, Math.floor(uz - 0.5 + r));
+      for (let tz = z0; tz <= z1; tz++) {
+        const dz = tz + 0.5 - uz, h2 = r2 - dz * dz; if (h2 < 0) continue;
+        const h = Math.sqrt(h2), a = Math.max(0, Math.ceil(ux - 0.5 - h)), b = Math.min(N - 1, Math.floor(ux - 0.5 + h));
+        if (a <= b) gr.fill(2, tz * N + a, tz * N + b + 1);
+      }
+    }
+    for (let li = 0; li < lowN; li++) {
+      const u = units[low[li]];
+      const gr = pGrid[u.owner]; if (!gr) continue;
+      const r = unitLos(u.type, ps[u.owner]), ux = u.x, uz = u.z;
+      const dom = pDom[u.owner];
+      let covered = false;
+      if (dom) {
+        for (let ki = 0, kl = dom.length; ki < kl; ki += 3) {
+          const dr = dom[ki + 2] - r - 1e-6;
+          if (dr <= 0) continue;
+          const dx = ux - dom[ki], dz = uz - dom[ki + 1];
+          if (dx * dx + dz * dz <= dr * dr) { covered = true; break; }
+        }
+        if (covered) continue;
+      }
+      const tm = this.teamOf(u.owner);
+      const ud = tm >= 0 && tm < 16 ? pUDom[tm] : null;
+      const un = ud ? pUDomN[tm] : 0;
+      for (let ki = 0; ki < un; ki += 3) {
+        const dr = ud[ki + 2] - r - 1e-6;
+        if (dr <= 0) continue;
+        const dx = ux - ud[ki], dz = uz - ud[ki + 1];
+        if (dx * dx + dz * dz <= dr * dr) { covered = true; break; }
+      }
+      if (covered) continue;
+      const r2 = r * r;
+      const z0 = Math.max(0, Math.ceil(uz - 0.5 - r)), z1 = Math.min(N - 1, Math.floor(uz - 0.5 + r));
+      for (let tz = z0; tz <= z1; tz++) {
+        const dz = tz + 0.5 - uz, h2 = r2 - dz * dz; if (h2 < 0) continue;
+        const h = Math.sqrt(h2), a = Math.max(0, Math.ceil(ux - 0.5 - h)), b = Math.min(N - 1, Math.floor(ux - 0.5 + h));
+        if (a <= b) gr.fill(2, tz * N + a, tz * N + b + 1);
+      }
+    }
     // explored map: a building is shown to a team only once it has been in that team's sight (bit per team in b.sv)
-    if (this.cfg.fog === 'explored') for (const b of bs) {
-      if (b.dead) continue; const i = Math.min(N - 1, Math.max(0, b.z | 0)) * N + Math.min(N - 1, Math.max(0, b.x | 0));
-      for (const [team, g] of tv) if (g[i] === 2) b.sv = (b.sv | 0) | (1 << (team & 31));
+    if (this.cfg.fog === 'explored') {
+      let allMask = 0;
+      for (const team of tv.keys()) allMask |= (1 << (team & 31));
+      for (let bi = 0; bi < bs.length; bi++) {
+        const b = bs[bi];
+        if (b.dead || ((b.sv | 0) & allMask) === allMask) continue;
+        const i = Math.min(N - 1, Math.max(0, b.z | 0)) * N + Math.min(N - 1, Math.max(0, b.x | 0));
+        for (const [team, g] of tv) if (g[i] === 2) b.sv = (b.sv | 0) | (1 << (team & 31));
+      }
     }
     const meP = this.players[this.me];
     const mine = tv.get(this.teamOf(this.me));
@@ -5470,6 +5794,7 @@ export class Game {
     const blocked = s.map.blockedR ? rleDecode(s.map.blockedR, N * N) : Uint8Array.from(s.map.blocked);
     this.map = makeMap(N, heights, tiles, blocked);
     this._bAt = new Array(N * N).fill(null); this._bFogVer++;
+    this._pmc = null; this._pmcLand = null; this._pmcAir = null; this._pmcNav = null; this._pmcLandNeg = null; this._fpc = null; this._nfpc = null; this._fogUnitC = null;
     this._specC = null;   // (the specialists' per-tick search list belongs to the old state)
     this.time = s.time; this.tick = s.tick | 0; this.nextId = s.nextId; this.rs = s.rs; this.over = s.over || null;
     this.history = Array.isArray(s.hist) ? s.hist : []; this._histEnd = !!this.over;

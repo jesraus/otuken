@@ -1,7 +1,20 @@
 # Ötüken: öneri defteri
 
-Yapım sırasında aklıma gelen fikirler. Hiçbiri henüz yapılmadı; beğendiklerini seçmen yeterli.
-Son güncelleme: 22 Aralık 2026, Claude.
+Yapım sırasında aklımıza gelen fikirler. Yapılanlar listeden çıkarıldı; beğendiklerini seçmen yeterli.
+Son güncelleme: 25 Aralık 2026, Claude.
+
+## 25 Aralık 2026: önce bunları yapardım (Claude)
+1. **Günün akını:** Her gün herkese aynı harita, aynı düşman; en hızlı bitirenler listelensin. Oyuncuyu her gün geri getirir. İş: orta. Kasma: yok.
+2. **Beş dakikalık maç:** Küçük harita, hızlı kaynak, tek hedef (sancağı 60 saniye tut). Tarayıcı oyununda uzun maça vakti olmayan çok. İş: az-orta. Kasma: yok.
+3. **Maçı izle ve paylaş:** Oyun her bilgisayarda aynı sonucu ürettiği için yalnız emirleri saklamak yeter; maç küçücük bir dosyayla baştan izlenir, bağlantısı arkadaşa gönderilir. İş: orta. Kasma: yok.
+
+Diğerleri:
+- **Birlik ustalığı:** Çok savaşan birliğin omzuna küçük bir tamga gelsin, canı +%3 olsun. Eski askerini korumak anlam kazanır. İş: az.
+- **Ordu selamı:** Kumandan bayılıp ayağa kalkınca çevresindekiler silahını kaldırsın, tek bir boru sesi gelsin. İş: az.
+- **Tehlike oku:** Ekran dışında saldırı varsa ekranın kenarında yönünü gösteren küçük ok; tıklayınca oraya gitsin. İş: az.
+- **Yapay zekâ kişilikleri:** Akıncı, kaleci, tüccar. Rakibin nasıl oynayacağı maçtan önce tek cümleyle yazsın. İş: orta.
+- **Köylü işlerini tek yerden dağıt:** "Oduna 8, yiyeceğe 10" gibi sayıyı artı ve eksiyle değiştirmek. Yeni oyuncuyu en çok rahatlatacak şey. İş: orta.
+- **Maç sonu özeti kartı:** Bayrak, puan ve en iyi an tek resimde; indirip paylaşmak için. İş: az.
 
 ## Ad önerileri
 1. **Ötüken: Zincirlenmiş Dev** (karşılama ekranına en çok yakışan)
@@ -25,7 +38,5 @@ Son güncelleme: 22 Aralık 2026, Claude.
 - Kopuz, davul ve kaval için üç kısa zafer ezgisi.
 
 ## Rahatlık
-- İlk maçta üç dakikalık, atlanabilir öğretici.
 - Renk körlüğü için oyuncu renklerine ek desen; sancak damgaları bunu kısmen çözüyor.
 - Maç sonunda ordunun en çok nerede kayıp verdiğini gösteren harita.
-- Zayıf bilgisayar algılanınca grafik ayarının kendiliğinden düşmesi.

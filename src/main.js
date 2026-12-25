@@ -849,10 +849,32 @@ function bgTick() {
   } catch (err) { console.warn('[bg]', err); }
 }
 
+// Fast screens (100 Hz and more) on a graphics chip that cannot keep up: pictures pile up at the driver and then everything stops for up to
+// half a second. Such a machine draws every second picture of the screen instead: 72 even ones a second on a 144 Hz screen feel smoother than
+// 85 uneven ones, and the chip gets air. Looked at every four seconds; with enough air it goes back to every picture.
+const pace = {
+  every: 1, k: 0, t0: 0, n: 0, prev: 0, hz: 1000, gaps: [],
+  skip(now) {
+    const gap = now - this.prev; this.prev = now;
+    if (gap > 3 && gap < 100) this.gaps.push(gap);
+    if (this.every > 1 && ++this.k % this.every) return true;
+    if (now - this.t0 > 4000) {
+      const a = this.gaps.sort((x, y) => x - y), q = a.length > 60; this.t0 = now;
+      if (q) {
+        const step = a[(a.length * .1) | 0], mid = a[a.length >> 1]; this.hz = Math.min(this.hz * 1.02, step);
+        if (this.every === 1) { if (this.hz < 10 && mid > this.hz * 1.2) this.every = 2; }
+        else if (app.gpuMs > 0 && app.gpuMs < this.hz * .6 && app.cpuMs < this.hz * .6) { if (++this.n > 4) { this.every = 1; this.n = 0; } } else this.n = 0;
+      }
+      this.gaps = [];
+    }
+    return false;
+  },
+};
 let last = 0, failCount = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden) { last = now; return; }   // (a stray frame while hidden: the background ticker owns the game)
+  if (pace.skip(now)) return;
   let dt = (now - last) / 1000;
   if (!(dt > 0)) return;
   last = now;

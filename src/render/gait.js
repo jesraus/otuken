@@ -6,69 +6,122 @@
 import * as THREE from 'three';
 
 const PI = Math.PI, sin = Math.sin, cos = Math.cos, max = Math.max, min = Math.min, abs = Math.abs;
-const cl = (x) => x < 0 ? 0 : x > 1 ? 1 : x, mix = (a, b, k) => a + (b - a) * k, ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
+const cl = (x) => x < 0 ? 0 : x > 1 ? 1 : x, lim = (x, a, b) => x < a ? a : x > b ? b : x;
+const mix = (a, b, k) => a + (b - a) * k, ease = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
 // a pose: thigh L, thigh R, knee L, knee R, upper arm L, R, elbow L, R, lean, twist, look, wrist, extra height
 const LL = 0, LR = 1, KL = 2, KR = 3, AL = 4, AR = 5, EL = 6, ER = 7, LEAN = 8, TW = 9, LOOK = 10, WR = 11, UP = 12, N = 13;
 const T = new Float64Array(N);
-// the right hand holds a shaft that points forward when the arm hangs: the wrist angle that gives it this pitch (0: level, PI/2: up)
-const wrist = (pitch) => pitch - (T[ER] - T[AR]);
-const UP_ = 1.45;
+// the right hand holds a shaft that points forward when the arm hangs: wrist angle for world pitch (0: level, PI/2: up), clamped to human wrist limits
+const wrist = (pitch) => lim(pitch + T[LEAN] - (T[ER] - T[AR]), -1.35, 1.25);
 
 export const bends = () => new Float64Array(6);
 
-// pace: how fast the drawn figure goes and how far through its stride it is. H: its height, len: strides per height
-function pace(v, ox, oz, dt, H, a, b, lo, hi) {
+// pace: how fast the drawn figure goes and how far through its stride it is (derived from actual world leg length so feet do not slide)
+function pace(v, ox, oz, dt, legH, a, b, lo, hi, exact) {
   const d = dt > 0 ? Math.hypot(v.x - ox, v.z - oz) : 0, sp = min(12, dt > 0 ? d / dt : 0);
-  v.spd = (v.spd || 0) + (sp - (v.spd || 0)) * min(1, dt * 9);
-  const r = v.spd / H, st = H * min(hi, max(lo, a + b * r));
+  v.spd = (v.spd || 0) + (sp - (v.spd || 0)) * min(1, dt * 10);
+  if (exact) {
+    const r = v.spd / (legH * 2.2), k = cl((r - 1.1) / 2.2), A = mix(.40, .62, k), off = mix(-.06, -.15, k);
+    const mw = max(.38, v.mw || 0), st = max(.32, 4 * legH * sin(A * mw) * cos(off * mw) * mix(1.0, 1.08, k));
+    v.gait = ((v.gait === undefined ? (v.phase || 0) * 3 : v.gait) + min(d, 1.2) / st * PI * 2) % (PI * 200);
+    return r;
+  }
+  const r = v.spd / legH, st = legH * min(hi, max(lo, a + b * r));
   v.gait = ((v.gait === undefined ? (v.phase || 0) * 3 : v.gait) + min(d, 1.2) / st * PI * 2) % (PI * 200);
   return r;
 }
 
-function run(ph, r, heavy) {
-  const k = cl((r - 1.1) / 1.2), s = sin(ph), A = mix(.46, .74, k), off = mix(-.06, -.2, k), Kn = mix(.8, 1.45, k), k0 = mix(.1, .22, k);
-  T[LL] = off + A * s; T[LR] = off - A * s;
-  T[KL] = k0 + Kn * Math.pow(max(0, -cos(ph + .55)), 1.3); T[KR] = k0 + Kn * Math.pow(max(0, cos(ph + .55)), 1.3);
-  const B = mix(.4, .72, k) * (heavy ? 1.15 : 1);
-  T[AL] = .08 - B * s; T[AR] = .08 + B * s; T[EL] = mix(.28, 1.35, k) - .25 * s; T[ER] = mix(.28, 1.35, k) + .25 * s;
-  T[LEAN] = mix(.05, .17, k) + (heavy ? .1 : 0); T[TW] = -mix(.12, .2, k) * s * (heavy ? 1.5 : 1); T[LOOK] = 0;
-  T[UP] = k * .05 * s * s;
+function loco(ph, r, mw, t, heavy) {
+  // smooth blend from relaxed stance (mw = 0) to grounded jog/run (mw = 1); feet sweep at ground speed, knee bends cleanly on swing
+  const k = cl((r - 1.1) / 2.2), s = sin(ph), A = mix(.40, .62, k) * mw, off = mix(-.06, -.15, k) * mw;
+  const Kn = mix(.78, 1.28, k) * mw, k0 = mix(.06, .16, k) * mw, b = sin(t * 1.7) * (1 - mw);
+  T[LL] = mix(-.04, off + A * s, mw); T[LR] = mix(.05, off - A * s, mw);
+  T[KL] = mix(.07, k0 + Kn * Math.pow(max(0, -cos(ph + .16)), 1.35), mw);
+  T[KR] = mix(.05, k0 + Kn * Math.pow(max(0, cos(ph + .16)), 1.35), mw);
+  const B = mix(.34, .56, k) * (heavy ? 1.12 : 1) * mw;
+  T[AL] = mix(.02 + b * .03, .06 - B * s, mw); T[AR] = mix(.02 - b * .03, .06 + B * s, mw);
+  T[EL] = mix(.22, mix(.38, 1.12, k) - .20 * s, mw); T[ER] = mix(.22, mix(.38, 1.12, k) + .20 * s, mw);
+  T[LEAN] = mix(b * .012, mix(.05, .20, k) + (heavy ? .08 : 0), mw);
+  T[TW] = -mix(.10, .18, k) * s * (heavy ? 1.35 : 1) * mw;
+  T[LOOK] = mix(sin(t * .55) * .42, -T[TW] * .8, mw);
+  T[UP] = mix(.010, .042, k) * s * s * mw;
 }
-const stance = (deep) => { T[LL] = -.34 - deep * .2; T[LR] = .3 + deep * .15; T[KL] = .34 + deep * .4; T[KR] = .3 + deep * .35; };
+const stance = (deep) => { T[LL] = -.30 - deep * .18; T[LR] = .28 + deep * .14; T[KL] = .28 + deep * .34; T[KR] = .26 + deep * .30; };
 
-// what the hands do while the legs run or stand: by weapon
-function carry(P, w, moving, s, t) {
-  if (w === 'long') { T[AR] = moving ? .3 + s * .16 : -.2; T[ER] = moving ? 1.35 : 1.2; T[WR] = wrist(moving ? .3 : UP_); }
-  else if (w === 'pike') { T[AR] = -.15; T[ER] = 1.25; T[WR] = wrist(moving ? 1.2 : UP_); }
-  else if (w === 'staff') { T[AR] = moving ? -.35 + s * .2 : -.3; T[ER] = 1.15; T[WR] = wrist(1.4); }
-  else if (w === 'heavy') { T[AR] = moving ? -.1 + s * .1 : -.15; T[ER] = 1.6; T[WR] = wrist(2.2); T[AL] = moving ? T[AL] : -.35; T[EL] = moving ? T[EL] : 1.4; }   // the head rests on the shoulder
-  else if (w === 'bow') { T[AL] = moving ? -.35 - s * .12 : -.15 + sin(t * 1.3) * .03; T[EL] = moving ? 1.05 : .5; if (!moving) T[ER] = .45; T[WR] = wrist(moving ? .25 : -.7); }
-  else if (w === 'gun') { T[AR] = -.45; T[AL] = -.6; T[ER] = 1.25; T[EL] = 1.0; T[WR] = wrist(moving ? .35 : .1); }
-  else if (w === 'blade') { if (moving) T[WR] = wrist(.5); else { T[AR] = -.05; T[ER] = .35; T[WR] = wrist(-.55); } }
-  else if (w === 'club') { T[AR] = moving ? T[AR] * .6 : .05; T[ER] = moving ? .5 : .3; T[WR] = wrist(moving ? .1 : -.75); }
-  else if (w === 'bowl') { T[AR] = -.35; T[ER] = 1.0; T[AL] = -.45; T[EL] = 1.15; T[WR] = wrist(0); }   // (carried level before the chest)
-  else T[WR] = 0;
-  if (P.shieldU) { T[AL] = moving ? T[AL] * .35 - .2 : -.15; T[EL] = 1.25; }
+// what the hands do while standing or running (mw: 0 standing .. 1 running)
+function carry(P, w, mw, s, t) {
+  const b = sin(t * 1.3) * (1 - mw);
+  if (w === 'long') {
+    T[AR] = mix(-.08, .08 + s * .15, mw); T[ER] = mix(1.10, 1.16 - s * .08, mw); T[WR] = wrist(mix(1.38, .96 + s * .05, mw));
+  } else if (w === 'pike') {
+    T[AR] = mix(-.10, .06 + s * .12, mw); T[ER] = mix(1.10, 1.15 - s * .06, mw); T[WR] = wrist(mix(1.44, 1.06 + s * .04, mw));
+  } else if (w === 'staff') {
+    T[AR] = mix(-.12, .04 + s * .16, mw); T[ER] = mix(1.05, 1.08 - s * .08, mw); T[WR] = wrist(mix(1.48, 1.16 + s * .05, mw));
+  } else if (w === 'heavy') {
+    T[AR] = mix(.06, .10 + s * .14, mw); T[ER] = mix(1.15, 1.20 - s * .08, mw); T[WR] = wrist(mix(1.20, 1.00 + s * .06, mw));
+    if (!P.shieldU) { T[AL] = mix(-.22, .05 - s * .22, mw); T[EL] = mix(1.02, .92 - s * .10, mw); }
+  } else if (w === 'bow') {
+    T[AL] = mix(-.12 + b * .03, -.18 - s * .14, mw); T[EL] = mix(.48, .78 - s * .08, mw);
+    T[AR] = mix(.04 - b * .03, T[AR] * .75, mw); T[ER] = mix(.24, mix(.45, .85, mw) + .12 * s * mw, mw); T[WR] = 0;
+  } else if (w === 'gun') {
+    T[AR] = mix(-.35, -.30 + s * .08, mw); T[AL] = mix(-.45, -.40 - s * .08, mw); T[ER] = 1.15; T[EL] = 1.05; T[WR] = wrist(mix(.15, .30, mw));
+  } else if (w === 'blade') {
+    T[AR] = mix(.10, .12 + s * .18, mw); T[ER] = mix(1.15 + b * .03, 1.20 - s * .10, mw); T[WR] = wrist(mix(1.06, .90 + s * .06, mw));
+  } else if (w === 'club') {
+    T[AR] = mix(.05, T[AR] * .6, mw); T[ER] = mix(.35, .55, mw); T[WR] = wrist(mix(-.55, .15, mw));
+  } else if (w === 'bowl') {
+    T[AR] = -.35; T[ER] = 1.0; T[AL] = -.45; T[EL] = 1.15; T[WR] = wrist(0);
+  } else T[WR] = 0;
+  // shield strapped on forearm at chest height: upright while standing and running, never rises before the face
+  if (P.shieldU) { T[AL] = mix(.14, .18 + s * .12, mw); T[EL] = mix(.92, .98 - s * .06, mw); }
 }
 
-// one blow: q seconds since it landed, w seconds until the next one. The wind-up comes before the blow, the way back after it
+// one blow: q seconds since it landed, left seconds until the next one.
+// Three readable phases: wind-up from shoulder (raise), fast downward chop / lunge (impact), smooth recovery back to guard.
 function strike(P, w, q, left, n, riding) {
-  const hit = q >= 0 ? 1 - ease(q / .42) : 0, up = ease(1 - left / .42), wide = n % 3 === 2, sh = P.shieldU;
-  if (!riding) stance(max(hit, up) * .8);
+  const sh = P.shieldU, wide = n % 3 === 2;
+  let raise = left < .48 ? ease(1 - left / .48) : 0, impact = 0;
+  if (q >= 0 && q < .56) {
+    if (q < .14) { const ch = ease(q / .14); raise = max(raise, 1 - ch); impact = ch; }
+    else if (q < .22) impact = 1;
+    else impact = 1 - ease((q - .22) / .34);
+  }
+  if (!riding) stance(max(impact, raise) * .75);
   T[LOOK] = 0; T[UP] = 0;
-  if (w === 'bow') {   // the string is drawn before the shot, the hand flies back after it
-    const pull = ease(1 - left / .7); T[AL] = -1.42; T[EL] = .04; T[AR] = hit ? -.72 + .1 * hit : -1.3 + pull * .52; T[ER] = hit ? 2.2 : .42 + pull * 1.72; T[LEAN] = -.04 * pull; T[TW] = -.16 * pull; T[WR] = wrist(-T[LEAN]);
-  } else if (w === 'gun') { T[AL] = -1.2 - hit * .15; T[EL] = .35; T[AR] = -.95 - hit * .25; T[ER] = .62; T[LEAN] = -.12 * hit; T[TW] = 0; T[WR] = wrist(.02 + hit * .12); }
-  else if (w === 'long' || w === 'pike') {
-    T[AR] = mix(mix(-.05, .72, up), -1.05, hit); T[ER] = mix(mix(1.1, 1.35, up), .12, hit); T[LEAN] = mix(mix(.12, .02, up), .36, hit); T[TW] = mix(mix(.1, .5, up), -.38, hit) * -1;
-    T[TW] = -T[TW]; T[AL] = sh ? -.65 : mix(-.7, -1.1, hit); T[EL] = sh ? 1.2 : mix(.8, .25, hit); T[WR] = wrist(riding ? -.22 : -.06);
-  } else if (w === 'staff') { T[AR] = mix(mix(-.6, -1.7, up), -1.35, hit); T[ER] = mix(.9, .3, hit); T[AL] = -1.1 * max(hit, up); T[EL] = .5; T[LEAN] = .18 * hit; T[TW] = 0; T[WR] = wrist(mix(1.5, .5, hit)); }
-  else {   // blade, axe, mace, club, fist: from over the shoulder, or (every third) flat from the side
-    const h = w === 'heavy' || w === 'club' ? 1.15 : 1;
-    T[AR] = mix(mix(-.45, wide ? -1.25 : -2.35, up), wide ? -1.0 : -.42, hit); T[ER] = mix(mix(1.25, wide ? 1.0 : 1.35, up), .15, hit);
-    T[LEAN] = mix(mix(.08, -.14 * h, up), .34 * h, hit); T[TW] = mix(mix(.12, wide ? .85 : .42, up), wide ? -.75 : -.42, hit);
-    T[WR] = wrist(mix(mix(.85, wide ? .1 : 2.3, up), wide ? -.05 : -.45, hit));
-    if (w === 'heavy') { T[AL] = T[AR]; T[EL] = T[ER]; } else { T[AL] = sh ? -.75 : mix(-.5, .35, hit); T[EL] = sh ? 1.3 : 1.0; }
+  if (w === 'bow') {
+    // left shoulder forward, bow + arrow point dead straight at the target; right hand draws string back and snaps after release
+    const rel = q >= 0 && q < .22, pull = rel ? 0 : ease(1 - left / .65);
+    T[TW] = -.48; T[LEAN] = -.02; T[LOOK] = .48;
+    T[AL] = -1.50; T[EL] = .06;
+    T[AR] = rel ? -.62 : mix(-1.24, -1.10, pull);
+    T[ER] = rel ? 1.55 : mix(.95, 1.65, pull);
+    T[WR] = 0;
+  } else if (w === 'gun') {
+    const rec = q >= 0 && q < .32 ? 1 - ease(q / .32) : 0;
+    T[AL] = -1.18 - rec * .12; T[EL] = .35; T[AR] = -.95 - rec * .20; T[ER] = .65; T[LEAN] = -.10 * rec; T[TW] = 0; T[WR] = wrist(.04 + rec * .10);
+  } else if (w === 'long' || w === 'pike') {
+    T[AR] = mix(mix(-.08, .52, raise), -1.12, impact);
+    T[ER] = mix(mix(1.12, 1.25, raise), .18, impact);
+    T[LEAN] = mix(mix(.08, .02, raise), .26, impact);
+    T[TW] = mix(mix(-.04, -.26, raise), .08, impact);
+    T[AL] = sh ? mix(.06, -.02, impact) : mix(-.35, -.65, impact);
+    T[EL] = sh ? 1.00 : mix(.95, .45, impact);
+    T[WR] = wrist(riding ? mix(.35, -.16, impact) : mix(.25, .08, impact));
+  } else if (w === 'staff') {
+    T[AR] = mix(mix(-.45, -1.55, raise), -1.18, impact);
+    T[ER] = mix(mix(1.0, .85, raise), .32, impact);
+    T[AL] = -.95 * max(impact, raise); T[EL] = .55; T[LEAN] = .16 * impact; T[TW] = 0;
+    T[WR] = wrist(mix(1.42, .52, impact));
+  } else {
+    // sword, axe, mace, club: raise cleanly over shoulder, drive down in front of chest, recover; never clips legs or torso
+    const twoH = w === 'heavy' && !sh, h = w === 'heavy' || w === 'club' ? 1.12 : 1;
+    T[AR] = mix(mix(-.25, wide ? -1.25 : -1.98, raise), wide ? -.78 : -.75, impact);
+    T[ER] = mix(mix(1.15, wide ? .82 : .85, raise), .24, impact);
+    T[LEAN] = mix(mix(.06, -.08 * h, raise), .24 * h, impact);
+    T[TW] = mix(mix(-.04, wide ? -.46 : -.32, raise), wide ? .44 : .34, impact);
+    T[WR] = wrist(mix(mix(.92, wide ? .65 : 2.05, raise), wide ? .12 : .08, impact));
+    if (twoH) { T[AL] = T[AR] * .92; T[EL] = T[ER] * .95; }
+    else { T[AL] = sh ? mix(.06, -.02, impact) : mix(-.25, .28, impact); T[EL] = sh ? 1.00 : .92; }
   }
 }
 
@@ -78,24 +131,24 @@ function rite(P, t) {
   const w = P.rite || 'staff', L = w === 'drum' ? 10 : 7.5, c = (t % L) / L, up = ease((c - .60) / .10) * (1 - ease((c - .90) / .10)), bow = ease((c - .16) / .10) * (1 - ease((c - .40) / .10)); T[LOOK] = 0;
   if (w === 'drum') {
     const b = (t * 2.1) % 1, hit = b < .16 ? 1 - b / .16 : ease((b - .16) / .84) * -.9, s = sin(t * 2.1 * PI), k = 1 - up;   // two beats, a stamp of each foot
-    T[AL] = mix(-1.15 + .1 * s, -2.7, up); T[EL] = mix(1.0, .15, up); T[AR] = mix(-1.0 - .28 * hit, -2.55 + .12 * sin(t * 7), up); T[ER] = mix(1.05 - .5 * hit, .25, up);
-    T[LL] = -.62 * max(0, s) * k; T[KL] = 1.15 * max(0, s) * k; T[LR] = -.62 * max(0, -s) * k; T[KR] = 1.15 * max(0, -s) * k; T[UP] = .03 * abs(s) * k; T[LEAN] = mix(.10 + .30 * bow + .05 * s, -.20, up); T[TW] = .38 * sin(t * 1.05) * k; T[WR] = 0; return;
+    T[AL] = mix(-1.15 + .1 * s, -2.1, up); T[EL] = mix(1.0, .2, up); T[AR] = mix(-1.0 - .28 * hit, -2.05 + .12 * sin(t * 7), up); T[ER] = mix(1.05 - .5 * hit, .28, up);
+    T[LL] = -.62 * max(0, s) * k; T[KL] = 1.15 * max(0, s) * k; T[LR] = -.62 * max(0, -s) * k; T[KR] = 1.15 * max(0, -s) * k; T[UP] = .03 * abs(s) * k; T[LEAN] = mix(.10 + .30 * bow + .05 * s, -.16, up); T[TW] = .38 * sin(t * 1.05) * k; T[WR] = 0; return;
   }
-  stance(.15 * bow); T[LEAN] = .06 + .42 * bow - .20 * up; T[TW] = .10 * sin(t * .8);
-  if (w === 'censer') { const s = sin(t * 2.6); T[AR] = mix(-1.05 + .42 * s, -2.1 + .2 * s, up); T[ER] = .25; T[AL] = mix(-.9, -2.3, up); T[EL] = mix(1.25, .3, up); T[WR] = -.5 * s; }
-  else if (w === 'whisk') { const s = sin(t * 1.5); T[AR] = mix(-1.25 + .3 * s, -2.35, up); T[ER] = .55 - .3 * s; T[TW] = .45 * s * (1 - up); T[AL] = -1.15; T[EL] = 1.45; T[WR] = wrist(mix(.7 + .7 * s, 1.5, up)); }
-  else if (w === 'firebowl') { T[AR] = T[AL] = mix(mix(-.55, -1.1, bow), -2.35, up); T[ER] = T[EL] = mix(1.0, .35, max(up, bow)); T[AL] -= .08; T[WR] = wrist(0) + T[LEAN] * .5; }
-  else { T[AR] = mix(-.75 + .1 * sin(t * 1.3), -1.9, up); T[ER] = mix(1.1, .55, up); T[AL] = mix(-.7 - .3 * sin(t * .9), -2.45, up); T[EL] = mix(.8, .25, up); T[WR] = wrist(1.45); }
+  stance(.15 * bow); T[LEAN] = .06 + .42 * bow - .18 * up; T[TW] = .10 * sin(t * .8);
+  if (w === 'censer') { const s = sin(t * 2.6); T[AR] = mix(-1.05 + .42 * s, -2.0 + .2 * s, up); T[ER] = .25; T[AL] = mix(-.9, -2.05, up); T[EL] = mix(1.25, .3, up); T[WR] = -.5 * s; }
+  else if (w === 'whisk') { const s = sin(t * 1.5); T[AR] = mix(-1.25 + .3 * s, -2.05, up); T[ER] = .55 - .3 * s; T[TW] = .45 * s * (1 - up); T[AL] = -1.15; T[EL] = 1.35; T[WR] = wrist(mix(.7 + .7 * s, 1.5, up)); }
+  else if (w === 'firebowl') { T[AR] = T[AL] = mix(mix(-.55, -1.1, bow), -2.05, up); T[ER] = T[EL] = mix(1.0, .35, max(up, bow)); T[AL] -= .08; T[WR] = wrist(0); }
+  else { T[AR] = mix(-.75 + .1 * sin(t * 1.3), -1.85, up); T[ER] = mix(1.1, .55, up); T[AL] = mix(-.7 - .3 * sin(t * .9), -2.05, up); T[EL] = mix(.8, .25, up); T[WR] = wrist(1.45); }
 }
 
 function work(a, t) {   // a villager at his job; one stroke a second, slow up and fast down
   const c = (t * (a === 'build' ? 1.7 : 1)) % 1, up = ease(c / .58), hit = c > .58 ? c < .7 ? ease((c - .58) / .12) : 1 - ease((c - .7) / .3) * .75 : 0, k = cl(up - hit);
-  stance(.5); T[LOOK] = 0; T[UP] = 0;
-  if (a === 'forage') { const s = sin(t * 3.2); T[LL] = -1.05; T[LR] = -.5; T[KL] = 1.75; T[KR] = 1.85; T[LEAN] = .62; T[AL] = -.75 - s * .3; T[AR] = -.75 + s * .3; T[EL] = .5 + s * .3; T[ER] = .5 - s * .3; T[TW] = s * .12; T[WR] = 0; return ''; }
-  if (a === 'farm') { T[LEAN] = .34 + hit * .12; T[AR] = mix(-1.0, -1.5, k); T[AL] = T[AR] + .2; T[ER] = mix(.35, .9, k); T[EL] = T[ER] + .15; T[TW] = -.12; T[WR] = wrist(mix(-.75, .45, k)); return 'hoe'; }
+  stance(.45); T[LOOK] = 0; T[UP] = 0;
+  if (a === 'forage') { const s = sin(t * 3.2); T[LL] = -1.0; T[LR] = -.48; T[KL] = 1.55; T[KR] = 1.65; T[LEAN] = .58; T[AL] = -.72 - s * .28; T[AR] = -.72 + s * .28; T[EL] = .48 + s * .25; T[ER] = .48 - s * .25; T[TW] = s * .12; T[WR] = 0; return ''; }
+  if (a === 'farm') { T[LEAN] = .32 + hit * .10; T[AR] = mix(-.95, -1.45, k); T[AL] = T[AR] + .2; T[ER] = mix(.35, .9, k); T[EL] = T[ER] + .15; T[TW] = -.12; T[WR] = wrist(mix(-.60, .45, k)); return 'hoe'; }
   const m = a === 'mine', b = a === 'build';
-  T[AR] = mix(b ? -.85 : -.75, b ? -1.5 : m ? -2.5 : -1.9, k); T[ER] = mix(.25, b ? 1.3 : 1.1, k); T[LEAN] = mix(m ? .42 : b ? .3 : .2, m ? .02 : b ? .24 : -.02, k); T[TW] = mix(-.3, b ? .1 : .5, k);
-  T[WR] = wrist(mix(m ? -.6 : b ? -.3 : -.1, b ? 1.1 : m ? 2.2 : 1.4, k)); if (b) { T[AL] = -.8; T[EL] = .7; } else { T[AL] = T[AR] + .15; T[EL] = T[ER] + .2; }
+  T[AR] = mix(b ? -.85 : -.75, b ? -1.45 : m ? -2.02 : -1.85, k); T[ER] = mix(.25, b ? 1.15 : 1.05, k); T[LEAN] = mix(m ? .38 : b ? .28 : .2, m ? .02 : b ? .22 : -.02, k); T[TW] = mix(-.28, b ? .1 : .42, k);
+  T[WR] = wrist(mix(m ? -.45 : b ? -.25 : -.1, b ? 1.05 : m ? 1.75 : 1.35, k)); if (b) { T[AL] = -.78; T[EL] = .7; } else { T[AL] = T[AR] + .15; T[EL] = T[ER] + .2; }
   return m ? 'pick' : b ? 'hammer' : 'axe';
 }
 
@@ -103,44 +156,51 @@ const kindOf = (P) => P.grip || (P.bow ? 'bow' : P.gun ? 'gun' : P.staff ? 'staf
 
 // returns the tool a villager has in hand
 export function animPeople(v, e, t, gt, dt, ox, oz, riding, rof) {
-  const P = v.P, a = e.anim, H = 1.1 * (P.big || 1), w = kindOf(P); let tool = '', quick = 16;
-  if (v.pose === undefined || v.poseP !== P) { v.pose = new Float64Array(N); v.poseP = P; v.bn = bends(); v.ty0 = P.torso.position.y; v.az0 = P.armR.position.z; v.fresh = true; }
+  const P = v.P, a = e.anim, w = kindOf(P); let tool = '', quick = 16;
+  if (v.pose === undefined || v.poseP !== P) { v.pose = new Float64Array(N); v.poseP = P; v.bn = bends(); v.ty0 = P.torso.position.y; v.az0 = P.armR.position.z; v.mw = 0; v.fresh = true; }
   T.fill(0);
-  const walk = a === 'walk' || (v.spd > .5 && a !== 'attack');
+  const working = a === 'chop' || a === 'mine' || a === 'build' || a === 'farm' || a === 'forage';
   if (riding) {
-    const r = v.spd / 1.4, k = cl(r / 2.2), s = sin(v.gait);
-    T[LEAN] = .04 + k * .2 + s * .05 * k; T[AL] = -.62 - s * .1 * k; T[EL] = .95; T[UP] = k * .02 * cos(v.gait + .6);
-    carry(P, w, walk, 0, t); if (w === 'long') { T[AR] = .32; T[ER] = 1.35; T[WR] = wrist(walk ? .22 : 1.2); } if (w === 'bow') { T[AL] = -.75; T[EL] = .8; }
-    if (P.shieldU) { T[AL] = -.45; T[EL] = 1.2; }
+    const r = (v.spd || 0) / 1.4, k = cl(r / 2.2), s = sin(v.gait || 0);
+    const mwT = a === 'walk' || (v.spd || 0) > .35 ? cl(max(a === 'walk' ? .35 : 0, r / 1.6)) : 0;
+    v.mw = (v.mw || 0) + (mwT - (v.mw || 0)) * (1 - Math.exp(-dt * 10));
+    T[LEAN] = .04 + k * .18 + s * .04 * k; T[AL] = -.55 - s * .08 * k; T[EL] = .95; T[UP] = k * .018 * cos((v.gait || 0) + .6);
+    carry(P, w, v.mw, 0, t);
+    if (w === 'long') { T[AR] = mix(-.10, .08, v.mw); T[ER] = mix(1.15, 1.20, v.mw); T[WR] = wrist(mix(1.32, .68, v.mw)); }
+    if (w === 'bow') { T[AL] = -.32; T[EL] = .82; T[AR] = -.12; T[ER] = .72; T[WR] = 0; }
+    if (P.shieldU) { T[AL] = .06; T[EL] = 1.00; }
   } else {
-    const r = pace(v, ox, oz, dt, H, .74, .46, .85, 2.15);
-    if (walk) { run(v.gait, r, P.big > 2); carry(P, w, true, sin(v.gait), t); }
-    else if (a === 'chop' || a === 'mine' || a === 'build' || a === 'farm' || a === 'forage') { tool = work(a, t); quick = 22; }
+    const legH = max(.25, P.legL.position.y * v.inner.scale.y);
+    const r = pace(v, ox, oz, dt, legH, 0, 0, 0, 0, true);
+    const mwT = a !== 'attack' && !working && e.state !== 'ritual' && (a === 'walk' || v.spd > .12)
+      ? cl(max(a === 'walk' ? .28 : 0, v.spd / (legH * 2.4))) : 0;
+    v.mw = (v.mw || 0) + (mwT - (v.mw || 0)) * (1 - Math.exp(-dt * 11));
+    if (working) { tool = work(a, t); quick = 22; }
     else if (e.state === 'ritual') { rite(P, t); quick = 14; }
     else {
-      const b = sin(t * 1.7); T[LL] = -.05; T[LR] = .06; T[KL] = .08; T[KR] = .05; T[AL] = .02 + b * .03; T[AR] = .02 - b * .03; T[EL] = T[ER] = .22; T[LEAN] = b * .012; T[LOOK] = sin(t * .55) * .45;
-      carry(P, w, false, 0, t);
+      loco(v.gait, r, v.mw, t, P.big > 2);
+      carry(P, w, v.mw, sin(v.gait) * v.mw, t);
     }
-    if (walk) T[LOOK] = -T[TW] * .8;
   }
   if (a === 'attack') {
     const q = gt - (e.attackT == null ? -9 : e.attackT);
     if (e.attackT !== v.blow) { v.blow = e.attackT; v.blows = (v.blows || 0) + 1; }
-    strike(P, w, q, q < rof ? rof - q : 9, v.blows || 0, riding); quick = q < .12 ? 45 : 20;
-    if (riding && w !== 'bow' && w !== 'heavy') { T[AL] = P.shieldU ? -.5 : -.62; T[EL] = 1; T[TW] = T[TW] * .6 - .5; }   // (the foe is ahead on the right: entities.js turns the horse)
-    if (P.big > 2) { T[LEAN] *= 1.35; T[UP] = -.02; }
+    strike(P, w, q, q < rof ? rof - q : 9, v.blows || 0, riding); quick = q >= 0 && q < .16 ? 42 : 20;
+    if (riding && w !== 'bow' && !(w === 'heavy' && !P.shieldU)) { T[AL] = P.shieldU ? .04 : -.55; T[EL] = P.shieldU ? 1.00 : .95; T[TW] = T[TW] * .7 - .22; }
+    if (P.big > 2) { T[LEAN] *= 1.3; T[UP] = -.02; }
   }
   // struck: the chest gives way for a moment
   if (e.hp < v.hp0 - .01) v.hurtT = gt; v.hp0 = e.hp;
-  if (v.hurtT !== undefined && !(P.big > 2)) { const q = gt - v.hurtT; if (q >= 0 && q < .3) { const k = 1 - q / .3; T[LEAN] -= .2 * k; T[TW] += (v.phase % 1 > .5 ? .25 : -.25) * k; } }
-  put(v, v.fresh ? 1 : 1 - Math.exp(-dt * quick / max(1, Math.sqrt(P.big || 1))), riding, false, a !== 'walk'); v.fresh = false;
+  if (v.hurtT !== undefined && !(P.big > 2)) { const q = gt - v.hurtT; if (q >= 0 && q < .3) { const k = 1 - q / .3; T[LEAN] -= .18 * k; T[TW] += (v.phase % 1 > .5 ? .22 : -.22) * k; } }
+  const k = v.fresh ? 1 : 1 - Math.exp(-dt * quick / max(1, Math.sqrt(P.big || 1)));
+  const kLeg = v.fresh ? 1 : 1 - Math.exp(-dt * mix(12, 36, v.mw || 0));
+  put(v, k, kLeg, riding, false); v.fresh = false;
   return tool;
 }
 
-function put(v, k, riding, dead, all) {
+function put(v, k, kLeg, riding, dead) {
   const P = v.P, p = v.pose, b = v.bn;
-  // (running legs follow their phase exactly: eased, they would lag behind the ground)
-  for (let i = 0; i < N; i++) p[i] += (T[i] - p[i]) * (i < 4 && !all ? max(k, .55) : k);
+  for (let i = 0; i < N; i++) p[i] += (T[i] - p[i]) * (i < 4 ? kLeg : k);
   if (!riding) {
     P.legL.rotation.x = p[LL]; P.legR.rotation.x = p[LR];
     const hip = P.legL.position.y, ex = (a, n) => .52 * cos(a) + .48 * cos(a + n), y = (max(ex(p[LL], p[KL]), ex(p[LR], p[KR])) - 1) * hip * (dead ? .8 : 1) + p[UP];
@@ -157,6 +217,7 @@ function put(v, k, riding, dead, all) {
 const drop = (x) => { x = cl(x); return x * x * (1.9 - .9 * x); }, bump = (d, a, b) => d > a && d < b ? sin((d - a) / (b - a) * PI) : 0;
 export function fallPeople(v, d, dt, riding) {
   const P = v.P, inner = v.inner; if (!v.pose || v.poseP !== P) return false;
+  if (P.arrow) P.arrow.visible = false;
   const h = (v.phase || 0) * 7, big = P.big || 1, slow = (1 + (h % 1 - .5) * .3) * Math.sqrt(big); d /= slow;
   // 0 thrown on his back, 1 to his knees and then on his face, 2 on his side
   const a = v.push || 0, way = riding ? 1 : cos(a) < -.35 ? 1 : abs(sin(a)) > .75 ? 2 : [0, 1, 2, 0, 1][(h | 0) % 5], sd = sin(a) || (h % 2 < 1 ? 1 : -1), side = sd > 0 ? 1 : -1;
@@ -167,7 +228,8 @@ export function fallPeople(v, d, dt, riding) {
   if (knee) { T[LL] = -.25 * p * (1 - f) + .1 * lie; T[LR] = -.1 * p * (1 - f) - .12 * lie; T[KL] = 1.75 * p * (1 - f) + .25 * lie; T[KR] = 1.6 * p * (1 - f) + .55 * lie; }
   else { T[LL] = -.7 * p * (1 - f * .7) - .3 * b; T[LR] = -.3 * p * (1 - f * .4) - .2 * b; T[KL] = 1.2 * p * (1 - f * .4); T[KR] = .95 * p * (1 - f * .8); }
   T[AL] = -1.15 * j - .5 * p * (1 - f) + (knee ? -1.9 : -.5) * lie; T[AR] = -.8 * j - .3 * p * (1 - f) + (knee ? -1.2 : -1.5) * lie; T[EL] = .55 + .5 * p * (1 - f); T[ER] = .4 + .3 * lie; T[WR] = .5 * lie;
-  put(v, 1 - Math.exp(-dt * (j > 0 ? 26 : 15)), riding, true, true);
+  const fk = 1 - Math.exp(-dt * (j > 0 ? 26 : 15));
+  put(v, fk, fk, riding, true);
   if (!riding) {
     const y = inner.position.y * (1 - f) + (.1 * f + .05 * b) * big, r = PI / 2 * f - .1 * b;
     if (way === 2) { inner.rotation.z = -side * r; inner.rotation.x = -.1 * j; } else { inner.rotation.x = (knee ? 1 : -1) * r; inner.rotation.z = side * .06 * p; }
@@ -204,7 +266,7 @@ export function fallBeast(v, d, dt, wolf, H) {
 // H: height of the back. legs: 0, 1 front, 2, 3 back
 export function animFourLegs(v, t, dt, ox, oz, H, graze) {
   const P = v.P, hl = P.hl; if (!v.lb) v.lb = [0, 0, 0, 0];
-  const r = pace(v, ox, oz, dt, H, 1.0, .46, 1.05, 3.0), on = cl(v.spd * 2.2), g = ease((r - 1.6) / 1.3), ph = v.gait, k = 1 - Math.exp(-dt * 18);
+  const r = pace(v, ox, oz, dt, H, 1.0, .46, 1.05, 3.0, false), on = cl(v.spd * 2.2), g = ease((r - 1.6) / 1.3), ph = v.gait, k = 1 - Math.exp(-dt * 18);
   const WALK = [0, PI, PI * 1.5, PI * .5], RUN = [.0, .75, PI + .15, PI - .55], A = mix(.42, .78, g);
   for (let i = 0; i < 4; i++) {
     const q = ph + mix(WALK[i], RUN[i], g), th = (i < 2 ? -.05 : .06) + A * sin(q), kn = (i < 2 ? 1.35 : 1.0) * mix(.7, 1, g) * Math.pow(max(0, -cos(q + .5)), 1.3);

@@ -55,7 +55,7 @@ const ERA = [
 // light sites keep their own simple look (entities.js): farm plot, wall/gate scaffold, pasture stakes
 const SKIP = { wall: 1, gate: 1, farm: 1, pasture: 1 };
 const _box = new THREE.Box3();
-const _up = new THREE.Vector3(0, -1, 0);
+const _roofMemo = new Map();   // cached main-roof eave/ridge heights per model layout
 
 function add(rig, parent, geo, mat, sx, sy, sz, x, y, z, th, opt) {
   const o = new THREE.Mesh(geo, mat);
@@ -96,7 +96,8 @@ function item(g, kind, i) {
 const _rootPos = new WeakMap();
 function rootPos(o) {
   const pa = o.geometry.attributes.position;
-  if (!o.userData.glb) return { getX: (i) => pa.getX(i), getY: (i) => pa.getY(i), getZ: (i) => pa.getZ(i) };
+  const pArr = !pa.isInterleavedBufferAttribute ? pa.array : null;
+  if (!o.userData.glb) return { arr: pArr, getX: (i) => pa.getX(i), getY: (i) => pa.getY(i), getZ: (i) => pa.getZ(i) };
   o.updateMatrix();
   const key = o.matrix.elements.join(',');
   let per = _rootPos.get(o.geometry); if (!per) _rootPos.set(o.geometry, per = new Map());
@@ -106,12 +107,22 @@ function rootPos(o) {
     const e0 = e[0], e1 = e[1], e2 = e[2], e3 = e[3], e4 = e[4], e5 = e[5], e6 = e[6], e7 = e[7],
       e8 = e[8], e9 = e[9], e10 = e[10], e11 = e[11], e12 = e[12], e13 = e[13], e14 = e[14], e15 = e[15];
     a = new Float32Array(cnt * 3);
-    for (let i = 0; i < cnt; i++) {
-      const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i);
-      const w = 1 / (e3 * x + e7 * y + e11 * z + e15);
-      a[i * 3] = (e0 * x + e4 * y + e8 * z + e12) * w;
-      a[i * 3 + 1] = (e1 * x + e5 * y + e9 * z + e13) * w;
-      a[i * 3 + 2] = (e2 * x + e6 * y + e10 * z + e14) * w;
+    if (pArr) {
+      for (let i = 0, j = 0; i < cnt; i++, j += 3) {
+        const x = pArr[j], y = pArr[j + 1], z = pArr[j + 2];
+        const w = 1 / (e3 * x + e7 * y + e11 * z + e15);
+        a[j] = (e0 * x + e4 * y + e8 * z + e12) * w;
+        a[j + 1] = (e1 * x + e5 * y + e9 * z + e13) * w;
+        a[j + 2] = (e2 * x + e6 * y + e10 * z + e14) * w;
+      }
+    } else {
+      for (let i = 0, j = 0; i < cnt; i++, j += 3) {
+        const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i);
+        const w = 1 / (e3 * x + e7 * y + e11 * z + e15);
+        a[j] = (e0 * x + e4 * y + e8 * z + e12) * w;
+        a[j + 1] = (e1 * x + e5 * y + e9 * z + e13) * w;
+        a[j + 2] = (e2 * x + e6 * y + e10 * z + e14) * w;
+      }
     }
     per.set(key, a);
   }
@@ -174,13 +185,14 @@ function topsAt(grp, pts, gridN, hs) {
 const pct = (arr, q) => { if (!arr.length) return null; const s = arr.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.max(0, Math.round((s.length - 1) * q)))]; };
 // eave + ridge height of the main roof: the body height that covers most of the footprint (not a tower or
 // chimney top), and the roof surface above it
-const _roofMemo = new Map();   // the same generated model in the same place -> the same eave / ridge (no 10k-triangle scan per site)
-function mainRoof(U, hs, bTop, rMax) {
+function mainRoof(U, hs, bTop, rMax, type, era) {
   let key = null;
   {
     const parts = []; let all = true;
     for (const g of [U.body, U.roof]) g.traverse(o => { if (!o.isMesh) return; if (!o.userData.glb) { all = false; return; } o.updateMatrix(); parts.push(o.geometry.uuid + ':' + o.matrix.elements.join(',')); });
-    if (all && parts.length) { key = parts.join('|') + '|' + hs + '|' + bTop + '|' + rMax; const hit = _roofMemo.get(key); if (hit) return hit; }
+    if (all && parts.length) key = parts.join('|') + '|' + hs + '|' + bTop + '|' + rMax;
+    else if (type) key = 'p|' + type + '|' + era + '|' + hs.toFixed(2) + '|' + bTop.toFixed(2) + '|' + rMax.toFixed(2);
+    if (key) { const hit = _roofMemo.get(key); if (hit) return hit; }
   }
   const r = mainRoofScan(U, hs, bTop, rMax);
   if (key) { if (_roofMemo.size > 500) _roofMemo.clear(); _roofMemo.set(key, r); }
@@ -201,8 +213,8 @@ function mainRoofScan(U, hs, bTop, rMax) {
 
 function buildRig(v, e, color) {
   const root = v.root, U = root.userData, s = v.bs || e.size || 1, hs = s * .46, era = Math.max(0, Math.min(4, v.age | 0)), E = ERA[era];
-  const rig = { root, g: new THREE.Group(), pieces: [], clones: [], details: [], planeB: new THREE.Plane(_up.clone(), 1e4), planeR: new THREE.Plane(_up.clone(), 1e4),
-    s, hs, era, course: -1, prevCut: 0, cut: 0, landT: 9, chipT: 0, lastP: -1, doneT: -1, banner: null, cloth: null, jib: null };
+  const rig = { root, g: new THREE.Group(), pieces: [], clones: [], details: [], uCutB: { value: 1e4 }, uCutR: { value: 1e4 },
+    s, hs, era, course: -1, prevCut: 0, cut: 0, landT: 9, chipT: 0, lastP: -1, doneT: -1, banner: null, cloth: null, jib: null, shOn: false };
   root.add(rig.g);
   // measure the real model (baked meshes are in root space)
   let bTop = 0, rMin = 1e9, rMax = -1e9;
@@ -212,24 +224,33 @@ function buildRig(v, e, color) {
   if (rMax < rMin) { rMin = bTop; rMax = bTop + .01; }
   rig.bTop = bTop; rig.rMin = rMin; rig.rMax = rMax;
   rig.nC = Math.max(3, Math.min(12, Math.round(bTop / .22)));
-  // clone materials with clipping planes; owner-colour / glowing meshes are details that pop in later
+  // Clone materials with a world-Y shader cut (uConsY) instead of WebGL clippingPlanes so ReadyPrograms compiles
+  // them asynchronously without a NUM_CLIPPING_PLANES cache miss or synchronous clipped shadow shader compile.
   const ch = color == null ? -1 : (color & 0xffffff);
   for (let k = 0; k < 2; k++) {
-    const grp = k ? U.roof : U.body, pl = k ? rig.planeR : rig.planeB;
+    const grp = k ? U.roof : U.body, uCut = k ? rig.uCutR : rig.uCutB;
     grp.traverse(o => {
       if (!o.isMesh) return;
-      const m0 = o.material, cl = m0.clone(); cl.clippingPlanes = [pl]; cl.clipShadows = true;
-      // cap the cut: back faces seen through the open top are lit as an upward-facing surface (no black hole)
+      const m0 = o.material, cl = m0.clone();
       if (cl.isMeshStandardMaterial || cl.isMeshLambertMaterial || cl.isMeshPhongMaterial) {
         const ob = m0.onBeforeCompile; cl.side = THREE.DoubleSide;
-        cl.onBeforeCompile = (sh, r) => { if (ob && ob !== THREE.Material.prototype.onBeforeCompile) ob.call(cl, sh, r);
-          sh.fragmentShader = sh.fragmentShader
+        cl.onBeforeCompile = (sh, r) => {
+          if (ob && ob !== THREE.Material.prototype.onBeforeCompile) ob.call(cl, sh, r);
+          sh.uniforms.uConsY = uCut;
+          sh.vertexShader = 'varying float vConsY;\n' + sh.vertexShader
+            .replace('#include <project_vertex>', '#include <project_vertex>\n{\nvec4 consW = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nconsW = instanceMatrix * consW;\n#endif\nvConsY = (modelMatrix * consW).y;\n}');
+          sh.fragmentShader = 'uniform float uConsY;\nvarying float vConsY;\n' + sh.fragmentShader
+            .replace('#include <clipping_planes_fragment>', 'if (vConsY > uConsY) discard;\n#include <clipping_planes_fragment>')
             .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (!gl_FrontFacing) normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);')
             .replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb *= 0.8;')
-            .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (!gl_FrontFacing) totalEmissiveRadiance += diffuseColor.rgb * 0.45;'); };
-        cl.customProgramCacheKey = () => 'conscap' + (m0.customProgramCacheKey ? m0.customProgramCacheKey() : '');
+            .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (!gl_FrontFacing) totalEmissiveRadiance += diffuseColor.rgb * 0.45;');
+        };
+        const baseKey = m0.customProgramCacheKey && m0.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? m0.customProgramCacheKey() : '';
+        cl.customProgramCacheKey = () => 'conscap2|' + baseKey;
       }
-      o.material = cl; rig.clones.push(o, m0, cl);
+      const origSh = o.castShadow;
+      o.castShadow = false;
+      o.material = cl; rig.clones.push(o, m0, cl, origSh);
       if (!k && ((m0.emissive && m0.emissive.getHex() !== 0) || (m0.color && m0.color.getHex() === ch))) rig.details.push(o);
     });
   }
@@ -320,7 +341,7 @@ function buildRig(v, e, color) {
   }
   // ---- stage 4: roof skeleton ----
   // anchored to the MAIN roof: towers / chimneys / turrets make bTop taller than the eaves of the main hall
-  const mr = mainRoof(U, hs, bTop, rMax), rb = mr.base;
+  const mr = mainRoof(U, hs, bTop, rMax, e.type, era), rb = mr.base;
   const rh = Math.max(.25, Math.min(1.2, mr.top - rb)), n = Math.max(2, Math.round(sx2 * 1.3)), L = Math.sqrt(hf * hf + rh * rh), an = Math.atan2(rh, hf);
   rig.rBase = rb;
   const rm = era >= 4 ? M.iron : M.timber;
@@ -347,7 +368,7 @@ function popScale(a) { return a < .22 ? (a / .22) * 1.15 : a < .4 ? 1.15 - (a - 
 export function disposeConstruction(v) {
   const rig = v && v.cons; if (!rig) return;
   const c = rig.clones;
-  for (let i = 0; i < c.length; i += 3) { if (c[i].material === c[i + 2]) c[i].material = c[i + 1]; c[i + 2].dispose(); }
+  for (let i = 0; i < c.length; i += 4) { if (c[i].material === c[i + 2]) c[i].material = c[i + 1]; c[i].castShadow = c[i + 3]; c[i + 2].dispose(); }
   for (const o of rig.details) o.visible = true;
   if (rig.root) { rig.root.remove(rig.g); if (rig.root === v.root) { const U = v.root.userData; U.body.visible = true; U.roof.visible = true; U.body.scale.y = 1; U.roof.scale.y = 1; v.root.scale.setScalar(v.k || 1); } }
   // rig meshes share cached geometries/materials except the per-site cloth colour (cached too): nothing else to free
@@ -400,15 +421,21 @@ export function updateConstruction(v, e, p, dt, y, vis, ctx, forceActive = false
   let disp = cut;
   if (cut < 40 && rig.landT < .6) { const t = rig.landT; disp = cut - (cut - rig.prevCut) * Math.exp(-t * 11) * Math.cos(t * 17); }
   rig.cut = cut;
-  rig.planeB.constant = y + disp * vk;
+  rig.uCutB.value = y + disp * vk;
   U.body.visible = pe >= .35; U.body.scale.y = 1;
+  const wantSh = pe >= .72;
+  if (wantSh !== rig.shOn) {
+    rig.shOn = wantSh;
+    const c = rig.clones;
+    for (let i = 0; i < c.length; i += 4) c[i].castShadow = wantSh ? c[i + 3] : false;
+  }
   // details (owner colour, windows, glow) pop in during stage 4
   const nd = rig.details.length;
   for (let i = 0; i < nd; i++) { const on = pe >= Math.min(.93, .78 + i * .035); if (rig.details[i].visible !== on) { rig.details[i].visible = on; if (on && fx && fx.burst && rig.doneT < 0) { try { fx.burst('sdust', e.x, y + rig.bTop * .5 * vk, e.z); } catch (err) { /* */ } } } }
   // roof covering
   const rf = Math.max(0, Math.min(1, (pe - .82) / .13));
   U.roof.visible = pe >= .82; U.roof.scale.y = 1; U.roof.position.y = 0;
-  rig.planeR.constant = rf >= 1 ? y + 1e4 : y + (rig.rMin + (rig.rMax - rig.rMin) * rf) * vk;
+  rig.uCutR.value = rf >= 1 ? y + 1e4 : y + (rig.rMin + (rig.rMax - rig.rMin) * rf) * vk;
   if (U.spin) U.spin.visible = done;
   U.scaf.visible = false;
   // ---- rig pieces ----

@@ -5,7 +5,7 @@ import { dhypot } from './dmath.js';
 import { AGES, UNITS } from '../data.js';
 
 export const PICK_MAX = 2;
-export const HERO = 'kumandan', HERO_REST = 40, HERO_AURA_R = 9, HERO_AURA = 0.05;
+export const HERO = 'kumandan', HERO_REST = 120, HERO_AURA_R = 9, HERO_AURA = 0.05;
 
 // fx: the same keys as TECHS[].fx (see Game._mods)
 // (owner 2026-12-22: "özellik güçlendirmeleri aşırı güçlü olmamalı": every bonus here is a nudge of 3-8 %, never a win)
@@ -156,24 +156,30 @@ export function aiPowers(g) {
   }
 }
 
-// ---------- the commander: he never dies. Beaten, he is carried to the nearest town centre and rests there
-// (HERO_REST seconds, out of reach); without one he gets up where he fell, safe for a few seconds.
+// ---------- the commander: he never dies. (owner 2026-12-25: "kumandan bayılmalı, bayıldıktan sonra hasar almamalı, 2 dakika sonra ayağa
+// kalkmalı") Beaten, he faints and lies where he fell for HERO_REST seconds, then gets up at full health. While he lies there he counts as
+// garrisoned (HERO_LIES, no building has that id): every rule that skips a unit inside a building skips him too, so nobody can aim at him,
+// hit him, heal him or order him about, and whoever was striking him looks for the next foe.
+export const HERO_LIES = -1;
+export const fainted = (u) => !!u && u.type === HERO && !u.dead && !!u.garrisoned && u.heroT != null;
 export function heroFall(g, u) {
-  let tc = null, bd = 1e9;
-  for (const b of g.buildings) if (b.owner === u.owner && b.type === 'towncenter' && b.done && !b.dead) { const d = dhypot(b.x - u.x, b.z - u.z); if (d < bd) { bd = d; tc = b; } }
-  u.order = null; u.queue.length = 0; u.path = null; u.pk = null; u.targetId = null; u.state = 'idle'; u.anim = 'idle';
+  const sea = !!u.aboard || g.map.blocked[(u.z | 0) * g.map.size + (u.x | 0)] === 1;
+  u.order = null; u.queue.length = 0; u.path = null; u.pk = null; u.targetId = null; u.state = 'idle'; u.sheltered = 0;
   if (u.aboard) { const s = g.entities.get(u.aboard); if (s && s.cargo) { const i = s.cargo.indexOf(u.id); if (i >= 0) s.cargo.splice(i, 1); } delete u.aboard; }
-  if (tc) { u.hp = 1; u.x = tc.x; u.z = tc.z; u.garrisoned = tc.id; u.heroT = g.time + HERO_REST; }
-  else { const f = g._freeNear(u.x, u.z, u.owner); u.x = f.x; u.z = f.z; u.hp = Math.max(1, Math.round(u.maxHp * 0.4)); u.immT = g.time + 12; }
-  g.events.emit('heroFall', { e: u, building: tc });
+  if (sea) {   // his ship went down: he is washed up beside the nearest town centre, or on the nearest free ground
+    let tc = null, bd = 1e9;
+    for (const b of g.buildings) if (b.owner === u.owner && b.type === 'towncenter' && b.done && !b.dead) { const d = dhypot(b.x - u.x, b.z - u.z); if (d < bd) { bd = d; tc = b; } }
+    const f = tc ? g._freeNear(tc.x, tc.z + tc.size / 2 + 1.5, u.owner) : g._freeNear(u.x, u.z, u.owner); u.x = f.x; u.z = f.z;
+  }
+  u.hp = 1; u.garrisoned = HERO_LIES; u.heroT = g.time + HERO_REST; u.anim = 'die'; u.deathTime = g.time;
+  g.events.emit('heroFall', { e: u });
 }
 export function heroTick(g) {
   for (const u of g.units) {
-    if (u.type !== HERO || u.dead || !u.garrisoned || u.heroT == null) continue;
-    const tc = g.entities.get(u.garrisoned), gone = !tc || tc.dead;
-    if (!gone && g.time < u.heroT) { u.hp = Math.max(u.hp, Math.min(u.maxHp, Math.round(u.maxHp * (1 - (u.heroT - g.time) / HERO_REST)))); continue; }
-    const f = g._freeNear(u.x, u.z + (tc ? tc.size / 2 + 1.5 : 0), u.owner);
-    u.x = f.x; u.z = f.z; delete u.garrisoned; delete u.heroT; u.hp = gone ? Math.max(u.hp, Math.round(u.maxHp * 0.4)) : u.maxHp; u.immT = g.time + 3;
+    if (!fainted(u)) continue;
+    if (g.time < u.heroT) { u.hp = Math.max(u.hp, Math.min(u.maxHp, Math.round(u.maxHp * (1 - (u.heroT - g.time) / HERO_REST)))); continue; }
+    const tc = g.entities.get(u.garrisoned), f = g._freeNear(u.x, u.z + (tc ? tc.size / 2 + 1.5 : 0), u.owner);   // (tc: a match saved before 2026-12-25, when he rested inside)
+    u.x = f.x; u.z = f.z; delete u.garrisoned; delete u.heroT; delete u.deathTime; u.anim = 'idle'; u.hp = u.maxHp; u.immT = g.time + 3;
     g.events.emit('heroBack', { e: u });
   }
 }

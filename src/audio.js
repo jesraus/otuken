@@ -441,7 +441,24 @@ export class AudioManager {
     if (m.src) { const s = m.src; m.src = null; try { s.stop(); s.disconnect(); } catch (e) { /* */ } }
   }
   // the menu track on (the menu is up) or off (a game started); waits for the audio to be allowed
-  setMenuMusic(on) { this._menuWanted = !!on; this._menuApply(); }
+  setMenuMusic(on) { this._menuWanted = !!on; if (!on) this.menuVoice(null); this._menuApply(); }
+  // the "Yeni Oyun" screen: the sound of the picked place or people (assets/sfx/menu, made by tools/make-menu-sounds.py). One at a
+  // time: the last one fades as the next comes, clicking through quickly plays only the one that is stopped at; the song steps back.
+  menuVoice(name) {
+    try {
+      clearTimeout(this._mvT); const old = this._mv, ctx = this.ctx; this._mv = null; this._mvName = name;
+      if (old && ctx) { const t = ctx.currentTime; old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, .12); try { old.s.stop(t + .8); } catch (e) { /* over already */ } }
+      const back = () => { const m = this._menuMus; if (m && m.on) this._trackStart(m, MENU_LEVEL, 1.2); };
+      if (!name || !ctx) { if (old) back(); return; }
+      const file = 'menu/' + name, ready = this.buffers.has(file) ? Promise.resolve() : this._load(file);
+      this._mvT = setTimeout(async () => {
+        await ready; const buf = this.buffers.get(file); if (this._mvName !== name || !buf || ctx.state !== 'running' || this.background) return;
+        const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; g.gain.value = .85; s.connect(g); g.connect(this.gains.sfx); s.start(); const me = this._mv = { s, g };
+        if (this._menuMus && this._menuMus.on) this._trackStart(this._menuMus, MENU_LEVEL * .35, .3);
+        s.onended = () => { try { g.disconnect(); } catch (e) { /* */ } if (this._mv === me) { this._mv = null; back(); } };
+      }, 140);
+    } catch (e) { /* never break the menu for a sound */ }
+  }
   // the song of the menu: the player's own choice, kept for the next visit
   menuSong() {
     if (!this._song) { let id = null; try { id = localStorage.getItem(LS_SONG); } catch (e) { /* ignore */ } this._song = MENU_TRACKS.find((t) => t.id === id) || MENU_TRACKS[0]; }

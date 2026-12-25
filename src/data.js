@@ -33,7 +33,7 @@ export const UNITS = {
   madenci: U('madenci', 'Madenci Köylü', 'civil', 0, { food: 60, wood: 20 }, 20, 25, 3, 0, 2.2, 0, 1.5, 6, 1, {}, null, '⛏️', 'Yalnız taş, altın ve bor kazar; bu işte düz köylüden çok daha hızlıdır ve fazla taşır. Çıkar çıkmaz kendi ocağına en yakın madene gider, maden doluysa bir sonrakine. Bina kuramaz.'),
   spearman: U('spearman', 'Mızrakçı', 'infantry', 0, { food: 30, wood: 20 }, 18, 45, 4, 0, 2.3, 0, 1.4, 6, 1, { cavalry: 2.5 }, null, '🔱', 'Mızrak taşıyan ucuz piyade. Süvariye karşı güçlü.'),
   // (owner 2026-12-22) the commander every match starts with; never trained, never dies (src/sim/kut.js heroFall)
-  kumandan: U('kumandan', 'Kumandan', 'infantry', 0, {}, 0, 260, 13, 2, 2.7, 0, 1.4, 9, 0, { cavalry: 1.3 }, null, '👑', 'Ordunun başı. Yanındaki askerler %5 daha güçlü vurur. Ölmez: yenilince Şehir Merkezi’nde dinlenip geri döner.'),
+  kumandan: U('kumandan', 'Kumandan', 'infantry', 0, {}, 0, 260, 13, 2, 2.7, 0, 1.4, 9, 0, { cavalry: 1.3 }, null, '👑', 'Ordunun başı. Yanındaki askerler %5 daha güçlü vurur. Ölmez: yenilince bayılır, hasar almaz, 2 dakika sonra ayağa kalkar.'),
   swordsman: U('swordsman', 'Kılıççı', 'infantry', 1, { food: 45, gold: 25 }, 22, 60, 7, 1, 2.2, 0, 1.4, 6, 1, { building: 1.5, siege: 1.5 }, null, '⚔️', 'Kılıç ve kalkan taşıyan dengeli yakın dövüş askeri.'),
   archer: U('archer', 'Okçu', 'ranged', 1, { wood: 40, gold: 25 }, 22, 35, 5, 0, 2.3, 5, 1.8, 7, 1, { infantry: 1.4 }, 'arrow', '🏹', 'Türk yayıyla uzaktan ok atar. Piyadeye karşı etkili.'),
   lightcav: U('lightcav', 'Akıncı', 'cavalry', 1, { food: 60, gold: 15 }, 24, 60, 6, 0, 4.2, 0, 1.5, 8, 1, { ranged: 1.5, siege: 2.5 }, null, '🐎', 'Çok hızlı hafif atlı. Okçulara karşı güçlü.'),
@@ -128,12 +128,12 @@ export const isDropCamp = (type) => { const d = BUILDINGS[type]; return !!d && !
 
 // (owner 2026-12-23) the population limit: START_POP before the first house, every house adds HOUSE_POP in every age, MAX_POP at
 // most. A town center holds START_POP, a castle 20 (game.js _popCap)
-export const START_POP = 30, MAX_POP = 800, HOUSE_POP = 20;
+export const START_POP = 30, MAX_POP = 900, HOUSE_POP = 25;   // (owner 2026-12-25: 25 a house, 36 houses, 900 at most)
 // (owner 2026-12-24: "ev yaparken de en fazla yapılacak sınır yazsın") that many houses fill MAX_POP by themselves; no more can be laid
 export const MAX_HOUSES = MAX_POP / HOUSE_POP;
 export const BUILDINGS = {
   towncenter: B('towncenter', 'Şehir Merkezi', 0, { wood: 400, stone: 200 }, 90, 2400, 4, START_POP, ['villager'], ['basket', 'loom', 'wheelbarrow', 'feltvest', 'backpack'], RES.concat('bor'), 6, 7, 10, '🏛️', 'Köylü üretir, tüm kaynaklar teslim alınır, çağ atlanır ve ekonomi geliştirmeleri araştırılır. 30 kişiye yer verir, okla kendini savunur.'),
-  house: B('house', 'Ev', 0, { wood: 30 }, 15, 500, 2, HOUSE_POP, [], [], null, 0, 0, 4, '🏠', 'Nüfus sınırını yükseltir: her ev 20 kişilik yer açar. En fazla 40 ev kurabilirsin.'),
+  house: B('house', 'Ev', 0, { wood: 30 }, 15, 500, 2, HOUSE_POP, [], [], null, 0, 0, 4, '🏠', 'Nüfus sınırını yükseltir: her ev 25 kişilik yer açar. En fazla 36 ev kurabilirsin.'),
   farm: B('farm', 'Tarla', 1, { wood: 150 }, 30, 600, 3, 0, [], ['plow', 'crop', 'irrigation', 'fertilizer', 'thresher'], null, 0, 0, 3, '🌾', 'Ortada ambar, çevresinde 8 parsel: her parselde bir çiftçi ekip biçer, ürünü ambara taşır. Tarım geliştirmeleri ambarda araştırılır.'),
   barracks: B('barracks', 'Kışla', 0, { wood: 125 }, 30, 1200, 3, 0, ['spearman', 'swordsman', 'heavyinf', 'musketeer', 'yeniceri', 'rifleman', 'bayonet', 'guardsman', 'borulu', 'olumsuz', 'berserker', 'atesmizrak', 'huskarl'], ['drill', 'forcedmarch', 'bayonetdrill', 'guardregiment'], null, 0, 0, 6, '⚔️', 'Piyade birlikleri üretir (Mızrakçı, Kılıççı, Baltacı, Yeniçeri, Seçkin Okçu) ve piyade geliştirmeleri araştırır.'),
   archery: B('archery', 'Okçu Meydanı', 1, { wood: 150 }, 30, 1100, 3, 0, ['archer', 'crossbow', 'longbow', 'sharpshooter', 'seriarbalet', 'rumatesi'], [], null, 0, 0, 6, '🏹', 'Menzilli birlikler üretir (Okçu, Arbaletçi, Usta Okçu, Keskin Nişancı).'),

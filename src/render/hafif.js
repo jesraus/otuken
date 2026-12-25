@@ -105,6 +105,11 @@ export function guessTier(gl) {
 const KEY = 'otuken.gfx';
 export const savedTier = () => { try { const t = localStorage.getItem(KEY); return TIERS[t] ? t : null; } catch (err) { return null; } };
 export const saveTier = (t) => { try { localStorage.setItem(KEY, t); } catch (err) { /* private window */ } };
+// the picture's resolution that ran smoothly on this machine, for each tier
+const prs = () => { try { return JSON.parse(localStorage.getItem('otuken.pr')) || {}; } catch (err) { return {}; } };
+export const savedPr = (t) => { const v = +prs()[t]; return v >= .5 && v <= 2 ? v : 0; };
+export const savePr = (t, v) => { try { localStorage.setItem('otuken.pr', JSON.stringify({ ...prs(), [t]: v })); } catch (err) { /* private window */ } };
+export const startPr = (t) => Math.min(window.devicePixelRatio || 1, TIERS[t].pr, savedPr(t) || (t === 'high' ? 2 : 1));
 // the tier to start with: what the player picked, else what this machine managed last time, else a guess by its chip
 export function firstTier() {
   try {

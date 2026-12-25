@@ -73,27 +73,42 @@ function wolfSdf(x, y, z) {
 
 // surface nets over the box b0..b1: one vertex per cell the surface crosses (the mean of its edge crossings), one quad
 // per grid edge the surface crosses; normals from the field's gradient, so the mesh is smooth
+const SN_EDGES = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 0, 2, 1, 3, 4, 6, 5, 7, 0, 4, 1, 5, 2, 6, 3, 7]);
+const _snCv = new Float32Array(8);
 export function mesh(f, b0, b1, cell) {
   const nx = Math.ceil((b1[0] - b0[0]) / cell) + 1, ny = Math.ceil((b1[1] - b0[1]) / cell) + 1, nz = Math.ceil((b1[2] - b0[2]) / cell) + 1;
-  const V = new Float32Array(nx * ny * nz), at = (i, j, k) => i + nx * (j + ny * k);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) V[at(i, j, k)] = f(b0[0] + i * cell, b0[1] + j * cell, b0[2] + k * cell);
-  const cx = nx - 1, cy = ny - 1, cz = nz - 1, vid = new Int32Array(cx * cy * cz).fill(-1), pos = [];
-  const cAt = (i, j, k) => i + cx * (j + cy * k);
-  const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-  const cv = new Float32Array(8);
-  for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) {
-    let neg = 0;
-    for (let c = 0; c < 8; c++) { cv[c] = V[at(i + (c & 1), j + ((c >> 1) & 1), k + ((c >> 2) & 1))]; if (cv[c] < 0) neg++; }
-    if (neg === 0 || neg === 8) continue;
-    let sx = 0, sy = 0, sz = 0, n = 0;
-    for (const [a, b] of E) {
-      const va = cv[a], vb = cv[b];
-      if ((va < 0) === (vb < 0)) continue;
-      const t = va / (va - vb);
-      sx += (a & 1) + ((b & 1) - (a & 1)) * t; sy += ((a >> 1) & 1) + (((b >> 1) & 1) - ((a >> 1) & 1)) * t; sz += ((a >> 2) & 1) + (((b >> 2) & 1) - ((a >> 2) & 1)) * t; n++;
+  const nxy = nx * ny, V = new Float32Array(nxy * nz);
+  const b0x = b0[0], b0y = b0[1], b0z = b0[2];
+  for (let k = 0; k < nz; k++) {
+    const z = b0z + k * cell, zk = k * nxy;
+    for (let j = 0; j < ny; j++) {
+      const y = b0y + j * cell, row = zk + j * nx;
+      for (let i = 0; i < nx; i++) V[row + i] = f(b0x + i * cell, y, z);
     }
-    vid[cAt(i, j, k)] = pos.length / 3;
-    pos.push(b0[0] + (i + sx / n) * cell, b0[1] + (j + sy / n) * cell, b0[2] + (k + sz / n) * cell);
+  }
+  const cx = nx - 1, cy = ny - 1, cz = nz - 1, cxy = cx * cy, vid = new Int32Array(cxy * cz).fill(-1), pos = [];
+  const cv = _snCv;
+  for (let k = 0; k < cz; k++) {
+    const zk0 = k * nxy, zk1 = zk0 + nxy, czk = k * cxy;
+    for (let j = 0; j < cy; j++) {
+      const r00 = zk0 + j * nx, r10 = r00 + nx, r01 = zk1 + j * nx, r11 = r01 + nx, crow = czk + j * cx;
+      for (let i = 0; i < cx; i++) {
+        cv[0] = V[r00 + i]; cv[1] = V[r00 + i + 1]; cv[2] = V[r10 + i]; cv[3] = V[r10 + i + 1];
+        cv[4] = V[r01 + i]; cv[5] = V[r01 + i + 1]; cv[6] = V[r11 + i]; cv[7] = V[r11 + i + 1];
+        let neg = 0;
+        for (let c = 0; c < 8; c++) if (cv[c] < 0) neg++;
+        if (neg === 0 || neg === 8) continue;
+        let sx = 0, sy = 0, sz = 0, n = 0;
+        for (let e = 0; e < 24; e += 2) {
+          const a = SN_EDGES[e], b = SN_EDGES[e + 1], va = cv[a], vb = cv[b];
+          if ((va < 0) === (vb < 0)) continue;
+          const t = va / (va - vb);
+          sx += (a & 1) + ((b & 1) - (a & 1)) * t; sy += ((a >> 1) & 1) + (((b >> 1) & 1) - ((a >> 1) & 1)) * t; sz += ((a >> 2) & 1) + (((b >> 2) & 1) - ((a >> 2) & 1)) * t; n++;
+        }
+        vid[crow + i] = pos.length / 3;
+        pos.push(b0x + (i + sx / n) * cell, b0y + (j + sy / n) * cell, b0z + (k + sz / n) * cell);
+      }
+    }
   }
   const nor = new Float32Array(pos.length), e = cell * .5;
   for (let v = 0; v < pos.length; v += 3) {
@@ -104,20 +119,27 @@ export function mesh(f, b0, b1, cell) {
   const idx = [];
   const quad = (a, b, c, d) => {
     if (a < 0 || b < 0 || c < 0 || d < 0) return;
-    // wind it so its face looks the way the field's gradient does
-    const P = (q) => [pos[q * 3], pos[q * 3 + 1], pos[q * 3 + 2]];
-    const A = P(a), B = P(b), C = P(c);
-    const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+    // wind it so its face looks the way the field's gradient does (no per-quad array allocations)
+    const a3 = a * 3, b3 = b * 3, c3 = c * 3;
+    const ax = pos[a3], ay = pos[a3 + 1], az = pos[a3 + 2];
+    const ux = pos[b3] - ax, uy = pos[b3 + 1] - ay, uz = pos[b3 + 2] - az;
+    const vx = pos[c3] - ax, vy = pos[c3 + 1] - ay, vz = pos[c3 + 2] - az;
     const fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
-    const g = fx * (nor[a * 3] + nor[c * 3]) + fy * (nor[a * 3 + 1] + nor[c * 3 + 1]) + fz * (nor[a * 3 + 2] + nor[c * 3 + 2]);
+    const g = fx * (nor[a3] + nor[c3]) + fy * (nor[a3 + 1] + nor[c3 + 1]) + fz * (nor[a3 + 2] + nor[c3 + 2]);
     if (g >= 0) idx.push(a, b, c, a, c, d); else idx.push(a, c, b, a, d, c);
   };
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const v0 = V[at(i, j, k)] < 0;
-    // (the four cells round the edge must all be inside the grid)
-    if (i < cx && j > 0 && j < cy && k > 0 && k < cz && (V[at(i + 1, j, k)] < 0) !== v0) quad(vid[cAt(i, j - 1, k - 1)], vid[cAt(i, j, k - 1)], vid[cAt(i, j, k)], vid[cAt(i, j - 1, k)]);
-    if (j < cy && i > 0 && i < cx && k > 0 && k < cz && (V[at(i, j + 1, k)] < 0) !== v0) quad(vid[cAt(i - 1, j, k - 1)], vid[cAt(i - 1, j, k)], vid[cAt(i, j, k)], vid[cAt(i, j, k - 1)]);
-    if (k < cz && i > 0 && i < cx && j > 0 && j < cy && (V[at(i, j, k + 1)] < 0) !== v0) quad(vid[cAt(i - 1, j - 1, k)], vid[cAt(i, j - 1, k)], vid[cAt(i, j, k)], vid[cAt(i - 1, j, k)]);
+  for (let k = 0; k < nz; k++) {
+    const zk = k * nxy, czk = k * cxy, czk0 = czk - cxy;
+    for (let j = 0; j < ny; j++) {
+      const row = zk + j * nx, cj = j * cx, cj0 = cj - cx;
+      for (let i = 0; i < nx; i++) {
+        const v0 = V[row + i] < 0;
+        // (the four cells round the edge must all be inside the grid)
+        if (i < cx && j > 0 && j < cy && k > 0 && k < cz && (V[row + i + 1] < 0) !== v0) quad(vid[i + cj0 + czk0], vid[i + cj + czk0], vid[i + cj + czk], vid[i + cj0 + czk]);
+        if (j < cy && i > 0 && i < cx && k > 0 && k < cz && (V[row + nx + i] < 0) !== v0) quad(vid[i - 1 + cj + czk0], vid[i - 1 + cj + czk], vid[i + cj + czk], vid[i + cj + czk0]);
+        if (k < cz && i > 0 && i < cx && j > 0 && j < cy && (V[row + nxy + i] < 0) !== v0) quad(vid[i - 1 + cj0 + czk], vid[i + cj0 + czk], vid[i + cj + czk], vid[i - 1 + cj + czk]);
+      }
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

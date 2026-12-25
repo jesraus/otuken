@@ -118,7 +118,9 @@ html.theme3 #ui .m3-barroot > .m3-topbar { border: 0; border-image: none; backgr
 html.theme3 #ui .m3-barroot .kim { width: calc(400 * var(--p)); justify-self: start; }
 
 /* the right side: the live chat and the ranking, always in sight */
-.yan { position: absolute; z-index: 1; top: calc(158 * var(--p)); right: calc(30 * var(--p)); bottom: calc(94 * var(--p)); width: calc(430 * var(--p)); display: flex; flex-direction: column; border-radius: calc(10 * var(--p)); background: rgba(8, 14, 22, .63); overflow: hidden; pointer-events: auto; animation: ks-gir2 .8s ease-out .2s both; }
+.yan { position: absolute; z-index: 1; top: max(calc(158 * var(--p)), 46%); right: calc(30 * var(--p)); bottom: calc(94 * var(--p)); width: calc(430 * var(--p)); display: flex; flex-direction: column; border-radius: calc(10 * var(--p)); background: rgba(8, 14, 22, .63); overflow: hidden; pointer-events: auto; animation: ks-gir2 .8s ease-out .2s both; }
+/* (the panel stays below the bound giant: he is the picture; with nobody signed in there is nothing to read, so it is only as tall as its line) */
+.yan:has(> .m3-chat:not(.hidden) .gc-empty) { top: auto; }
 .yan-bas { flex: none; display: flex; align-items: center; gap: calc(24 * var(--p)); padding: calc(14 * var(--p)) calc(22 * var(--p)) 0; border-bottom: 1px solid rgba(160, 182, 198, .16); }
 #ui .yan-sekme { appearance: none; border: 0; background: none; box-shadow: none; margin: 0 0 -1px; padding: calc(4 * var(--p)) 0 calc(12 * var(--p)); border-bottom: 2px solid transparent; font: 600 max(13px, calc(20 * var(--p)))/1.25 var(--sans); color: #a5b4c0; cursor: pointer; }
 #ui .yan-sekme:hover { color: #e3eaef; } #ui .yan-sekme.on { color: #fff; border-bottom-color: #45b9c7; }

@@ -85,10 +85,13 @@ class Pool {
   }
 
   spawn(x, y, z, vx, vy, vz, r, g, b, a, size, life, grav, drag, grow) {
-    const i = this.next;
-    this.next = (this.next + 1) % this.max;
-    if (i + 1 > this.hi) this.hi = i + 1;
-    if (this.life[i] <= 0) this.alive++;
+    let i;
+    if (this.alive < this.max) {
+      i = this.alive++;
+    } else {
+      i = this.next;
+      this.next = (this.next + 1) % this.max;
+    }
     const i3 = i * 3, i4 = i * 4;
     this.pos[i3] = x; this.pos[i3 + 1] = y; this.pos[i3 + 2] = z;
     this.vel[i3] = vx; this.vel[i3 + 1] = vy; this.vel[i3 + 2] = vz;
@@ -105,14 +108,23 @@ class Pool {
       return;
     }
     const { pos, vel, life, maxLife, grav, drag, size, size0, grow, col, alpha0 } = this;
-    for (let i = 0; i < this.hi; i++) {
-      if (life[i] <= 0) continue;
+    // swap-with-last compaction keeps update and WebGL upload O(alive) across long matches
+    for (let i = 0; i < this.alive; ) {
       life[i] -= dt;
-      const i3 = i * 3;
       if (life[i] <= 0) {
-        size[i] = 0; col[i * 4 + 3] = 0; this.alive--;
+        const last = --this.alive;
+        if (i < last) {
+          const i3 = i * 3, l3 = last * 3, i4 = i * 4, l4 = last * 4;
+          pos[i3] = pos[l3]; pos[i3 + 1] = pos[l3 + 1]; pos[i3 + 2] = pos[l3 + 2];
+          vel[i3] = vel[l3]; vel[i3 + 1] = vel[l3 + 1]; vel[i3 + 2] = vel[l3 + 2];
+          col[i4] = col[l4]; col[i4 + 1] = col[l4 + 1]; col[i4 + 2] = col[l4 + 2]; col[i4 + 3] = col[l4 + 3];
+          alpha0[i] = alpha0[last]; size[i] = size[last]; size0[i] = size0[last];
+          life[i] = life[last]; maxLife[i] = maxLife[last];
+          grav[i] = grav[last]; drag[i] = drag[last]; grow[i] = grow[last];
+        }
         continue;
       }
+      const i3 = i * 3;
       const d = Math.max(0, 1 - drag[i] * dt);
       vel[i3] *= d; vel[i3 + 2] *= d;
       vel[i3 + 1] = vel[i3 + 1] * d - grav[i] * dt;
@@ -122,11 +134,23 @@ class Pool {
       const k = life[i] / maxLife[i];
       col[i * 4 + 3] = alpha0[i] * Math.min(1, k * 2.2);
       size[i] = size0[i] * (1 + grow[i] * (1 - k));
+      i++;
     }
-    this.aPos.needsUpdate = true;
-    this.aCol.needsUpdate = true;
-    this.aSize.needsUpdate = true;
-    this.geo.setDrawRange(0, this.hi);
+    const n = this.alive;
+    this.hi = n;
+    this.geo.setDrawRange(0, n);
+    if (n > 0) {
+      if (this.aPos.addUpdateRange) {
+        this.aPos.clearUpdateRanges(); this.aPos.addUpdateRange(0, n * 3);
+        this.aCol.clearUpdateRanges(); this.aCol.addUpdateRange(0, n * 4);
+        this.aSize.clearUpdateRanges(); this.aSize.addUpdateRange(0, n);
+      }
+      this.aPos.needsUpdate = true;
+      this.aCol.needsUpdate = true;
+      this.aSize.needsUpdate = true;
+    } else {
+      this.next = 0;
+    }
   }
 
   dispose() {

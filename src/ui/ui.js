@@ -18,7 +18,7 @@ import { ask, askInput, askOpen, deleteConfirmText } from './ask.js';
 import { canSignOut, confirmLogout } from './menu-shared.js';
 import { interruptedEntry } from './notice-ui.js';
 import { tr, LANG, setLang, loc, pn } from '../i18n.js';
-import { graphPanel } from './graphs-ui.js';
+import { buildStatsTableHtml, mountStatsModal, mountGameOverModal } from './istatistik.js';
 import { isIdleMilitary } from '../input.js';
 import { withBusy, busyOn, showBusy, hideBusy, afterPaint, showLoading, hideLoading } from './busy.js';
 import { playerScore } from '../sim/history.js';
@@ -27,7 +27,7 @@ import { ArmyPanels } from './army-panels.js';
 import { mapStage, mapThumb, stepper } from './harita-secimi.js';
 import { ageChoice, PowerBar, civPicker, civOptions, civTitle, civFlag, drawCivs, leaderIcon } from './kut-ui.js';
 import { TacticBar, bindWar, lairDef, lairDots, lairPanel, serpentDef } from './war-ui.js';
-import { titanOf, CIVS, ageName } from '../sim/kut.js';
+import { titanOf, CIVS, ageName, fainted } from '../sim/kut.js';
 import { onWay } from '../sim/ferry.js';
 import { RITE_S, ritualReady } from '../sim/rites.js';
 const titanIcon = (civ, type) => { const k = 'u-' + civ + '-' + type; return IMG_ICONS.has(k) ? ico(k) : ''; };
@@ -232,7 +232,7 @@ export class UI {
     this.heroBtn.onclick = (ev) => { this._click(); this.app.input?.goHero(ev.shiftKey); };
     this._tip(this.heroBtn, () => {
       const h = this._hero, g = this.game; const rest = h && h.garrisoned && h.heroT != null ? Math.max(0, Math.ceil(h.heroT - g.time)) : 0;
-      return { name: tr('Kumandana git') + ' (M)', desc: rest ? tr('Yaralı, Şehir Merkezinde dinleniyor. {0} saniye sonra geri döner.', rest) : tr('Kamera kumandanına gider ve onu seçer. Kısayol: M') };
+      return { name: tr('Kumandana git') + ' (M)', desc: rest ? tr('Bayıldı. {0} saniye sonra ayağa kalkar, bu sırada hasar almaz.', rest) : tr('Kamera kumandanına gider ve onu seçer. Kısayol: M') };
     });
     top.append(this.heroBtn);
     this.idleMilEl = el('button', 'tbtn idlebtn hidden', ico('u-spearman') + '<b>0</b>');
@@ -601,7 +601,7 @@ export class UI {
   }
   // signed in with Google (required to play) and the account's profile is here
   _signedIn() { if (TEST_MODE) return true; if (LOCAL_PROFILE) return !!safe(() => this.app.getProfile(), false); return !!safe(() => this.app.cloud && this.app.cloud.loggedIn && this.app.getProfile(), false); }
-  _menuMain(note) {
+  _menuMain(note) { this.app.audio?.menuVoice?.(null);
     this._closeLobby();
     if (draftMain) return draftMain(this, note);
     // nothing is playable before signing in with Google (one account = one player)
@@ -709,10 +709,11 @@ export class UI {
       };
       holder._src = null; const c = mapPreview(type, S.enemies | 0, previewClimate(S.climate), put); if (c) put(c);
     };
-    const stage = mapStage(box, { S, types: MAP_TYPES, names: MAP_TYPE_TR, desc: MAP_DESC, facts: MAP_FACTS, click, relief });
+    const voice = (n) => this.app.audio?.menuVoice?.(n);   // (the picked place or people is heard)
+    const stage = mapStage(box, { S, types: MAP_TYPES, names: MAP_TYPE_TR, desc: MAP_DESC, facts: MAP_FACTS, click, relief, voice });
     const side = el('section', 'sf-yan'), right = el('div', 'sf-liste'); side.append(el('h2', '', tr(sandbox ? 'Serbest Oyun' : 'Yeni Oyun')), right); box.append(side);   // (the list scrolls if it must, the two buttons stay under it)
     const row = (label, key, opts, after, host = right) => host.append(stepper(label, S, key, opts, click, after));
-    right.append(civPicker(S, click));
+    right.append(civPicker(S, click, voice));
     row(tr('Harita Boyutu'), 'mapSize', [[192, tr('Minik')], [256, tr('Küçük')], [320, tr('Orta')], [384, tr('Büyük')], [448, tr('Çok Büyük')], [512, tr('Dev')]], null, stage.own);   // (what belongs to the map stands with the map)
     row(tr('İklim'), 'climate', CLIMATE_OPTS, stage.paint, stage.own);
     row(tr('Düşman Sayısı'), 'enemies', sandbox ? [[0, '0'], [1, '1'], [2, '2'], [3, '3']] : [[1, '1'], [2, '2'], [3, '3']], stage.paint);
@@ -1165,8 +1166,8 @@ export class UI {
       if (p.owner === this._me()) { if (!p.dev) this.showAgeUp(p.age); }   // (developer mode switches skip the cinematic; game.js emits the single notify toast for allies/rivals)
       this.cardSig = null;
     });
-    on('heroFall', (p) => { if (p.e?.owner === this._me()) this.toast(p.building ? tr('Kumandanın yaralandı. Şehir Merkezi’nde dinleniyor, birazdan döner.') : tr('Kumandanın yaralandı ama ayakta.'), 'warn', p.e.x, p.e.z); });
-    on('heroBack', (p) => { if (p.e?.owner === this._me()) this.toast(tr('Kumandanın yeniden savaşa hazır.'), 'good', p.e.x, p.e.z); });
+    on('heroFall', (p) => { if (p.e?.owner === this._me()) this.toast(tr('Kumandanın bayıldı. 2 dakika sonra ayağa kalkacak.'), 'warn', p.e.x, p.e.z); });
+    on('heroBack', (p) => { if (p.e?.owner === this._me()) this.toast(tr('Kumandanın ayağa kalktı, savaşa hazır.'), 'good', p.e.x, p.e.z); });
     bindWar(this, on);
     on('power', (p) => { if (p.owner !== this._me() && this.game.isEnemy(this._me(), p.owner) && this.game.isVisibleAt?.(p.x, p.z) !== false) this.pings.push({ x: p.x, z: p.z, t: performance.now(), big: true }); });
     this._leftBannered = new Set();
@@ -1417,7 +1418,7 @@ export class UI {
     if (this.heroBtn) {
       const h = this._hero; this.heroBtn.classList.toggle('hidden', !h || !!this.app.demo);
       if (h && this._heroCiv !== (p.civ || 'turk')) { this._heroCiv = p.civ || 'turk'; this.heroBtn.querySelector('.hb-yuz').innerHTML = leaderIcon(this._heroCiv); }
-      if (h) { this.heroBtn.classList.toggle('rest', !!h.garrisoned && h.heroT != null); this.heroBtn.querySelector('i').style.width = Math.round(100 * h.hp / (h.maxHp || 1)) + '%'; }
+      if (h) { const lies = fainted(h), left = lies ? fmtTime(Math.max(0, Math.ceil(h.heroT - this.game.time))) : ''; this.heroBtn.classList.toggle('rest', lies); if (this.heroBtn.dataset.kalan !== left) this.heroBtn.dataset.kalan = left; this.heroBtn.querySelector('i').style.width = Math.round(100 * h.hp / (h.maxHp || 1)) + '%'; }
     }
     if (this.idleMilEl) {
       this.idleMilEl.classList.toggle('hidden', !idleMil || !!this.app.demo || !!p.defeated);
@@ -1544,9 +1545,9 @@ export class UI {
       run: () => this._pickAge(p.age + 1, (ids) => tcs().some((b) => safe(() => g.ageUp(b.id, ids), false))),
     };
   }
-  // (owner 2026-12-22) an age-up asks for its blessings first (the tutorial does not)
+  // (owner 2026-12-22) an age-up asks for its blessings first (the tutorial too, since 2026-12-25)
   _pickAge(age, go) {
-    if (this.game?.cfg?.tutorial) return go([]);
+    if (this.game?.cfg?.tutorial && !this.tut) return go([]);
     ageChoice(this, age, go); return true;
   }
   // ready / aging / not yet: the look of the age-up button (about 8 times a second, so a click shows at once)
@@ -1703,16 +1704,23 @@ export class UI {
     if (this.mode !== 'hud' || !this.game) return;
     if (this.tut) safe(() => this.tut.frame(dt));
     this.acc += dt; this.mmAcc += dt;
-    if (this.acc >= 0.125) {
-      this.acc = 0;
+    // (eight times a second, a third of the panels per picture: all of it at once was a hitch of its own. A long frame does everything)
+    if (this.acc >= 0.125) { this.acc = 0; this._part = 1; }
+    const all = dt >= 0.125, part = this._part | 0; if (part) this._part = part < 3 ? part + 1 : 0;
+    if (part === 1) {
       safe(() => this._refreshTop());
       safe(() => this._refreshSel());
       safe(() => this._refreshCard());
+    }
+    if (part === 2 || (all && part)) {
       safe(() => this._refreshGroups());
       safe(() => this.army?.refresh());
       safe(() => this.powers?.refresh());
       safe(() => this.tactics?.refresh());
       safe(() => this._tipKeep());
+    }
+    if (part === 3 || (all && part)) {
+      if (all) this._part = 0;
       if (this.tut) safe(() => this.tut.tick());
       if (this.techTiles && (this.techT = (this.techT || 0) + 1) % 2 === 0) safe(() => this._refreshTech());
       const paused = this.gameMenuVisible();
@@ -1722,7 +1730,7 @@ export class UI {
       safe(() => this._syncPauseMenu());
       if (this.game.over && !this.gameOverShown) this.showGameOver(!!this.game.over.won);
     }
-    if (this.mmAcc >= 0.1) { this.mmAcc = 0; safe(() => this._drawMinimap()); }
+    if (this.mmAcc >= 0.1 && (all || !part)) { this.mmAcc = 0; safe(() => this._drawMinimap()); }
   }
 
   _qprog(q) {
@@ -1823,7 +1831,7 @@ export class UI {
       // stone and gold mines never run out (src/sim/game.js): no misleading "350 / 350"
       const endless = e.kind === 'resource' && (e.type === 'stone' || e.type === 'gold');
       if (ht) {
-        const txt = lair ? lair.text : fog ? tr('Sisin içinde') : endless ? `∞ ${tr('Sınırsız {0}', RES_NAME[NATURE[e.type]?.res] || '')}` : res ? `${Math.ceil(e.amount)} / ${Math.ceil(e.maxAmount || e.amount)} ${RES_NAME[NATURE[e.type]?.res] || ''}` : tr('{0} / {1} can', Math.ceil(e.hp), Math.ceil(e.maxHp));
+        const txt = lair ? lair.text : fog ? tr('Sisin içinde') : endless ? `∞ ${tr('Sınırsız {0}', RES_NAME[NATURE[e.type]?.res] || '')}` : res ? `${Math.ceil(e.amount)} / ${Math.ceil(e.maxAmount || e.amount)} ${RES_NAME[NATURE[e.type]?.res] || ''}` : fainted(e) ? tr('Baygın, {0} sonra kalkar', fmtTime(Math.max(0, Math.ceil(e.heroT - this.game.time)))) : tr('{0} / {1} can', Math.ceil(e.hp), Math.ceil(e.maxHp));
         if (ht.textContent !== txt) ht.textContent = txt;
       }
       const st = this._selStats;
@@ -1904,7 +1912,7 @@ export class UI {
       if (e.type === 'transport' || Array.isArray(e.cargo)) s.push(`<span>${ico('u-transport')} <b>${(e.cargo || []).length}/${cargoCap(e)}</b></span>`);
       if (e.type === 'transport' && e.owner === this._me()) { const w = onWay(this.game, e).length; if (w) s.push(`<span>${tr('Yolda: <b>{0}</b>', w)}</span>`); }
       if (e.carry && e.carry.amount > 0) s.push(`<span>${RES_ICON[e.carry.type] || ico('x-cargo')} <b>${Math.floor(e.carry.amount)}</b></span>`);
-      s.push(`<span>${tr('Durum')}: <b>${STATE_TR[e.state] || e.state || '-'}</b></span>`);
+      s.push(`<span>${tr('Durum')}: <b>${fainted(e) ? tr('Baygın') : STATE_TR[e.state] || e.state || '-'}</b></span>`);
     } else if (e.kind === 'building' && this._fogged(e)) {
       if (d.popCap) s.push(`<span>${ico('r-pop')} <b>+${d.popCap}</b></span>`);
       s.push(tr('<span style="color:var(--dim)">Ne olup bittiğini görmek için oraya git.</span>'));
@@ -2206,7 +2214,7 @@ export class UI {
     let sig = this.page + '|' + (this.app.input?.placing || '') + '|' + (p?.age ?? 0) + '|' + (p?.techs?.size ?? 0) + '|' + (p?.bell ? 1 : 0) + '|' + ents.length + '|';
     if (ents.some(e => e.type === 'towncenter')) sig += this.ageBtn?.disabled ? 'aging|' : '';
     if (ents.length) {
-      sig += ents.map((x) => x.id + ':' + x.type + (x.done ? 'd' : 'u') + (x.locked ? 'L' : '') + (x.lv || '') + (x.queue ? x.queue.map((q) => q.kind + q.id).join(';') : '') + (x.form || '')).join(',');
+      sig += ents.map((x) => x.id + ':' + x.type + (x.done ? 'd' : 'u') + (x.locked ? 'L' : '') + (x.lv || '') + (fainted(x) ? 'F' : '') + (x.queue ? x.queue.map((q) => q.kind + q.id).join(';') : '') + (x.form || '')).join(',');
     }
     if (sig !== this.cardSig) { this.cardSig = sig; this._renderCard(ents); if (this.tut) safe(() => this.tut.applyHl()); }
     for (const b of this.buttons) {
@@ -2225,7 +2233,7 @@ export class UI {
     const later = (age) => (age | 0) > (g.players[this._me()]?.age | 0);
     if (!g || !ents || !ents.length) return slots;
     const first = ents[0];
-    if (first.owner !== this._me()) return slots;
+    if (first.owner !== this._me() || (ents.length === 1 && fainted(first))) return slots;
     const p = g.players[this._me()], ids = ents.map((e) => e.id);
     const afford = (cost) => safe(() => g.canAfford(this._me(), cost), true);
     const sb = (g.cfg?.sandbox ? 2 : 1) * (g.eco ? g.eco() : 1); // sandbox: player 0 builds/trains/researches 2x faster (sim)
@@ -3051,27 +3059,8 @@ export class UI {
   }
   _statsPlayers(showAll) { const g = this.game, me = this._me(), isSpec = !!g.players?.[me]?.spectator; return g.players.filter((p) => !p.spectator && (showAll || isSpec || p.id === me || this._ally(me, p.id) || g.over || this._enemyKnown(p))); }
   _statsName(p) { return p.id === this._me() ? tr('Sen') : this.game?.mp ? this._pname(p.id) : tr('Rakip ') + p.id; }
-  _graphs(m, showAll) { safe(() => m.append(graphPanel(this.game, this._statsPlayers(showAll).map((p) => ({ id: p.id, name: this._statsName(p) })))), null); }
   _statsTable(showAll) {
-    const g = this.game, ps = this._statsPlayers(showAll);
-    const row = (label, fn) => `<tr><td>${label}</td>${ps.map((p) => `<td>${fn(p)}</td>`).join('')}</tr>`;
-    const st = (p) => p.stats || {};
-    let h = '<table class="st"><tr><th></th>' + ps.map((p) => `<th>${civFlag(p.civ, PLAYER_COLORS[p.id] ?? 0xffffff)}${p.id === this._me() ? tr('Sen') : this.game?.mp ? esc(this._pname(p.id)) + ` <small>T${this._teamOf(p.id)}</small>` : tr('Rakip ') + p.id}${p.defeated ? ' ' + demir('skull') : ''}</th>`).join('') + '</tr>';
-    h += row(tr('Skor'), (p) => `<b style="color:var(--gold)">${this._score(p)}</b>`);
-    h += row(tr('Çağ'), (p) => this._ageNm(p.age, p.civ) || p.age);
-    // (players 2026-11-22) what each side has right now: soldiers (ships included) and villagers
-    const now = this._armyNow();
-    h += row(tr('Ordu (şu an)'), (p) => now.army[p.id] || 0);
-    h += row(tr('Köylü (şu an)'), (p) => now.vil[p.id] || 0);
-    for (const r of RES_LIST) h += row(`${RES_ICON[r]} ${tr('Toplanan {0}', RES_NAME[r])}`, (p) => Math.floor(st(p).gathered?.[r] || 0));
-    h += row(tr('Eğitilen Birim'), (p) => st(p).unitsTrained || 0);
-    h += row(tr('Kaybedilen Birim'), (p) => st(p).unitsLost || 0);
-    h += row(tr('Öldürülen Düşman'), (p) => st(p).kills || 0);
-    h += row(tr('İnşa Edilen Bina'), (p) => st(p).buildingsBuilt || 0);
-    h += row(tr('Kaybedilen Bina'), (p) => st(p).buildingsLost || 0);
-    h += row(tr('Yıkılan Düşman Binası'), (p) => st(p).razed || 0);
-    h += row(tr('Araştırma'), (p) => (typeof st(p).techs === 'number' ? st(p).techs : p.techs?.size || 0));
-    return h + '</table>';
+    return safe(() => buildStatsTableHtml(this, showAll), '');
   }
   _armyNow() {
     const army = {}, vil = {};
@@ -3156,12 +3145,7 @@ export class UI {
   }
   showStats() {
     if (!this.game) return;
-    this.modalLocked = false; this.techTiles = null;
-    this.modalEl.innerHTML = '';
-    const m = el('div', 'modal panel t3-over', `<h2>${tr('İstatistikler')}</h2><div style="color:var(--dim)">${tr('Süre: {0} · Rakipler yalnızca keşfedildiğinde listelenir', fmtTime(this.game.time || 0))}</div>${this._statsTable(false)}`);
-    this._graphs(m, false);
-    const b = el('button', 'mbtn small', tr('Kapat')); b.onclick = () => { this._click(); this._closeModal(); };
-    const bs = el('div', 'm-btns'); bs.append(b); m.append(bs); this.modalEl.append(m); this.modalEl.classList.remove('hidden');
+    mountStatsModal(this);
   }
   showGameOver(won) {
     if (this.gameOverShown || !this.game) return;
@@ -3171,20 +3155,12 @@ export class UI {
     this.modalEl.innerHTML = '';
     if (this.tut && this.game.cfg?.tutorial) { const tm = safe(() => this.tut.gameOver(won), null); if (tm) { this.modalEl.append(tm); this.modalEl.classList.remove('hidden'); return; } }
     if (this.game.mp) won = this._mpWon(won);
-    const isSpec = !!(this.game.players && this.game.players[this._me()] && this.game.players[this._me()].spectator);
-    const wt = this.game.mp ? this._winTeam() : null, wtxt = wt != null ? tr('Takım {0} kazandı! ', wt) : '';
-    const headHtml = isSpec
-      ? `<h1 class="win">${tr('MAÇ BİTTİ')}</h1><div style="color:var(--dim)">${wtxt}${tr('Süre: {0}', fmtTime(this.game.time || 0))}</div>`
-      : `<h1 class="${won ? 'win' : 'lose'}">${won ? tr('ZAFER') : tr('YENİLGİ')}</h1><div style="color:var(--dim)">${wtxt}${won ? (this.game.mp ? tr('Takımın tüm rakipleri alt etti.') : tr('Tüm rakiplerini alt ettin. Uygarlığın çağlara damga vurdu.')) : tr('Uygarlığın tarihe karıştı.')} · ${tr('Süre: {0}', fmtTime(this.game.time || 0))}</div>`;
-    const m = el('div', 'modal panel t3-over', `${headHtml}${this._statsTable(true)}`);
-    this._graphs(m, true);
-    const bs = el('div', 'm-btns'); m.append(bs);
-    const btn = (t, fn, cls = '') => { const b = el('button', 'mbtn small ' + cls, t); b.onclick = () => { this._click(); fn(b); }; bs.append(b); };
     const cfg = this.game.cfg;
-    if (!this.app.net) btn(tr('Yeniden Oyna'), (b) => withBusy(b, () => { this._closeModal(true); this.app.newGame({ ...cfg, seed: (Math.random() * 1e9) | 0 }); }, { paint: true, loading: tr('Dünya kuruluyor'), ready: () => this._matchReady(), card: () => this._loadCard(cfg, mapPreview(cfg.mapType, cfg.enemies | 0, previewClimate(cfg.climate))) }), 'primary');
-    btn(tr('Haritayı İzle'), () => { safe(() => this.app.recordGame?.(this.game, true)); this._closeModal(true); if (!this.app.net) { this.game.spectate = true; safe(() => this.app.setPaused?.(false)); } this.toast?.(tr('👁 Tüm harita açıldı — izleme modu'), 'info'); });
-    btn(tr('Ana Menü'), () => { this._closeModal(true); if (this.app.net) safe(() => this.app.leaveMultiplayer ? this.app.leaveMultiplayer() : this.app.net.close?.()); safe(() => this.app.toMenu?.()); this.showMenu(); });
-    this.modalEl.append(m); this.modalEl.classList.remove('hidden');
+    const actions = [];
+    if (!this.app.net) actions.push({ label: tr('Yeniden Oyna'), cls: 'primary', onClick: (b) => withBusy(b, () => { this._closeModal(true); this.app.newGame({ ...cfg, seed: (Math.random() * 1e9) | 0 }); }, { paint: true, loading: tr('Dünya kuruluyor'), ready: () => this._matchReady(), card: () => this._loadCard(cfg, mapPreview(cfg.mapType, cfg.enemies | 0, previewClimate(cfg.climate))) }) });
+    actions.push({ label: tr('Haritayı İzle'), cls: '', onClick: () => { safe(() => this.app.recordGame?.(this.game, true)); this._closeModal(true); if (!this.app.net) { this.game.spectate = true; safe(() => this.app.setPaused?.(false)); } this.toast?.(tr('👁 Tüm harita açıldı — izleme modu'), 'info'); } });
+    actions.push({ label: tr('Ana Menü'), cls: '', onClick: () => { this._closeModal(true); if (this.app.net) safe(() => this.app.leaveMultiplayer ? this.app.leaveMultiplayer() : this.app.net.close?.()); safe(() => this.app.toMenu?.()); this.showMenu(); } });
+    mountGameOverModal(this, won, actions);
   }
   // ------------------------------------------------------------------ technology tree
   _techBuildings() {

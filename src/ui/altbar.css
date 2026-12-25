@@ -1,0 +1,86 @@
+/* Ötüken - the bottom of the screen as one piece (owner 2026-12-25: "alt barlar güzel değil, bazı yazılar sığmıyor"). It was five loose
+   boxes with a sixth on top; now one low bar from the map to the orders, parted by thin grooves, under one worked metal edge. No row is
+   cut in half: the units are tiles, two or three whole rows of them. Loaded after oyma.css */
+html.theme3 .hud { --row-h: 214px; --bl-x: calc(8px + 736px * var(--bl-z)); --ab-bg: linear-gradient(180deg, rgba(22, 40, 47, .86), rgba(13, 25, 33, .86) 34%, rgba(8, 15, 23, .89));
+  --ab-edge: linear-gradient(180deg, #05080e 0 1px, #9fb2bd 1px 2px, #5c727f 2px 4px, #2c3b45 4px 6px, #05080e 6px 7px);
+  --ab-groove: linear-gradient(180deg, transparent, #05080e 14% 86%, transparent), linear-gradient(180deg, transparent, rgba(130, 158, 172, .34) 14% 86%, transparent);
+  /* the ram's horn of the steppe rugs, end to end */
+  --ab-horn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='12' fill='none' stroke='%2386a0ad' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M22 11V6M22 6c0-3-2-4.600-5-4.600-3.400 0-5.400 2-5.400 4.400 0 2 1.500 3.200 3.200 3.200 1.500 0 2.500-1 2.500-2.200M22 6c0-3 2-4.600 5-4.600 3.400 0 5.400 2 5.400 4.400 0 2-1.500 3.200-3.200 3.200-1.500 0-2.500-1-2.500-2.200M0 11h7M37 11h7'/%3E%3C/svg%3E"); }
+html.theme3 #ui .hudbl { bottom: 0; left: 0; width: 744px; gap: 0; }
+html.theme3 #ui .bottom { bottom: 0; gap: 0; --bw: 812px; }
+html.theme3 #ui .bottom .selpanel { width: 488px; }
+html.theme3 #ui :is(.hudbl .blrow, .hudbl .agepanel, .bottom .panel) { background: var(--ab-bg); }
+html.theme3 #ui .hudbl .blrow { position: relative; gap: 0; height: var(--row-h); box-shadow: 0 -3px 12px rgba(0, 0, 0, .34); }
+html.theme3 #ui .hudbl .blrow > .panel, html.theme3 #ui .bottom .panel, html.theme3 #ui .hudbl .agepanel { border: 0; border-image: none; border-radius: 0; box-shadow: none; }
+html.theme3 #ui .hudbl .blrow > .panel { background: none; }
+/* the metal edge along the top, one line over both halves */
+html.theme3 #ui .hudbl .blrow::before, html.theme3 #ui .bottom .panel::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 7px; pointer-events: none; background: var(--ab-edge); z-index: 2; }
+html.theme3 #ui .bottom .panel { position: relative; }
+/* the grooves between the parts */
+html.theme3 #ui .hudbl .blrow > :is(.respanel, .unitpanel) { background: linear-gradient(180deg, transparent, #05080e 14% 86%, transparent) 0 10px / 1px calc(100% - 14px) no-repeat, linear-gradient(180deg, transparent, rgba(130, 158, 172, .34) 14% 86%, transparent) 1px 10px / 1px calc(100% - 14px) no-repeat; }
+html.theme3 #ui .bottom .panel:not(.empty) { background: linear-gradient(180deg, transparent, #05080e 14% 86%, transparent) 0 10px / 1px calc(100% - 14px) no-repeat, linear-gradient(180deg, transparent, rgba(130, 158, 172, .34) 14% 86%, transparent) 1px 10px / 1px calc(100% - 14px) no-repeat, var(--ab-bg); box-shadow: 0 -3px 12px rgba(0, 0, 0, .34); }
+html.theme3 #ui .bottom .card { border-right: 2px solid #4b606c !important; }
+
+/* the map: set into the bar */
+html.theme3 #ui .hudbl .minimap { padding: 13px 6px 6px 7px; }
+html.theme3 #ui .hudbl .minimap canvas { width: 194px; height: 194px; box-shadow: 0 0 0 1px #05080e, 0 0 0 2px #5c727f, 0 0 0 3px #05080e; margin: 0; }
+
+/* the stores */
+html.theme3 #ui .hudbl .respanel { width: 238px; padding: 13px 14px 6px 15px; }
+html.theme3 #ui .respanel .rtop { padding: 0 0 6px; } html.theme3 #ui .respanel .tbtn.idlebtn, html.theme3 #ui .respanel .tbtn.bellbtn { height: 33px; } html.theme3 #ui .respanel .tbtn.idlebtn img.gi { width: 29px; height: 29px; }
+html.theme3 #ui .respanel .rtop .res.pop { font-size: 17px; white-space: nowrap; }
+html.theme3 #ui .respanel > .res { font-size: 18px; } html.theme3 #ui .respanel .res > .i .gi { width: 25px; height: 25px; }
+
+/* the next age: one line on the bar's shoulder, its progress along the edge */
+html.theme3 #ui .hudbl .agepanel { position: relative; padding: 9px 9px 7px 16px; gap: 12px; align-self: flex-start; min-width: 520px; max-width: 100%; box-sizing: border-box; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); background: linear-gradient(180deg, rgba(150, 172, 184, .55), rgba(150, 172, 184, 0) 2px) no-repeat, var(--ab-bg); }
+html.theme3 #ui .agepanel .ainfo { gap: 5px; } html.theme3 #ui .agepanel .ahead { gap: 18px; align-items: center; } html.theme3 #ui .agepanel .ot { font-size: 19px; white-space: nowrap; }
+html.theme3 #ui .agepanel .acost { margin-left: auto; font-size: 15.5px; white-space: nowrap; } html.theme3 #ui .agepanel .acost .gi { width: 21px; height: 21px; vertical-align: -5px; }
+html.theme3 #ui .agepanel .obar { height: 5px; }
+html.theme3 #ui .agepanel .agebtn { width: 40px; height: 38px; margin: 0 5px 0 0; align-self: center; }
+
+/* the units: tiles, whole rows only */
+html.theme3 #ui .hudbl .unitpanel { position: relative; padding: 12px 8px 4px 13px; }
+html.theme3 #ui .unitpanel .up-head { display: none; }
+html.theme3 #ui .unitpanel .up-list { display: grid; grid-template-columns: repeat(auto-fill, 47px); grid-auto-rows: min-content; gap: 4px 5px; align-content: start; padding: 0; scroll-snap-type: y mandatory; scrollbar-width: thin; }
+html.theme3 #ui .unitpanel .up-grp { grid-column: 1 / -1; display: flex; align-items: center; margin: 0; padding: 0 2px 2px; height: 22px; box-sizing: border-box; background: none; border-bottom: 1px solid rgba(127, 149, 163, .24); border-radius: 0; font: 700 16px/1 var(--serif); scroll-snap-align: start; }
+html.theme3 #ui .unitpanel .up-grp:hover { color: #fff; border-bottom-color: #38b5c5; }
+html.theme3 #ui .unitpanel .up-gn { margin-left: auto; font: 700 14px/1 var(--sans); color: var(--ink); }
+html.theme3 #ui .unitpanel .up-row { position: relative; display: block; width: 47px; height: 47px; padding: 0; border: 0; background: none; }
+html.theme3 #ui .unitpanel .up-row .up-pick { display: block; width: 47px; height: 47px; padding: 0; border: 0; border-radius: 3px; background: var(--oy-key); box-shadow: var(--oy-rim); overflow: hidden; }
+html.theme3 #ui .unitpanel .up-row .up-pick:hover { box-shadow: var(--oy-rim-hot); }
+html.theme3 #ui .unitpanel .up-row .up-pick .gi { display: block; width: 43px; height: 43px; margin: 2px; object-fit: cover; }
+html.theme3 #ui .unitpanel .up-row .up-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html.theme3 #ui .unitpanel .up-row .up-n { position: absolute; right: 2px; bottom: 2px; min-width: 15px; padding: 1px 4px 2px; box-sizing: border-box; border-radius: 2px 0 0 0; background: rgba(5, 9, 15, .84); font: 700 14px/1 var(--sans); text-align: center; color: #f4f1e6; pointer-events: none; }
+html.theme3 #ui .unitpanel .up-row .up-q { position: absolute; left: 3px; top: 3px; padding: 0 3px 1px; border-radius: 2px; background: #1f7f8c; font: 700 12px/1.15 var(--sans); color: #fff; pointer-events: none; } html.theme3 #ui .unitpanel .up-row .up-q:empty { display: none; }
+html.theme3 #ui .unitpanel .up-row.none .up-pick { opacity: .5; }
+
+/* what is chosen */
+html.theme3 #ui .bottom .selpanel { padding: 15px 14px 8px 17px; gap: 13px; }
+html.theme3 #ui .portrait { flex-basis: 86px; height: 86px; margin-top: 6px; }
+html.theme3 #ui .selinfo { gap: 4px; } html.theme3 #ui .selname { font-size: 23px; line-height: 1.22; } html.theme3 #ui .scs { gap: 4px; } html.theme3 #ui .scs .sc { padding: 3px 7px; }
+html.theme3 #ui .selpanel .stats { font-size: 14px; gap: 2px 12px; } html.theme3 #ui .seldesc { font-size: 13.5px; line-height: 1.22; } html.theme3 #ui .selinfo:has(.scs) .seldesc { -webkit-line-clamp: 3; }
+html.theme3 #ui .multi { grid-template-columns: repeat(auto-fill, 41px); grid-auto-rows: 42px; gap: 4px; scroll-snap-type: y mandatory; } html.theme3 #ui .mu { width: 41px; height: 42px; scroll-snap-align: start; } html.theme3 #ui .mu .gi { width: 35px; height: 35px; }
+html.theme3 #ui .mg { height: 32px; } html.theme3 #ui .mg .gi { width: 25px; height: 25px; }
+
+/* the orders */
+html.theme3 #ui .bottom .card { padding: 9px 15px 2px 17px; gap: 6px; }
+
+@media (max-width: 1280px) { html.theme3 #ui .bottom .selpanel { width: 444px; } html.theme3 #ui .bottom { --bw: 768px; } }
+@media (max-width: 1000px) { html.theme3 #ui .bottom .selpanel { width: clamp(180px, calc(100vw / var(--zv, 1) - var(--bl-x) - 330px), 340px); } }
+
+/* (owner 2026-12-25: "çok ama çok az şeffaflaştır, okunmayacak yazıları düzenle, göz yoracak şeyleri kaldır") the ground shows through a
+   little; the wells behind the numbers stay dark, so every word keeps its contrast */
+html.theme3 #ui .scs .sc { background: rgba(5, 10, 17, .62); box-shadow: none; } html.theme3 #ui .scs .sc small, html.theme3 #ui .seldesc, html.theme3 #ui .hptxt { color: #c3ccd0; }
+html.theme3 #ui .cmd-empty { visibility: hidden; }
+html.theme3 #ui .respanel > .res + .res { border-top-color: rgba(127, 149, 163, .1); } html.theme3 #ui .agepanel .acost { color: #e9e4d6; }
+html.theme3 #ui .agepanel .acost :is(.no, .lack, .bad) { color: #ff9d86; }
+html.theme3 #ui .tac-bar { padding: 7px 10px 6px 14px; border: 0; border-image: none; border-radius: 0; background: var(--ab-bg); clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); box-shadow: none; }
+/* narrow windows and phones: the list of units makes room for what is chosen; both halves stay one bar */
+html.theme3.ui-w1140 #ui .bottom { --row-h: calc(214px * var(--bl-z)); } html.theme3.ui-w1140 #ui .bottom .cmd, html.theme3.ui-w1140 #ui .bottom .cmd-empty { width: 48px; height: 48px; } html.theme3.ui-w1140 #ui .bottom .card { padding: 8px 11px 0 13px; gap: 5px; }
+html.theme3.ui-w1140 #ui .portrait { flex-basis: 66px; height: 66px; } html.theme3.ui-w1140 #ui .selinfo { gap: 2px; } html.theme3.ui-w1140 #ui .selname { font-size: 20px; } html.theme3.ui-w1140 #ui .seldesc { -webkit-line-clamp: 2 !important; }
+html.theme3.ui-w1140 .hud { --bl-x: calc(1px + 445px * var(--bl-z)); } html.theme3.ui-w1140 #ui .hudbl { width: 445px; } html.theme3.ui-w1140 #ui .hudbl .unitpanel { display: none; }
+html.theme3.ui-w1140 #ui .hudbl .agepanel { min-width: 0; width: 445px; } html.theme3.ui-w1140 #ui .agepanel .acost { font-size: 14px; } html.theme3.ui-w1140 #ui .agepanel .ahead { gap: 8px; }
+html.theme3.ui-w1140 #ui .bottom .selpanel { width: min(440px, calc(100vw / var(--zv, 1) - var(--bl-x) - 292px)); min-width: 0; padding: 13px 10px 4px 13px; gap: 10px; }
+html.theme3.ui-w920 #ui .portrait { display: none; } html.theme3.ui-w920 #ui .bottom .cmd, html.theme3.ui-w920 #ui .bottom .cmd-empty { width: 44px; height: 42px; } html.theme3.ui-w920 #ui .bottom .card { padding: 6px 8px 0 10px; }
+html.theme3.ui-w920 #ui .selpanel .stats { display: none; }
+@media (max-height: 520px) { html.theme3 #ui .chatdock:not(.open) .chatfeed { display: none; } }

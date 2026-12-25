@@ -7,6 +7,7 @@ import { assetUrls } from '../cdn.js';
 const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
 // the pictures: assets/ui/haritalar/<type>.webp, and all of them small in one file (4 x 3, in this order)
 const ART = ['kraken', 'mountains', 'ergenekon', 'river', 'continent', 'highlands', 'plains', 'inlandsea', 'islands', 'nile', 'valley', 'random'];
+const SES = { islands: 'deniz', inlandsea: 'deniz', continent: 'deniz' };   // (their sound in assets/sfx/menu; the others by their own name)
 const at = (type) => { const i = Math.max(0, ART.indexOf(type)); return `${(i % 4) / 3 * 100}% ${((i / 4) | 0) / 2 * 100}%`; };
 export function mapThumb(type) { const t = el('div', 'su-thumb sf-kucuk'); t.style.backgroundPosition = at(type); return t; }
 
@@ -25,7 +26,7 @@ export function stepper(label, S, key, opts, click, after) {
   r.append(el('span', 'sf-ad', label), g); paint(); return r;
 }
 
-// the picture, the name and the strip. o: { S, types, names, desc, facts, click, relief(type, holder): paints the small real map }
+// the picture, the name and the strip. o: { S, types, names, desc, facts, click, voice(name): its sound, relief(type, holder): paints the small real map }
 export function mapStage(box, o) {
   const back = el('div', 'sf-resim'), text = el('section', 'sf-yer'), name = el('h1'), desc = el('p', 'sf-soz'), facts = el('ul', 'sf-bilgi'), table = el('div', 'sf-masa'), relief = el('div', 'sf-harita');
   back.setAttribute('aria-hidden', 'true'); table.append(relief); text.append(name, desc, facts, table);
@@ -44,7 +45,7 @@ export function mapStage(box, o) {
     table.classList.toggle('bos', t === 'random'); if (t !== 'random') o.relief(t, relief);
     const c = strip.querySelector('.su-card.on .su-thumb'); if (c) c._src = relief._src || null;   // (for the loading card)
   };
-  const pick = (t) => { o.click(); o.S.mapType = t; paint(); };
+  const pick = (t) => { o.click(); if (o.S.mapType !== t) o.voice(SES[t] || t); o.S.mapType = t; paint(); };
   for (const [t, nm] of o.types) { const b = el('button', 'su-card'); b.type = 'button'; b.dataset.t = t; b.title = o.desc[t] || ''; b.setAttribute('role', 'radio'); b.append(mapThumb(t), el('span', 'su-cname', nm)); b.onclick = () => pick(t); strip.append(b); }
   strip.onkeydown = (e) => { const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (!d) return; e.preventDefault(); const L = [...strip.children], i = L.findIndex((b) => b.dataset.t === shown), b = L[(i + d + L.length) % L.length]; pick(b.dataset.t); b.focus(); };
   const own = el('div', 'sf-yerayar'); text.append(own);
