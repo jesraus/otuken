@@ -1381,8 +1381,8 @@ export class Renderer {
     // how far inside a mountain a tile lies (0: not one)
     const deep = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) deep[i] = T[i] === 5 ? 9 : 0;
     for (let p = 1; p < 9; p++) for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x; if (deep[i] === 9 && ((x > 0 && deep[i - 1] === p - 1) || (x < N - 1 && deep[i + 1] === p - 1) || (z > 0 && deep[i - N] === p - 1) || (z < N - 1 && deep[i + N] === p - 1))) deep[i] = p; }
-    const kaya = this.patchMaterial(rockMaterial(KD), { hide: true }), bitki = (sway) => this.patchMaterial(leafMaterial(KD.snowy), { sway, hide: true });
-    const dry = cOf([0xc9a25a, 0xb88a46, 0xd8b878]), blade = cOf(KD.blade), reed = cOf(KD.blade).map((c) => c.lerp(new THREE.Color(0x7d8a3a), 0.35)), leafy = cOf(KD.leaf, .85), A = N * N, ot = bitki(0.26);
+    const kaya = this.patchMaterial(rockMaterial(KD), { hide: true }), bitki = (sway, grass) => this.patchMaterial(leafMaterial(KD.snowy, grass), { sway, hide: true });
+    const dry = cOf([0xc9a25a, 0xb88a46, 0xd8b878]), blade = cOf(KD.blade), reed = cOf(KD.blade).map((c) => c.lerp(new THREE.Color(0x7d8a3a), 0.35)), leafy = cOf(KD.leaf, .85), A = N * N, ot = bitki(0.26, true);
     const clump = (x, z, k) => vnoise(x * 0.21 + k, z * 0.21 + k * 1.7);
     // [model, how many, colours, size from, to, sink, radius, group, casts a shadow, material, where(tile, x, z, soil)]
     const L = [
@@ -1490,6 +1490,7 @@ export class Renderer {
       const me = g.me ?? 0;
       if (dmg > 0 && target && target.owner >= 0 && !this._night && (target.owner === me || g.isEnemy(me, target.owner))) this.dmgNums.add(target.id, px, py + (target.kind === 'building' ? 1.2 : 0.7), pz, dmg, target.owner === me, this._c.dist, this._fv);
       if (proj === 'cannonball') { this.fx.burst('explosion', px, py, pz); this.fx.burst('flash', px, py, pz); this.fx.burst('debris', px, py - 0.4, pz); this.fx.burst('dust', px, py - 0.5, pz); return; }
+      if (proj === 'alevkusu') { jolt(TIER.shot * 1.6, px, pz); this.fx.burst('explosion', px, py, pz); this.fx.burst('flash', px, py, pz); this.fx.burst('debris', px, py, pz); this.fx.burst('dust', px, py - .4, pz); return; }
       if (proj === 'stone') { this.fx.burst('dust', px, py, pz); this.fx.burst('debris', px, py - 0.4, pz); this.fx.burst('stone', px, py, pz); }
       if (target && target.kind === 'building') this.fx.burst(proj ? 'dust' : 'spark', px, py, pz);
       else if (target && target.kind === 'unit') {
@@ -2062,7 +2063,7 @@ export class Renderer {
     }
   }
 
-  // a screenshot for a @claude feedback line : draws the scene again and copies the canvas in the same
+  // a screenshot for a @nuve feedback line : draws the scene again and copies the canvas in the same
   // task (the WebGL buffer is still intact then, no preserveDrawingBuffer needed), downscaled to maxW, as a JPEG
   // data URL; null when it fails. The HUD (HTML) is not in it.
   snapshot(maxW = 960, q = 0.6) {

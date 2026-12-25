@@ -22,7 +22,7 @@ export function stepper(label, S, key, opts, click, after) {
   v.type = 'button'; v.tabIndex = -1; v.append(txt, dots); v.onclick = () => go(1);
   g.append(arrow(-1, tr('önceki')), v, arrow(1, tr('sonraki')));
   r.tabIndex = 0; r.setAttribute('role', 'spinbutton'); r.setAttribute('aria-label', label); r.setAttribute('aria-valuemin', 0); r.setAttribute('aria-valuemax', opts.length - 1);
-  r.onkeydown = (e) => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); go(d); } };
+  r.onkeydown = (e) => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, ' ': 1, Enter: 1 }[e.key]; if (d) { e.preventDefault(); go(d); } };
   r.append(el('span', 'sf-ad', label), g); paint(); return r;
 }
 

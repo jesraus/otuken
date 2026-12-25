@@ -1,4 +1,4 @@
-// Ötüken - the owner's admin queue for Claude: the @claude feedback lines with the owner's decisions (the same data as
+// Ötüken - the owner's admin queue for Claude: the @nuve feedback lines with the owner's decisions (the same data as
 // the /admin page, srv/admin.mjs), read straight from Firestore; can mark a line done.
 //   node tools/read-admin.mjs [--status approved|new|rejected|done|all] [--json]   (default: approved)
 //   node tools/read-admin.mjs --done <id> ["note"]

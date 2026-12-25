@@ -395,7 +395,7 @@ html:not(.touch).theme3 .menu-box.setup { max-height: calc(94vh / var(--zv, 1));
 .theme3 .mn-item b { color: var(--gold-hi); }
 .theme3 .mn-item.on { background: var(--t3-on); }
 .theme3 .mn-on > .mpinput { color: transparent; caret-color: var(--ink); }
-.theme3 .mn-claude > .mpinput, .theme3 .mn-claude > .mpinput:focus { border-color: var(--gold); box-shadow: none; }
+.theme3 .mn-nuve > .mpinput, .theme3 .mn-nuve > .mpinput:focus { border-color: var(--gold); box-shadow: none; }
 .theme3 .mn-count { background: var(--t3-plaque); border-color: var(--t3-card-edge); color: var(--dim); box-shadow: var(--t3-shadow-sm); }
 .theme3 .mn-count.near { color: var(--gold-hi); border-color: var(--gold); }
 .theme3 .mn-count.over { color: #ff9a92; border-color: #c75a52; }

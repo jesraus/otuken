@@ -10,9 +10,9 @@ void main(){
 	vec3 a = texture2D( t, v + vec2( -.5, -.5 ) * p ).rgb, b = texture2D( t, v + vec2( .5, -.5 ) * p ).rgb, c = texture2D( t, v + vec2( -.5, .5 ) * p ).rgb, d = texture2D( t, v + vec2( .5, .5 ) * p ).rgb;
 	float lm = L( m ), la = L( a ), lb = L( b ), lc = L( c ), ld = L( d );
 	float lo = min( lm, min( min( la, lb ), min( lc, ld ) ) ), hi = max( lm, max( max( la, lb ), max( lc, ld ) ) );
-	if ( hi - lo < max( .035, hi * .10 ) ) { gl_FragColor = vec4( clamp( m + ( m - ( a + b + c + d ) * .25 ) * .35, 0.0, 1.0 ), 1.0 ); return; }
+	if ( hi - lo < max( .035, hi * .10 ) ) { gl_FragColor = vec4( clamp( m + clamp( ( m - ( a + b + c + d ) * .25 ) * .22, -.04, .04 ), 0.0, 1.0 ), 1.0 ); return; }
 	vec2 g = vec2( ( lc + ld ) - ( la + lb ), ( la + lc ) - ( lb + ld ) );
-	g = clamp( g / ( min( abs( g.x ), abs( g.y ) ) + max( ( la + lb + lc + ld ) * .03, .008 ) ), -6.0, 6.0 ) * p;
+	g = clamp( g / ( min( abs( g.x ), abs( g.y ) ) + max( ( la + lb + lc + ld ) * .03, .008 ) ), -8.0, 8.0 ) * p;
 	vec3 e = .5 * ( texture2D( t, v - g * .1667 ).rgb + texture2D( t, v + g * .1667 ).rgb );
 	vec3 f = e * .5 + .25 * ( texture2D( t, v - g * .5 ).rgb + texture2D( t, v + g * .5 ).rgb );
 	float lf = L( f );

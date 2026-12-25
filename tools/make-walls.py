@@ -1,4 +1,4 @@
-# Ötüken - the walls, corner towers, archer towers and gates of the three wall ages: clean hand-laid shapes dressed in
+# Ötüken - the walls, corner towers, archer towers and gates of the four wall ages: clean hand-laid shapes dressed in
 # the drawn pictures (no generated mesh: straight edges, few triangles, one picture per set).
 #   python tools/make-walls.py <dir with the drawings> <out dir>            (numpy + Pillow)
 # Writes <out>/<set>.glb: one mesh per piece, all with the same picture. Units are tiles, the ground is y = 0.
@@ -44,7 +44,64 @@ def kat(m, w, ys, k, face, part, beam, floor):
             banner(o, 0, y - .1, y - 1.35, w * .62, w + .12)
         four(m, f); top(m, g, y + .06, floor)
 
-# ---------- the three sets ----------
+# ---------- the four sets ----------
+def kutuk(m, x, z, r, y0, y1, tip, name='direk'):   # an upright log, six-sided, sharpened to a point
+    c = [(x + r * np.cos(a), z + r * np.sin(a)) for a in np.arange(6) * np.pi / 3]
+    for i in range(6):
+        (xa, za), (xb, zb) = c[(i + 1) % 6], c[i]; u = i / 6
+        m.quad([(xa, y1, za), (xb, y1, zb), (xb, y0, zb), (xa, y0, za)], name, [(u, 0), (u + 1 / 6, 0), (u + 1 / 6, 1), (u, 1)]); m.tri([(x, y1 + tip, z), (xb, y1, zb), (xa, y1, za)], name, [(u + .08, 0), (u + 1 / 6, .12), (u, .12)])
+def kalas(m, a, b, t, name='kiris'):   # a beam of thickness t from a to b
+    a, b = np.array(a, float), np.array(b, float); d = b - a; d /= np.linalg.norm(d); s = np.cross(d, (0, 1, 0) if abs(d[1]) < .9 else (0, 0, 1)); s /= np.linalg.norm(s); n = np.cross(s, d); s *= t; n *= t
+    for p, q in ((s, n), (n, -s), (-s, -n), (-n, s)): m.quad([tuple(a + p + q), tuple(b + p + q), tuple(b + p - q), tuple(a + p - q)], name)
+# (owner 2026-12-25: "surların çağlara göre gelişme sırası yanlış, en kötüden en iyiye göre gelişmeli") the first and poorest: rough stakes
+# rammed into the ground and tied to a rail, no stone, no roofed towers; then kazik, toprak, tas
+def cit():
+    A = Atlas(SRC, 'kazik', size=(512, 512)); A.kind = {**dict.fromkeys('gal kiris direk kapi kapi2 zemin sur'.split(), 'ahsap'), 'cati': 'saz'}; A.cut('sur', 'sur', [(467, 278), (634, 266), (634, 823), (467, 839)], 200, 300)
+    A.cut('gal', 'okcu', [(402, 178), (520, 178), (520, 262), (402, 258)], 120, 128); A.cut('cati', 'okcu', (240, 50, 522, 172), 200, 130); A.cut('kiris', 'okcu', (345, 664, 490, 686), 150, 34); A.cut('direk', 'okcu', (500, 590, 519, 800), 20, 200)
+    A.cut('zemin', 'okcu', (345, 690, 495, 800), 100, 100); A.cut('bayrak', 'kapi', (490, 340, 536, 440), 24, 24); A.flat('koyu', (46, 29, 18)); im = A.pack(); M = {}
+    B = (1.72, 1.98, 1.6, 1.86, 1.6, 1.98, 1.72)
+    def lay(m, c, back):
+        for s0, s1 in ((c[0], min(c[1], 0.)), (max(c[0], 0.), c[1])):
+            if s1 - s0 < 1e-4: continue
+            G = Face(m, 'sur', (lambda x, b=s1 <= 0: 1 + x / 2 if b else x / 2), lin(2.4, 0)); k = (s0, s1); K = Face(m, 'kiris', lambda x: (x + 1) / 2, lin(1.36, 1.2)); K.block(-1, 1, 1.2, 1.36, .23, .1, 'tb', clip=k)
+            for i in range(-1, 8):      # the stakes, of uneven height (the same seen from the back); the thickest carries the rail
+                post = i in (-1, 7); w = .16 if post else .121; cx = (0. if i < 0 else 2.) if post else .16 + .12 + i * .24; cx -= 0 if s1 > 0 else 2; ys = 2.02 if post else B[i]; r = w * 1.04; tp = .2 if post else .26
+                if cx + r <= s0 + 1e-4 or cx - r >= s1 - 1e-4: continue
+                p = [(cx - r, 0.), (cx - r * .5, r * .87), (cx + r * .5, r * .87), (cx + r, 0.)]; X = min(max(cx, s0), s1)
+                for (xa, za), (xb, zb) in zip(p, p[1:]):
+                    xa, xb = max(xa, s0), min(xb, s1)
+                    if xb - xa < 1e-4: continue
+                    m.quad([(xa, ys, za), (xb, ys, zb), (xb, 0, zb), (xa, 0, za)], 'sur', [(G.u(xa), G.v(ys)), (G.u(xb), G.v(ys)), (G.u(xb), 1), (G.u(xa), 1)]); m.tri([(X, ys + tp, 0), (xb, ys, zb), (xa, ys, za)], 'sur', [(G.u(X), .1), (G.u(xb), .2), (G.u(xa), .2)])
+    M.update(walls(A, lay, .2))
+    k = M['kose'] = Mesh(A)
+    for x, z, h in ((-.2, -.2, 2.5), (.2, -.2, 2.35), (-.2, .2, 2.4), (.2, .2, 2.62), (0, 0, 2.9)): kutuk(k, x, z, .2, 0, h, .34)
+    four(k, lambda o: (kalas(o, (-.44, 1.95, .4), (.44, 1.95, .4), .07), kalas(o, (-.44, .8, .4), (.44, .8, .4), .07))); flag(k, 0, 3.1, 0, .8)
+    def kule(m, ys):
+        w = .95; h = 5.1 + .35 * len(ys)
+        def ayak(o):
+            kutuk(o, w, w, .15, 0, h + 1.9, 0)
+            for a, b in ((.25, 2.2), (2.3, h - .35)): kalas(o, (-w, a, w), (w, b, w), .07); kalas(o, (w, a, w - .1), (-w, b, w - .1), .07)
+            for y in (2.25, h - .12): kalas(o, (-w - .2, y, w), (w + .2, y, w), .1)
+            g = w * 1.26; F = half(o, 'gal', g, h, h + .85, lin(h + .85, h, .45, 1)); sides(F, 0, g, h, h + .8, g); o.quad([(g, h + .8, -g), (-g, h + .8, -g), (-g, h, -g), (g, h, -g)][::-1], 'zemin'); sides(half(o, 'kiris', g, h + .74, h + .88), 0, g + .04, h + .74, h + .88, g + .05, z0=g - .06, sd='tb')
+        four(m, ayak); top(m, w * 1.26, h + .02); m.quad([(-w * 1.26, h, w * 1.26), (w * 1.26, h, w * 1.26), (w * 1.26, h, -w * 1.26), (-w * 1.26, h, -w * 1.26)], 'koyu')
+        for x in (-.26, .26): kalas(m, (x, 0, w + .62), (x, h, w * 1.26 + .04), .05)      # the ladder
+        for i in range(1, 11): t = i / 11; z = w + .62 + (w * .26 + .04 - .62) * t; kalas(m, (-.3, h * t, z), (.3, h * t, z), .035)
+        kat(m, w * .96, ys, 1, 'gal', (.42, 1), 'kiris', 'zemin'); roof(m, w * 1.42, h + 1.85, h + 2.75, 'cati', TRI(A, 'cati', (240, 50, 522, 172), (512, 55), (252, 168), (521, 158))); flag(m, 0, h + 2.75, 0, .9)
+    for n, ys in (('okcu', ()), ('okcu1', (2.4,)), ('okcu2', (1.8, 3.5))): M[n] = Mesh(A); kule(M[n], ys)
+    g = M['kapi'] = Mesh(A)
+    for s in (1, -1):
+        kutuk(g, s * 1.42, 0, .24, 0, 3.1, .3); kutuk(g, s * 1.42, -.42, .15, 0, 2.2, .24); kutuk(g, s * 1.42, .42, .15, 0, 2.2, .24)
+        kalas(g, (s * 1.42, 1.5, -.5), (s * 1.42, 1.5, .5), .08)
+        x0, x1 = (.1, 1.2) if s > 0 else (-1.2, -.1); h = 1.95; lf = Mesh(A)      # a leaf of stakes, open towards the front
+        for i in range(5): kutuk(lf, .12 + i * .23, 0, .115, .08, h - .1 * (i % 2), .2)
+        for y in (.55, 1.45): kalas(lf, (0, y, .13), (1.12, y, .13), .06)
+        c, n = np.cos(np.radians(64)), np.sin(np.radians(64)); f = lambda p: (-1.2 + p[0] * c - p[2] * n, p[1], .1 + p[0] * n + p[2] * c)
+        if s < 0: g.join(lf, f)
+        else: k = Mesh(A); k.join(lf, f); k.P = [(-p[0], p[1], p[2]) for p in k.P]; k.P = [k.P[i - i % 3 + (0, 2, 1)[i % 3]] for i in range(len(k.P))]; k.U = [k.U[i - i % 3 + (0, 2, 1)[i % 3]] for i in range(len(k.U))]; g.join(k, lambda p: p)
+    kalas(g, (-1.75, 2.75, 0), (1.75, 2.75, 0), .13); kalas(g, (-1.6, 2.4, 0), (1.6, 2.4, 0), .08)
+    for t in (0, 2): o = Mesh(A); banner(o, 0, 2.72, 1.75, .4, .16); g.join(o, turn(t))
+    return im, M
+
 def kazik():
     A = Atlas(SRC, 'kazik'); A.kind = {**dict.fromkeys('gal orme gov kiris direk kapi kapi2 kopru korkuluk zemin perde kiremit altin'.split(), 'ahsap'), 'sur': 'ahsap', 'ayak': 'tas', 'cati': 'saz'}; A.cut('sur', 'sur', [(467, 278), (634, 266), (634, 823), (467, 839)], 250, 400)
     A.cut('gal', 'okcu', [(402, 178), (520, 178), (520, 262), (402, 258)], 120, 128); A.cut('orme', 'kapi', (82, 316, 172, 388), 150, 76)
@@ -191,13 +248,15 @@ def toprak():
         banner(o, 0, y1 - .15, y0 - .28, .36, .4); g.join(o, turn(2) if back else (lambda p: p))
     leaves(g, 1.14, 2.34, 'kapi', 'kapi2'); return im, M
 
+def gri(p):   # cut grey stone (the sandy drawing stood too near the rammed earth of the age before); the red band stays
+    p = boya(p); h, s, v = np.moveaxis(np.array(p.convert('HSV'), float), 2, 0); k = 1 - np.clip((s - 135) / 25, 0, 1); g = (v * .94)[..., None] * np.array([.985, .99, 1.0]); a = np.array(p, float) * .97; t = (.74 * k)[..., None]; return Image.fromarray((a + (g - a) * t).clip(0, 255).astype(np.uint8))
 def tas():
-    A = Atlas(SRC, 'tas'); A.kind = {**dict.fromkeys('gal orme gov kiris direk kapi kapi2 kopru korkuluk zemin perde kiremit altin'.split(), 'ahsap'), 'sur': 'tas', 'ayak': 'tas', 'cati': 'ahsap', 'mazgal': 'tas', 'tabla': 'tas', 'kemer': 'tas', 'cini': 'tas', 'kusak': 'tas', 'gov': 'tas', 'zemin': 'tas', 'altin': 'tas'}; A.cut('sur', 'sur', [(478, 300), (646, 290), (646, 835), (478, 846)], 250, 400, boya); A.cut('mazgal', 'kapi', (323, 248, 441, 342), 170, 90)
-    A.cut('gov', 'okcu', [(439, 345), (516, 345), (516, 937), (439, 928)], 104, 740, boya); A.cut('ayak', 'okcu', [(439, 928), (516, 937), (516, 1002), (425, 990)], 104, 100); A.cut('tabla', 'okcu', (383, 262, 515, 283), 150, 34, boya)
-    A.cut('cati', 'okcu', (300, 54, 520, 196), 220, 213); A.cut('direk', 'kapi', (64, 372, 93, 600), 26, 190); A.cut('zemin', 'kule', [(277, 480), (493, 500), (493, 700), (277, 690)], 110, 110); A.cut('altin', 'kapi', (177, 60, 183, 105), 10, 60)
-    A.cut('kapi', 'kapi', (340, 441, 512, 932), 210, 400); A.cut('kapi2', 'kapi', (512, 441, 686, 932), 210, 400); A.cut('kemer', 'kapi', (302, 342, 512, 440), 210, 98, boya); A.cut('cini', 'kapi', (304, 445, 332, 930), 26, 300, boya)
+    A = Atlas(SRC, 'tas'); A.kind = {**dict.fromkeys('gal orme gov kiris direk kapi kapi2 kopru korkuluk zemin perde kiremit altin'.split(), 'ahsap'), 'sur': 'tas', 'ayak': 'tas', 'cati': 'ahsap', 'mazgal': 'tas', 'tabla': 'tas', 'kemer': 'tas', 'cini': 'tas', 'kusak': 'tas', 'gov': 'tas', 'zemin': 'tas', 'altin': 'tas'}; A.cut('sur', 'sur', [(478, 300), (646, 290), (646, 835), (478, 846)], 250, 400, gri); A.cut('mazgal', 'sur', [(500, 560), (620, 556), (620, 640), (500, 644)], 120, 84, gri)
+    A.cut('gov', 'okcu', [(439, 345), (516, 345), (516, 937), (439, 928)], 104, 740, gri); A.cut('ayak', 'okcu', [(439, 928), (516, 937), (516, 1002), (425, 990)], 104, 100, gri); A.cut('tabla', 'okcu', (383, 262, 515, 283), 150, 34, gri)
+    A.cut('cati', 'okcu', (300, 54, 520, 196), 220, 213); A.cut('direk', 'kapi', (64, 372, 93, 600), 26, 190); A.cut('zemin', 'kule', [(277, 480), (493, 500), (493, 700), (277, 690)], 110, 110, gri); A.cut('altin', 'kapi', (177, 60, 183, 105), 10, 60)
+    A.cut('kapi', 'kapi', (340, 441, 512, 932), 210, 400); A.cut('kapi2', 'kapi', (512, 441, 686, 932), 210, 400); A.cut('kemer', 'kapi', (302, 342, 512, 440), 210, 98, gri); A.cut('cini', 'kapi', (304, 445, 332, 930), 26, 300, gri)
     A.cut('kusak', 'kapi', (96, 402, 266, 450), 160, 45, boya); A.cut('bayrak', 'kapi', (160, 520, 212, 640), 24, 24); A.flat('koyu', (38, 30, 26)); im = A.pack(); M = {}
-    H = 3.12; v = lin(H + .06, 0); ST = ((0, .245, 0.), (.245, .5, .125), (.5, .755, .235), (.755, 1, .33))      # the merlon's steps: height from, to, how far in
+    H = 3.12; v = lin(H + .06, 0); ST = ((0, .8, 0.), (.8, 1, -.05))      # (owner 2026-12-25: the stepped ones looked broken) an even merlon under a cap stone: height from, to, how far in
     def merlon(m, x, y, w, h, z1, z0, clip=(-9, 9), back=True):
         F = Face(m, 'mazgal', lin(x - w / 2, x + w / 2), lin(y + h, y))
         for a, b, i in ST:
@@ -210,8 +269,10 @@ def tas():
             G = Face(m, 'sur', (lambda x, b=s1 <= 0: 1 + x / 2 if b else x / 2), v); k = (s0, s1)
             G.block(-1, 1, 0, .69, .4, clip=k, z1b=.5); G.block(-1, 1, .69, .7, .4, .2, 't', clip=k, cap='ayak'); G.block(-1, 1, .69, 2.5, .33, clip=k); G.block(-1, 1, 2.48, 2.56, .37, .3, 'tb', clip=k); G.block(-1, 1, 2.56, 2.86, .345, clip=k); G.block(-1, 1, 2.86, H - .02, .395, 0, 'tb', clip=k)
             G.block(-.23, .23, .56, H + .02, .42, 0, 'lrt', clip=k, cap='direk')
-            merlon(m, -1 if s1 <= 0 else 1, H - .02, 1.36, .76, .37, .19, k)
+            for i in range(-2, 3): merlon(m, i * 2 / 3 * .75 if 0 else i / 2, H - .02, .3, .6, .39, .17, k)
+            G.block(-1, 1, H - .02, H + .2, .36, .17, 't', clip=k); m.quad([(s1, H + .2, .17), (s0, H + .2, .17), (s0, H - .02, .17), (s1, H - .02, .17)], 'zemin')
     M.update(walls(A, lay, .4))
+    for n in M: M[n].P = [(p[0], p[1] * 1.13, p[2]) for p in M[n].P]      # (the highest of the four)
     def tower(m, w, hb, cut, k=1.):
         f0 = .74 * k; y1 = f0 + hb; four(m, lambda o: sides(half(o, 'ayak', w * 1.3, 0, f0), 0, w * 1.3, 0, f0, w * 1.08, z1b=w * 1.3)); top(m, w * 1.09, f0, 'koyu'); pw = .27 * w
         V = lin(y1, f0) if not cut else (lambda y: float(np.interp(y, [f0, y1], [.55, 0])))
@@ -221,26 +282,26 @@ def tas():
             a = w + (g - w) * (i + 1) / n; h = .15 * k
             def lip(o, a=a, y=y, h=h): sides(half(o, 'tabla', a, y, y + h), 0, a, y, y + h, a); b = a - (g - w) / n; o.quad([(-a, y, a), (a, y, a), (b, y, b), (-b, y, b)], 'zemin')
             four(m, lip); y += h
-        top(m, g, y); mw = g * .8
+        top(m, g, y); mw = g * .3
         def par(o):
-            for s in (-1, 1): merlon(o, s * g * .5, y, mw, .56 * k, g - .02, g - .16)
+            for s in (-.85, 0, .85): merlon(o, s * g, y, mw, .56 * k, g - .02, g - .16)
             p = .1 * k; i = w * .86; o.quad([(i - 2 * p, y + 1.25 * k, i), (i, y + 1.25 * k, i), (i, y, i), (i - 2 * p, y, i)], 'direk'); o.quad([(-i, y + 1.25 * k, i), (-i + 2 * p, y + 1.25 * k, i), (-i + 2 * p, y, i), (-i, y, i)], 'direk')
             o.quad([(i - 2 * p, y + 1.25 * k, i - 2 * p), (i - 2 * p, y + 1.25 * k, i), (i - 2 * p, y, i), (i - 2 * p, y, i - 2 * p)], 'direk'); o.quad([(-i + 2 * p, y + 1.25 * k, i), (-i + 2 * p, y + 1.25 * k, i - 2 * p), (-i + 2 * p, y, i - 2 * p), (-i + 2 * p, y, i)], 'direk')
         four(m, par); ry = y + 1.25 * k; rh = 1.35 * k * w / .8 if w > .7 else 1.0 * k; roof(m, w * 1.24, ry, ry + rh, 'cati', TRI(A, 'cati', (300, 54, 520, 196), (512, 60), (312, 189), (517, 180))); flag(m, 0, ry + rh, 0, k, 'altin')
-    M['kose'] = Mesh(A); tower(M['kose'], .58, 3.0, 1, .8); 
+    M['kose'] = Mesh(A); tower(M['kose'], .62, 3.5, 1, .84); 
     for n, ys in (('okcu', ()), ('okcu1', (4.3,)), ('okcu2', (3.0, 5.3))): M[n] = Mesh(A); tower(M[n], .84, 6.5 + .35 * len(ys), 0); kat(M[n], .84, ys, 1, 'kusak', (0, 1), 'tabla', 'zemin')
-    g = M['kapi'] = Mesh(A); t = Mesh(A); tower(t, .54, 3.25, 1, .8)
+    g = M['kapi'] = Mesh(A); t = Mesh(A); tower(t, .58, 3.7, 1, .82)
     for s in (1, -1): g.join(t, shift(s * 1.66))
     for back in (0, 1):
         o = Mesh(A); y0, y1 = 2.5, 3.5
         for s in (1, -1):
             F = Face(o, 'kemer', (lambda x, s=s: 1 - s * x / 1.32), lin(y1, y0)); a = lambda x0, x1: (x0, x1) if s > 0 else (-x1, -x0); F.block(*a(0, 1.32), y0, y1, .36); F.block(*a(0, 1.32), y1 - .47, y1, .41, .3, 'tb'); x = a(1.12, 1.32)
-            o.quad([(x[0], y0, .36), (x[1], y0, .36), (x[1], 0, .36), (x[0], 0, .36)], 'cini'); i = s * 1.12; q = [(i, y0, .36), (i, y0, 0), (i, 0, 0), (i, 0, .36)]; o.quad(q if s < 0 else [q[1], q[0], q[3], q[2]], 'cini'); merlon(o, s * .52, y1, .86, .62, .39, .22)
+            o.quad([(x[0], y0, .36), (x[1], y0, .36), (x[1], 0, .36), (x[0], 0, .36)], 'cini'); i = s * 1.12; q = [(i, y0, .36), (i, y0, 0), (i, 0, 0), (i, 0, .36)]; o.quad(q if s < 0 else [q[1], q[0], q[3], q[2]], 'cini'); [merlon(o, s * x, y1, .3, .6, .39, .2) for x in (.25, .75, 1.2)]
         o.quad([(-1.32, y1 - .01, 0), (1.32, y1 - .01, 0), (1.32, y1 - .01, .41), (-1.32, y1 - .01, .41)], 'zemin'); o.quad([(-1.32, y0, .36), (1.32, y0, .36), (1.32, y0, 0), (-1.32, y0, 0)], 'koyu')
         for s in (1, -1): banner(o, s * 1.66, 3.1, 1.55, .36, .6)
         g.join(o, turn(2) if back else (lambda p: p))
     leaves(g, 1.12, 2.48, 'kapi', 'kapi2'); return im, M
 
 os.makedirs(OUT, exist_ok=True)
-for n, f in (('kazik', kazik), ('toprak', toprak), ('tas', tas)):
+for n, f in (('cit', cit), ('kazik', kazik), ('toprak', toprak), ('tas', tas)):
     if not ONLY or n in ONLY: print(n); save(OUT, n, *f(), faces=lambda m: m[:3] not in ('duz', 'kol'))      # (a tile of a wall is open at both ends: looked at alone it shows its inside, so its faces stay as laid)

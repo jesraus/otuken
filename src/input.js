@@ -867,7 +867,9 @@ export class Input {
   // ---------- keyboard ----------
   onKeyDown(e) {
     const t = e.target;
-    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    // (a slider of the pause menu keeps the focus after it was moved: Esc and P must still work)
+    if (t && t.tagName === 'INPUT' && t.type === 'range' && (e.key === 'Escape' || e.key === 'p' || e.key === 'P')) t.blur();
+    else if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     // a confirmation dialog (src/ui/ask.js) is open: it owns the keyboard (it already swallows keys in the capture phase)
     try { if (this.app.ui && this.app.ui.askOpen && this.app.ui.askOpen()) return; } catch (err) { /* ignore */ }
     this.shift = e.shiftKey;

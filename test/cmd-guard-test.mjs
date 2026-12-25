@@ -52,5 +52,17 @@ ok(g.isUnlocked(0, 'building', 'house') && g.isUnlocked(0, 'unit', 'villager'), 
 for (let i = 0; i < 300; i++) g.update(1 / 30);
 ok(Number.isFinite(g.hash()), 'the game runs on');
 
+console.log('What is new (2026-12-25): the young kraken, the firebird ship, the snake men, the house limit');
+{
+  const h = new Game({ mapSize: 256, mapType: 'islands', enemies: 1, difficulty: 'easy', startAge: 0, sandbox: false, seed: 5 }); h.ais.length = 0;
+  const t = h.buildingsOf(0).find(b => b.type === 'towncenter'), him = h.unitsOf(1)[0], n = h.units.length; Object.assign(h.players[0].res, { food: 99999, wood: 99999, gold: 99999, stone: 99999 });
+  for (const u of ['genckraken', 'alevkusu', 'yilan', 'kraken', 'kumandan']) ok(h.execCommand(0, 'train', [t.id, u]) === false, 'train ' + u + ' from the town centre refused');
+  for (const c of ['cmdYilan', 'cmdLair', 'cmdRitual', 'cmdPower', 'cmdTowerUp']) for (const a of [[], [null], [[him.id], him.id], [NaN, NaN, NaN], [{}, 'x']]) { try { h.execCommand(0, c, a); } catch (e) { ok(false, c + ' ' + JSON.stringify(a) + ' threw ' + e.message); } }
+  const x = him.x, z = him.z; h.execCommand(0, 'cmdMove', [[him.id], x + 20, z, false]); for (let i = 0; i < 60; i++) h.update(1 / 30);
+  ok(!(him.queue || []).length && Math.hypot(him.x - x, him.z - z) < 6, 'the other side\'s unit does not obey');
+  ok(!h.units.some(u => u.owner === 0 && ['genckraken', 'alevkusu', 'yilan'].includes(u.type)), 'none of them came for nothing (' + (h.units.length - n) + ' new units)');
+  ok(h.execCommand(0, '_addUnit', ['genckraken', 0, x, z]) === false && h.execCommand(0, 'tactic', []) === false, 'methods outside the list refused');
+}
+
 console.log(failed ? failed + ' FAILED' : 'ALL OK');
 process.exit(failed ? 1 : 0);

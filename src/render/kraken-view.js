@@ -54,24 +54,27 @@ function foam() {
 }
 
 // head: the head's model, arm: the arm's (its foot at y 0, straight up, length 1); null while they are on their way
-export function makeKraken(inner, P, head, arm, fow) {
-  P.kraken = { hits: [], slam: null, lean: 0, bob: 0 }; P.glb = 1;
-  if (!head || !arm) return { h: 5, pw: 4, pd: 4 };
+// size: 1 the great one, less the young one of a player (its foam takes a little of his colour)
+export function makeKraken(inner, P, head, arm, fow, size = 1, color = null) {
+  P.kraken = { hits: [], slam: null, lean: 0, bob: 0, k: size, own: color != null }; inner.scale.setScalar(size); P.glb = 1;
+  if (!head || !arm) return { h: 5 * size, pw: 4 * size, pd: 4 * size };
   foam();
   const K = P.kraken, b = K.body = new THREE.Mesh(head.parts.body.geo, bodyMat(head, fow)); b.scale.setScalar(HEAD); b.position.y = -DEEP; b.castShadow = b.receiveShadow = true; inner.add(b);
   if (!armGeo) { armGeo = arm.parts.body.geo.clone(); }
   const g = armGeo.clone(); K.bend = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); K.bend.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aBend', K.bend);
   const A = K.arms = new THREE.InstancedMesh(g, armMat(arm, fow), MAX); A.instanceMatrix.setUsage(THREE.DynamicDrawUsage); A.frustumCulled = false; A.count = 0; A.receiveShadow = true; inner.add(A);
-  const F = K.foam = new THREE.InstancedMesh(foamGeo, foamMat, MAX + 1); F.instanceMatrix.setUsage(THREE.DynamicDrawUsage); F.frustumCulled = false; F.count = 0; F.renderOrder = 3; inner.add(F);
+  const F = K.foam = new THREE.InstancedMesh(foamGeo, color == null ? foamMat : ownFoam(color), MAX + 1); F.instanceMatrix.setUsage(THREE.DynamicDrawUsage); F.frustumCulled = false; F.count = 0; F.renderOrder = 3; inner.add(F);
   P.m = {};
-  return { h: HEAD * 2 - DEEP, pw: 4.6, pd: 4.6 };
+  return { h: (HEAD * 2 - DEEP) * size, pw: 4.6 * size, pd: 4.6 * size };
 }
+const OWN = new Map();
+function ownFoam(color) { let m = OWN.get(color); if (!m) { m = foamMat.clone(); m.color.set(color).lerp(new THREE.Color(0xffffff), .35); m.opacity = .85; OWN.set(color, m); } return m; }
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 // view: the entity view (its fx and game), v.root already stands at the drawn place, turned to e.rot; gt: the game's time
 export function animKraken(view, v, e, dt, t, gt) {
   const K = v.P.kraken; if (!K || !K.body) return;
-  const g = view.game, fx = view.fx, gone = !e.live, d = gone ? Math.max(0, gt - (e.deathTime == null ? gt : e.deathTime)) : 0, sink = gone ? ease((d - .6) / 5.5) : 0;
+  const g = view.game, fx = view.fx, Q = K.k, gone = K.own ? !!e.dead : !e.live, d = gone ? Math.max(0, gt - (e.deathTime == null ? gt : e.deathTime)) : 0, sink = gone ? ease((d - .6) / 5.5) : 0;
   // hidden under the wreck, breaking the surface beside a ship, or going down again (src/sim/kraken.js: hid, upT, dnT)
   if (e.hid) { K.body.visible = K.arms.visible = K.foam.visible = false; K.under = 1; K.hits.length = 0; return; }
   if (K.under) { K.under = 0; K.body.visible = K.arms.visible = K.foam.visible = true; K.burst = 0; }
@@ -81,29 +84,32 @@ export function animKraken(view, v, e, dt, t, gt) {
     if (K.burst === 4 && view.onSlam) view.onSlam(v.x, v.z);
   }
   const c = cos(v.rot), s = sin(v.rot), far = v.x, faz = v.z;
+  // a player's own: its blow falls when its cooldown runs out, so the arms come up a second before
+  if (K.own && !gone && e.state === 'attack' && e.targetId && e.cd < 1 && !(K.mine && K.mine.t > gt - .5)) K.mine = { t: gt + Math.max(.25, e.cd), ids: [e.targetId] };
+  const slam = K.own ? K.mine : e.slam;
   // new arms for a blow that has just been ordered (e.slam: when it lands and on whom)
-  if (e.slam && e.slam !== K.slam) {
-    K.slam = e.slam; const ids = e.slam.ids, two = ids.length < 4 ? 2 : 1;
+  if (slam && slam !== K.slam) {
+    K.slam = slam; const ids = slam.ids, two = ids.length < 4 ? 2 : 1;
     ids.forEach((id, i) => {
       const u = g.entities.get(id); if (!u) return;
       const w = Math.atan2(u.x - v.x, u.z - v.z);
       for (let n = 0; n < two; n++) {
         const a = w + PI + (two > 1 ? (n ? 1 : -1) * 1.05 : ((i % 2) * 2 - 1) * .7), r = 1.9 + (i % 3) * .2;   // (it comes up on the Kraken's side of the ship)
-        if (K.hits.length < HITS) K.hits.push({ id, ox: sin(a) * r, oz: cos(a) * r, x: u.x + sin(a) * r, z: u.z + cos(a) * r, yaw: a + PI, land: e.slam.t + n * .12, len: 7.4 + ((i * 7 + n * 3) % 4) * .5, seed: i * 1.7 + n, up: 0, hit: 0 });
+        if (K.hits.length < HITS) K.hits.push({ id, ox: sin(a) * r, oz: cos(a) * r, x: u.x + sin(a) * r, z: u.z + cos(a) * r, yaw: a + PI, land: slam.t + n * .12, len: 7.4 + ((i * 7 + n * 3) % 4) * .5, seed: i * 1.7 + n, up: 0, hit: 0 });
       }
     });
   }
   let n = 0, f = 0; const B = K.bend.array;
   const arm = (x, z, y, yaw, len, wide, a0, a1, a2, sw) => {   // world place -> under the root
-    const dx = x - far, dz = z - faz; _p.set(dx * c - dz * s, y, dx * s + dz * c); _q.setFromAxisAngle(Y, yaw - v.rot); _s.set(len * wide, len, len * wide);
+    const dx = x - far, dz = z - faz; _p.set((dx * c - dz * s) / Q, y, (dx * s + dz * c) / Q); _q.setFromAxisAngle(Y, yaw - v.rot); _s.set(len * wide, len, len * wide);
     K.arms.setMatrixAt(n, _m.compose(_p, _q, _s)); const o = n * 4; B[o] = a0; B[o + 1] = a1; B[o + 2] = a2; B[o + 3] = sw; n++;
   };
-  const ring = (x, z, r, a) => { const dx = x - far, dz = z - faz; _p.set(dx * c - dz * s, .06, dx * s + dz * c); _q.setFromAxisAngle(Y, a); _s.set(r, 1, r); K.foam.setMatrixAt(f++, _m.compose(_p, _q, _s)); };
+  const ring = (x, z, r, a) => { const dx = x - far, dz = z - faz; _p.set((dx * c - dz * s) / Q, .06 / Q, (dx * s + dz * c) / Q); _q.setFromAxisAngle(Y, a); _s.set(r, 1, r); K.foam.setMatrixAt(f++, _m.compose(_p, _q, _s)); };
   // the arms about the head: each rises out of the water, bows over and feels its way about; while it strikes they stay low
   const busy = K.hits.length ? 1 : 0; K.bob += (busy - K.bob) * Math.min(1, dt * 2.5);
   for (let i = 0; i < ARMS; i++) {
     const a = v.rot + (i + .5) / ARMS * PI * 2 + .12 * sin(t * .4 + i * 2.1), r = 3.3 + .5 * sin(i * 2.7), w = t * (.7 + .09 * (i % 3)) + i * 1.9, front = cos(a - v.rot);
-    const up = (.5 + .5 * sin(w * .55)) * (1 - .55 * K.bob), len = 7.6 + 1.1 * sin(i * 3.3) - (front > .5 ? 1.9 : 0), x = v.x + sin(a) * r, z = v.z + cos(a) * r;
+    const up = (.5 + .5 * sin(w * .55)) * (1 - .55 * K.bob), len = 7.6 + 1.1 * sin(i * 3.3) - (front > .5 ? 1.9 : 0), x = v.x + sin(a) * r * Q, z = v.z + cos(a) * r * Q;
     const lim = gone ? cl(d / 1.2) : 0;   // (dying: they shoot up, then fall limp)
     arm(x, z, -.9 - (1 - up) * .8 - sink * 7 - lim * .2 - 9.5 * cl(below * 1.25 - .05 * (i % 4)), a, len, 1.12, (.2 + .2 * sin(w)) * (1 - lim) + lim * .3, (.6 + 1.1 * (1 - up) + .5 * sin(w * .8 + 1)) * (1 - lim) + lim * 1.9, (1.5 * sin(w * .6 + 2) + .5) * (1 - lim) + lim * .6, .3 * sin(w * .9 + 3) * (1 - lim));
     if (sink < .8 && below < .75) ring(x + sin(a) * .2, z + cos(a) * .2, 1.35 + .15 * sin(t * 1.4 + i), t * .12 + i * 1.7);
@@ -125,7 +131,7 @@ export function animKraken(view, v, e, dt, t, gt) {
     if (up > .15 && back < .7) ring(h.x, h.z, .9 + .6 * up + (q > 0 ? 1.3 * cl(q / .5) : 0), h.seed);
   }
   // the head: it rides the swell, draws back while the arms rise and thrusts forward with the blow
-  const now = e.slam ? gt - e.slam.t : K.slam ? gt - K.slam.t : 9, lean = now < 0 ? -.16 * ease(now + 1) : now < .9 ? .24 * (1 - ease(now / .9)) : 0;
+  const now = slam ? gt - slam.t : K.slam ? gt - K.slam.t : 9, lean = now < 0 ? -.16 * ease(now + 1) : now < .9 ? .24 * (1 - ease(now / .9)) : 0;
   K.lean += (lean - K.lean) * Math.min(1, dt * 9);
   const b = K.body; b.position.y = -DEEP + (.14 * sin(t * .8) + .05 * sin(t * 1.9)) * (1 - sink) + (now < 0 ? .5 * ease(now + 1) : now < 1 ? .5 * (1 - now) : 0) - sink * 8.5 - below * 7.5 + (upQ > .9 && upQ < 2.4 ? .9 * sin((upQ - .9) / 1.5 * PI) : 0);
   b.rotation.x = K.lean + .035 * sin(t * .7 + 1) - (gone ? .55 * ease(d / 2.4) : 0); b.rotation.z = .04 * sin(t * .55) + (gone ? .35 * ease(d / 3) * sin(d * 1.4) : 0); b.rotation.y = .05 * sin(t * .5);

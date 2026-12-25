@@ -1,6 +1,5 @@
 // Ötüken — headless simulation core (pure JS, no DOM/three)
 import { HERO, CIVS, POWERS, cleanPicks, aiPicks, ageName, kutFx, grantBoons, castPower, aiPowers, heroFall, heroTick, heroBoost, fliesFor } from './kut.js';
-import { TACTICS, castTactic, tacAtk, tacRate, tacSpeed, tacGuard, tacShape, tacSpots, tacMoveFire, aiTactics } from './tactics.js';
 import { SERPENTS, placeLairs, lairTick, aiLairs, aiSnakes, lairOrder, toSnakes } from './lair.js';
 import { boardOrder, boardStep, unloadOrder, unloadStep } from './ferry.js';
 import { ritualBack, ritualFade, ritualOrder, ritualReady, ritualStep, ritualUse } from './rites.js';
@@ -58,7 +57,7 @@ const SPOTS = { stone: 4, gold: 4, bor: 4, tree: 3, berries: 3 }, SPOT_R = 6, SP
 // throws from HUNT_RANGE, one every HUNT_ROF s, ANIMAL_HP throws; only the carcass is gathered
 const HUNT_RANGE = 2.6, HUNT_ROF = 1.1, ANIMAL_HP = 2;
 const ANIM_OF = { tree: 'chop', stone: 'mine', gold: 'mine', bor: 'mine', berries: 'forage', deer: 'forage', wolf: 'forage', bear: 'forage' };
-const PSPEED = { arrow: 14, bullet: 30, stone: 9, cannonball: 14 };
+const PSPEED = { arrow: 14, bullet: 30, stone: 9, cannonball: 14, alevkusu: 12 };
 // lobbed arrows / crossbow bolts: [arc height base, arc height per tile, flight time base s, tiles per s] (see _fire)
 // (playtest, owner: "the arrows don't fly, they drop": about twice as fast and flatter than the old
 // [0.8, 0.3, 0.25, 11] / [0.45, 0.17, 0.18, 14]; a shot over a wall still lobs high enough to clear it)
@@ -79,7 +78,7 @@ const UNIT_SEP_R = Object.fromEntries(Object.entries(UNITS).map(([k, d]) => [k, 
 const bodyR = (e) => e.kind === 'unit' && !e.naval ? SEP_R[UNITS[e.type].cls] || SEP_R.other : SEP_R.other;
 const bodyReach = (a, b) => bodyR(a) + bodyR(b) - 2 * SEP_R.other;
 // ship body radii matching the 3x drawn hulls (SEA_K) so ships do not overlap on water
-const SHIP_SEP = { fishboat: 1.2, transport: 1.7, galley: 1.8, ironclad: 1.9, galleon: 2.1 };
+const SHIP_SEP = { fishboat: 1.2, transport: 1.7, galley: 1.8, ironclad: 1.9, galleon: 2.1, alevkusu: 2.1, genckraken: 2.6 };
 const WALL_TRY = 4;   // out-of-range targets a shooter tests for a wall in the way per scan (see _acquire)
 const CELL = 4;
 const FF_GAP = 15;   // ticks between two rebuilds of one group's stale flow field (see _flowField)
@@ -103,20 +102,21 @@ export const PASTURE_IDLE_RATE = 0.04, PASTURE_GROW_S = 45, PASTURE_SHEEP = 8;
 // Line of sight (owner: "always see who shoots at you"): soldiers, warships, towers and castles see at
 // least 20 % further than the longest weapon range in the game (units with their best range techs, towers in the
 // last age with every tower tech), so no shooter stands outside their sight. Villagers and other buildings keep theirs.
+// (the firebird ship alone shoots from beyond it: it would have given every soldier three times the sight)
 export const MAX_WEAPON_RANGE = (() => {
   let m = 0; const tr = {};
   for (const t of Object.values(TECHS)) if (t.fx && t.fx.range) for (const c in t.fx.range) tr[c] = (tr[c] || 0) + t.fx.range[c];
-  for (const u of Object.values(UNITS)) if (u.atk > 0 && u.range > 0) m = Math.max(m, u.range + (tr[u.cls] || 0));
+  for (const u of Object.values(UNITS)) if (u.atk > 0 && u.range > 0 && u.id !== 'alevkusu') m = Math.max(m, u.range + (tr[u.cls] || 0));
   let tw = 0; for (const t of Object.values(TECHS)) if (t.fx && t.fx.towerRange) tw += t.fx.towerRange;
   for (const b of Object.values(BUILDINGS)) if (b.atk > 0 && (b.id === 'tower' || b.id === 'castle')) m = Math.max(m, b.range + tw + 3 + (b.id === 'tower' ? TOWER_UP[2].range : 0));   // (tower: +1 per age from Middle Age; castle: always tower + 1)
   return m;
 })();
 export const COMBAT_LOS = Math.ceil(MAX_WEAPON_RANGE * 1.2 * 10) / 10;
 const LOS_U = {}; for (const [k, u] of Object.entries(UNITS)) LOS_U[k] = u.cls !== 'civil' && u.atk > 0 ? Math.max(u.los, COMBAT_LOS) : u.los;
-// sight radius of a unit type (shared by the fog, the AI's vision and the view); ranged siege sees at least effectiveRange + 1
+// sight radius of a unit type (shared by the fog, the AI's vision and the view); ranged siege and the firebird ship see at least effectiveRange + 1
 export const unitLos = (type, p) => {
   const base = LOS_U[type] || 0, d = UNITS[type];
-  return d && d.cls === 'siege' && d.range > 0 ? Math.max(base, effectiveRange('unit', type, p) + 1) : base;
+  return d && (d.cls === 'siege' || type === 'alevkusu') && d.range > 0 ? Math.max(base, effectiveRange('unit', type, p) + 1) : base;
 };
 // sight radius of a finished building from its centre (an unfinished one sees nothing)
 export const buildingLos = (b, p) => { const d = BUILDINGS[b.type]; const r = d.los + (p && p.mods ? p.mods.blos : 0) + towerAgeBonus(b.type, p ? p.age : 0) + b.size / 2; return b.type === 'tower' || b.type === 'castle' ? Math.max(r, COMBAT_LOS + b.size / 2) : r; };
@@ -190,13 +190,15 @@ export function effectiveRange(kind, type, p) {
   const mod = (m && m.range && m.range[d.cls]) || 0;
   if (d.cls === 'siege') return Math.max(d.range, effectiveRange('building', 'tower', p)) + mod;
   // (owner: "gemilerin menzilleri kulelerle aynı olmalı") warships reach at least as far as the owner's tower
-  if (d.cls === 'ship') return Math.max(d.range, effectiveRange('building', 'tower', p)) + mod;
+  // the firebird ship three times as far as they do (owner 2026-12-25), the young Kraken only as far as its arms
+  if (type === 'genckraken') return d.range;
+  if (d.cls === 'ship') return Math.max(d.range, effectiveRange('building', 'tower', p) * (type === 'alevkusu' ? 3 : 1)) + mod;
   return d.range + mod;
 }
 // the range of building b itself: a tower's own upgrades (b.lv) reach further
 export const buildingRange = (b, p) => effectiveRange('building', b.type, p) + (b.lv ? TOWER_UP[b.lv].range : 0);
 // commands a client may send over the network (Game.execCommand); the app may wrap these on the instance
-export const CMD_METHODS = ['cmdMove', 'cmdAttack', 'cmdGather', 'cmdBuild', 'cmdRepair', 'cmdStop', 'cmdExplore', 'cmdBoard', 'cmdUnload', 'cmdLair', 'cmdYilan', 'cmdRitual', 'cmdTowerUp', 'cmdReturn', 'placeBuilding', 'placeLine', 'train', 'research', 'ageUp', 'cmdPower', 'cmdTactic', 'cancelQueue', 'cmdQueueFront', 'cmdUnitQueue', 'setRally', 'trade', 'deleteEntity', 'cmdOpenGate', 'cmdTribute', 'cmdGroup', 'cmdStance', 'cmdFormation', 'cmdAttackMove', 'cmdPatrol', 'cmdRotateBuilding', 'cmdMoveBuilding', 'cmdTownBell', 'cmdSurrender'];
+export const CMD_METHODS = ['cmdMove', 'cmdAttack', 'cmdGather', 'cmdBuild', 'cmdRepair', 'cmdStop', 'cmdExplore', 'cmdBoard', 'cmdUnload', 'cmdLair', 'cmdYilan', 'cmdRitual', 'cmdTowerUp', 'cmdReturn', 'placeBuilding', 'placeLine', 'train', 'research', 'ageUp', 'cmdPower', 'cancelQueue', 'cmdQueueFront', 'cmdUnitQueue', 'setRally', 'trade', 'deleteEntity', 'cmdOpenGate', 'cmdTribute', 'cmdGroup', 'cmdStance', 'cmdFormation', 'cmdAttackMove', 'cmdPatrol', 'cmdRotateBuilding', 'cmdMoveBuilding', 'cmdTownBell', 'cmdSurrender'];
 const CMD_SET = new Set(CMD_METHODS);
 // buildings turn in quarter turns (b.rot 0..3, view only: footprints are square), except these
 export const NO_ROTATE = new Set(['wall', 'gate', 'farm', 'tower', 'dock']);   // (the renderer never turns a tower or a dock)
@@ -474,7 +476,6 @@ export class Game {
       case 'cmdQueueFront': if (!own(a[0]) || !Number.isInteger(a[1]) || a[1] < 1) return false; break;
       case 'cmdUnitQueue': if (!own(a[0]) || (a[1] !== 'cancel' && a[1] !== 'front') || !Number.isInteger(a[2]) || a[2] < 0) return false; if (typeof a[3] === 'string' && a[3].length <= 64) a.length = 4; else a.length = 3; break;
       case 'ageUp': if (!own(a[0])) return false; a[1] = Array.isArray(a[1]) ? a[1].slice(0, 4).filter(x => typeof x === 'string') : []; a.length = 2; break;
-      case 'cmdTactic': a[0] = ids(a[0]); if (!a[0].length || !key(TACTICS, a[1])) return false; a.length = 2; break;
       case 'cmdPower': a[0] = pid; if (!key(POWERS, a[1]) || !fin(a[2]) || !fin(a[3])) return false; a.length = 4; break;
       case 'deleteEntity': case 'cmdOpenGate': if (!own(a[0])) return false; break;
       case 'setRally': if (!own(a[0]) || !fin(a[1]) || !fin(a[2])) return false; break;
@@ -2126,22 +2127,7 @@ export class Game {
     // the formation most of the soldiers are set to (cmdFormation); line by default
     const fc = { box: 0, wedge: 0 }; let nf = 0;
     for (const u of us) { if (rank(u) === 4) continue; nf++; if (u.form === 'box' || u.form === 'wedge') fc[u.form]++; }
-    const form = tacShape(this, us) === 'wedge' ? 'wedge' : fc.box * 2 > nf ? 'box' : fc.wedge * 2 > nf ? 'wedge' : 'line';
-    const shape = tacShape(this, us);   // (an army in a battle tactic takes the tactic's shape, src/sim/tactics.js)
-    if (shape) {
-      const lat = u => (u.x - cx) * rx + (u.z - cz) * rz, fwd = u => (u.x - cx) * fx + (u.z - cz) * fz;
-      const spots = tacSpots(shape, us.slice().sort((a, b) => fwd(b) - fwd(a) || a.id - b.id));
-      if (spots) {
-        let mid = 0; for (const s of spots) mid += s[2]; mid /= spots.length;
-        const rows = new Map(); for (const s of spots) { const k = Math.round(s[2] * 10) + ':' + UNITS[s[0].type].cls; if (!rows.has(k)) rows.set(k, []); rows.get(k).push(s); }
-        const N = this.map.size, res = [];
-        for (const r of rows.values()) {   // (in a row the man further left takes the left spot: the paths do not cross)
-          const men = r.map(s => s[0]).sort((a, b) => lat(a) - lat(b) || a.id - b.id), at = r.slice().sort((a, b) => a[1] - b[1]);
-          at.forEach((s, i) => res.push({ u: men[i], x: Math.min(N - 1.01, Math.max(1, x + rx * s[1] - fx * (s[2] - mid))), z: Math.min(N - 1.01, Math.max(1, z + rz * s[1] - fz * (s[2] - mid))) }));
-        }
-        return res;
-      }
-    }
+    const form = fc.box * 2 > nf ? 'box' : fc.wedge * 2 > nf ? 'wedge' : 'line';
     const total = us.length, width = form === 'box' ? Math.max(2, Math.ceil(Math.sqrt(total)) * 1.15) : Math.max(4, Math.min(16, Math.ceil(Math.sqrt(total) * 2.2)));
     const out = []; let back = 0, first = true;
     if (form === 'wedge') {
@@ -2714,8 +2700,6 @@ export class Game {
   }
   // a one-time power of the gods (src/sim/kut.js)
   cmdPower(pid, id, x, z) { return castPower(this, pid, id, x, z); }
-  // a battle tactic for these soldiers (src/sim/tactics.js)
-  cmdTactic(ids, id) { const us = this._live(ids); return us.length ? castTactic(this, us[0].owner, id, us) : false; }
   // id (optional): the entry the player clicked; if the queue moved before the command ran (multiplayer delay: the
   // front one finished, an age-up went in front), the last entry with that id is cancelled instead
   cancelQueue(buildingId, index, id) {
@@ -3458,7 +3442,6 @@ export class Game {
     const d = UNITS[u.type], m = this.players[u.owner].mods;
     let s = d.speed * (1 + (m.speed[d.cls] || 0));
     if (isWorker(u.type)) s *= 1 + m.vspeed;
-    if (u.tac) s *= tacSpeed(this, u);
     const dr = this._drumT === this.time ? this._drums : this._drumsNow();
     if (dr.length && !u.naval) {
       for (let i = 0; i < dr.length; i++) {
@@ -3602,7 +3585,7 @@ export class Game {
   _fire(src, target, dmg, proj) {
     const m = this.map, d = dhypot(target.x - src.x, target.z - src.z), sy = m.heightAt(src.x, src.z) + (src.kind === 'building' ? 2.5 : 1.0);
     const bolt = proj === 'arrow' && src.kind === 'unit' && (src.type === 'crossbow' || !!(UNITS[src.type] && UNITS[src.type].bolt)), A = bolt ? BOLT_ARC : ARROW_ARC, ty = m.heightAt(target.x, target.z) + 0.7;
-    let arc = proj === 'bullet' ? 0 : proj === 'arrow' ? A[0] + d * A[1] : d * 0.22, dur = Math.max(0.08, d / PSPEED[proj]);
+    let arc = proj === 'bullet' ? 0 : proj === 'arrow' ? A[0] + d * A[1]  : d * (proj === 'alevkusu' ? 0.15 : 0.22), dur = Math.max(0.08, d / PSPEED[proj]);
     if (proj === 'arrow') { if (src.kind === 'unit') arc = Math.max(arc, this._lobOver(src.x, src.z, sy, target.x, target.z, ty)); dur = Math.max(A[2] + d / A[3], arc > A[0] + d * A[1] + 0.01 ? LOB_T * Math.sqrt(arc) : 0); }   // (the slow high lob only over a wall)
     const p = { id: this.nextId++, type: proj, x: src.x, y: sy, z: src.z, sx: src.x, sy, sz: src.z, tx: target.x, ty, tz: target.z, t: 0, dur, targetId: target.id, dmg, owner: src.owner, srcId: src.id, arc };
     if (bolt) p.bolt = 1;
@@ -3612,7 +3595,6 @@ export class Game {
     if (!target || target.dead || target.garrisoned) return;
     if (target.immT && this.time < target.immT) return;   // (the commander just back on his feet)
     if (this.isPeace() && killer && killer.owner >= 0 && target.owner >= 0 && this.isEnemy(killer.owner, target.owner)) return;
-    if (target.tac) { const k = tacGuard(this, target, killer, proj); if (k !== 1) { const x = dmg * k + (target.tdf || 0); dmg = Math.floor(x); target.tdf = x - dmg; } }   // (battle tactics)
     if (target.naval && target.kind === 'resource') { if (!target.live) return; if (target.hid || target.dnT) { if (killer && killer.id && !killer.dead) { target.foe = killer.id; target.foeT = this.time; } return; } dmg = hide(dmg); }   // (the Kraken; stones still in the air do nothing to a beaten one)
     target.hp -= dmg; target.hitT = this.time;
     if (target.live && killer && !killer.dead && killer.id && killer.kind === 'unit' && killer.owner >= 0) { target.foe = killer.id; target.foeT = this.time; }   // (predator retaliation, see PRED_FOE_T)
@@ -3636,7 +3618,7 @@ export class Game {
       this._uaLast = this.time;
     }
     if (target.hp <= 0 && target.live && target.lair) this.events.emit('serpentFall', { e: target, owner: killer && killer.owner >= 0 ? killer.owner : -1 });
-    if (target.hp <= 0 && target.live) { target.live = false; target.hp = target.maxHp = 1; target.tid = 0; target.anim = 'die'; target.deathTime = this.time; target.wx = target.x; target.wz = target.z; target.hunted = true; if (target.naval) this._navBlkV = (this._navBlkV || 0) + 1; this.events.emit('death', { e: target, killer: killer || null }); return; }
+    if (target.hp <= 0 && target.live) { target.live = false; if (target.naval) target.by = killer && killer.owner >= 0 ? killer.owner : -1; target.hp = target.maxHp = 1; target.tid = 0; target.anim = 'die'; target.deathTime = this.time; target.wx = target.x; target.wz = target.z; target.hunted = true; if (target.naval) this._navBlkV = (this._navBlkV || 0) + 1; this.events.emit('death', { e: target, killer: killer || null }); return; }
     if (target.hp <= 0) { this._kill(target, killer); return; }
     if (target.kind === 'unit' && isWorker(target.type) && killer && !killer.dead && killer.kind === 'unit' && target.order && (target.order.type === 'gather' || target.order.type === 'return')) {
       // gathering villager under attack with no friendly military nearby: run to the town center, resume afterwards
@@ -3965,7 +3947,7 @@ export class Game {
     switch (o.type) {
       case 'move': {
         if (u.type === 'healer' && o.follow && this._uHealerHold(u, o, dt)) break;
-        u.state = 'move'; u.anim = 'walk'; if (u.tac) tacMoveFire(this, u);
+        u.state = 'move'; u.anim = 'walk';
         if (o.am) {
           // attack-move / patrol: the idle soldier's scan (buildings too, rams and warships as well), fought through
           // _engage so the stance limits apply and the walk resumes afterwards; a patrol's far end is where it starts.
@@ -4240,8 +4222,8 @@ export class Game {
     if (this._approach(u, t, dt, reach, edge)) {
       u.state = 'attack'; u.anim = 'attack'; u.rot = datan2(t.x - u.x, t.z - u.z);
       if (u.cd <= 0) {
-        u.cd = d.rof / tacRate(this, u); u.attackT = this.time;
-        const atk = d.atk + (m.atk[d.cls] || 0), mul = (1 + (m.atkMul[d.cls] || 0)) * heroBoost(this, u) * tacAtk(this, u, t);
+        u.cd = d.rof; u.attackT = this.time;
+        const atk = d.atk + (m.atk[d.cls] || 0), mul = (1 + (m.atkMul[d.cls] || 0)) * heroBoost(this, u);
         let dmg = this._dmg(atk, d.bonus, d.cls === 'siege', t);
         // a few per cent more: the part of a point left over is kept for his next blow, so a small bonus is not rounded away
         if (mul !== 1) { const x = dmg * mul + (u.dfr || 0); dmg = Math.floor(x); u.dfr = x - dmg; }
@@ -4249,7 +4231,7 @@ export class Game {
         if (d.proj) {
           const before = this.projectiles.length; this._fire(u, t, dmg, d.proj);
           // a unit with spl (Tuğrul) casts a magic bolt like the healer's: half its damage on enemies around the target
-          if (d.spl) { const pj = this.projectiles[before]; if (pj) { pj.magic = 1; pj.spl = d.spl; } }
+          if (d.spl) { const pj = this.projectiles[before]; if (pj) { if (d.proj === 'arrow') pj.magic = 1; pj.spl = d.spl; } }
         } else this._applyDamage(t, dmg, u, null);
       }
     }
@@ -4773,7 +4755,7 @@ export class Game {
     this._fogT -= dt; if (this._fogT <= 0) { this._fogT = 0.25; this._updateFog(); }
     for (const ai of this.ais) { if (this.players[ai.playerId !== undefined ? ai.playerId : -1] && this.players[ai.playerId].defeated) continue; try { ai.update(dt); } catch (err) { if (!this._aiErr) { this._aiErr = true; console.error('AI update', err); } } }
     try { this.quests.update(dt); } catch (err) { if (!this._qErr) { this._qErr = true; console.error('Quest update', err); } }
-    this._winT -= dt; if (this._winT <= 0) { this._winT = 1; heroTick(this); lairTick(this); { const s5 = Math.floor(this.time); if (s5 % 5 === 0) aiPowers(this); if (s5 % 5 === 2) aiTactics(this); if (s5 % 20 === 9) (aiLairs(this), aiSnakes(this)); } this._checkWin(); histTick(this); }
+    this._winT -= dt; if (this._winT <= 0) { this._winT = 1; heroTick(this); lairTick(this); { const s5 = Math.floor(this.time); if (s5 % 5 === 0) aiPowers(this); if (s5 % 20 === 9) (aiLairs(this), aiSnakes(this)); } this._checkWin(); histTick(this); }
   }
   _separateUnits(dt, hasShips) {
     const units = this.units, uLen = units.length, sepN = this.map.size, sepN1 = sepN - 1;

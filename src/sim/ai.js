@@ -5,7 +5,6 @@
 // what its own units and buildings have seen (an explored grid + a "seen" memory, see _vision()).
 // Difficulty changes decision quality and tempo only (think interval, villager targets, how tightly it
 // follows its plan, counter quality, how often it leaves villagers idle, attack timing / sizes).
-import { TACTICS, kindOf } from './tactics.js';
 import { CIVS } from './kut.js';
 import { inDen, isSeaMap, kraken } from './kraken.js';
 import { RITE_UNIT, ritualReady } from './rites.js';
@@ -84,9 +83,6 @@ const MIL_TECHS = {
   chainbarding: ['cavalry'], cuirass: ['cavalry'], steelcuirass: ['cavalry'], warhorses: ['cavalry'], steelshoes: ['cavalry'],
   guncarriage: ['siege'], steelcarriage: ['siege'],
   mobilization: ['infantry', 'ranged', 'cavalry', 'siege'],
-  // (2026-12-22) battle tactics: only with most of the army they need (see _milTechs)
-  t_kalkan: ['infantry'], t_mizrak: ['infantry'], t_kama: ['cavalry'], t_ok: ['ranged'], t_vurkac: ['cavalry'], t_kusatma: ['siege'],
-  t_hilal: ['infantry', 'ranged', 'cavalry'], t_hucum: ['infantry', 'ranged', 'cavalry', 'siege'],
   bayonetdrill: ['infantry'], guardregiment: ['infantry'],   // final forms of the spear / sword lines
 };
 const DEF_TECHS = ['masonry', 'arrowslits', 'guardtower', 'townwatch', 'herbs', 'garrisonart', 'architecture', 'medicine', 'bastion', 'concrete', 'shrapnel', 'casemate', 'hospital'];
@@ -1090,7 +1086,7 @@ export class AIController {
       if (t === 'basket' || t === 'wheelbarrow' || t === 'loom' || t === 'feltvest' || t === 'backpack') continue; // town center, see _tcTech
       if ((t === 'breeding' || t === 'clover' || t === 'winterfold' || t === 'fodder' || t === 'dairy') && cnt('pasture') < 2) continue;
       if (t === 'trawl' && units.filter(u => u.type === 'fishboat').length < 3) continue;
-      if ((t === 'copper' || t === 'turret') && units.filter(u => u.type === 'galley' || u.type === 'galleon' || u.type === 'ironclad').length < 3) continue;
+      if ((t === 'copper' || t === 'turret') && units.filter(u => u.type === 'galley' || u.type === 'galleon' || u.type === 'ironclad' || u.type === 'alevkusu').length < 3) continue;
       if (t === 'centralbank' && cnt('bank') < 1) continue;
       if (t === 'nets' && units.filter(u => u.type === 'fishboat').length < 2) continue;
       if (t === 'coinage' && this.trades < 6) continue;
@@ -1115,7 +1111,6 @@ export class AIController {
     let best = null, bs = c.surge ? 0.02 : 0.28; // with resources floating every useful tech is worth it
     for (const t in MIL_TECHS) {
       if (has(t) || !TECHS[t] || !this.unlocked('tech', t)) continue;
-      if (TECHS[t].tactic) { const nd = TACTICS[TECHS[t].tactic].need; let ok = true; for (const k in nd) { let n = 0; for (const u of c.mil) if (kindOf(u.type, k)) n++; if (n < nd[k] * 0.7) { ok = false; break; } } if (!ok) continue; }
       let s = 0; for (const cl of MIL_TECHS[t]) s += sh[cl] || 0;
       if (t === 'conscription' || t === 'mobilization') s = 0.6;
       if (MIL_TECHS[t][0] === 'siege') {
@@ -1852,7 +1847,8 @@ export class AIController {
       // island map: a transport to land the army on the enemy's coast (easy never invades)
       else if (needT) { if (c.can(UNITS.transport.cost)) g.train(dock.id, 'transport'); }
       else if (me.age >= 1 && war.length < wantWar) {
-        for (const id of ['ironclad', 'galleon', 'galley']) { const ud = UNITS[id]; if (ud && this.unlocked('unit', id) && c.can(ud.cost)) { g.train(dock.id, id); break; } }
+        if (war.length >= 3 && this.difficulty !== 'easy' && !war.some(u => u.type === 'alevkusu') && this.unlocked('unit', 'alevkusu') && c.can(UNITS.alevkusu.cost)) g.train(dock.id, 'alevkusu');   // (one that reaches far, behind the others)
+        else for (const id of ['ironclad', 'galleon', 'galley']) { const ud = UNITS[id]; if (ud && this.unlocked('unit', id) && c.can(ud.cost)) { g.train(dock.id, id); break; } }
       }
     }
     this._navTowers(c, dock);
@@ -1888,7 +1884,8 @@ export class AIController {
     const g = this.game;
     if (g.isPeace && g.isPeace()) return false;
     if (war.length < (this.difficulty === 'hard' ? 1 : 2)) return false;
-    const big = war.filter(w => w.type === 'galleon' || w.type === 'ironclad'), use = big.length ? big : war;
+    const big = war.filter(w => w.type === 'galleon' || w.type === 'ironclad'), use = big.length ? big : war.filter(w => w.type !== 'genckraken');
+    if (!use.length) return false;
     const R = Math.max(3, Math.floor((Math.min(...use.map(w => effectiveRange('unit', w.type, c.me))) - 0.5) * 0.7));
     let b = this.bomb && this.mem.get(this.bomb.id);
     if (!b || this.bomb.R !== R) {

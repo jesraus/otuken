@@ -97,7 +97,7 @@ const CHAPTERS = [
     lines: [tr('Köylüler odunu ta merkeze taşıyor, yoruluyorlar. Ormanın yanına bir Oduncu Kampı kur.'),
       tr('Bir köylü seç, aşağıdaki kartta İnşa: Ekonomi düğmesine bas, binayı seç ve yere koy. Sağ tıkla vazgeçebilirsin.'),
       tr('Bir de Ağıl kur: koyunlar kendiliğinden çoğalır, yiyecek verir.'),
-      tr('Oba 30 kişiyle sınırlı. Her Ev 25 kişilik yer açar; en fazla 900 kişi olabiliriz. Bir de Ev kur.')],
+      tr('Oba 30 kişiyle sınırlı. Her Ev 25 kişilik yer açar; en fazla 800 kişi olabiliriz. Bir de Ev kur.')],
     hl: ['cat:eco', 'b:lumbercamp', 'b:pasture', 'b:house'],
     enter: (g) => { if (topUp(g, { wood: 300 })) g.events.emit('notify', { text: tr('Komşu obadan hediye odun geldi'), type: 'good' }); },
     check: (g) => cntB(g, ['lumbercamp', 'storage']) >= 1 && cntB(g, ['pasture']) >= 1 && cntB(g, ['house']) >= 1,
@@ -227,7 +227,7 @@ const CHAPTERS = [
   },
 ];
 const END_LINES = [tr('Karakurt\'un ocağı söndü! Obamız bu kışı rahat geçirecek.'),
-  tr('Gerçek savaşta seni daha fazlası bekliyor. Askeri Okul’da taktik araştır: hilal, kalkan duvarı ve ötekiler, doğru asker sayısıyla çalışır.'),
+  tr('Gerçek savaşta seni daha fazlası bekliyor. Her çağda sana iki güç seçtirilir: kaynağına ve ordunun türüne uyanı al.'),
   tr('Haritadaki mağaraları yılanlar bekler. Yılanı yen, kumandanını içeri sok; ödül senin olur. Denizdeki hazineyi ise Kraken korur.'),
   tr('İlerleyen çağlarda Titan Kapısı kur. Şaman 1 dakika ritüel yapınca bir titan çağırırsın; en çok üç titanın olabilir.'),
   tr('Kazanmak için rakibin asker ve köylü çıkaran bütün binalarını yık. Yolun açık olsun!')];

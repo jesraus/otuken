@@ -26,7 +26,8 @@ import { LATEST } from '../version.js';
 import { ArmyPanels } from './army-panels.js';
 import { mapStage, mapThumb, stepper } from './harita-secimi.js';
 import { ageChoice, PowerBar, civPicker, civOptions, civTitle, civFlag, drawCivs, leaderIcon } from './kut-ui.js';
-import { TacticBar, bindWar, lairDef, lairDots, lairPanel, serpentDef } from './war-ui.js';
+import { bindWar, lairDef, lairDots, lairPanel, serpentDef } from './war-ui.js';
+import { buildPause } from './duraklat.js';
 import { titanOf, CIVS, ageName, fainted } from '../sim/kut.js';
 import { onWay } from '../sim/ferry.js';
 import { YILAN_FROM } from '../sim/lair.js';
@@ -135,8 +136,9 @@ const MAP_FACTS = {
 };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// an escaped chat line with @claude (feedback to the developer) highlighted
-const mention = (h) => h.replace(/@claude/gi, '<span class="cmention">@claude</span>');
+// an escaped chat line with @nuve (feedback to the developer) highlighted
+const FB_LATER = () => tr('Şu an bağlantı yok. Mesajını sakladık, oyunu bir sonraki açışında gönderilecek.');
+const mention = (h) => h.replace(/@n[uü]ve/gi, '<span class="cmention">@nuve</span>');
 // the portrait of one unit: every second villager is a woman (the same rule as her model and her voice, isWoman)
 const faceOf = (e, d) => (e.kind === 'unit' && e.type === 'villager' && isWoman(e.type, e.id) ? ico('u-villagerk') : d.icon || ico('x-unknown'));
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -289,6 +291,11 @@ export class UI {
     this.mm = el('canvas');
     this.mm.width = this.mm.height = MM * MMQ;
     mmWrap.append(this.mm);
+    // the treasures left on the map (owner 2026-12-25: "mini mapte hazine veren şeyleri bulmak daha kolay olsun"): a click goes from one to the next
+    this.hazBtn = el('button', 'mm-haz hidden', ico('x-hazine') + '<b></b>'); this.hazBtn.type = 'button';
+    this.hazBtn.onclick = () => { this._click(); this._nextLair(); };
+    this._tip(this.hazBtn, () => ({ name: tr('Hazineler'), desc: tr('Haritada kalan hazineler. Tıkla: kamera sıradakine gider. Mini haritada altın halkalı işaretlerdir.') }));
+    mmWrap.append(this.hazBtn);
     // resources: idle villagers + population on top, then one row per resource (amount, income / min, workers)
     this.resPanel = el('div', 'respanel panel');
     const rtop = el('div', 'rtop');
@@ -334,7 +341,6 @@ export class UI {
     this.selEl = el('div', 'selpanel panel empty');
     this.cardEl = el('div', 'card panel');
     bottom.append(this.selEl, this.cardEl);
-    this.tactics = new TacticBar(this, bottom);
     this.hudEl.append(bottom);
     // shortcut bar: control groups 1-9 (same as Ctrl+1..9 / 1..9)
     this.grpEl = el('div', 'groupbar');
@@ -656,9 +662,9 @@ export class UI {
       const st = item('x-stats', tr('İstatistikler'), tr('oyuncu sayıları'), () => import('./stats-ui.js').then((m) => m.menuStats(this)));
       box.insertBefore(st, row);   // (a list row: four small buttons did not fit their names)
     }).catch(() => {});
-    // feedback: anything written to @claude in the game's chat reaches the developer (tools/read-chatlog.mjs --claude)
+    // feedback: anything written to @nuve in the game's chat reaches the developer (tools/read-chatlog.mjs --nuve)
     // (player request) the note opens a box to write a bug report or idea straight from the main menu
-    { const fb = el('div', 'menu-fb panel', `<span class="mi">${ico('x-chat')}</span><span>${tr('Hata mı buldun, önerin mi var? <b>Buraya tıkla ve yaz</b>, ya da oyunda <kbd>Enter</kbd> ile sohbeti açıp <b class="cmention">@claude</b> yaz; doğrudan geliştiriciye gider.')}</span>`);
+    { const fb = el('div', 'menu-fb panel', `<span class="mi">${ico('x-chat')}</span><span>${tr('Aklına bir fikir mi geldi, bir şey mi ters gitti? <b>Buraya dokun, anlat.</b> Oyunun içindeyken <kbd>Enter</kbd>’a basıp söze <b class="cmention">@nuve</b> diye başla. Her mesaj okunur.')}</span>`);
       fb.classList.add('menu-fb-click'); fb.setAttribute('role', 'button'); fb.tabIndex = 0;
       fb.addEventListener('click', () => { safe(() => this._click()); this._fbBox(); });
       this.menuEl.append(fb); }
@@ -949,7 +955,7 @@ export class UI {
       inp.oninput = () => applyVol(inp.value);
       inp.onchange = () => { if (cat === 'ui') this._click(); };
       mbtn.onclick = () => { applyVol(+inp.value > 0 ? 0 : prev); if (cat === 'ui' && +inp.value > 0) this._click(); };
-      parent.append(row);
+      row.dataset.k = 'ses'; parent.append(row);
     }
     const row = el('div', 'frow sol', `<label>${tr('Grafik Kalitesi')}</label>`);
     const seg = el('div', 'seg');
@@ -961,7 +967,7 @@ export class UI {
       };
       seg.append(b);
     }
-    row.append(seg); parent.append(row);
+    row.append(seg); row.dataset.k = 'goruntu'; parent.append(row);
     // (owner: big screens) the size of every screen, menus and the game's interface
     const zcur = Math.round(uiScaleOf(this.settings.uiScale) * 100);
     const zrow = el('div', 'frow sol', `<label>${tr('Arayüz Boyutu')}</label><input type="range" min="${UI_SCALE_MIN * 100}" max="${UI_SCALE_MAX * 100}" step="5" value="${zcur}"><span class="val">%${zcur}</span>`);
@@ -971,7 +977,7 @@ export class UI {
     zin.onchange = () => { this._click(); this.settings.uiScale = uiScaleOf(zin.value / 100); this._applyUiScale(); this._saveSettings(); };
     zrow.ondblclick = (ev) => { if (ev.target === zval) { zin.value = 100; zin.oninput(); zin.onchange(); } };
     zval.title = tr('Çift tıkla: %100');
-    parent.append(zrow);
+    zrow.dataset.k = 'goruntu'; parent.append(zrow);
     // (players: "make it playable with a touchpad") two-finger scroll pans the camera, a pinch zooms (src/input.js onWheel)
     const trow = el('div', 'frow', `<label>${tr('Touchpad modu')}</label>`);
     const tseg = el('div', 'seg');
@@ -981,7 +987,7 @@ export class UI {
       b.onclick = () => { this._click(); this.settings.touchpad = v; tseg.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); this._saveSettings(); };
       tseg.append(b);
     }
-    trow.append(tseg); parent.append(trow);
+    trow.append(tseg); trow.dataset.k = 'oynanis'; parent.append(trow);
     // screen-edge scrolling with mouse cursor (src/input.js update)
     const erow = el('div', 'frow', `<label>${tr('Kenar kaydırma')}</label>`);
     const eseg = el('div', 'seg');
@@ -991,7 +997,7 @@ export class UI {
       b.onclick = () => { this._click(); this.settings.edgePan = v; eseg.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); this._saveSettings(); };
       eseg.append(b);
     }
-    erow.append(eseg); parent.append(erow);
+    erow.append(eseg); erow.dataset.k = 'oynanis'; parent.append(erow);
     // the weight of a hit (src/render/feel.js)
     for (const [key, name, tip] of [['dmgNums', tr('Hasar sayıları'), tr('Açık: savaşta her vuruşun kaç can götürdüğü yazar (kırmızı: senin kaybın).')], ['shake', tr('Kamera sarsıntısı'), tr('Açık: bina yıkılınca ve titan vurunca kamera hafifçe sarsılır.')]]) {
       const r = el('div', 'frow', `<label>${name}</label>`), sg = el('div', 'seg');
@@ -1001,7 +1007,7 @@ export class UI {
         b.onclick = () => { this._click(); this.settings[key] = v; sg.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); this._applyFeel(); this._saveSettings(); };
         sg.append(b);
       }
-      r.append(sg); parent.append(r);
+      r.append(sg); r.dataset.k = 'goruntu'; parent.append(r);
     }
     // rotating main-menu background camera (src/main.js frame loop)
     const mrow = el('div', 'frow', `<label>${tr('Menü kamerasını döndür')}</label>`);
@@ -1012,7 +1018,7 @@ export class UI {
       b.onclick = () => { this._click(); this.settings.menuSpin = v; mseg.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); this._saveSettings(); };
       mseg.append(b);
     }
-    mrow.append(mseg); parent.append(mrow);
+    mrow.append(mseg); mrow.dataset.k = 'menu'; parent.append(mrow);
     // block incoming game invites silently (friends list keeps working)
     const irow = el('div', 'frow', `<label>${tr('Oyun davetlerini kapat')}</label>`);
     const iseg = el('div', 'seg');
@@ -1027,7 +1033,7 @@ export class UI {
       };
       iseg.append(b);
     }
-    irow.append(iseg); parent.append(irow);
+    irow.append(iseg); irow.dataset.k = 'oynanis'; parent.append(irow);
     if (opts.noLang) return;
     const lrow = el('div', 'frow', `<label>${tr('Dil')}</label>`);
     const lseg = el('div', 'seg');
@@ -1684,6 +1690,7 @@ export class UI {
     const sig = q + ',' + t + ',' + b;
     if (sig === this._clearSig) return;
     this._clearSig = sig;
+    document.documentElement.classList.toggle('ui-ust', tb.left < 266 * z);   // (cerceve.css: the list of players goes under the bar when there is no room beside it)
     this.hudEl.style.setProperty('--quests-top', q + 'px'); this.hudEl.style.setProperty('--toasts-top', t + 'px'); this.hudEl.style.setProperty('--bl-top', b + 'px');
     this._chatPosDirty = true;
     safe(() => this._chatTick());   // the chat dock starts below the quests: follow them at once
@@ -1733,7 +1740,6 @@ export class UI {
       safe(() => this._refreshGroups());
       safe(() => this.army?.refresh());
       safe(() => this.powers?.refresh());
-      safe(() => this.tactics?.refresh());
       safe(() => this._tipKeep());
     }
     if (part === 3 || (all && part)) {
@@ -2740,6 +2746,11 @@ export class UI {
   }
 
   // ------------------------------------------------------------------ minimap
+  _nextLair() {
+    const l = (this.game?.lairs || []).filter((e) => !e.won); if (!l.length) return;
+    const e = l[this._hazI = ((this._hazI ?? -1) + 1) % l.length]; this.app.focus?.(e.x, e.z);
+    this.pings.push({ x: e.x, z: e.z, t: performance.now(), big: true, gold: true });
+  }
   _bindMinimap() {
     const pos = (ev) => {
       const r = this.mm.getBoundingClientRect(), N = this.game?.map?.size || 1;
@@ -2938,7 +2949,7 @@ export class UI {
         }
       }
     }
-    lairDots(ctx, g, k, pHex, (e) => !hasVis || g.isEntityVisible(e));
+    { const n = lairDots(ctx, g, k, pHex, (e) => !hasVis || g.isEntityVisible(e)); if (n !== this._hazN) { this._hazN = n; this.hazBtn.classList.toggle('hidden', !n); this.hazBtn.querySelector('b').textContent = n; } }
     // selection highlight
     ctx.fillStyle = '#fff';
     for (let i = 0; i < this.sel.length; i++) {
@@ -2964,10 +2975,10 @@ export class UI {
       const rings = p.big ? 3 : 1, R = p.big ? 30 : 14;
       for (let i = 0; i < rings; i++) {
         const a = Math.max(0, (now - p.t + i * 300) % 900) / 900;
-        ctx.strokeStyle = `rgba(255,70,70,${1 - a})`; ctx.lineWidth = p.big ? 2.6 : 2;
+        ctx.strokeStyle = p.gold ? `rgba(255,210,90,${1 - a})` : `rgba(255,70,70,${1 - a})`; ctx.lineWidth = p.big ? 2.6 : 2;
         ctx.beginPath(); ctx.arc(p.x * k, p.z * k, 3 + a * R, 0, Math.PI * 2); ctx.stroke();
       }
-      ctx.fillStyle = '#ff4646'; ctx.fillRect(p.x * k - 3, p.z * k - 3, 6, 6);
+      if (!p.gold) { ctx.fillStyle = '#ff4646'; ctx.fillRect(p.x * k - 3, p.z * k - 3, 6, 6); }
     }
     // map flares (ours and our teammates'): the player's colour, three expanding rings and a pin
     this.flares = (this.flares || []).filter((f) => now - f.t < FLARE_MS);
@@ -2999,50 +3010,7 @@ export class UI {
   // ------------------------------------------------------------------ overlays
   // The in-game menu (Esc / the ⏸ button). Single player: it pauses the game. Multiplayer: the match goes on
   // while it is open; "Oyunu Duraklat" pauses it for everybody (a lockstep command, see NetSession.requestPause).
-  _buildPause() {
-    this.pauseEl.innerHTML = '';
-    const net = this.app.net, mpPaused = !!(net && net.paused), over = !!(this.game && this.game.over);
-    const isSpec = !!(this.game && this.game.players && this.game.players[this._me()] && this.game.players[this._me()].spectator);
-    const title = over ? tr('Maç Bitti') : !net ? tr('Duraklatıldı') : mpPaused ? tr('Oyun Duraklatıldı') : tr('Menü');
-    const m = el('div', 'modal panel t3-pause', `<h2>${title}</h2>`);
-    if (over) m.append(el('div', 'pause-info', esc(tr('Maç sona erdi.'))));
-    else if (net) m.append(el('div', 'pause-info', esc(mpPaused ? (net.pausedBy || tr('Bir oyuncu')) + tr(' oyunu herkes için duraklattı.') : isSpec ? tr('İzleme modu: maç sürüyor.') : tr('Çok oyunculu maç sürüyor; duraklatırsan herkes için durur.'))));
-    this.pauseInfoEl = el('div', 'pause-info'); m.append(this.pauseInfoEl);
-    const btn = (t, fn, cls = '') => { const b = el('button', 'mbtn ' + cls, t); b.onclick = () => { this._click(); fn(); }; m.append(b); };
-    if (over) {
-      btn(tr('Oyuna Dön'), () => { if (net) this.toggleGameMenu(false); else this.app.setPaused?.(false); }, 'primary');
-      btn(tr('Sonuç Ekranı'), () => { this.menuOpen = false; this.pauseEl.classList.add('hidden'); this.gameOverShown = false; this.showGameOver(!!this.game.over.won); });
-    } else if (!net) btn(tr('Devam Et'), () => this.app.setPaused?.(false), 'primary');
-    else if (mpPaused && !isSpec) btn(tr('Oyunu Devam Ettir (herkes için)'), () => { net.requestPause(false); }, 'primary');
-    else {
-      btn(tr('Oyuna Dön'), () => this.toggleGameMenu(false), 'primary');
-      if (!isSpec) btn(tr('Oyunu Duraklat (herkes için)'), () => { net.requestPause(true); });
-    }
-    if (!isSpec && !over) btn(tr('Kaydet'), () => this._save());
-    btn(tr('İstatistik'), () => this.showStats());
-    btn(tr('Kontroller'), () => this.showHowto());
-    const sbox = el('div', 't3-set'); sbox.style.margin = '14px 0';
-    this._settingsBody(sbox); m.append(sbox);
-    if (this._canSurrender()) btn(tr('Teslim Ol'), () => { this._askSurrender(); });
-    if (over) btn(tr('Ana Menü'), () => {
-      this.menuOpen = false;
-      if (this.app.net) safe(() => this.app.leaveMultiplayer ? this.app.leaveMultiplayer() : this.app.net.close?.());
-      else { safe(() => this.app.toMenu?.()); this.showMenu(); }
-    });
-    else if (net) btn(tr('Maçtan Ayrıl'), async () => {
-      if (!(await ask({ title: tr('Maçtan Ayrıl'), text: tr('Maçtan ayrılmak istediğine emin misin?\nMaç diğerleri için sürer.'), ok: tr('Ayrıl'), danger: true }))) return;
-      if (this.app.net !== net) return;   // (the match ended / was left while the dialog was open)
-      this.menuOpen = false; safe(() => this.app.leaveMultiplayer?.());
-    });
-    // (toMenu does not save: only the periodic autosave and Kaydet do, so unsaved progress is lost here)
-    else btn(tr('Ana Menü'), async () => {
-      const g = this.app.game;
-      if (g && !g.over && !(await ask({ title: tr('Ana Menü'), text: tr('Ana menüye dönmek istediğine emin misin?\nKaydetmediğin ilerleme kaybolur.'), ok: tr('Ana Menü'), danger: true }))) return;
-      if (this.app.game !== g || this.app.net) return;
-      safe(() => this.app.toMenu?.()); this.showMenu();
-    });
-    this.pauseEl.append(m);
-  }
+  _buildPause() { buildPause(this); }   // (src/ui/duraklat.js)
   _canSurrender() {
     const g = this.game, p = g?.players?.[this._me()];
     return !!(g && p && !p.defeated && !p.spectator && !g.over && !g.cfg?.tutorial && !g.cfg?.sandbox && (g.players || []).filter((x) => !x.spectator).length >= 2);
@@ -3072,10 +3040,11 @@ export class UI {
     this._pauseKey = null;
     this._syncPauseMenu();
   }
+  onPaused() { this._syncPauseMenu(); }   // (main.js setPaused: the menu comes and goes with the key, not up to an eighth of a second later)
   _syncPauseMenu() {
     const show = this.gameMenuVisible(), net = this.app.net;
     const key = show ? [!!net, !!(net && net.paused), net && net.pausedBy, !!(this.game && this.game.over)].join('|') : null;
-    if (show && key !== this._pauseKey) { this._pauseKey = key; this._buildPause(); }
+    if (show && key !== this._pauseKey) { this._buildPause(); this._pauseKey = key; }   // (the key last: a menu that could not be built is tried again)
     if (!show) this._pauseKey = null;
     this.pauseEl.classList.toggle('hidden', !show);
   }
@@ -3831,7 +3800,7 @@ export class UI {
     if (st.type === 'desync' && st.sticky) this.netEl.classList.add('sticky');
     else if (st.type === 'desync') { const n = this.netEl; this._netTimer = setTimeout(() => { if (this.netEl === n) this._clearNetBanner(); }, 6000); }
   }
-  // ------------------------------------------------------------------ in-game chat (multiplayer; single player: @claude feedback only)
+  // ------------------------------------------------------------------ in-game chat (multiplayer; single player: @nuve feedback only)
   _chatAllowed() { return this.mode === 'hud' && (!!this.app.net || (!!this.game && !this.app.demo)); }
   _chatKey() { return this.app.net || this.game || null; }
   // Docked at the left edge between the scoreboard and the minimap. Closed: the last <=6 lines float
@@ -3857,9 +3826,9 @@ export class UI {
       mode.title = tr('Sohbet kanalı: Herkes / Takım (Tab ile değiştir, ya da /t mesaj)');
       mode.onmousedown = (ev) => ev.preventDefault();
       mode.onclick = () => { this._click(); this._setChatTeam(!this._chatTeam); i.focus(); };
-      const i = el('input', 'mpinput'); i.maxLength = FB_MAX; i.placeholder = tr('Mesaj yaz… (@claude: hata / öneri bildir)'); i.autocomplete = 'off'; i.spellcheck = false;
-      // 📷: attach a screenshot of the game to the next @claude line 
-      const cam = el('button', 'chatshot', demir('cam')); cam.type = 'button'; cam.title = tr('Ekran görüntüsü ekle (yalnız @claude mesajlarına)');
+      const i = el('input', 'mpinput'); i.maxLength = FB_MAX; i.placeholder = tr('Mesaj yaz… (@nuve: hata / öneri bildir)'); i.autocomplete = 'off'; i.spellcheck = false;
+      // 📷: attach a screenshot of the game to the next @nuve line 
+      const cam = el('button', 'chatshot', demir('cam')); cam.type = 'button'; cam.title = tr('Ekran görüntüsü ekle (yalnız @nuve mesajlarına)');
       cam.setAttribute('aria-pressed', 'false');
       cam.onmousedown = (ev) => ev.preventDefault();
       cam.onclick = () => { this._click(); this._chatShot = !this._chatShot; cam.classList.toggle('on', this._chatShot); cam.setAttribute('aria-pressed', String(this._chatShot)); i.focus(); };
@@ -3933,7 +3902,7 @@ export class UI {
     if (i) {
       i.placeholder = this._chatTeam
         ? tr('Takıma yaz… (Tab: Herkes)')
-        : (can ? tr('Mesaj yaz… (Tab: Takım · @claude: hata / öneri)') : tr('Mesaj yaz… (@claude: hata / öneri bildir)'));
+        : (can ? tr('Mesaj yaz… (Tab: Takım · @nuve: hata / öneri)') : tr('Mesaj yaz… (@nuve: hata / öneri bildir)'));
     }
   }
   _chatReset() {
@@ -3941,10 +3910,10 @@ export class UI {
     if (this.chatFeed) this.chatFeed.innerHTML = '<div class="cspacer"></div>';
     this._chatBadge();
     this._syncChatMode();
-    if (this.chatFeed) this._chatPush({ sys: true, text: tr('💬 Hata ya da önerin mi var? Enter ile sohbeti aç, @claude yazıp gönder; geliştiriciye gider.') });
+    if (this.chatFeed) this._chatPush({ sys: true, text: tr('💬 Bu oyunu birlikte büyütüyoruz: Enter’a bas, @nuve yaz ve aklındakini söyle. Her mesajın okunur.') });
   }
   // a line typed into the chat -> true when it was sent. Multiplayer: to everyone in the room (or teammates only). Single player: only
-  // @claude lines go anywhere (the cloud chat log, read with tools/read-chatlog.mjs --claude)
+  // @nuve lines go anywhere (the cloud chat log, read with tools/read-chatlog.mjs --nuve)
   _chatSend(t) {
     if (/^\/(resign|ff|surrender|teslim)\s*$/i.test(t)) {
       this.closeChat();
@@ -3955,25 +3924,26 @@ export class UI {
     let team = !!this._chatTeam && this._canTeamChat();
     const pm = t.match(/^(?:\/(?:t|takim|takım|team)\s+|\*\s*)(.+)$/i);
     if (pm && this._canTeamChat()) { team = true; t = pm[1].trim(); if (!t) return false; }
-    const s = this.app.net, fb = /@claude/i.test(t);
-    // the screenshot is taken only when a @claude line is sent with 📷 on; then 📷 turns off again
+    const s = this.app.net, fb = /@n[uü]ve/i.test(t);
+    // the screenshot is taken only when a @nuve line is sent with 📷 on; then 📷 turns off again
     const shot = fb && this._chatShot ? safe(() => this.app.renderer?.snapshot?.()) || null : null;
     if (fb && this._chatShot) { this._chatShot = false; const b = this.chatDock?.querySelector('.chatshot'); if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); } }
     const opts = (team || shot) ? Object.assign({}, team ? { team: true } : null, shot ? { shot } : null) : undefined;
+    let sent = null;
     if (s) safe(() => (s.chat || s.sendChat || s.say)?.call(s, t, opts));
     else if (fb) {
       this._chatPush({ mine: true, text: t });
-      safe(() => logChat({ room: 'TEK', name: this._mpName() || '?', text: t, mine: true, shot }));
-    } else { this._chatPush({ sys: true, text: tr('Tek oyunculu oyunda sohbet geri bildirim içindir: mesajının başına @claude yaz.') }); return false; }
-    if (fb) setTimeout(() => this._chatPush({ sys: true, text: shot ? tr('✔ Ekran görüntüsüyle birlikte geliştiriciye iletildi, teşekkürler!') : tr('✔ Geri bildirimin geliştiriciye iletildi, teşekkürler!') }), 300);
+      sent = safe(() => logChat({ room: 'TEK', name: this._mpName() || '?', text: t, mine: true, shot }));
+    } else { this._chatPush({ sys: true, text: tr('Tek başına oynuyorsun, burada seni yalnız biz duyarız: söze @nuve diye başla, mesajın bize ulaşsın.') }); return false; }
+    if (fb) Promise.resolve(sent).then((ok) => setTimeout(() => this._chatPush({ sys: true, text: ok === false ? FB_LATER() : shot ? tr('✔ Mesajın ekran görüntüsüyle birlikte bize ulaştı. Teşekkürler!') : tr('✔ Mesajın bize ulaştı. Teşekkürler!') }), 300));
     return true;
   }
-  // the main menu's feedback box: a bug report / idea sent like a @claude line (cloud chat log, room MENU)
+  // the main menu's feedback box: a bug report / idea sent like a @nuve line (cloud chat log, room MENU)
   _fbBox() {
     if (document.querySelector('.fbbox')) return;
     const root = document.getElementById('ui') || document.body;
     const ov = el('div', 'overlay askov'), m = el('div', 'modal panel askbox fbbox');
-    m.append(el('h2', '', tr('Hata bildir / öneri yaz')), el('div', 'asktext', tr('Ne oldu, nerede oldu? Kısaca yaz; doğrudan geliştiriciye gider.')));
+    m.append(el('h2', '', tr('Bize yaz')), el('div', 'asktext', tr('Ne gördün, ne olsun isterdin? Birkaç cümle yeter.')));
     const ta = document.createElement('textarea'); ta.className = 'mpinput fbta'; ta.maxLength = FB_MAX; ta.rows = 5; ta.placeholder = tr('Örnek: Tersanede bayrak koysam da gemiler iskelenin dibinde doğuyor.');
     const note = el('div', 'fbnote', '');
     const row = el('div', 'askbtns');
@@ -3983,9 +3953,9 @@ export class UI {
     no.onclick = close;
     yes.onclick = () => {
       const t = ta.value.trim(); if (!t) { ta.focus(); return; }
-      safe(() => logChat({ room: 'MENU', name: this._mpName() || '?', text: '@claude ' + t, mine: true }));
-      yes.disabled = true; note.textContent = tr('✔ Geri bildirimin geliştiriciye iletildi, teşekkürler!');
-      setTimeout(close, 1400);
+      const sent = safe(() => logChat({ room: 'MENU', name: this._mpName() || '?', text: '@nuve ' + t, mine: true }));
+      yes.disabled = true; note.textContent = tr('Gönderiliyor…');
+      Promise.resolve(sent).then((ok) => { note.textContent = ok === false ? FB_LATER() : tr('✔ Mesajın bize ulaştı. Teşekkürler!'); setTimeout(close, ok === false ? 3000 : 1600); });
     };
     ta.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); });
     ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
@@ -4017,8 +3987,8 @@ export class UI {
       line.append(n);
     }
     const tx = el('span', 'cx');
-    for (const part of clipChat(m.text).split(/(@claude)/i)) {
-      if (/^@claude$/i.test(part)) tx.append(el('span', 'cmention', '@claude')); else if (part) tx.append(m.sys ? simgeYaz(el('span'), part) : document.createTextNode(part));
+    for (const part of clipChat(m.text).split(/(@n[uü]ve)/i)) {
+      if (/^@n[uü]ve$/i.test(part)) tx.append(el('span', 'cmention', '@nuve')); else if (part) tx.append(m.sys ? simgeYaz(el('span'), part) : document.createTextNode(part));
     }
     line.append(tx);
     const f = this.chatFeed, nearBottom = f.scrollHeight - f.scrollTop - f.clientHeight < 40;

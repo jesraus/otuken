@@ -44,9 +44,9 @@ def comps(bm):
     return out
 def keep(bm, faces): s = set(faces); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f not in s], context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
 
-def limb(bm, co, no, sd, top, near=-1):   # the faces of an arm: from the hand up to the plane at the armpit (further down the air parts it from the body)
+def limb(bm, co, no, sd, top, near=-1, back=-9, low=-1):   # the faces of an arm: from the hand up to the plane at the armpit (further down the air parts it from the body)
     bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no, dist=1e-6); bm.faces.ensure_lookup_table()
-    free = lambda f: (c := f.calc_center_median()).x * sd > near and (c.y < co.y - .035 or ((c - co).dot(no) > 0 and c.y < top))
+    free = lambda f: (c := f.calc_center_median()).x * sd > near and c.z > back and c.y > low and (c.y < co.y - .035 or ((c - co).dot(no) > 0 and c.y < top))
     far = max(bm.faces, key=lambda f: f.calc_center_median().x * sd); st = [far]; seen = {far}
     while st:
         x = st.pop()
@@ -101,7 +101,7 @@ for uid in IDS:
     # the arms: outside a plane through the armpit that leans a little toward the neck
     arms = {}
     for n, sd, (px_, py_) in (('armL', 1, pit[0]), ('armR', -1, pit[1])):
-        no = Vector((sd * math.cos(o.get('lean', .03)), math.sin(o.get('lean', .03)), 0)); co = Vector((sd * px_, py_, 0)); bm = to_bm(V, F); keep(bm, limb(bm, co - no * .010, no, sd, neck, o.get('near', -1)))
+        no = Vector((sd * math.cos(o.get('lean', .03)), math.sin(o.get('lean', .03)), 0)); co = Vector((sd * px_, py_, 0)); bm = to_bm(V, F); keep(bm, limb(bm, co - no * .010, no, sd, neck, o.get('near', -1), o.get('back', -9), o.get('low', -1)))
         lowest = min(v.co.y for v in bm.verts)
         if lowest < .3: print('  !! the', n, 'hangs on to the coat, lowest', round(lowest, 3))
         shut(bm); a, f = from_bm(bm); parts[n] = (a, f); up = a[(a[:, 0] * sd < px_ + .05), 1].max(); arms[n] = (co, no); print('  ', n, a.min(0).round(3), a.max(0).round(3))
@@ -109,9 +109,15 @@ for uid in IDS:
     # the body: no arms, no head, down to the hem
     bm = to_bm(V, F)
     for n, sd in (('armL', 1), ('armR', -1)):
-        co, no = arms[n]; c0 = co + no * .012; g = set(limb(bm, c0, no, sd, neck)) | {f for f in bm.faces if co.y - .035 < (c := f.calc_center_median()).y < neck and (c - c0).dot(no) > 0}; bmesh.ops.delete(bm, geom=list(g), context='FACES'); shut(bm)
-    cut(bm, (0, neck + .010, 0), (0, 1, 0)); cut(bm, (0, hem + .006, 0), (0, -1, 0)); shut(bm); keep(bm, max(comps(bm), key=len)); parts['torso'] = from_bm(bm); print('   torso', parts['torso'][0].min(0).round(3), parts['torso'][0].max(0).round(3))
-    bm = to_bm(V, F); cut(bm, (0, neck - .010, 0), (0, -1, 0)); shut(bm); keep(bm, max(comps(bm), key=lambda g: max(v.co.y for f in g for v in f.verts) + len(g) * 1e-6)); parts['head'] = from_bm(bm)
+        co, no = arms[n]; c0 = co + no * .012; g = set(limb(bm, c0, no, sd, neck, o.get('near', -1), o.get('back', -9), o.get('low', -1))) | {f for f in bm.faces if co.y - .035 < (c := f.calc_center_median()).y < neck and (c - c0).dot(no) > 0}; bmesh.ops.delete(bm, geom=list(g), context='FACES'); shut(bm)
+    pk = o.get('pack'); back = None   # what he carries on his back (all that lies behind z = pack) stays whole and goes with the chest
+    if pk is not None:
+        bb = to_bm(V, F); cut(bb, (0, 0, pk), (0, 0, 1)); cut(bb, (0, o.get('packlow', .5), 0), (0, -1, 0)); shut(bb); keep(bb, max(comps(bb), key=len)); back = from_bm(bb)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, pk), plane_no=(0, 0, 1), dist=1e-6); bmesh.ops.delete(bm, geom=[f for f in bm.faces if (c := f.calc_center_median()).z < pk and c.y > o.get('packlow', .5)], context='FACES'); shut(bm); keep(bm, max(comps(bm), key=len))
+    cut(bm, (0, neck + .010, 0), (0, 1, 0)); cut(bm, (0, hem + .006, 0), (0, -1, 0)); shut(bm); keep(bm, max(comps(bm), key=len)); parts['torso'] = from_bm(bm)
+    if back: a, f = parts['torso']; parts['torso'] = (np.concatenate([a, back[0]]), np.concatenate([f, back[1] + len(a)]))
+    print('   torso', parts['torso'][0].min(0).round(3), parts['torso'][0].max(0).round(3))
+    bm = to_bm(V, F); cut(bm, (0, neck - .010, 0), (0, -1, 0)); pk is not None and cut(bm, (0, 0, pk), (0, 0, -1)); shut(bm); keep(bm, max(comps(bm), key=lambda g: max(v.co.y for f in g for v in f.verts) + len(g) * 1e-6)); parts['head'] = from_bm(bm)
     # the legs: each to its side; open at the top, the thigh is drawn on from there to the hip
     for n, sd in (('legL', 1), ('legR', -1)):
         bm = to_bm(V, F); cut(bm, (0, hem - .024, 0), (0, 1, 0)); cut(bm, (sd * -.001, 0, 0), (-sd, 0, 0)); keep(bm, max(comps(bm), key=len))
@@ -122,7 +128,7 @@ for uid in IDS:
     for n, tr in (('legL', 3), ('legR', 3), ('torso', 1), ('head', 0), ('armL', 2), ('armR', 2)):
         v, f = decimate(parts[n][0], parts[n][1], T3[tr], (lambda p: (p[:, 2] > .0)) if n == 'head' else None)
         nn = N[np.array([[i for _, i, _ in kd.find_n(p, 6)] for p in v])].mean(1); nn /= np.maximum(np.linalg.norm(nn, axis=1), 1e-9)[:, None]; low.append((n, v.astype(np.float64), f, nn, 1.5 if n == 'head' else .85 if n.startswith('leg') else 1.))
-    uv, im = paint(low, o.get('tex', 512), src, None); out = []; at = 0; hand = None
+    uv, im = paint(low, o.get('tex', 512), src, None); out = []; at = 0; hand = handL = None
     for n, v, t, nn, _ in low:
         cu = uv[at:at + len(t)].reshape(-1, 2); at += len(t); key = np.concatenate([t.reshape(-1, 1), np.round(cu * 65535).astype(int)], 1); u, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); pid = u[:, 0]
         w, m, q, f = v[pid].copy(), nn[pid].copy(), cu[first], inv.reshape(-1, 3); sd = 1 if n.endswith('L') else -1; pv = np.array(pivs[n], float)
@@ -148,8 +154,10 @@ for uid in IDS:
         if n.startswith('arm'):   # lowered to hang beside him; at the seam it stays where it was, so the shoulder is whole
             co, no = arms[n]; dist = (w + pv - np.array(co)) @ np.array(no); e = np.clip((dist + .012) / .085, 0, 1); e = e * e * (3 - 2 * e); a = -sd * np.radians(turn[n]) * e; c, s_ = np.cos(a), np.sin(a)
             w = np.stack([c * w[:, 0] - s_ * w[:, 1], s_ * w[:, 0] + c * w[:, 1], w[:, 2]], 1); m = np.stack([c * m[:, 0] - s_ * m[:, 1], s_ * m[:, 0] + c * m[:, 1], m[:, 2]], 1)
-            if n == 'armR': d = w[w[:, 1] < w[:, 1].min() + .075]; hand = (d.mean(0) * H).round(3).tolist()
+            d = (w[w[:, 1] < w[:, 1].min() + .075].mean(0) * H).round(3).tolist()   # the middle of the fist: what he holds goes through it
+            if n == 'armR': hand = d
+            else: handL = d
         out.append((n, pv * H - (np.array([0, hip * H, 0]) if n in ('head', 'armL', 'armR') else 0), w * H, m, q, f))
-    size = write(os.path.join(OUT, uid + '.bin'), out, dict(h=H, hand=hand, ty=round(hip * H, 4))); tex = save(os.path.join(OUT, uid + '.webp'), im, 'WEBP')
+    size = write(os.path.join(OUT, uid + '.bin'), out, dict(h=H, hand=hand, handL=handL, ty=round(hip * H, 4))); tex = save(os.path.join(OUT, uid + '.webp'), im, 'WEBP')
     print('UNIT', uid, 'tris', sum(len(p[5]) for p in out), 'verts', sum(len(p[2]) for p in out), 'bytes', size, 'picture', os.path.getsize(os.path.join(OUT, uid + '.webp')), 'hand', hand, 'turn', {a: round(b) for a, b in turn.items()})
     preview(os.path.join(OUT, uid + '.png'), [(n, p + (np.array([0, hip * H - .38, 0]) if n in ('head', 'armL', 'armR') else 0), v, nn, q, t) for n, p, v, nn, q, t in out], tex)

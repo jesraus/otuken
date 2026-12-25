@@ -15,14 +15,14 @@ const SIGNS = {
 };
 // a forged sign (an empty svg box, so every size rule of .gi / .md-ico holds; the picture is its CSS background)
 export const demir = (name, cls = 'gi') => `<svg class="${cls} gd gd-${name}" viewBox="0 0 24 24" aria-hidden="true"></svg>`;
-const PIC = {};   // (key -> another key whose picture it shows)
+const PIC = { 'u-genckraken': 'x-kraken' };   // (key -> another key whose picture it shows)
 
 // the keys drawn as pictures (assets/icons/img/<key>.webp); every unit and building of data.js has one
 export const IMG_ICONS = new Set([
   'u-villager', 'u-spearman', 'u-swordsman', 'u-archer', 'u-lightcav', 'u-heavyinf', 'u-crossbow', 'u-knight', 'u-ram',
   'u-catapult', 'u-musketeer', 'u-cannon', 'u-cuirassier', 'u-rifleman', 'u-artillery', 'u-longbow',
   'u-sharpshooter', 'u-bayonet', 'u-guardsman', 'u-healer', 'u-fishboat', 'u-transport', 'u-galley', 'u-galleon',
-  'u-ironclad',
+  'u-ironclad', 'u-alevkusu',
   // Turkish myth / steppe units : pictures rendered from their own 3D models
   'u-bozkurt', 'u-atliokcu', 'u-tepegoz', 'u-tugrul', 'u-evren', 'b-kazik', 'b-otuken',
   // (2026-12-14) the three Yeniçeri, the temple shamans; pictures rendered from the new unit models

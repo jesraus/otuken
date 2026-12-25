@@ -1,5 +1,5 @@
 // Ötüken - the owner's admin page data (server.js /admin, /mp/admin/*; owner: "bu pcye ihtiyaç duymayacak
-// şekilde yap"): every chat line with @claude, read live from Firestore (users/*/chatlog, written by CloudSync.logChat),
+// şekilde yap"): every chat line with @nuve, read live from Firestore (users/*/chatlog, written by CloudSync.logChat),
 // merged with the owner's decision on it (adminFeedback/{id} {status, note, decidedAt}, written only by this server
 // and tools/read-admin.mjs with the service account; players can neither read nor write it).
 // The id of a line is 'f' + the first 16 hex chars of sha1(its document path): stable, the same one the old
@@ -13,20 +13,20 @@ export const NOTE_MAX = 500;
 export const ID_RE = /^f[0-9a-f]{16}$/;
 export const COLLECTION = 'adminFeedback';
 export const feedbackId = (docName) => 'f' + crypto.createHash('sha1').update(String(docName)).digest('hex').slice(0, 16);
-// (reading every chat line on each load used up the free daily Firestore read quota) the @claude lines
-// are now also written to users/{uid}/claude/{id} (CloudSync.logChat), and only that small collection is read. A
+// (reading every chat line on each load used up the free daily Firestore read quota) the @nuve lines
+// are now also written to users/{uid}/nuve/{id} (CloudSync.logChat), and only that small collection is read. A
 // copy keeps the id of its chatlog original: the path is hashed as if it were users/{uid}/chatlog/{id}.
-export const FEEDBACK_COLLECTION = 'claude';
-// a screenshot attached to a line: users/{uid}/claudeshot/{same id} {img: JPEG data URL}; the line has
+export const FEEDBACK_COLLECTION = 'nuve';
+// a screenshot attached to a line: users/{uid}/nuveshot/{same id} {img: JPEG data URL}; the line has
 // shot: true. Read one at a time, only when asked (shot(id)), never with the list.
-export const SHOT_COLLECTION = 'claudeshot';
-export const shotPath = (docName) => { const m = /(users\/[^/]+)\/claude\/([^/]+)$/.exec(String(docName)); return m ? m[1] + '/' + SHOT_COLLECTION + '/' + m[2] : null; };
-export const lineId = (docName) => feedbackId(String(docName).replace(/\/claude\/([^/]+)$/, '/chatlog/$1'));
+export const SHOT_COLLECTION = 'nuveshot';
+export const shotPath = (docName) => { const m = /(users\/[^/]+)\/nuve\/([^/]+)$/.exec(String(docName)); return m ? m[1] + '/' + SHOT_COLLECTION + '/' + m[2] : null; };
+export const lineId = (docName) => feedbackId(String(docName).replace(/\/nuve\/([^/]+)$/, '/chatlog/$1'));
 
 // a Firestore REST value -> plain
 export const val = (v) => (!v ? null : 'booleanValue' in v ? v.booleanValue : 'stringValue' in v ? v.stringValue : 'timestampValue' in v ? v.timestampValue : 'integerValue' in v ? +v.integerValue : 'doubleValue' in v ? v.doubleValue : null);
 
-// raw chatlog documents -> the @claude lines, newest first (exactly what the old panel computed)
+// raw chatlog documents -> the @nuve lines, newest first (exactly what the old panel computed)
 export function feedbackRows(docs) {
   return (docs || []).map((d) => {
     const f = d.fields || {};
@@ -35,7 +35,7 @@ export function feedbackRows(docs) {
     const um = /\/users\/([^/]+)\//.exec(String(d.name || '')); if (um) r.uid = um[1];
     if (val(f.shot) === true && shotPath(d.name)) r.shot = true;
     return r;
-  }).filter((r) => /@claude/i.test(r.text)).map((r) => ({ ...r, text: r.text.replace(/@claude/ig, '').trim() }))
+  }).filter((r) => /@n[uü]ve/i.test(r.text)).map((r) => ({ ...r, text: r.text.replace(/@n[uü]ve/ig, '').trim() }))
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }
 // raw adminFeedback documents -> Map(id -> {status, note, decidedAt})

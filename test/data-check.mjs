@@ -32,7 +32,7 @@ for (const [kind, tbl] of [['unit', UNITS], ['building', BUILDINGS], ['tech', TE
 // (a people sees its own special soldiers only)
 const seen = (b, civ) => (b.trains || []).filter((u) => !UNITS[u].civ || UNITS[u].civ === civ).length + (b.researches || []).length;
 for (const [k, b] of Object.entries(BUILDINGS)) for (const civ of ['turk', 'bizans', 'cin', 'sasani', 'viking']) if (seen(b, civ) > 14) fail('too many buttons on ' + k + ' (' + civ + ')');
-for (const u of Object.keys(UNITS)) if (u !== 'kumandan' && u !== 'yilan' && !Object.values(BUILDINGS).some(b => b.trains.includes(u))) fail('unit not trainable: ' + u);
+for (const u of Object.keys(UNITS)) if (u !== 'kumandan' && u !== 'yilan' && u !== 'genckraken' && !Object.values(BUILDINGS).some(b => b.trains.includes(u))) fail('unit not trainable: ' + u);
 
 // every unit / building / tech icon is one of our own painted pictures
 applyIcons();

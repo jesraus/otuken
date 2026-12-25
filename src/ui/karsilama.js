@@ -100,12 +100,17 @@ export function welcomeShow(ui) {
   };
   films().then((l) => { if (S === me) { list = l; start(); } });
   // (owner 2026-12-24: "it must open on an old PC without a graphics card too") a computer that keeps losing pictures gets a lighter
-  // film, at last the still picture. Only when the page itself runs well: a busy moment of the whole computer is not the film's fault.
-  let seen = null, slow = 0, beats = 0; const raf = () => { if (S !== me) return; beats++; requestAnimationFrame(raf); }; if (typeof requestAnimationFrame === 'function') raf();
+  // film, at last the still picture. Only when the page itself runs well: a busy moment of the whole computer is not the film's fault
+  // (looked at only after pictures were lost: nothing runs with every picture while the film is fine)
+  let seen = null, slow = 0, asking = false;
+  const awake = () => new Promise((yes) => { let n = 0; const t0 = performance.now(), step = () => { if (S !== me) yes(false); else if (++n > 16) yes(n / (performance.now() - t0) * 1000 > 45); else requestAnimationFrame(step); }; requestAnimationFrame(step); });
   const smooth = (rest) => {
-    const v = me.v; if (rest || !v || v.paused || !v.isConnected || coming || !v.getVideoPlaybackQuality || document.getElementById('boot-splash')) { seen = null; return; }
-    const q = v.getVideoPlaybackQuality(), c = { all: q.totalVideoFrames, lost: q.droppedVideoFrames, t: performance.now(), b: beats }; if (!seen) { seen = c; return; } if (c.t - seen.t < 3000) return;
-    const all = c.all - seen.all, bad = all > 10 && (c.lost - seen.lost) / all > .25, awake = (c.b - seen.b) / (c.t - seen.t) * 1000 > 45; seen = c; if (!awake) return; slow = bad ? slow + 1 : 0; if (slow < 3) return; slow = 0; seen = null;
+    const v = me.v; if (rest || !v || v.paused || !v.isConnected || coming || asking || !v.getVideoPlaybackQuality || document.getElementById('boot-splash')) { seen = null; return; }
+    const q = v.getVideoPlaybackQuality(), c = { all: q.totalVideoFrames, lost: q.droppedVideoFrames, t: performance.now() }; if (!seen) { seen = c; return; } if (c.t - seen.t < 3000) return;
+    const all = c.all - seen.all, bad = all > 10 && (c.lost - seen.lost) / all > .25; seen = c; if (!bad) { slow = 0; return; }
+    asking = true; awake().then((ok) => { asking = false; if (S !== me || !ok || me.v !== v || ++slow < 3) return; slow = 0; seen = null; lighter(v); });
+  };
+  const lighter = (v) => {
     if (me.name === 'kucuk.mp4' || me.name === 'dik.mp4') { tape && tape.stop(); drop(v); el.classList.remove('oynuyor'); console.info('[karsilama] still picture'); return; }
     setCalm(); list = me.name === 'film.mp4' ? ['kucuk.mp4'] : ['film.mp4', 'kucuk.mp4']; start();
   };

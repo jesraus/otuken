@@ -269,11 +269,19 @@ function otkLayout({ ui, body, leftInner, listEl, tabs, stage, chatCol, foot }) 
   const crest = h('div', 'm3-crest');
   // the logo: the grey wolf over the name (owner 2026-12-22: "logomuz bozkurt üzerine olsun")
   crest.innerHTML = '<span class="oy-logo"><img alt="" draggable="false"></span><span class="m3-crest-tag"></span>';
-  const logo = crest.querySelector('img'); logo.alt = GAME_NAME; logo.src = assetUrls('ui/logo.webp')[0];
+  const logo = crest.querySelector('img'); logo.alt = GAME_NAME; logo.width = 1000; logo.height = 767; logo.decoding = 'sync'; logo.src = assetUrls('ui/logo.webp')[0];
   crest.querySelector('.m3-crest-tag').textContent = tr('Obanı kur · Titanları uyandır');
   const notes = [...leftInner.children].filter((el) => el !== listEl && el !== tabs);   // (the session note / expired sign-in)
   const play = h('div', 'm3-playrow');
   play.append(...notes, listEl, tabs);
+  play.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const btns = [...play.querySelectorAll('button:not(:disabled)')];
+    const idx = btns.indexOf(document.activeElement);
+    if (idx < 0 || !btns.length) return;
+    e.preventDefault();
+    btns[(idx + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length].focus();
+  });
   stage.textContent = '';
   stage.append(crest, play);
 

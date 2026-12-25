@@ -171,6 +171,7 @@ const KINDS = {
   gold:      { n: 7,  c: [0xffd84a, 0xffb820, 0xfff2a0], sp: 2.3, up: 2.6, g: 10,  life: [0.4, 0.85], size: [0.07, 0.13], drag: 0.8, grow: 0,   add: true,  a: 1,    spread: 0.1 },
   spark:     { n: 12, c: [0xffe070, 0xff9a30, 0xffffff], sp: 4.0, up: 2.5, g: 9,   life: [0.2, 0.5],  size: [0.06, 0.12], drag: 1,   grow: 0,   add: true,  a: 1,    spread: 0.05 },
   explosion: { n: 26, c: [0xffb040, 0xff6a20, 0xfff0a0, 0xff3a10], sp: 4.5, up: 2.5, g: 2, life: [0.35, 0.9], size: [0.4, 0.9], drag: 3, grow: 1.4, add: true, a: 0.9, spread: 0.3 },
+  alev:      { n: 3,  c: [0xffc050, 0xff7a20, 0xff4a10], sp: 0.5, up: 0.4, g: -0.4, life: [0.25, 0.6], size: [0.22, 0.42], drag: 2, grow: 1.2, add: true, a: 0.8, spread: 0.1 },   // the tail of a firebird
   smoke:     { n: 10, c: [0x55524e, 0x777370, 0x3c3a38], sp: 0.8, up: 1.6, g: -0.6, life: [1.2, 2.6], size: [0.5, 0.9],   drag: 1.2, grow: 2.2, add: false, a: 0.5,  spread: 0.4 },
   build:     { n: 26, c: [0xe6d6b0, 0xc9b48a, 0xffffff], sp: 2.6, up: 1.2, g: -0.2, life: [0.7, 1.5], size: [0.35, 0.7],  drag: 2.2, grow: 1.5, add: false, a: 0.5,  spread: 1.2 },
   ageup:     { n: 110, c: [0xffd84a, 0xfff2a0, 0xffb820, 0xffffff], sp: 5.5, up: 5.0, g: 3.5, life: [1.0, 2.4], size: [0.18, 0.45], drag: 1.2, grow: 0.3, add: true, a: 1, spread: 1.5 },

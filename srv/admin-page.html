@@ -115,7 +115,7 @@ details.panel[open] > summary { margin-bottom: 12px; }
     <div class="list" id="banlist"><div class="empty">Banlar yükleniyor…</div></div>
   </details>
   <section class="panel" id="fb" aria-labelledby="fb-h" hidden>
-    <h2 id="fb-h">@claude mesajları</h2>
+    <h2 id="fb-h">@nuve mesajları</h2>
     <div class="controls">
       <div class="chips" id="filters"></div>
       <input id="q" type="search" placeholder="Ara: oyuncu ya da metin" aria-label="Mesajlarda ara">
@@ -218,7 +218,7 @@ details.panel[open] > summary { margin-bottom: 12px; }
     var list = $('list'); list.textContent = '';
     var q = query.trim().toLocaleLowerCase('tr');
     var vis = rows.filter(function (r) { return (filter === 'all' || r.status === filter) && (!q || (r.text + ' ' + r.name).toLocaleLowerCase('tr').indexOf(q) >= 0); });
-    if (!vis.length) { list.append(el('div', 'empty', rows.length ? 'Bu filtrede mesaj yok.' : 'Henüz @claude mesajı yok.')); $('more').hidden = true; return; }
+    if (!vis.length) { list.append(el('div', 'empty', rows.length ? 'Bu filtrede mesaj yok.' : 'Henüz @nuve mesajı yok.')); $('more').hidden = true; return; }
     vis.slice(0, shown).forEach(function (r) {
       var st = r.status || 'new', it = el('article', 'item ' + st);
       var meta = el('div', 'meta'); meta.append(el('b', '', r.name), el('span', '', fmtTime(r.at)), el('span', '', r.room === 'TEK' ? 'Tek oyunculu' : 'Oda ' + r.room));

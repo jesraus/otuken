@@ -6,7 +6,7 @@ import { BUILDINGS, UNITS } from '../data.js';
 import { HERO_LIES } from '../sim/kut.js';
 import { TEX_ON, YENI2, texturize } from './textures.js';
 import { updateConstruction, disposeConstruction, updateRepair } from './construction.js';
-import { SEA_BUILD, SEA_UNITS, makeSeaUnit, seaAnimUnit, seaAnimBuilding, makeFish, seaAnimFish, seaMask, pastureSheepK, flockReady, dockY, SEA_K, shipModelReady } from './models-sea.js';
+import { SEA_BUILD, SEA_UNITS, makeSeaUnit, seaAnimUnit, seaAnimBuilding, makeFish, seaAnimFish, seaMask, pastureSheepK, flockReady, dockY, dockPose, SEA_K, shipModelReady } from './models-sea.js';
 import { StaticBatches } from './static-batch.js';
 import { wolfHeadGeo, WOLF_EYES } from './wolf-head.js';
 import { makeHorseSculpt } from './horse-sculpt.js';
@@ -19,7 +19,7 @@ import { FX_ON, FX_T, fxFire, fxLava, fxWater, fxFlag, FLAG_GEO } from './fx-sha
 import { addSancak } from './sancak.js';
 import { LOD, withLod, useLod, pickLod } from './lod.js';
 import { unitModelId, unitModel, unitModelsVersion, preloadUnitModels } from './unit-models.js';
-import { setFowPatch, loadGlbModels, loadEra, glbVersion, hasGlb, glbPlanned, eraSettled, STONE_WALLS, hasSur, addSurPiece, addGlbBuilding, addGlbPiece, glbChimneys, cropGeo, loadSea, hasSea, dockFile, addSeaModel, glbWarmColors, wallEra } from './glb-models.js';
+import { setFowPatch, loadGlbModels, loadEra, glbVersion, hasGlb, glbPlanned, eraSettled, STONE_WALLS, hasSur, addSurPiece, addGlbBuilding, addGlbPiece, glbChimneys, cropGeo, loadSea, hasSea, dockFile, addSeaModel, shipPart, SHIP_SIDE, glbWarmColors, wallEra } from './glb-models.js';
 
 const PI = Math.PI;
 
@@ -1957,49 +1957,11 @@ function towerH1() {
   }
   return TOWER_H1;
 }
-// the dock model pushed out along its water side (owner: on a pond edge and on an open coast alike the
-// pier has to stand over the water): stepped out until the tile under the pier tip is water, but never so far that the
-// back of the hut leaves the land by more than about a tile
+// the dock model laid on its shore (models-sea.js dockPose); k: the plot over the design size
 function dockPush(map, e, U, size, k = 1) {
-  // (by the ground height, not the tile type: shallow water down to about -1 still reads as beach on screen)
-  const h = (x, z) => { try { return map.heightAt(x, z); } catch (err) { return 0; } };
-  // (a pond is shallow all over: then the first shallower depth any side reaches)
-  let deep = -1;
-  const wet = (x, z) => h(x, z) < deep, dry = (x, z) => h(x, z) > 0;
-  let half = size * 1.15 * SEA_K / 2;
-  // for one side: the push (in tenths of the size, up to 8) that puts the pier tip over water with the hut's back still
-  // on land (-1: none does)
-  const need = (ry) => {
-    const dx = Math.sin(ry), dz = Math.cos(ry);
-    for (let k = 0; k <= 8; k++) {
-      const o = size * .1 * k;
-      if (k > 0 && !dry(e.x - dx * (half - o - 1), e.z - dz * (half - o - 1))) return -1;   // the hut would float out
-      if (wet(e.x + dx * (half - .1 + o), e.z + dz * (half - .1 + o))) return k;
-    }
-    return -1;
-  };
-  // the mask's side first; another side only when it needs a shorter push (the pier toward the nearest open water)
-  // (SEA_K, owner: 3x bigger) on a small pond the big model's pier reached over to the far bank and
-  // covered the whole pond: there it is drawn smaller, the first size (SEA_K, halfway, 1x) whose pier finds water
-  let ry = U.dockRy, best = -1, sk = SEA_K;
-  for (const k0 of [SEA_K, (SEA_K + 1) / 2, 1]) {
-    sk = k0; half = size * 1.15 * k0 / 2;
-    for (const d of [-1, -.5, -.3, -.15]) {
-      deep = d; ry = U.dockRy; best = need(ry);
-      for (const r of [Math.PI, Math.PI / 2, 0, -Math.PI / 2]) {
-        if (r === U.dockRy) continue;
-        const k = need(r);
-        if (k >= 0 && (best < 0 || k < best)) { best = k; ry = r; }
-      }
-      if (best >= 0) break;
-    }
-    if (best >= 0) break;
-  }
-  if (best < 0) { ry = U.dockRy; sk = SEA_K; }
-  if (sk !== SEA_K) U.dockM.scale.multiplyScalar(sk / SEA_K);
-  const off = size * .1 * Math.max(0, best) / (k || 1);
-  U.dockM.rotation.y = ry;
-  U.dockM.position.x += Math.sin(ry) * off; U.dockM.position.z += Math.cos(ry) * off;
+  const P = dockPose(map, e.x, e.z, e.tx, e.tz, size * k), m = U.dockM; U.dockRy = P.ry;   // (the model keeps its design size whatever the plot)
+  if (P.k !== SEA_K) m.scale.multiplyScalar(P.k / SEA_K);
+  m.rotation.set(0, P.ry, 0); m.position.x += Math.sin(P.ry) * P.off / k; m.position.z += Math.cos(P.ry) * P.off / k;
 }
 function makeBuilding(type, size, age, color, mask, seed, noGlb) {
   const root = new THREE.Group();
@@ -2510,7 +2472,7 @@ function humanGear(P, k, A, V, cloth, M) {
   const hx = M ? M.hand[0] : 0, hy = M ? M.hand[1] + .35 : 0, hz = M ? M.hand[2] : 0, bz = M ? M.back : -.09;
   const aR = M ? piv(P.armR, hx, hy, hz) : P.armR, aL = M ? piv(P.armL, -hx, hy, hz) : P.armL;
   // shield strapped along outer forearm (derived from hand/elbow geometry) so it stays upright at chest height
-  const sL = M ? piv(P.armL, -hx * .78 + .046, M.hand[1] * .82, hz * .78 + .012) : piv(P.armL, .07, -.24, .02);
+  const sL = M ? piv(P.armL, M.handL[0] * .78 + .046, M.handL[1] * .82, M.handL[2] * .78 + .012) : piv(P.armL, .07, -.24, .02);
   if (M) sL.rotation.set(.92, -.30, 0);
   // (a generated figure's elbow and wrist move: his shafts point forward from the hanging fist, see src/render/gait.js)
   const shaft = (tip, at) => { if (!M) return aR; const h = piv(P.armR, M.hand[0], M.hand[1], M.hand[2]); h.rotation.x = tip * PI / 2; return piv(h, 0, at, -.03); };
@@ -2519,7 +2481,7 @@ function humanGear(P, k, A, V, cloth, M) {
   const sR = k.weapon === 'spear' ? shaft(-1, .2) : k.weapon === 'pike' ? shaft(1, 0) : k.weapon === 'staff' || k.weapon === 'whisk' ? shaft(1, .05) : k.weapon === 'axe' ? shaft(1, .4) : k.weapon === 'mace' ? shaft(1, .3) : aR;
   const w = k.weapon, wm = A === 0 ? MT.stone : A === 1 ? MT.bronze : MT.steel;
   if (M) {   // (2026-12-24, owner: "kılıç, sopa, ok tutma hataları") everything starts in the fist and points forward from it; gait.js turns the wrist
-    const F = piv(P.armR, M.hand[0], M.hand[1], M.hand[2]), B = piv(P.armL, -M.hand[0], M.hand[1], M.hand[2]), rod = (m, r, z, l, x = 0, y = 0) => { const o = mk(G.cyl, F, m, r * 2, l, r * 2, x, y, z); o.rotation.x = PI / 2; return o; };
+    const F = piv(P.armR, M.hand[0], M.hand[1], M.hand[2]), B = piv(P.armL, ...M.handL), rod = (m, r, z, l, x = 0, y = 0) => { const o = mk(G.cyl, F, m, r * 2, l, r * 2, x, y, z); o.rotation.x = PI / 2; return o; };
     P.handAt = M.hand;
     if (w === 'sword') {
       rod(MT.leather, .016, -.065, .12); mk(BG.sph, F, A === 0 ? MT.wood : MT.bronze, .042, .042, .042, 0, 0, -.07);
@@ -2529,13 +2491,14 @@ function humanGear(P, k, A, V, cloth, M) {
       const k2 = w === 'longbow' ? 1.35 : 1; B.rotation.z = .76; mk(G.yay, B, MT.wood, k2, k2, k2, 0, 0, 0); bx(B, MT.leather, .034, .036, .09, 0, -.018, 0); bx(B, XM.linen, .005, .005, .655 * k2, 0, .083 * k2, 0);
       // nocked arrow on the bow hand: shown only while drawing/aiming (hidden in idle/walk so nothing dangles)
       P.arrow = piv(P.armL, 0, 0, 0); P.arrow.visible = false;
-      { const Q = piv(P.arrow, -M.hand[0], M.hand[1], M.hand[2]); Q.rotation.z = .76; mk(G.cyl, Q, XM.linen, .016, .46, .016, -.032, -.24, 0); cn(Q, wm, .016, .06, -.032, -.24, 0).rotation.x = PI; bx(Q, cloth, .003, .075, .034, -.032, .14, 0); }
+      { const Q = piv(P.arrow, ...M.handL); Q.rotation.z = .76; mk(G.cyl, Q, XM.linen, .016, .46, .016, -.032, -.16, 0); cn(Q, wm, .016, .06, -.032, -.16, 0).rotation.x = PI; bx(Q, cloth, .003, .075, .034, -.032, .21, 0);
+        for (const s of [-1, 1]) { const y = .29 - .083 * k2, z = .3275 * k2, o = mk(G.cyl, Q, XM.linen, .007, Math.hypot(y, z), .007, 0, .083 * k2, s * z); o.rotation.x = Math.atan2(-s * z, y); } }   // the string drawn back to the nock
       P.bow = 1;
       const qh = w === 'longbow' ? .32 : .28;
       bx(P.torso, MT.leather, .08, qh, .06, -.06, .07, bz - .03);
       for (const ox of [-.022, 0, .022]) { cy(P.torso, XM.linen, .006, .1, -.06 + ox, .07 + qh - .01, bz - .03); bx(P.torso, cloth, .016, .04, .004, -.06 + ox, .07 + qh + .05, bz - .03); }
     } else if (w === 'xbow') {
-      bx(F, MT.wood, .04, .05, .5, 0, -.01, .13); bx(F, MT.dwood, .036, .075, .13, 0, -.045, -.12); P.gun = 1;
+      bx(F, MT.wood, .04, .05, .5, 0, -.01, .13); bx(F, MT.dwood, .036, .075, .13, 0, -.045, -.12); P.gun = P.silent = 1;   // (silent: no powder)
       for (const q of [-1, 1]) { const l = bx(F, MT.steel, .2, .026, .02, q * .09, .008, .335); l.rotation.y = q * .32; const c = bx(F, XM.linen, .2, .006, .006, q * .088, .03, .24); c.rotation.y = q * -.34; }
       rod(XM.linen, .007, .12, .26, 0, .046);
     } else if (w === 'gun') { bx(F, MT.wood, .036, .06, .42, 0, -.02, .1); bx(F, MT.dwood, .034, .085, .16, 0, -.05, -.16); rod(MT.iron, .013, .1, .56, 0, .045); if (A >= 4) rod(MT.steel, .007, .64, .16, 0, .045); P.gun = 1; }
@@ -2554,7 +2517,7 @@ function humanGear(P, k, A, V, cloth, M) {
   else if (w === 'mace') { cy(sR, MT.wood, .02, .62, 0, -.42, .03); mk(BG.sph, sR, MT.steel, .17, .17, .17, 0, .22, .03); cy(sR, MT.gold, .035, .035, 0, .1, .03); }   // gürz held up, its ball over the shoulder
   else if (w === 'pike') { cy(sR, MT.wood, .016, 1.75, 0, -.5, .03); cn(sR, wm, .035, .2, 0, 1.25, .03); }   // a pike standing well over his head
   else if (w === 'longbow') { mk(G.bow, aL, MT.wood, 1.9, 1.9, 1.9, 0, -.34, 0); P.bow = 1; bx(P.torso, MT.leather, .08, .32, .06, -.06, .06, bz - .03); }
-  else if (w === 'xbow') { bx(aR, MT.wood, .04, .42, .05, 0, -.72, 0); bx(aR, MT.steel, .34, .03, .03, 0, -.7, 0); P.gun = 1; }
+  else if (w === 'xbow') { bx(aR, MT.wood, .04, .42, .05, 0, -.72, 0); bx(aR, MT.steel, .34, .03, .03, 0, -.7, 0); P.gun = P.silent = 1; }
   else if (w === 'gun') { bx(aR, MT.wood, .04, .3, .05, 0, -.5, 0); cy(aR, MT.iron, .014, .42, 0, -.9, 0); if (A >= 4) cn(aR, MT.steel, .012, .12, 0, -.9, 0).rotation.x = PI; P.gun = 1; }
   if (k.shield === 'tower') { bx(sL, MT.wood, .035, .50, .28, 0, -.27, 0); bx(sL, cloth, .04, .40, .20, .002, -.22, 0); bx(sL, MT.steel, .045, .06, .28, .004, -.04, 0); }
   else if (k.shield) {
@@ -2604,7 +2567,7 @@ function makeModelHuman(g, color, k, P, age, M) {
   P.legL = put('legL', g, .06, .38, 0); P.legR = put('legR', g, -.06, .38, 0);
   P.torso = put('torso', g, 0, .38, 0); P.head = put('head', P.torso, 0, .3, 0);
   P.armL = put('armL', P.torso, .2, .25, 0); P.armR = put('armR', P.torso, -.2, .25, 0);
-  P.gu = M.id; P.handAt = M.hand;
+  P.gu = M.id; P.handAt = M.hand; P.handL = M.handL;
   if (k.healer) healerStaff(piv(P.armR, M.hand[0], M.hand[1] + .33, M.hand[2] - .03), P, Math.max(0, Math.min(4, age | 0)));
   else if (k.tepegoz) { if (CLUB.has(M.id)) giantClub(piv(P.armR, M.hand[0], M.hand[1] + .4, M.hand[2]), A); P.grip = 'club'; }
   else if (!k.evren && !k.tugrul) humanGear(P, k, A, !!k.villager, cloth, M);
@@ -2939,7 +2902,7 @@ function makeUnitRaw(type, color, age, gu) {
   const legacy = age < 0, A = legacy ? 2 : age;
   const root = new THREE.Group(), inner = new THREE.Group(); root.add(inner);
   const P = {}; let rig = 'human', h = .8, pw = .5, pd = .5;
-  if (type === 'kraken') { const r = makeKraken(inner, P, unitModel('kraken-govde'), unitModel('kraken-kol'), guFow); return { root, inner, P, rig: 'kraken', h: r.h, pw: r.pw, pd: r.pd }; }
+  if (type === 'kraken' || type === 'genckraken') { const r = makeKraken(inner, P, unitModel('kraken-govde'), unitModel('kraken-kol'), guFow, type === 'kraken' ? 1 : .62, color); return { root, inner, P, rig: 'kraken', h: r.h, pw: r.pw, pd: r.pd }; }
   if (type === 'magara:kraken') {   // (the wreck of the treasure ship: one still model)
     P.glb = 1; if (gu) { const o = new THREE.Mesh(gu.parts.body.geo, skinMat(gu.id, color)); o.scale.setScalar(6.4 / gu.h); o.castShadow = o.receiveShadow = true; inner.add(o); P.m = {}; }
     return { root, inner, P, rig: 'wreck', h: 4.5, pw: 5, pd: 5 };
@@ -3083,14 +3046,13 @@ mat4 uPrY(float a) { float c = cos(a), s = sin(a); return mat4(c, 0., -s, 0., 0.
 mat4 uPT(vec3 p) { return mat4(1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., p.x, p.y, p.z, 1.); }
 // a joint at height y0 of a limb: what lies under it turns by a, the skin round it follows softly
 mat4 uJoint(float y0, float a, float w) { return uPT(vec3(0., y0, 0.)) * uPrX(a * w) * uPT(vec3(0., -y0, 0.)); }
-const float uIn = .28;
 float uUnder(float y0, float soft) { return 1. - smoothstep(y0 - soft, y0 + soft, position.y); }
 mat4 uPose() {
   int role = int(iSeg.w + .5) - 1; vec3 pv = iSeg.xyz;
   if (role <= 0) return mat4(1.);
-  if (role == 1) return uPT(pv) * uPrX(iPB.z) * uJoint(-pv.y * .5, iPC.x, uUnder(-pv.y * .5, max(.06, pv.y * .18)));
-  if (role == 2) return uPT(pv) * uPrX(iPB.w) * uJoint(-pv.y * .5, iPC.y, uUnder(-pv.y * .5, max(.06, pv.y * .18)));
-  float qE = floor(iPC.z), qT = floor(iPC.w), eL = qE / 256., eR = (iPC.z - qE) * 4., tw = qT / 256. - 2., wr = (iPC.w - qT) * 8. - 4.;   // (src/render/gait.js: bends)
+  if (role == 1) return uPT(pv) * uPrX(iPB.z) * uJoint(-pv.y * .5, floor(iPC.x) / 512., uUnder(-pv.y * .5, max(.06, pv.y * .18)));
+  if (role == 2) return uPT(pv) * uPrX(iPB.w) * uJoint(-pv.y * .5, floor(iPC.y) / 512., uUnder(-pv.y * .5, max(.06, pv.y * .18)));
+  float yL = fract(iPC.x) * 3. - 1.5, yR = fract(iPC.y) * 3. - 1.5, qE = floor(iPC.z), qT = floor(iPC.w), eL = qE / 256., eR = (iPC.z - qE) * 4., tw = qT / 256. - 2., wr = (iPC.w - qT) * 8. - 4.;   // (src/render/gait.js: bends)
   float gear = guv.x < .5 ? 1. : 0.;   // a weapon, a shield, a tool: goes with the forearm as a whole
   mat4 T = uPT(vec3(0., iPA.w, 0.)) * uPrY(tw) * uPrX(iPA.z);
   if (role == 3) {
@@ -3103,11 +3065,11 @@ mat4 uPose() {
     return uPT(vec3(0., iPA.w, 0.)) * uPrY(tw * (1. - k)) * uPrX(iPA.z * (1. - k) + a * k);
   }
   if (role == 4) return T * uPT(pv) * uPrY(iPB.x);
-  float hand = iSeg.w + .5 - floor(iSeg.w + .5) - .5, elb = -.512 * hand, eSoft = max(.065, hand * .22);   // (how far under the shoulder this figure's fist is: armSeg)
+  float hand = (iSeg.w + .5 - floor(iSeg.w + .5) - .5) * 1.4, elb = -.512 * hand, eSoft = max(.065, hand * .22);   // (how far under the shoulder this figure's fist is: armSeg)
   float under = max(gear, uUnder(elb, eSoft)), shW = max(gear, uUnder(0., max(.07, hand * .24)));
   // an arm raised forward comes in smoothly below the shoulder cap so the shoulder socket stays sealed
-  if (role == 5) return T * uPT(pv) * uPrY(-uIn * max(0., -sin(iPA.x)) * shW) * uPrX(iPA.x) * uJoint(elb, -eL, under);
-  mat4 A = T * uPT(vec3(pv.x, pv.y, iPB.y)) * uPrY(uIn * max(0., -sin(iPA.y)) * shW) * uPrX(iPA.y) * uJoint(elb, -eR, under) * uPT(vec3(0., 0., pv.z)) * uJoint(-hand, -wr, gear) * uPT(vec3(0., 0., -pv.z));
+  if (role == 5) return T * uPT(pv) * uPrY(-yL * shW) * uPrX(iPA.x) * uJoint(elb, -eL, under);
+  mat4 A = T * uPT(vec3(pv.x, pv.y, iPB.y)) * uPrY(yR * shW) * uPrX(iPA.y) * uJoint(elb, -eR, under) * uPT(vec3(0., 0., pv.z)) * uJoint(-hand, -wr, gear) * uPT(vec3(0., 0., -pv.z));
   return role == 6 ? A : A * uPT(vec3(0., -.34, 0.));
 }
 `;
@@ -3132,13 +3094,13 @@ const umatPatch = (gu) => (sh) => {
     } else diffuseColor.rgb *= vColor;`);
 };
 UMAT.onBeforeCompile = umatPatch(null);
-UMAT.customProgramCacheKey = () => 'unitRM2';
+UMAT.customProgramCacheKey = () => 'unitRM3';
 UMAT.userData.umat = 1;
 const GU_UMAT = new Map(); let guFow = null;
 function guUMat(id) {
   let m = GU_UMAT.get(id); if (m) return m;
   m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true });
-  m.onBeforeCompile = umatPatch(unitModel(id)); m.customProgramCacheKey = () => 'unitGU1'; m.userData.umat = 1;
+  m.onBeforeCompile = umatPatch(unitModel(id)); m.customProgramCacheKey = () => 'unitGU2'; m.userData.umat = 1;
   if (guFow) guFow(m);
   GU_UMAT.set(id, m); return m;
 }
@@ -3448,7 +3410,7 @@ function gpuPoseSetup(u, slots) {
   const ta = T.parent;
   const sg = (o, role) => new Float32Array([o.position.x, o.position.y, o.position.z, role + 1]);
   // an arm: w = role + 1 + how far down its fist is (under .49), z = how far before the arm's line the right fist is (the wrist turns there)
-  const H = P.handAt, armSeg = (o, role) => new Float32Array([o.position.x, o.position.y, role === 5 ? o.position.z : H ? H[2] : 0, role + 1 + (H ? Math.min(.48, -H[1]) : .42)]);
+  const H = P.handAt, armSeg = (o, role) => new Float32Array([o.position.x, o.position.y, role === 5 ? o.position.z : H ? H[2] : 0, role + 1 + Math.min(.48, (H ? -H[1] : .42) / 1.4)]);   // (/ 1.4: the long arms of a giant or a berserker fit under .49 too, or his axe turned round a point above his fist)
   const S0 = new Float32Array([0, 0, 0, 1]);
   for (const s of slots) {
     const p = s.p; s.ang = null;
@@ -3541,6 +3503,7 @@ const PROJ = {
   bullet: [G.cbox, mat(0xffe08a, .4, 0, 0xffc040), .025, .025, .55],
   stone: [G.sph, MT.stone, .2, .2, .2],
   cannonball: [G.sph, MT.black, .16, .16, .16],
+  alevkusu: [G.sph, mat(0xffb04a, .5, 0, 0xff7a20), .3, .2, .55],   // (until the ships' file is in; then its own firebird: _projBatch)
 };
 
 function grpStatic(g) { return !g || (g.visible && g.scale.x === 1 && g.scale.y === 1 && g.scale.z === 1 && g.position.y === 0); }
@@ -3604,13 +3567,13 @@ class IBatch {
     this.n++;
   }
   // a GPU-posed segment: anchor world matrix + slot data (pivot, role + 1) + the unit's pose A / B, and the slot's angle
-  pushP(el, sg, pa, pb0, pb1, ang, right = 0, kl = 0, kr = 0, arms = 0, turn = 512.5) {
+  pushP(el, sg, pa, pb0, pb1, ang, right = 0, kl = 0, kr = 0, arms = 0, turn = 512.5, yl = 0, yr = 0) {   // (yl, yr: how far the arms turn in, packed with the knees)
     if (this.n >= this.cap) this._grow();
     this._copyMatrix(el);
     const x = this.ex, o = this.n * 16;
     if (sg) { x[o] = sg[0]; x[o + 1] = sg[1]; x[o + 2] = sg[2]; x[o + 3] = sg[3]; }
     x[o + 4] = pa[0]; x[o + 5] = pa[1]; x[o + 6] = pa[2]; x[o + 7] = pa[3];
-    x[o + 8] = pb0; x[o + 9] = pb1; x[o + 10] = ang; x[o + 11] = right; x[o + 12] = kl; x[o + 13] = kr; x[o + 14] = arms; x[o + 15] = turn;
+    x[o + 8] = pb0; x[o + 9] = pb1; x[o + 10] = ang; x[o + 11] = right; x[o + 12] = Math.floor(kl * 512) + (yl + 1.5) / 3; x[o + 13] = Math.floor(kr * 512) + (yr + 1.5) / 3; x[o + 14] = arms; x[o + 15] = turn;
     this.n++;
   }
   // returns true once it has been empty long enough to be dropped
@@ -4054,7 +4017,7 @@ export class EntityView {
       v.ring = new THREE.Mesh((b || (v.P && v.P.ringE)) ? GLOW_G : G.ring, m);
       if (b) { const sz = (e.size || 1) * 1.35; v.ring.scale.set(sz, 1, sz); v.ringGlow = sz; }
       // (a building's ring is a child of the model root, which is scaled by v.k: undo that so the outline sits on the footprint)
-      const s = b ? 1 / (v.k || 1) : v.rig === 'human' ? .75 * USCALE * ((v.P && v.P.big) || 1) : v.rig === 'myth' ? (e.kind === 'lair' ? 5.4 : .8 * USCALE * ((v.P && v.P.big) || 1)) : v.rig === 'kraken' || v.rig === 'wreck' ? 4.6 : v.rig ? 1.25 * USCALE : 1.2;
+      const s = b ? 1 / (v.k || 1) : v.rig === 'human' ? .75 * USCALE * ((v.P && v.P.big) || 1) : v.rig === 'myth' ? (e.kind === 'lair' ? 5.4 : .8 * USCALE * ((v.P && v.P.big) || 1)) : v.rig === 'kraken' || v.rig === 'wreck' ? (e.type === 'genckraken' ? 2.9 : 4.6) : v.rig ? 1.25 * USCALE : 1.2;
       v.ringS = s; v.ring.position.y = b ? .14 : .1; v.ring.renderOrder = 5;
       if (v.slots) v.ring.layers.set(1);   // instanced unit: drawn by the ring batch (_emit), no camera renders layer 1
       v.root.add(v.ring);
@@ -4362,7 +4325,7 @@ export class EntityView {
     const P = v.P, tool = animPeople(v, e, t, gt, dt, ox, oz, riding, (UNITS[e.type] || {}).rof || 1.5);
     if (P.arrow) {
       const q = gt - (e.attackT == null ? -9 : e.attackT);
-      P.arrow.visible = e.anim === 'attack' && !(q >= 0 && q < .22);
+      P.arrow.visible = e.anim === 'attack' && !(q >= 0 && q < .22) && (!v.pose || v.pose[15] > .8);   // (once his hand is on it: HO in gait.js)
     }
     if (P.tools) {
       if (tool !== v.tool) { if (v.tool) P.tools[v.tool].visible = false; if (tool) P.tools[tool].visible = true; v.tool = tool; }
@@ -4429,6 +4392,7 @@ export class EntityView {
   _updUnit(v, e, dt, time, gt) {
     if (e.kind === 'unit' && !e.dead) {
       const age = this._vage(v, e);
+      if (v.rig === 'kraken' && !v.P.m && v.gv !== unitModelsVersion() && this._canRebuild()) { v.gv = unitModelsVersion(); this._buildUnitMesh(v, e, age); }   // (its model arrived)
       if (age !== v.age || v.utype !== e.type) { if (this._canRebuild()) { this._buildUnitMesh(v, e, age); v.pop = .5; } }
       else if (v.gv !== unitModelsVersion()) {
         const id = unitModelId(e.type, this._civ(e.owner), e.id);
@@ -4571,7 +4535,7 @@ export class EntityView {
       if (e.attackT != null && e.attackT !== v.lastAtk) {
         const first = v.lastAtk === undefined; v.lastAtk = e.attackT;
         const big = v.rig === 'cannon';
-        if (!first && fx.muzzle && (big || P.gun) && gt - e.attackT < .35) {
+        if (!first && fx.muzzle && (big || P.gun && !P.silent) && gt - e.attackT < .35) {
           const fxd = Math.sin(v.rot), fzd = Math.cos(v.rot), r = big ? 1.0 : .62;
           fx.muzzle(v.x + fxd * r, y + (big ? .5 : .78) * (big ? 1 : USCALE * .9), v.z + fzd * r, fxd, fzd, big);
         }
@@ -4656,6 +4620,7 @@ export class EntityView {
     pa[0] = P.armL.rotation._x; pa[1] = P.armR.rotation._x; pa[2] = T.rotation._x; pa[3] = T.position.y;
     const hy = P.head.rotation._y, az = P.armR.position.z, B = P.gu && v.bn, lb = P.gq && v.lb;
     const arms = B ? Math.floor(clampN(B[2], 0, 3.9) * 256) + clampN(B[3], 0, 3.9) / 4 : 0, turn = B ? Math.floor((clampN(B[4], -1.9, 1.9) + 2) * 256) + (clampN(B[5], -3.9, 3.9) + 4) / 8 : 512.5;
+    const yl = B ? clampN(B[6], -1.45, 1.45) : .28 * Math.max(0, -Math.sin(pa[0])), yr = B ? clampN(B[7], -1.45, 1.45) : .28 * Math.max(0, -Math.sin(pa[1]));
     const body = gp.body && P.legL.visible && P.legR.visible && T.visible && P.head.visible && P.armL.visible && P.armR.visible;
     const sl = body ? gp.tools : v.slots;
     if (body) {
@@ -4665,7 +4630,7 @@ export class EntityView {
         if (!b) { b = new IBatch(this.scene, gp.body, gp.mat, 0, true, true); b._k = gp.body; this._ib.set(gp.body, b); }
         gp.batch = b;
       }
-      b.pushP(inner.matrixWorld.elements, null, pa, hy, az, P.legL.rotation._x, P.legR.rotation._x, B ? B[0] : 0, B ? B[1] : 0, arms, turn);
+      b.pushP(inner.matrixWorld.elements, null, pa, hy, az, P.legL.rotation._x, P.legR.rotation._x, B ? B[0] : 0, B ? B[1] : 0, arms, turn, yl, yr);
     }
     outer: for (let i = 0; i < sl.length; i++) {
       const s = sl[i];
@@ -4678,7 +4643,7 @@ export class EntityView {
       }
       const angL = s.ang ? s.ang.rotation._x : (s.p === T ? P.legL.rotation._x : 0);
       const angR = s.p === T ? P.legR.rotation._x : 0;
-      b.pushP(s.a.matrixWorld.elements, s.sg, pa, hy, az, angL, angR, s.leg >= 0 ? lb ? lb[s.leg] : 0 : s.ang === P.legL && B ? B[0] : s.ang === P.legR && B ? B[1] : 0, 0, arms, turn);
+      b.pushP(s.a.matrixWorld.elements, s.sg, pa, hy, az, angL, angR, s.leg >= 0 ? lb ? lb[s.leg] : 0 : s.ang === P.legL && B ? B[0] : s.ang === P.legR && B ? B[1] : 0, 0, arms, turn, yl, yr);
     }
     const bu = v.carryM && P.bundle;
     if (bu && bu.visible) {   // the carried load: its world matrix through the torso, on the CPU (carriers only)
@@ -4774,6 +4739,7 @@ export class EntityView {
         const b = this._projBatch(r.type);
         _m4.compose(_v.set(x, y, z), _q, _s.set(d[2], d[3], d[4]));
         b.push(_m4.elements);
+        if (r.type === 'alevkusu' && this.fx && dt > 0 && (r.iz = (r.iz || 0) - dt) <= 0) { r.iz = .045; this.fx.burst('alev', x - vx * 1.5, y - vy * 1.5, z - vz * 1.5); }   // (its burning tail)
         if (ARROWS[r.type]) { _m4.compose(_v, _q, _s.set(1, 1, Math.min(.9, .25 + p.t * 3))); this._projBatch('iz').push(_m4.elements); }
       }
     }
@@ -4788,7 +4754,8 @@ export class EntityView {
     }
   }
   _projBatch(type) {
-    let b = this._pb.get(type); const d = PROJ[type];
+    let b = this._pb.get(type), d = PROJ[type];
+    if (type === 'alevkusu' && !(b && b._kus)) { const q = shipPart('kus'); if (q) { if (b) b.dispose(); b = new IBatch(this.scene, q.geo, q.mat, 0, true, false); b._k = type; b._kus = 1; this._pb.set(type, b); d[2] = d[3] = d[4] = SHIP_SIDE * .95; } }
     if (!b) { b = new IBatch(this.scene, d[0], d[1], type === 'iz' ? 3 : 0, type !== 'iz', false); b._k = type; this._pb.set(type, b); }
     return b;
   }
@@ -5241,7 +5208,7 @@ export class EntityView {
         const U = g.root.userData, dm = U.dockM, bsz = U.bs || bs;
         dm.scale.copy(U.dockBaseScale);
         dm.position.set(0, U.dockBaseY, 0);
-        dm.rotation.y = U.dockBaseRy;
+        dm.rotation.set(0, U.dockBaseRy, 0);
         U.dockRy = U.dockBaseRy;
         dockPush(this.game.map, { x, z, tx: sp.tx, tz: sp.tz, size: s }, U, bsz, s / bsz);
       }

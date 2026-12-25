@@ -141,8 +141,8 @@ const SOUNDS = {
 //   for a moment (loadRest), or at once when a match starts before that (attach);
 // - a sound that is asked for before its file is there starts that file's download and is skipped that one time.
 const MENU_SOUNDS = ['ui_click', 'ui_select', 'ui_command', 'ui_order', 'ui_error', 'ui_chat', 'invite', 'notify'];
-const REST_AFTER_MS = 12000;          // wait until the opening and menu film settle before background audio loading
-const REST_PAR = 3, REST_PAR_NOW = 12;   // files at a time: in the background / when a match needs them
+const REST_AFTER_MS = 18000;          // wait until the opening and menu film settle before background audio loading
+const REST_PAR = 2, REST_PAR_NOW = 12;   // files at a time: in the background / when a match needs them
 
 // (wind removed: the owner did not want the constant wind bed - its crackle was the "gırç" too)
 // (owner: "oyunu daha canlı hissettir", very quiet, like soft white noise) the world's beds: they follow what
@@ -169,7 +169,13 @@ export const MENU_TRACKS = [
   { id: 'bozkirin-sesi', file: 'music/bozkirin-sesi.m4a', from: 0, title: 'Bozkırın Sesi', by: 'Ötüken', link: '', on: true },
 ].filter((t) => t.on);
 const MENU_LEVEL = 0.32, LS_SONG = 'otuken.sarki';
-const CALM_TRACK = 'music/otuken-akini.m4a', CALM_LEVEL = 0.13, CALM_WAIT = 12;   // (seconds of quiet before it comes in)
+// (owner 2026-12-25: "oyunun sesi bir yerden sonra çok baş ağrıtıyor") the ear gets rests: a peaceful tune is played once and then
+// there are minutes without music; a long battle's track sinks after a while; what is heard over and over gets quieter (HEAT); the
+// sea is a breath, not a steady hiss; and the sharp top of the music, the beds and the blows is taken off (TONE)
+const CALM_TRACKS = ['music/otuken-akini.m4a', 'music/ata-ruhu.m4a'], CALM_LEVEL = 0.11, CALM_WAIT = 25, CALM_REST = 200;   // (seconds: quiet before the first, silence between two)
+const FIGHT_FULL = 75, FIGHT_LOW = 0.4;   // (a battle track at full level this long, then this part of it)
+const HEAT = { cool: 18, free: 5, k: 0.09, min: 0.4 };
+const TONE = { sfx: [5200, -5], ambient: [3000, -9], music: [3600, -4] };   // a high shelf per channel: [Hz, dB]
 const LS_KEY = 'otuken.volume';
 const MAX_VOICES = 14;
 const MAX_COMBAT = 6;   // simultaneous small combat voices (combat: 1); a big fight reads as a battle, not noise
@@ -207,7 +213,7 @@ export class AudioManager {
     this.gains = {};
     this.volumes = Object.assign({}, DEFAULT_VOL);
     this.listener = { x: 0, z: 0, dist: 40 };
-    this.lastPlay = {};
+    this.lastPlay = {}; this._heat = {};
     this.rot = {};
     this.voices = 0;
     this.cVoices = 0;
@@ -249,8 +255,9 @@ export class AudioManager {
         } catch (e) { /* ignore */ }
         this.gains.master.connect(out);
         for (const c of ['sfx', 'voice', 'ambient', 'ui', 'music']) {
-          this.gains[c] = ctx.createGain();
-          this.gains[c].connect(this.gains.master);
+          this.gains[c] = ctx.createGain(); let end = this.gains[c];
+          if (TONE[c] && ctx.createBiquadFilter) { const f = ctx.createBiquadFilter(); f.type = 'highshelf'; f.frequency.value = TONE[c][0]; f.gain.value = TONE[c][1]; end.connect(f); end = f; }
+          end.connect(this.gains.master);
         }
         for (const c of CATS) this.gains[c].gain.value = this.volumes[c];
       }
@@ -295,7 +302,11 @@ export class AudioManager {
       const n = q.shift();
       if (this.buffers.has(n)) continue;
       this._restRun++;
-      const done = () => { this._restRun--; this._restPump(); };
+      const done = () => {
+        this._restRun--;
+        if (this._restPar <= REST_PAR && typeof requestIdleCallback === 'function') requestIdleCallback(() => this._restPump(), { timeout: 250 });
+        else this._restPump();
+      };
       this._load(n).then(done, done);
     }
     if (!q.length && !this._restRun && !this._ready) {
@@ -387,18 +398,18 @@ export class AudioManager {
   }
 
   // ---------- battle & menu music (Web Audio BufferSource: avoids OS / Android media notification cards) ----------
-  _webTrack(rel, from = 0) {
+  _webTrack(rel, from = 0, once = false) {
     const g = this.ctx.createGain(); g.gain.value = 0;
     g.connect(this.gains.music);
-    return { rel, g, buf: null, loading: false, src: null, on: false, stopT: 0, wantLevel: 0, wantTau: 1, from };
+    return { rel, g, buf: null, loading: false, src: null, on: false, stopT: 0, wantLevel: 0, wantTau: 1, from, once };
   }
   _trackPlayBuf(m) {
     if (!m || !m.buf || !m.on || !this.ctx || this.ctx.state !== 'running') return;
     if (!m.src) {
       const src = this.ctx.createBufferSource();
-      src.buffer = m.buf; src.loop = true; if (m.from) { src.loopStart = m.from; src.loopEnd = m.buf.duration; }
+      src.buffer = m.buf; src.loop = !m.once; if (m.from) { src.loopStart = m.from; src.loopEnd = m.buf.duration; }
       src.connect(m.g);
-      src.onended = () => { if (m.src === src) m.src = null; try { src.disconnect(); } catch (e) { /* */ } };
+      src.onended = () => { if (m.src === src) { m.src = null; if (m.once && m.on) { m.on = false; m.done = true; } } try { src.disconnect(); } catch (e) { /* */ } };
       src.start(0, m.from || 0);
       m.src = src;
       m.onStarted?.(); m.onStarted = null;
@@ -497,7 +508,8 @@ export class AudioManager {
       this._lastFight = this.ctx.currentTime;
       if (!start) return;
       const m = this._musicEnsure(); if (!m) return;
-      this._trackStart(m, MUSIC_LEVEL, MUSIC_IN / 3);
+      if (!m.on) this._fightT = this.ctx.currentTime;
+      this._trackStart(m, MUSIC_LEVEL * (this.ctx.currentTime - (this._fightT || 0) > FIGHT_FULL ? FIGHT_LOW : 1), MUSIC_IN / 3);
     } catch (e) { /* never break the game for music */ }
   }
   // the quiet tune of a peaceful game: out while a battle track plays, back a while after it
@@ -506,9 +518,10 @@ export class AudioManager {
     const now = this.ctx.currentTime, c = this._calmMus;
     if (c && !c.on && c.stopT && now > c.stopT) this._trackHalt(c);
     const quiet = this.game && !this.game.over && !this._menuWanted && !(this._mus && this._mus.on) && this.volumes.music > 0 && this.volumes.master > 0;
+    if (c && c.done) { c.done = false; this._calmMus = null; this._calmNext = now + CALM_REST; return; }   // (played once: a long rest, then the other one)
     if (!quiet) { this._calmT = now; if (c && c.on) this._trackStop(c, 1.2, 6); return; }
-    if ((c && c.on) || now - (this._calmT || (this._calmT = now)) < CALM_WAIT) return;
-    if (!c) this._calmMus = this._webTrack(CALM_TRACK);
+    if ((c && c.on) || now < (this._calmNext || 0) || now - (this._calmT || (this._calmT = now)) < CALM_WAIT) return;
+    if (!c) { this._calmI = ((this._calmI ?? -1) + 1) % CALM_TRACKS.length; this._calmMus = this._webTrack(CALM_TRACKS[this._calmI], 0, true); }
     this._trackStart(this._calmMus, CALM_LEVEL, 3);
   }
   _musicStop(fast) {
@@ -521,6 +534,7 @@ export class AudioManager {
       this._calmApply();
       const m = this._mus; if (!m || !this.ctx) return;
       const now = this.ctx.currentTime;
+      if (m.on && m.wantLevel === MUSIC_LEVEL && now - (this._fightT || 0) > FIGHT_FULL) { m.wantLevel *= FIGHT_LOW; m.g.gain.setTargetAtTime(m.wantLevel, now, 6); }
       if (m.on && (!this.game || this.game.over || now - (this._lastFight || 0) > MUSIC_HOLD)) this._musicStop(!this.game || this.game.over);
       if (!m.on && m.stopT && now > m.stopT) this._trackHalt(m);
     } catch (e) { /* ignore */ }
@@ -564,6 +578,10 @@ export class AudioManager {
         vol *= fall * fall * zoom;
         pan = Math.max(-0.85, Math.min(0.85, dx / Math.max(12, L.dist * 0.9)));
         if (vol < 0.012) return false;
+      }
+      if (cat === 'sfx') {   // the same sound again and again: a little quieter each time, back to full when it has been silent
+        const h = this._heat[name] || (this._heat[name] = { n: 0, t: now }); h.n = h.n * Math.exp((h.t - now) / HEAT.cool) + 1; h.t = now;
+        if (h.n > HEAT.free) vol *= Math.max(HEAT.min, 1 / (1 + HEAT.k * (h.n - HEAT.free)));
       }
       if (cat === 'sfx' && this.voices >= MAX_VOICES && vol < 0.5) return false;
       if (def.combat === 1 && this.cVoices >= MAX_COMBAT) return false;
@@ -797,7 +815,9 @@ export class AudioManager {
       this._waterFrac = frac;
       const zoom = Math.min(1, Math.max(0.25, 40 / (this.listener.dist + 10)));
       const wa = this._amb.water, wi = this._amb.wind;
-      if (wa) wa.g.gain.setTargetAtTime(Math.min(0.8, frac * 1.6) * zoom, now, 0.6);
+      // the beds rise and fall over half a minute and rest almost silent for a while every few minutes
+      const breath = 0.68 + 0.32 * Math.sin(now * 0.21) * Math.sin(now * 0.083 + 1), rest = now % 210 > 140 ? 0.3 : 1;
+      if (wa) wa.g.gain.setTargetAtTime(Math.min(0.34, frac * 0.7) * zoom * breath * rest, now, 1.6);
       // woods / own village / open grass around the camera (trees and buildings within ~12 tiles)
       const g = this.game, L2 = this.listener;
       let trees = 0, homes = 0;
@@ -817,7 +837,7 @@ export class AudioManager {
       const fo = Math.min(1, trees / 40), vi = Math.min(1, homes / 5), me2 = Math.max(0, 1 - fo - frac) * (1 - vi * 0.5);
       this._forestFrac = fo;   // (the far wolf howl, see _startAmbient)
       const near = Math.min(1, Math.max(0.35, 30 / (L2.dist + 6)));   // (a little quieter when zoomed far out)
-      const set = (k, v) => { const b = this._amb[k]; if (b) b.g.gain.setTargetAtTime(v * near, now, 1.2); };
+      const set = (k, v) => { const b = this._amb[k]; if (b) b.g.gain.setTargetAtTime(v * near * breath * rest, now, 1.6); };
       set('forest', fo * AMB_MAX.forest); set('village', vi * AMB_MAX.village); set('meadow', (this.demo ? 0 : me2) * AMB_MAX.meadow);
       // more wind when zoomed far out
       if (wi) wi.g.gain.setTargetAtTime(0.3 + 0.4 * (1 - zoom), now, 0.8);
@@ -932,9 +952,11 @@ export class AudioManager {
           if (t === 'evren') { this._at('evrenFire', target || attacker); return; }
           if (t === 'tugrul') { this._at('tugrulBolt', attacker); return; }
         }
+        if (t === 'genckraken') { this._at('krakenHit', target || attacker, 0.8); return; }
         if (ranged) {
           let n = 'bow';
           if (attacker.kind === 'building') n = t === 'castle' ? 'crossbow' : 'bow';   // castles shoot bolts, towers arrows (every age)
+          else if (t === 'alevkusu') n = 'evrenFire';
           else if (STONE_UNITS[t]) n = 'catapult';
           else if (t === 'crossbow') n = 'crossbow';
           this._at(n, attacker);
@@ -958,6 +980,7 @@ export class AudioManager {
         if (proj === 'arrow') { if (!unitHit) return; n = 'arrowFlesh'; }   // (owner: no ground-hit sound for arrows)
         else if (proj === 'bullet') { n = unitHit ? 'arrowFlesh' : 'arrowWood'; vol = 0.6; }
         else if (proj === 'stone') n = 'stoneCrash';
+        else if (proj === 'alevkusu') { n = 'stoneCrash'; vol = 1.2; }
         else if (proj === 'cannonball') n = 'stoneCrash';   // (no gunpowder in this world: a big stone)
         else return;
         this.play(n, { x: px, z: pz, vol });
@@ -979,10 +1002,10 @@ export class AudioManager {
       on('lairTry', ({ e }) => this._at(e.type === 'kraken' ? 'board' : 'serpentHiss', e, 0.6));
       on('krakenRise', ({ e }) => { this._at('krakenRise', e); this._at('krakenRoar', e); });
       on('krakenUp', ({ e }) => { this._at('krakenRise', e); this._at('krakenRoar', e); });
+      on('krakenOurs', ({ e }) => { this._at('krakenRise', e); this._at('krakenRoar', e); });
       on('krakenDown', ({ e }) => this._at('krakenRise', e));
       on('krakenHit', ({ e }) => this._at('krakenHit', e));
       on('lair', ({ owner }) => { if (owner >= 0) this.play(this._isMine(owner) || this._isAllyOwner(owner) ? 'questBell' : 'enemyAge'); });
-      on('tactic', ({ owner, x, z }) => { if (this._isMine(owner)) this._at('warHorn', { x, z }, 0.7); });
 
       // a new unit: the armourer's clank; a wolf howls, a titan roars / hisses, Şifacı beats her drum
       on('trained', ({ e, building }) => {

@@ -323,7 +323,7 @@ export function menu2Main(ui, note) {
 
   const fb = htmlEl('div', 'm2-fb',
     `<span class="m2-fb-ico" aria-hidden="true">${SVG_BULB}</span>` +
-    `<span class="m2-fb-txt">${tr('Hata mı buldun, önerin mi var? <b>Buraya tıkla ve yaz</b>, ya da oyunda <kbd>Enter</kbd> ile sohbeti açıp <b class="cmention">@claude</b> yaz; doğrudan geliştiriciye gider.')}</span>`);
+    `<span class="m2-fb-txt">${tr('Aklına bir fikir mi geldi, bir şey mi ters gitti? <b>Buraya dokun, anlat.</b> Oyunun içindeyken <kbd>Enter</kbd>’a basıp söze <b class="cmention">@nuve</b> diye başla. Her mesaj okunur.')}</span>`);
   fb.setAttribute('role', 'button');
   fb.tabIndex = 0;
   fb.addEventListener('click', click(() => ui._fbBox()));

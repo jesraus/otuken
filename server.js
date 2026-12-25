@@ -69,7 +69,7 @@
     });
   })(25000);
   if (!SA) console.warn('OTUKEN_SA yok: istatistikler yalnizca bellekte tutulur.');
-  // the owner's admin page (/admin, /mp/admin/*, srv/admin.mjs): the @claude lines and the decisions on them, live
+  // the owner's admin page (/admin, /mp/admin/*, srv/admin.mjs): the @nuve lines and the decisions on them, live
   // from Firestore. Without a service account only local tests have one (OTUKEN_NO_AUTH: an in-memory store, seeded
   // from the JSON file OTUKEN_ADMIN_FAKE names).
   const ADM = await import(pathToFileURL(path.join(ROOT, 'srv', 'admin.mjs')).href);
@@ -739,7 +739,7 @@
   }
   // reads a request body (at most max bytes, within ms; with idleMs also at most idleMs between two chunks):
   // cb(err 'big'|'slow'|'err'|null, buf)
-  const feedbackHits = new Map();   // ip -> times of its last @claude messages (12 a minute at most)
+  const feedbackHits = new Map();   // ip -> times of its last @nuve messages (12 a minute at most)
   function readBody(req, max, cb, ms = BODY_MS, idleMs = 0) {
     const chunks = []; let size = 0, done = false, idle = null;
     const slow = () => { if (done) return; chunks.length = 0; finish('slow'); try { req.destroy(); } catch { /* ignore */ } };
@@ -1003,7 +1003,7 @@
       }, (e) => fail(e, 'stats'));
       return;
     }
-    // one screenshot of a @claude line, only when the owner asks for it (one Firestore read)
+    // one screenshot of a @nuve line, only when the owner asks for it (one Firestore read)
     if (url.pathname === '/mp/admin/shot' && req.method === 'GET') {
       if (!ADMIN) { reply(res, 503, J, '{"error":"Veri deposu yok (OTUKEN_SA)."}'); return; }
       ADMIN.shot(String(url.searchParams.get('id') || '')).then((img) => (img ? reply(res, 200, J, JSON.stringify({ img })) : reply(res, 404, J, '{"error":"Görüntü yok."}')), (e) => fail(e, 'shot'));
@@ -1115,9 +1115,9 @@
   function handleMp(req, res, url) {
     const room = (url.searchParams.get('room') || '').toUpperCase(), peer = url.searchParams.get('peer') || '';
     if (url.pathname === '/mp/ping') { reply(res, 200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }, 'otuken-mp'); return; }
-    // @claude feedback from the game (chat lines, the menu box): written to
+    // @nuve feedback from the game (chat lines, the menu box): written to
     // ../geri-bildirim/ next to the game folder (outside the served folder: nobody can download it through a tunnel),
-    // one Markdown line per message + its screenshot as a .jpg. Read by Claude in the owner's next session.
+    // one Markdown line per message + its screenshot as a .jpg. tools/donutler.mjs gathers them into one numbered list.
     if (url.pathname === '/mp/feedback' && req.method === 'POST') {
       const ip = String(req.headers['cf-connecting-ip'] || req.socket.remoteAddress || ''), now = Date.now();
       const fl = feedbackHits.get(ip) || []; while (fl.length && now - fl[0] > 60000) fl.shift();
@@ -1137,9 +1137,9 @@
           const m = typeof b.shot === 'string' && /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(b.shot);
           if (m) { shot = 'ekran/' + t.replace(/[: ]/g, '-') + '-' + crypto.randomBytes(3).toString('hex') + '.jpg'; fs.writeFileSync(path.join(dir, shot), Buffer.from(m[1], 'base64')); }
           const file = path.join(dir, 'bildirimler.md');
-          if (!fs.existsSync(file)) fs.writeFileSync(file, '# Ötüken geri bildirimleri\n\nOyundaki @claude mesajları ve menüdeki öneri kutusu buraya düşer (en yenisi en altta).\n\n');
+          if (!fs.existsSync(file)) fs.writeFileSync(file, '# Ötüken geri bildirimleri\n\nOyundaki @nuve mesajları ve menüdeki öneri kutusu buraya düşer (en yenisi en altta).\n\n');
           fs.appendFileSync(file, '- ' + t + ' · **' + name + '** · [' + room + '] ' + text + (shot ? ' · ![ekran](' + shot + ')' : '') + '\n');
-          // (owner 2026-12-17 "@claude çalışmıyor": on the live site the file above is on the host's own disk, wiped on
+          // (owner 2026-12-17 "@nuve çalışmıyor": on the live site the file above is on the host's own disk, wiped on
           // every restart, so nothing reached the owner's PC.) With a service account (OTUKEN_SA) the line is also kept
           // in Firestore, feedback/{id} (its screenshot feedbackshot/{id}), for every player, signed in or not;
           // tools/pull-feedback.mjs brings it to the owner's PC. Best effort: the player's reply does not wait for it.
@@ -1151,7 +1151,8 @@
               .then(() => (m && big < 1000000 ? SA_STORE.patch('feedbackshot/' + id, { img: S(b.shot) }) : null))
               .catch((e) => logErr('feedback-store', e));
           }
-          console.log('[geri-bildirim] ' + name + ': ' + text.slice(0, 120));
+          // one line of JSON: the host keeps its log for days, longer than its disk (tools/donutler.mjs reads both)
+          console.log('[nuve] ' + JSON.stringify({ t: d.toISOString(), ad: name, oda: room, yazi: text, ekran: !!m }));
           reply(res, 200, J, '{"ok":true}');
         } catch (e) { logErr('feedback', e); reply(res, 500, J, '{"error":"write"}'); }
       });

@@ -52,6 +52,10 @@ export function checkName(raw) {
   return { ok: true, name, error: '' };
 }
 
+// (owner 2026-12-25: "misafir kullanıcılarda rastgele ad verilsin") a guest types nothing: a Turkic word and a number, e.g. "Batur 4821"
+const GUEST_WORDS = ['Alp', 'Aybars', 'Batur', 'Bilge', 'Börü', 'Doğan', 'Kutlu', 'Sancar', 'Tarkan', 'Toygar', 'Tuğrul', 'Yağız'];
+export function guestName(cryptoObj) { const n = parseInt(randHex(4, cryptoObj), 16); return GUEST_WORDS[n % GUEST_WORDS.length] + ' ' + (1000 + (Math.floor(n / 64) % 9000)); }
+
 // ---------- profile ----------
 const lsGet = (ls, k) => { try { return ls ? ls.getItem(k) : null; } catch { return null; } };
 const lsSet = (ls, k, v) => { if (!ls) return false; try { ls.setItem(k, v); return true; } catch { return false; } };

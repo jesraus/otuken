@@ -1,60 +1,11 @@
-// Battle tactics in the HUD and the serpents' caves on the selection panel (owner 2026-12-22). The rules are in
-// src/sim/tactics.js and src/sim/lair.js; this file only shows them and passes the player's order on. DOM only.
-import { TACTICS, TACTIC_IDS, KINDS, tacCheck, tacOf, tacTech } from '../sim/tactics.js';
+// The serpents' caves on the selection panel (owner 2026-12-22). The rules are in
+// src/sim/lair.js; this file only shows them and passes the player's order on. DOM only.
 import { LAIRS, SERPENTS, lairGuard, lairMen, lairNeed, lairWhy } from '../sim/lair.js';
 import { UNITS } from '../data.js';
 import { ico, demir } from '../icons.js';
 import { tr } from '../i18n.js';
 
 const el = (tag, cls = '', html = '') => { const n = document.createElement(tag); if (cls) n.className = cls; if (html) n.innerHTML = html; return n; };
-
-// ---------- the shapes, seen from above, the enemy at the top: gold = foot, turquoise = archers, cream = riders ----------
-const LOCK = demir('lock', 'tac-lock');
-const needText = (T) => Object.keys(T.need).map((k) => (k === 'hero' ? tr('kumandan') : `${T.need[k]} ${tr(KINDS[k])}`)).join(', ');
-
-// the strip over the command card while soldiers are selected: a click orders the tactic, a dim one says what it lacks
-export class TacticBar {
-  constructor(ui, host) { this.ui = ui; this.el = el('div', 'tac-bar hidden'); this.sig = ''; this.nodes = new Map(); host.append(this.el); }
-  _men() { const g = this.ui.game, me = this.ui._me(); return (this.ui.sel || []).map((id) => g.entities.get(id)).filter((u) => u && u.kind === 'unit' && !u.dead && u.owner === me && UNITS[u.type] && UNITS[u.type].atk > 0 && UNITS[u.type].cls !== 'civil'); }
-  refresh() {
-    const g = this.ui.game, me = this.ui._me(), p = g && g.players[me], us = p && !p.defeated && !p.spectator ? this._men() : [];
-    const list = us.length > 1 || (us.length && us[0].tac) ? TACTIC_IDS.filter((id) => TACTICS[id].age <= p.age) : [];
-    const sig = list.join(); if (sig !== this.sig) { this.sig = sig; this._build(list); }
-    if (!list.length) return;
-    const now = us.find((u) => tacOf(g, u));
-    for (const id of list) {
-      const n = this.nodes.get(id), c = tacCheck(g, me, id, us), on = !!now && now.tac === id; n.c = c;
-      const lack = c.why === 'men' ? Object.keys(c.have).find((k) => c.have[k][0] < c.have[k][1]) : '';
-      const st = on ? 'on' : c.why || 'ok', txt = on ? Math.ceil(now.tacT - g.time) + ' sn' : c.why === 'wait' ? Math.ceil(c.wait) + ' sn' : lack ? (lack === 'hero' ? '0/1' : `${c.have[lack][0]}/${c.have[lack][1]}`) : '';
-      if (n.st !== st) { n.st = st; n.b.dataset.st = st; n.b.setAttribute('aria-disabled', st === 'ok' ? 'false' : 'true'); }
-      if (n.txt !== txt) { n.txt = txt; n.t.textContent = txt; }
-    }
-  }
-  _build(list) {
-    this.el.innerHTML = ''; this.nodes.clear(); this.el.classList.toggle('hidden', !list.length); if (!list.length) return;
-    this.el.append(el('span', 'tac-h', tr('Taktikler')));
-    for (const id of list) {
-      const b = el('button', 'tac-b', ico('t-t_' + id, 'tac-img') + LOCK), t = el('i', 'tac-t'), T = TACTICS[id]; b.type = 'button'; b.append(t); b.setAttribute('aria-label', tr(T.name));
-      b.onclick = () => this.order(id); this.ui._tip(b, () => this._tip(id)); this.nodes.set(id, { b, t, st: '', txt: null }); this.el.append(b);
-    }
-  }
-  _lack(id, c) {
-    if (c.why === 'tech') return tr('Önce Askeri Okul’da araştır.');
-    if (c.why === 'wait') return tr('Ordu dinleniyor: {0} saniye sonra yeniden kullanılır.', Math.ceil(c.wait));
-    if (c.why !== 'men') return '';
-    return tr('Eksik: {0}', Object.keys(c.have).filter((k) => c.have[k][0] < c.have[k][1]).map((k) => (k === 'hero' ? tr('kumandan') : `${c.have[k][1] - c.have[k][0]} ${tr(KINDS[k])}`)).join(', '));
-  }
-  _tip(id) {
-    const T = TACTICS[id], c = this.nodes.get(id)?.c, bad = c ? this._lack(id, c) : '';
-    const have = c && c.why !== 'tech' ? Object.keys(c.have).map((k) => `<span class="${c.have[k][0] >= c.have[k][1] ? 'ok' : 'no'}">${k === 'hero' ? tr('kumandan') : tr(KINDS[k])} <b>${c.have[k][0]}/${c.have[k][1]}</b></span>`).join('') : '';
-    return { name: tr(T.name), desc: tr(T.desc), extraHtml: `<div class="tac-need">${tr('Gereken')}: ${needText(T)}</div>${have ? `<div class="tac-have">${have}</div>` : ''}${bad ? `<div class="tac-bad">${bad}</div>` : ''}` };
-  }
-  order(id) {
-    const ui = this.ui, g = ui.game, c = tacCheck(g, ui._me(), id, this._men());
-    if (!c.ok) { ui.toast(`${tr(TACTICS[id].name)}: ${this._lack(id, c)}`, 'warn'); ui.app.audio?.ui?.('error'); return; }
-    ui._click(); if (g.cmdTactic(this._men().map((u) => u.id), id) === false) ui.app.audio?.ui?.('error');
-  }
-}
 
 // ---------- the caves ----------
 const CAVE = demir('cave');
@@ -94,27 +45,36 @@ export function bindWar(ui, on) {
     document.querySelectorAll('.odul').forEach((o) => o.remove()); document.getElementById('ui').append(box); setTimeout(() => box.remove(), L.yilan ? 8000 : 5200);
     for (const k in L.first) { const r = ui.resEls?.[k]?.closest?.('.res') || ui.resEls?.[k]; if (r?.classList) { r.classList.remove('kazanc'); void r.offsetWidth; r.classList.add('kazanc'); setTimeout(() => r.classList.remove('kazanc'), 2600); } }
   });
+  on('krakenOurs', ({ e, owner }) => { if (owner === me()) { ui.toast(`${KRAKEN} ${tr('Genç Kraken emrine girdi! Onu seçip denizde istediğin yere gönder.')}`, 'good', e.x, e.z); ui.pings.push({ x: e.x, z: e.z, t: performance.now(), big: true }); } else if (side(owner)) ui.toast(tr('{0}: genç bir Kraken emrine girdi.', nm(owner)), 'good', e.x, e.z); });
   let risen = -99;
   on('krakenRise', ({ e, ids }) => {   // it rises against your ships: said once in a while, not at every blow
     const g = ui.game, t = performance.now() / 1000; if (t - risen < 25 || !ids.some((id) => { const u = g.entities.get(id); return u && u.owner === me(); })) return;
     risen = t; ui.toast(`${KRAKEN} ${tr('Kraken gemilerine saldırıyor!')}`, 'bad', e.x, e.z); ui.pings.push({ x: e.x, z: e.z, t: performance.now(), big: true });
   });
   on('serpentFall', ({ e, owner }) => { if (SERPENTS[e.type].sea) { ui.toast(`${KRAKEN} ${owner >= 0 && side(owner) ? tr('Kraken yenildi! Hazineyi almak için herhangi bir gemini batığın yanına gönder.') : tr('Kraken yenildi, hazine sahipsiz kaldı.')}`, 'good', e.x, e.z); return; } if (owner >= 0 && side(owner)) ui.toast(tr('{0} yenildi. Hazineyi almak için kumandanını mağaranın önüne gönder.', tr(SERPENTS[e.type].name)), 'good', e.x, e.z); });
-  on('tactic', ({ id, owner, x, z, n }) => { if (owner === me()) ui.toast(tr('{0}: {1} asker düzene giriyor.', tr(TACTICS[id].name), n), 'info', x, z); });
 }
-// caves on the minimap: a small golden arch, until the treasure in it is taken
+// the treasures on the minimap, from the first minute on, also where nobody has been yet (owner 2026-12-25: they were hard to find):
+// a dark coin with a golden rim, a cave's mouth or a chest on it, and a ring that spreads slowly. Returns how many are left
+const coins = {};
+function coin(sea, far) {
+  const key = (sea ? 's' : 'c') + (far ? 1 : 0); if (coins[key]) return coins[key];
+  const c = coins[key] = document.createElement('canvas'), S = c.width = c.height = 72, x = c.getContext('2d'), gold = far ? '#c79a45' : '#ffd257', M = S / 2;
+  x.fillStyle = 'rgba(6,8,12,.55)'; x.beginPath(); x.arc(M, M + 2, 32, 0, 7); x.fill();
+  let q = x.createLinearGradient(0, 8, 0, 64); q.addColorStop(0, far ? '#dcb873' : '#fff0b8'); q.addColorStop(.5, gold); q.addColorStop(1, '#7a4f17'); x.fillStyle = q; x.beginPath(); x.arc(M, M, 30, 0, 7); x.fill();
+  q = x.createRadialGradient(M, M - 8, 4, M, M, 26); q.addColorStop(0, '#2f4450'); q.addColorStop(1, '#0d161d'); x.fillStyle = q; x.beginPath(); x.arc(M, M, 24, 0, 7); x.fill();
+  x.fillStyle = gold; x.strokeStyle = '#1b1208'; x.lineWidth = 2.4; x.lineJoin = 'round';
+  if (sea) { x.beginPath(); x.moveTo(20, 35); x.quadraticCurveTo(20, 21, 36, 21); x.quadraticCurveTo(52, 21, 52, 35); x.closePath(); x.fill(); x.stroke(); x.beginPath(); x.rect(20, 35, 32, 16); x.fill(); x.stroke(); x.fillStyle = '#1b1208'; x.fillRect(32.500, 31, 7, 10); }
+  else { x.beginPath(); x.moveTo(17, 51); x.quadraticCurveTo(18, 30, 27, 25); x.lineTo(35, 18); x.lineTo(45, 25); x.quadraticCurveTo(54, 32, 55, 51); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#120c06'; x.beginPath(); x.moveTo(27, 51); x.quadraticCurveTo(27, 33, 36, 33); x.quadraticCurveTo(45, 33, 45, 51); x.closePath(); x.fill(); }
+  return c;
+}
 export function lairDots(ctx, g, k, hex, seen) {
+  let n = 0; const now = performance.now() / 2600;
   for (const e of g.lairs || []) {
-    if (e.won || !seen(e)) continue;
-    const x = e.x * k, y = e.z * k, r = Math.max(4, 3 * k);
-    if (LAIRS[e.type].sea) {   // the treasure: a small golden chest
-      ctx.lineWidth = 1.2; ctx.strokeStyle = '#1a1626'; ctx.fillStyle = '#f0b53a'; ctx.beginPath(); ctx.rect(x - r, y - r * .1, r * 2, r); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x - r, y - r * .1); ctx.quadraticCurveTo(x - r, y - r, x, y - r); ctx.quadraticCurveTo(x + r, y - r, x + r, y - r * .1); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#1a1626'; ctx.fillRect(x - r * .2, y - r * .3, r * .4, r * .55); continue;
-    }
-    ctx.beginPath(); ctx.moveTo(x - r, y + r * .8); ctx.quadraticCurveTo(x - r, y - r, x, y - r); ctx.quadraticCurveTo(x + r, y - r, x + r, y + r * .8); ctx.closePath();
-    ctx.fillStyle = '#d9a441'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#1a1626'; ctx.stroke();
-    ctx.beginPath(); ctx.arc(x, y + r * .8, r * .42, Math.PI, 0); ctx.fillStyle = '#14101f'; ctx.fill();
+    if (e.won) continue;
+    const x = e.x * k, y = e.z * k, far = !seen(e), r = far ? 7.5 : 8.5, f = (now + n * .37) % 1; n++;
+    ctx.strokeStyle = `rgba(255,214,110,${(.85 * (1 - f)).toFixed(2)})`; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(x, y, r + f * 9, 0, 7); ctx.stroke();
+    ctx.drawImage(coin(LAIRS[e.type].sea, far), x - r, y - r, r * 2, r * 2);
+    if (e.by >= 0) { ctx.strokeStyle = hex(e.by); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 1.6, -Math.PI / 2, -Math.PI / 2 + 6.283 * Math.min(1, e.cap / lairNeed(e).hold)); ctx.stroke(); }   // (being carried out: by whom, how far)
   }
+  return n;
 }
-export { tacTech };

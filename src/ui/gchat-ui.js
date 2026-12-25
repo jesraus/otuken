@@ -7,7 +7,7 @@ import { GUEST } from '../testmode.js';
 import { avatarEl, rankBadge, placementBadge } from './cloud-ui.js';
 import { levelOf } from '../rank.js';
 import { logChat, clipChat, FB_MAX, chatMax } from '../chatlog.js';
-import { withMention, hasClaude } from './mention.js';
+import { withMention, hasNuve } from './mention.js';
 import { tr, pn } from '../i18n.js';
 import { withBusy } from './busy.js';
 
@@ -83,7 +83,7 @@ export function showRules(ui, onOk) {
   const { p, close } = overlay(ui, 'gc-rules');
   p.append(h('h2', '', tr('Topluluk Kuralları')));
   const ul = h('ul', 'gc-rlist'); for (const r of RULES) ul.append(h('li', '', tr(r))); p.append(ul);
-  p.append(h('p', 'gc-rnote', tr('Sohbet herkese açıktır ve kayıt altındadır. Uygunsuz bir şey görürsen @claude ile bildirebilirsin.')));
+  p.append(h('p', 'gc-rnote', tr('Sohbet herkese açıktır ve kayıt altındadır. Uygunsuz bir şey görürsen @nuve ile bildirebilirsin.')));
   if (onOk) {
     const b = h('button', 'mbtn primary', tr('Kabul ediyorum')); b.type = 'button';
     b.onclick = () => { try { localStorage.setItem(RULES_KEY, '1'); } catch (e) { /* ignore */ } close(); onOk(); };
@@ -280,10 +280,10 @@ export async function showPlayer(ui, m) {
 const fmtTime = (t) => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const renderChatText = (s) => {
   const sp = h('span', 'gc-text');
-  const parts = String(s || '').split(/(@claude)/gi);
+  const parts = String(s || '').split(/(@n[uü]ve)/gi);
   for (const pt of parts) {
     if (!pt) continue;
-    if (/^@claude$/i.test(pt)) sp.append(h('span', 'cmention', pt));
+    if (/^@n[uü]ve$/i.test(pt)) sp.append(h('span', 'cmention', pt));
     else sp.append(document.createTextNode(pt));
   }
   return sp;
@@ -344,7 +344,7 @@ export function gchatPanel(ui, opts) {
   inp.maxLength = FB_MAX;
   inp.autocomplete = 'off';
   inp.spellcheck = false;
-  inp.placeholder = tr('Herkese yaz… (@claude: hata / öneri)');
+  inp.placeholder = tr('Herkese yaz… (@nuve: hata / öneri)');
   inp.setAttribute('aria-label', tr('Genel sohbete yaz'));
   inp.onkeydown = (ev) => ev.stopPropagation();
   inp.onkeyup = (ev) => ev.stopPropagation();
@@ -553,7 +553,7 @@ export function gchatPanel(ui, opts) {
     const lim = chatMax(raw);
     if (raw.length > lim) { say(tr('{0} karakter sınırı aşıldı ({1} fazla)', lim, raw.length - lim)); inp.focus(); return; }
     const text = clipChat(raw);
-    const fb = hasClaude(text);
+    const fb = hasNuve(text);
     say('');
     const myName = safe(() => ui.app.getProfile()?.name, '') || '';
     pending = { text, t: Date.now(), name: myName, fb: safe(() => cloud.user.uid, '') };
@@ -565,7 +565,7 @@ export function gchatPanel(ui, opts) {
       draw();
       const name = (m && m.name) || myName || '?';
       safe(() => logChat({ room: 'GENEL', name, text, mine: true }));
-      if (fb) say(tr('✔ Geri bildirimin geliştiriciye iletildi, teşekkürler!'), true);
+      if (fb) say(tr('✔ Mesajın bize ulaştı. Teşekkürler!'), true);
       list.scrollTop = list.scrollHeight;
     } catch (e) { pending = null; draw(); if (!inp.value) setInp(text); say(errText(e)); }
     inp.focus();
@@ -603,7 +603,7 @@ export function lobbyChatPanel(ui, room) {
   inp.maxLength = FB_MAX;
   inp.autocomplete = 'off';
   inp.spellcheck = false;
-  inp.placeholder = GUEST ? tr('Odaya yaz…') : tr('Odaya yaz… (@claude: hata / öneri)');
+  inp.placeholder = GUEST ? tr('Odaya yaz…') : tr('Odaya yaz… (@nuve: hata / öneri)');
   inp.setAttribute('aria-label', tr('Oda sohbetine yaz'));
   inp.onkeydown = (ev) => ev.stopPropagation();
   inp.onkeyup = (ev) => ev.stopPropagation();
@@ -646,7 +646,7 @@ export function lobbyChatPanel(ui, room) {
     const text = clipChat(raw);
     setInp('');
     safe(() => room && room.send && room.send(text));
-    if (hasClaude(text)) say(tr('✔ Geri bildirimin geliştiriciye iletildi, teşekkürler!'), true);
+    if (hasNuve(text)) say(tr('✔ Mesajın bize ulaştı. Teşekkürler!'), true);
     else say('');
     list.scrollTop = list.scrollHeight;
     inp.focus();

@@ -107,8 +107,8 @@ html.theme3 #ui .seldesc { font-size: 14px; line-height: 1.25; color: var(--dim)
 
 /* ---------- command card ---------- */
 html.theme3 #ui .card { padding: 0 17px; gap: 7px; align-content: center; }
-html.theme3 #ui :is(.cmd, .mu, .mg, .qi, .grp, .tac-b) { border: 0 !important; border-radius: 3px; background: var(--oy-key); box-shadow: var(--oy-rim); }
-html.theme3 #ui :is(.cmd, .mu, .mg, .qi, .grp, .tac-b):hover { background: var(--oy-key-hot); box-shadow: var(--oy-rim-hot); }
+html.theme3 #ui :is(.cmd, .mu, .mg, .qi, .grp) { border: 0 !important; border-radius: 3px; background: var(--oy-key); box-shadow: var(--oy-rim); }
+html.theme3 #ui :is(.cmd, .mu, .mg, .qi, .grp):hover { background: var(--oy-key-hot); box-shadow: var(--oy-rim-hot); }
 html.theme3 #ui .cmd-empty { border: 0; border-radius: 3px; background: #0a111d; box-shadow: var(--oy-dent); opacity: .75; }
 html.theme3 #ui .cmd.active { background: var(--oy-gold) !important; box-shadow: var(--oy-rim-hot), 0 0 10px rgba(151, 169, 180, .45); }
 html.theme3 #ui .cmd .hk { top: 3px; left: 5px; z-index: 1; font: 800 12px/1 var(--sans); color: #efebe2; opacity: 1; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
@@ -135,10 +135,6 @@ html.theme3 #ui .mu { width: 46px; height: 50px; }
 html.theme3 #ui .mu .gi { width: 40px; height: 40px; }
 html.theme3 #ui .mg { height: 38px; padding: 0 8px; gap: 5px; } html.theme3 #ui .mg .gi { width: 28px; height: 28px; } html.theme3 #ui .mg b { font-size: 15px; }
 
-/* battle tactics */
-html.theme3 #ui .tac-bar { padding: 7px 9px; border: 0; border-radius: 3px; background: var(--oy-wood); box-shadow: 0 0 0 1px #05080e, inset 0 0 0 2px #5c727f, inset 0 0 0 3px #05080e; }
-html.theme3 #ui .tac-h { font: 700 17px/1.2 var(--serif); }
-html.theme3 #ui .tac-t { border-radius: 0; font: 700 11.5px/13px var(--sans); }
 
 /* ---------- the blessings of a new age ---------- */
 /* (owner 2026-12-22: "arkaplanı şeffaf olsun kartlar da hafif şeffaf olsun") no panel behind them: the land stays in sight */

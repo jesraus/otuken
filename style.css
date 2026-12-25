@@ -810,16 +810,16 @@ img.gi { object-fit: contain; -webkit-user-drag: none; user-select: none; }
 .cmd.active { border-color: #f2c14e !important; background: linear-gradient(180deg, rgba(242,193,78,.30), rgba(242,193,78,.10)) !important; box-shadow: 0 0 0 1px #f2c14e inset, 0 0 12px rgba(242,193,78,.55); }
 .cmd.active::after { content: '✔'; position: absolute; right: 4px; bottom: 2px; font-size: 11px; font-weight: 700; color: #ffd76a; text-shadow: 0 1px 2px #000; }
 
-/* ---- @claude feedback in the chats and the main menu note ---- */
+/* ---- @nuve feedback in the chats and the main menu note ---- */
 .cmention { color: #ffd98a; background: rgba(232,194,106,.18); border: 1px solid rgba(232,194,106,.45); border-radius: 5px; padding: 0 4px; font-weight: 600; white-space: nowrap; }
-/* ---- @claude while typing (src/ui/mention.js) ---- */
+/* ---- @nuve while typing (src/ui/mention.js) ---- */
 .mn-wrap { position: relative; flex: 1 1 auto; min-width: 0; display: block; }
 .mn-wrap > .mpinput { width: 100%; box-sizing: border-box; }
 .mn-mirror { display: none; position: absolute; inset: 0; pointer-events: none; overflow: hidden; white-space: pre; border-style: solid; border-color: transparent; }
 .mn-on .mn-mirror { display: block; }
 .mn-on > input, .mn-on > .mpinput { color: transparent !important; -webkit-text-fill-color: transparent !important; caret-color: var(--ink) !important; }
 .mn-hit { color: #ffd98a; background: rgba(232,194,106,.26); border-radius: 3px; box-shadow: 0 0 0 2px rgba(232,194,106,.26); }
-.mn-claude > .mpinput, .mn-claude > .mpinput:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(232,194,106,.18); }
+.mn-nuve > .mpinput, .mn-nuve > .mpinput:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(232,194,106,.18); }
 .mn-pop { position: absolute; left: 0; bottom: calc(100% + 6px); min-width: 270px; z-index: 50; padding: 4px; background: rgba(14,16,24,.97); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); pointer-events: auto; }
 .mn-item { display: flex; align-items: baseline; gap: 10px; padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; }
 .mn-item b { color: #ffd98a; }

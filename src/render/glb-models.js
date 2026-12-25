@@ -30,9 +30,9 @@ const YAPI = { towncenter: 0, house: 0, barracks: 0, storage: 0, lumbercamp: 0, 
 const isYapi = (type) => Object.prototype.hasOwnProperty.call(YAPI, type);
 // (owner 2026-12-23: "okçu kuleleri uzun olmalı duvarlarla tam uyumlu olmalı duvarlar çağa göre değişmeli", "kuleler
 // duvarlardan bile uzun ... uzun ince") the walls, corner towers, gates and archer towers of an age come from one set
-// (tools/make-walls.py): a timber palisade, then rammed earth on a stone foot, then cut stone. One file and one picture
+// (tools/make-walls.py), from the poorest to the best: rough stakes, a timber palisade on a stone foot, rammed earth, high cut stone. One file and one picture
 // per set; its pieces are drawn at their own size (surPiece). SUR: era -> set.
-const SUR = [null, 'kazik', 'toprak', 'tas', 'tas'], SUR_AS = { wallseg: 'duz0', gatehouse: 'kapi', tower: 'okcu' };
+const SUR = [null, 'cit', 'kazik', 'toprak', 'tas'], SUR_AS = { wallseg: 'duz0', gatehouse: 'kapi', tower: 'okcu' };
 const SHARED = new Map();     // file -> { r, wait: [fn] | null }
 // what an age draws from files: every building it has, and its walls
 const FILES = [0, 1, 2, 3, 4].map((k) => Object.keys(YAPI).filter((t) => YAPI[t] <= k).concat(SUR[k] ? ['sur'] : []));
@@ -748,7 +748,8 @@ export function addCrest(parent, civ, era, x, y, z, h, lean = 0) {
 // ---------- ships and docks ----------
 // the ships and the harbour, laid by hand (tools/make-ships.py, make-houses.py): one file each, loaded the first time one is drawn;
 // until then the procedural model is drawn and the view rebuilds it once the file is in (glbVersion()). Ships look to +z, y = 0 is the water.
-const SHIPS = ['fishboat', 'transport', 'galley', 'galleon', 'ironclad', 'galley+', 'ironclad+', 'er', 'net', 'fishboat~', 'transport~', 'galley~', 'galleon~', 'ironclad~'], SHIP_SIDE = 7;   // (order and size of the meshes ev7_0 .. ev7_13; ~: its ropes, which throw no shadow; +: its oars and rowers, a mesh of their own; er: a soldier aboard, net: the cast net)
+const SHIPS = ['fishboat', 'transport', 'galley', 'galleon', 'ironclad', 'galley+', 'ironclad+', 'er', 'net', 'fishboat~', 'transport~', 'galley~', 'galleon~', 'ironclad~', 'alevkusu', 'alevkusu~', 'kus'];
+export const SHIP_SIDE = 7;   // (order and size of the meshes ev7_0 .. ev7_13; ~: its ropes, which throw no shadow; +: its oars and rowers, a mesh of their own; er: a soldier aboard, net: the cast net)
 let seaStarted = false;
 export function loadSea() {
   if (seaStarted || !enabled()) return;
@@ -764,6 +765,8 @@ export function loadSea() {
     next();
   }, (err) => console.warn('[glb] ships load failed', err && err.message));
 }
+// a mesh of the ships' file by itself, for a batch: { geo, mat } (null: not loaded yet)
+export function shipPart(name) { const r = GEO.get('s|' + name); return r ? look('s|' + name, 0xffffff) : null; }
 export function addShipPart(parent, name, color, x, y, z, turn = 0) {   // a soldier aboard, the cast net
   const key = 's|' + name; if (!GEO.has(key)) return null;
   const L = look(key, color), m = new THREE.Mesh(L.geo, L.mat); m.scale.setScalar(SHIP_SIDE); m.position.set(x, y, z); m.rotation.y = turn;

@@ -1,13 +1,13 @@
 import { tr } from '../i18n.js';
 import { FB_MAX, chatMax } from '../chatlog.js';
-// Ötüken - @claude in the chat inputs (lobby and in-game): typing "@" opens a small list with @claude (arrow keys +
-// Enter/Tab, or a click), and while typing, @claude is highlighted inside the input itself (a mirror of the text
-// drawn over the input, whose own text is made transparent). A line with @claude is feedback for the developer.
-// Keeps input.maxLength at FB_MAX (1000) so long pastes and write-first-tag-@claude-later never lose text, while
-// showing the remaining/overage character count against the active limit (200 normally, 1000 with @claude).
-const OPTIONS = [{ tag: '@claude', label: tr('Geliştiriciye hata / öneri gönder') }];
+// Ötüken - @nuve in the chat inputs (lobby and in-game): typing "@" opens a small list with @nuve (arrow keys +
+// Enter/Tab, or a click), and while typing, @nuve is highlighted inside the input itself (a mirror of the text
+// drawn over the input, whose own text is made transparent). A line with @nuve is feedback for the developer.
+// Keeps input.maxLength at FB_MAX (1000) so long pastes and write-first-tag-@nuve-later never lose text, while
+// showing the remaining/overage character count against the active limit (200 normally, 1000 with @nuve).
+const OPTIONS = [{ tag: '@nuve', label: tr('Fikrini ya da gördüğün hatayı bize yaz') }];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-export const hasClaude = (t) => /@claude/i.test(String(t || ''));
+export const hasNuve = (t) => /@n[uü]ve/i.test(String(t || ''));
 export function chatLimitState(text) {
   const s = String(text || '');
   const max = chatMax(s);
@@ -58,11 +58,11 @@ export function withMention(input) {
     const on = v.includes('@');
     if (on) {
       copyStyle();
-      mirror.innerHTML = esc(v.replace(/[\r\n]+/g, ' ')).replace(/@claude/gi, '<span class="mn-hit">$&</span>') + ' ';
+      mirror.innerHTML = esc(v.replace(/[\r\n]+/g, ' ')).replace(/@n[uü]ve/gi, '<span class="mn-hit">$&</span>') + ' ';
       raf(sync);
     } else mirror.textContent = '';
     wrap.classList.toggle('mn-on', on);
-    wrap.classList.toggle('mn-claude', hasClaude(v));
+    wrap.classList.toggle('mn-nuve', hasNuve(v));
   };
 
   // the list: open while the word at the caret is "@" + the start of an option
@@ -125,4 +125,4 @@ export function withMention(input) {
   return wrap;
 }
 
-export default { withMention, hasClaude, chatLimitState };
+export default { withMention, hasNuve, chatLimitState };

@@ -1,4 +1,4 @@
-// Chat input maxLength (200 normal, 1000 with @claude) & remaining counter: node test/chat-limit-test.mjs
+// Chat input maxLength (200 normal, 1000 with @nuve) & remaining counter: node test/chat-limit-test.mjs
 import { readFileSync } from 'node:fs';
 import { CHAT_MAX, FB_MAX, chatMax } from '../src/chatlog.js';
 
@@ -59,15 +59,15 @@ ok(CHAT_MAX === 200 && FB_MAX === 1000, 'constants CHAT_MAX=200, FB_MAX=1000');
   ok(s3.max === 200 && s3.rem === 15 && s3.show && s3.near && !s3.over, '185 chars: counter near (15 left)');
   const s4 = chatLimitState('a'.repeat(200));
   ok(s4.max === 200 && s4.rem === 0 && s4.show && s4.over, '200 chars: counter at 0 (over/at limit)');
-  const s5 = chatLimitState('@claude ' + 'x'.repeat(250));
-  ok(s5.max === 1000 && s5.rem === 742 && !s5.show, '@claude 258 chars: max 1000, hidden');
-  const s6 = chatLimitState('@CLAUDE ' + 'x'.repeat(900));
-  ok(s6.max === 1000 && s6.rem === 92 && s6.show && !s6.over, '@CLAUDE 908 chars: max 1000, shown (92 left)');
+  const s5 = chatLimitState('@nuve ' + 'x'.repeat(250));
+  ok(s5.max === 1000 && s5.rem === 744 && !s5.show, '@nuve 256 chars: max 1000, hidden');
+  const s6 = chatLimitState('@NUVE ' + 'x'.repeat(900));
+  ok(s6.max === 1000 && s6.rem === 94 && s6.show && !s6.over, '@NUVE 906 chars: max 1000, shown (94 left)');
   const s7 = chatLimitState('x'.repeat(250));
-  ok(s7.max === 200 && s7.rem === -50 && s7.show && s7.over, '250 non-@claude chars: rem -50, over');
+  ok(s7.max === 200 && s7.rem === -50 && s7.show && s7.over, '250 non-@nuve chars: rem -50, over');
 }
 
-// 2) Live input wiring via withMention: maxLength stays FB_MAX (1000) so pasting & tagging @claude later never loses text
+// 2) Live input wiring via withMention: maxLength stays FB_MAX (1000) so pasting & tagging @nuve later never loses text
 {
   const inp = mkEl('input');
   inp.maxLength = FB_MAX;
@@ -80,30 +80,30 @@ ok(CHAT_MAX === 200 && FB_MAX === 1000, 'constants CHAT_MAX=200, FB_MAX=1000');
   // typing near 200
   inp.value = 'a'.repeat(175);
   inp.dispatch('input');
-  ok(inp.maxLength === FB_MAX, 'maxLength remains FB_MAX so @claude can still be typed later');
+  ok(inp.maxLength === FB_MAX, 'maxLength remains FB_MAX so @nuve can still be typed later');
   ok(!count.classList.contains('hidden') && count.textContent === '25', 'shows 25 remaining at 175 chars');
 
   // pasting or typing >200 untagged chars stays intact and shows negative overage
   inp.value = 'a'.repeat(600);
   inp.dispatch('input');
   ok(inp.maxLength === FB_MAX && inp.value.length === 600, '600-char untagged draft is not truncated in input');
-  ok(!count.classList.contains('hidden') && count.textContent === '-400' && count.classList.contains('over'), 'shows -400 overage until tagged with @claude');
+  ok(!count.classList.contains('hidden') && count.textContent === '-400' && count.classList.contains('over'), 'shows -400 overage until tagged with @nuve');
 
-  // write first, tag @claude after -> switches to 1000 limit cleanly with all text kept
-  inp.value = '@claude ' + inp.value;
+  // write first, tag @nuve after -> switches to 1000 limit cleanly with all text kept
+  inp.value = '@nuve ' + inp.value;
   inp.dispatch('input');
-  ok(inp.maxLength === FB_MAX && inp.value.length === 608, 'tagging @claude after writing keeps all 608 chars');
-  ok(count.classList.contains('hidden'), 'counter hides once @claude raises limit to 1000 with 392 left');
+  ok(inp.maxLength === FB_MAX && inp.value.length === 606, 'tagging @nuve after writing keeps all 606 chars');
+  ok(count.classList.contains('hidden'), 'counter hides once @nuve raises limit to 1000 with 394 left');
 
-  // approaching 1000 with @claude shows counter
-  inp.value = '@claude ' + 'a'.repeat(980);
+  // approaching 1000 with @nuve shows counter
+  inp.value = '@nuve ' + 'a'.repeat(982);
   inp.dispatch('input');
   ok(!count.classList.contains('hidden') && count.textContent === '12' && count.classList.contains('near'), 'shows 12 remaining near 1000');
 
-  // removing @claude while >200 chars shows negative overage while keeping maxLength at FB_MAX
+  // removing @nuve while >200 chars shows negative overage while keeping maxLength at FB_MAX
   inp.value = 'a'.repeat(260);
   inp.dispatch('input');
-  ok(inp.maxLength === FB_MAX, 'maxLength stays FB_MAX when @claude removed');
+  ok(inp.maxLength === FB_MAX, 'maxLength stays FB_MAX when @nuve removed');
   ok(!count.classList.contains('hidden') && count.textContent === '-60' && count.classList.contains('over'), 'shows -60 overage in over state');
 
   // clearing hides counter
@@ -119,7 +119,7 @@ ok(CHAT_MAX === 200 && FB_MAX === 1000, 'constants CHAT_MAX=200, FB_MAX=1000');
   ok((gchat.match(/inp\.maxLength = FB_MAX/g) || []).length === 2, 'gchat-ui.js sets FB_MAX on both general and room chat inputs');
   ok(/i\.maxLength = FB_MAX/.test(ui), 'ui.js sets FB_MAX on in-game chat input');
   ok((gchat.match(/raw\.length > lim/g) || []).length === 2 && /raw\.length > lim/.test(ui), 'send handlers check raw.length > chatMax(raw) without silent clipping');
-  ok(chatMax('hello') === 200 && chatMax('hi @claude') === 1000, 'chatMax agrees');
+  ok(chatMax('hello') === 200 && chatMax('hi @nuve') === 1000, 'chatMax agrees');
 }
 
 console.log(fails.length ? `\n${fails.length} FAILED` : '\nALL OK');

@@ -71,16 +71,28 @@ export function plainNature(k) {
 const COL = `#ifdef USE_INSTANCING_COLOR
   vColor = aCol.rgb * mix(vec3(2.1), 1.5 * instanceColor.xyz, aCol.a);
 #endif`;
-// leaves and trunks: the leaf parts take the instance colour, bark keeps its own. snow: lies on what faces the sky
-export function leafMaterial(snow) {
+// leaves and trunks: the leaf parts take the instance colour, bark keeps its own. snow: lies on what faces the sky.
+// grass: smoothly tucks distant subpixel grass needles into the ground so far zoom never shimmers while keeping close view identical.
+export function leafMaterial(snow, grass = false) {
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   mat.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'attribute vec4 aCol;\n' + (snow ? 'varying float vUp;\n' : '') + sh.vertexShader.replace('#include <color_vertex>', COL + (snow ? '\n  vUp = normal.y * (0.55 + 0.45 * aCol.a) + aCol.g * 0.3;' : ''));
+    let vs = 'attribute vec4 aCol;\n' + (snow ? 'varying float vUp;\n' : '') + sh.vertexShader.replace('#include <color_vertex>', COL + (snow ? '\n  vUp = normal.y * (0.55 + 0.45 * aCol.a) + aCol.g * 0.3;' : ''));
+    if (grass) {
+      vs = vs.replace('#include <begin_vertex>', `#include <begin_vertex>
+  { vec4 _gw = vec4(0.0, 0.0, 0.0, 1.0);
+    #ifdef USE_INSTANCING
+    _gw = instanceMatrix * _gw;
+    #endif
+    _gw = modelMatrix * _gw;
+    float _gd = distance(cameraPosition, _gw.xyz);
+    transformed.y *= smoothstep(62.0, 36.0, _gd); }`);
+    }
+    sh.vertexShader = vs;
     // (the leaves' own normals point out of the crown: never turned round for a face seen from behind)
     sh.fragmentShader = (snow ? 'varying float vUp;\n' : '') + sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;');
     if (snow) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.90), smoothstep(0.62, 0.92, vUp));');
   };
-  mat.customProgramCacheKey = () => 'yaprak' + (snow ? 'k' : '');
+  mat.customProgramCacheKey = () => 'yaprak' + (snow ? 'k' : '') + (grass ? 'g' : '');
   return mat;
 }
 // rock: the ground's own split-rock picture laid on from the sides, in the climate's rock colour

@@ -1,4 +1,4 @@
-// Ötüken - the owner's admin page (srv/admin.mjs, server.js /admin and /mp/admin/*): the @claude lines from the chat
+// Ötüken - the owner's admin page (srv/admin.mjs, server.js /admin and /mp/admin/*): the @nuve lines from the chat
 // logs merged with the decisions on them, owner only. Firestore is faked (a fake fetch for the REST store, an
 // in-memory store seeded from OTUKEN_ADMIN_FAKE for the server); the real one is never called.
 // Run: node test/admin-test.mjs
@@ -18,18 +18,18 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = 'projects/p/databases/(default)/documents';
 const chatDoc = (uid, id, at, name, room, text) => ({ name: `${DOCS}/users/${uid}/chatlog/${id}`, fields: { at: { timestampValue: at }, name: { stringValue: name }, room: { stringValue: room }, text: { stringValue: text } } });
 const CHAT = [
-  chatDoc('u1', 'c1', '2026-11-20T10:00:00Z', 'Ali', 'ABCDE', '@claude add <b>boats</b>'),
+  chatDoc('u1', 'c1', '2026-11-20T10:00:00Z', 'Ali', 'ABCDE', '@nuve add <b>boats</b>'),
   chatDoc('u1', 'c2', '2026-11-21T10:00:00Z', 'Ali', 'ABCDE', 'gg no feedback'),
-  chatDoc('u2', 'c3', '2026-11-22T10:00:00Z', '<img src=x onerror=alert(1)>', 'TEK', 'more fps @Claude please'),
+  chatDoc('u2', 'c3', '2026-11-22T10:00:00Z', '<img src=x onerror=alert(1)>', 'TEK', 'more fps @Nuve please'),
 ];
 const ID1 = feedbackId(CHAT[0].name), ID3 = feedbackId(CHAT[2].name);
 
-// ---- screenshots of @claude lines : listed as shot: true, read one at a time only on request ----
+// ---- screenshots of @nuve lines : listed as shot: true, read one at a time only on request ----
 {
   const IMG = 'data:image/jpeg;base64,/9j/AAAA';
-  const lineDoc = (uid, id, text, shot) => ({ name: `${DOCS}/users/${uid}/claude/${id}`, fields: Object.assign({ at: { timestampValue: '2026-11-25T10:00:00Z' }, name: { stringValue: 'A' }, room: { stringValue: 'TEK' }, text: { stringValue: text } }, shot ? { shot: { booleanValue: true } } : {}) });
-  const docs = [lineDoc('u9', 's1', '@claude look ' + 'x'.repeat(990), true), lineDoc('u9', 's2', '@claude no image', false)];
-  const store = createMemoryAdminStore({ chat: docs, shots: { 'users/u9/claudeshot/s1': IMG, 'users/u9/claudeshot/s2': IMG } });
+  const lineDoc = (uid, id, text, shot) => ({ name: `${DOCS}/users/${uid}/nuve/${id}`, fields: Object.assign({ at: { timestampValue: '2026-11-25T10:00:00Z' }, name: { stringValue: 'A' }, room: { stringValue: 'TEK' }, text: { stringValue: text } }, shot ? { shot: { booleanValue: true } } : {}) });
+  const docs = [lineDoc('u9', 's1', '@nuve look ' + 'x'.repeat(990), true), lineDoc('u9', 's2', '@nuve no image', false)];
+  const store = createMemoryAdminStore({ chat: docs, shots: { 'users/u9/nuveshot/s1': IMG, 'users/u9/nuveshot/s2': IMG } });
   const adm = createAdmin({ store });
   const items = (await adm.feedback()).items, a = items.find((x) => x.text.startsWith('look')), b = items.find((x) => x.text === 'no image');
   ok(a && a.shot === true && !('img' in a) && b && !b.shot, 'shot: the list flags lines with a screenshot and carries no image');
@@ -66,8 +66,8 @@ const ID1 = feedbackId(CHAT[0].name), ID3 = feedbackId(CHAT[2].name);
 {
   ok(/^f[0-9a-f]{16}$/.test(ID1) && ID1 === 'f' + crypto.createHash('sha1').update(CHAT[0].name).digest('hex').slice(0, 16), 'id: f + 16 hex of sha1(document path), like otuken-admin/sync.mjs');
   const rows = feedbackRows(CHAT);
-  ok(rows.length === 2 && rows[0].id === ID3 && rows[1].id === ID1, 'rows: only @claude lines, newest first');
-  ok(rows[0].text === 'more fps  please' && rows[1].text === 'add <b>boats</b>', 'rows: @claude removed from the text (any case)');
+  ok(rows.length === 2 && rows[0].id === ID3 && rows[1].id === ID1, 'rows: only @nuve lines, newest first');
+  ok(rows[0].text === 'more fps  please' && rows[1].text === 'add <b>boats</b>', 'rows: @nuve removed from the text (any case)');
   ok(cleanDecision({ id: 'nope', status: 'done' }).error === 'bad id', 'decision: a bad id is refused');
   ok(cleanDecision({ id: ID1, status: 'maybe' }).error === 'bad status', 'decision: an unknown status is refused');
   ok(cleanDecision({ id: ID1, note: 'x'.repeat(501) }).error === 'bad note', 'decision: a note over 500 chars is refused');
@@ -83,7 +83,7 @@ const ID1 = feedbackId(CHAT[0].name), ID3 = feedbackId(CHAT[2].name);
   const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
   const sa = { client_email: 'x@p.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }), project_id: 'p' };
   const calls = [];
-  const many = Array.from({ length: 3 }, (_, i) => chatDoc('u' + i, 'c' + i, '2026-11-2' + i + 'T00:00:00Z', 'N' + i, 'ROOMA', '@claude ' + i));
+  const many = Array.from({ length: 3 }, (_, i) => chatDoc('u' + i, 'c' + i, '2026-11-2' + i + 'T00:00:00Z', 'N' + i, 'ROOMA', '@nuve ' + i));
   const fake = async (url, init = {}) => {
     calls.push([url, init]);
     const res = (j) => ({ ok: true, status: 200, json: async () => j });
@@ -133,7 +133,7 @@ const ID1 = feedbackId(CHAT[0].name), ID3 = feedbackId(CHAT[2].name);
   let t = 1000000, release = null;
   const base = createMemoryAdminStore({ chat: CHAT });
   const old = await base.query('adminFeedback');
-  const slow = Object.assign({}, base, { async query(c) { if (c === 'claude') { await new Promise((r) => { release = r; }); return CHAT; } return old; } });
+  const slow = Object.assign({}, base, { async query(c) { if (c === 'nuve') { await new Promise((r) => { release = r; }); return CHAT; } return old; } });
   const A = createAdmin({ store: slow, now: () => t });
   const p = A.feedback();
   await new Promise((r) => setImmediate(r));
@@ -187,7 +187,7 @@ try {
 
   let r = await get('/mp/admin/feedback', OWN);
   let j = await r.json();
-  ok(r.status === 200 && j.items.length === 2 && j.items[0].id === ID3 && j.items.every((x) => x.status === 'new'), 'feedback: 200 for the owner, @claude lines newest first, all new');
+  ok(r.status === 200 && j.items.length === 2 && j.items[0].id === ID3 && j.items.every((x) => x.status === 'new'), 'feedback: 200 for the owner, @nuve lines newest first, all new');
   ok(j.items[0].name === '<img src=x onerror=alert(1)>', 'feedback: names come back as plain data');
 
   // validation

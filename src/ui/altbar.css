@@ -8,7 +8,7 @@ html.theme3 .hud { --row-h: 214px; --bl-x: calc(8px + 736px * var(--bl-z)); --ab
   --ab-horn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='12' fill='none' stroke='%2386a0ad' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M22 11V6M22 6c0-3-2-4.600-5-4.600-3.400 0-5.400 2-5.400 4.400 0 2 1.500 3.200 3.200 3.200 1.500 0 2.500-1 2.500-2.200M22 6c0-3 2-4.600 5-4.600 3.400 0 5.400 2 5.400 4.400 0 2-1.500 3.200-3.200 3.200-1.500 0-2.500-1-2.500-2.200M0 11h7M37 11h7'/%3E%3C/svg%3E"); }
 html.theme3 #ui .hudbl { bottom: 0; left: 0; width: 744px; gap: 0; }
 html.theme3 #ui .bottom { bottom: 0; gap: 0; --bw: 812px; }
-html.theme3 #ui .bottom .selpanel { width: 488px; }
+html.theme3 #ui .bottom .selpanel { width: 488px; overflow: hidden; }
 html.theme3 #ui :is(.hudbl .blrow, .hudbl .agepanel, .bottom .panel) { background: var(--ab-bg); }
 html.theme3 #ui .hudbl .blrow { position: relative; gap: 0; height: var(--row-h); box-shadow: 0 -3px 12px rgba(0, 0, 0, .34); }
 html.theme3 #ui .hudbl .blrow > .panel, html.theme3 #ui .bottom .panel, html.theme3 #ui .hudbl .agepanel { border: 0; border-image: none; border-radius: 0; box-shadow: none; }
@@ -74,7 +74,6 @@ html.theme3 #ui .scs .sc { background: rgba(5, 10, 17, .62); box-shadow: none; }
 html.theme3 #ui .cmd-empty { visibility: hidden; }
 html.theme3 #ui .respanel > .res + .res { border-top-color: rgba(127, 149, 163, .1); } html.theme3 #ui .agepanel .acost { color: #e9e4d6; }
 html.theme3 #ui .agepanel .acost :is(.no, .lack, .bad) { color: #ff9d86; }
-html.theme3 #ui .tac-bar { padding: 7px 10px 6px 14px; border: 0; border-image: none; border-radius: 0; background: var(--ab-bg); clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); box-shadow: none; }
 /* narrow windows and phones: the list of units makes room for what is chosen; both halves stay one bar */
 html.theme3.ui-w1140 #ui .bottom { --row-h: calc(214px * var(--bl-z)); } html.theme3.ui-w1140 #ui .bottom .cmd, html.theme3.ui-w1140 #ui .bottom .cmd-empty { width: 48px; height: 48px; } html.theme3.ui-w1140 #ui .bottom .card { padding: 8px 11px 0 13px; gap: 5px; }
 html.theme3.ui-w1140 #ui .portrait { flex-basis: 66px; height: 66px; } html.theme3.ui-w1140 #ui .selinfo { gap: 2px; } html.theme3.ui-w1140 #ui .selname { font-size: 20px; } html.theme3.ui-w1140 #ui .seldesc { -webkit-line-clamp: 2 !important; }
@@ -83,4 +82,8 @@ html.theme3.ui-w1140 #ui .hudbl .agepanel { min-width: 0; width: 445px; } html.t
 html.theme3.ui-w1140 #ui .bottom .selpanel { width: min(440px, calc(100vw / var(--zv, 1) - var(--bl-x) - 292px)); min-width: 0; padding: 13px 10px 4px 13px; gap: 10px; }
 html.theme3.ui-w920 #ui .portrait { display: none; } html.theme3.ui-w920 #ui .bottom .cmd, html.theme3.ui-w920 #ui .bottom .cmd-empty { width: 44px; height: 42px; } html.theme3.ui-w920 #ui .bottom .card { padding: 6px 8px 0 10px; }
 html.theme3.ui-w920 #ui .selpanel .stats { display: none; }
+@media (max-height: 450px) {
+  html.theme3 #ui .bottom .selpanel { width: clamp(140px, calc(100vw / var(--zv, 1) - var(--bl-x) - 310px), 260px); padding: 10px 8px 4px 10px; }
+  html.theme3 #ui .portrait { display: none; }
+}
 @media (max-height: 520px) { html.theme3 #ui .chatdock:not(.open) .chatfeed { display: none; } }

@@ -6,7 +6,7 @@ import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node
 import { oldCss, targets } from './eski/css.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), [MOD, THREE] = process.argv.slice(2); if (!THREE) { console.log('node tools/build-eski.mjs <node_modules> <three 0.160>'); process.exit(1); }
 const esbuild = (await import(pathToFileURL(path.join(MOD, 'esbuild/lib/main.js')).href)).default, postcss = (await import(pathToFileURL(path.join(MOD, 'postcss/lib/postcss.mjs')).href)).default;
-const SHEETS = ['style.css', 'src/ui/theme3.css', 'src/ui/menu3.css', 'src/ui/brand.css', 'src/ui/kut.css', 'src/ui/oyma.css', 'src/ui/altbar.css', 'src/ui/istatistik.css', 'src/ui/karsilama.css', 'src/ui/profil.css', 'src/ui/dm-ui.css'];
+const SHEETS = ['style.css', 'src/ui/theme3.css', 'src/ui/menu3.css', 'src/ui/brand.css', 'src/ui/kut.css', 'src/ui/oyma.css', 'src/ui/altbar.css', 'src/ui/cerceve.css', 'src/ui/istatistik.css', 'src/ui/karsilama.css', 'src/ui/profil.css', 'src/ui/dm-ui.css'];
 const HAS = []; let css = '*,*::before,*::after{--iz:0;--izc:;--izr:;--izf:;--izgc:;--izgr:;--izrg:0;--izcg:0;--izai:;--izji:;--izas:;--izjs:;--ar:none}\n'.replace(/:;/g, ': ;');
 for (const f of SHEETS) css += oldCss(postcss, fs.readFileSync(path.join(ROOT, f), 'utf8'), HAS, path.dirname(f) === '.' ? '' : path.dirname(f) + '/');
 const [GRID, RATIO] = targets(postcss, css);

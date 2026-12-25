@@ -10,7 +10,7 @@ import { openingAudio } from './audio.js';
 import * as storage from './storage.js';
 import * as profile from './profile.js';
 import { CloudSync, mergeSaveLists } from './cloud/sync.js';
-import { setChatSink } from './chatlog.js';
+import { setChatSink, resendFeedback } from './chatlog.js';
 import { engineFamily } from './net/hashparts.js';
 import { LATEST } from './version.js';
 import { FIREBASE } from './cloud/config.js';
@@ -614,6 +614,7 @@ function initCloud() {
       saves: { list: () => storage.list(), get: k => storage.get(k), getRaw: k => storage.getRaw(k), put: (k, v) => storage.put(k, Object.assign(v, { owner: ownerUid() })), del: k => storage.del(k) },
     });
     setChatSink(e => cloud && cloud.loggedIn ? cloud.logChat(e) : null);   // the chat lines this player sends -> Firestore
+    setTimeout(() => { resendFeedback().catch(() => {}); }, 8000);   // (@nuve lines that could not go out last time)
     // in a game: a short toast when the cloud stops working (playing goes on; the queue is retried later)
     let lastStatus = cloud.status;
     cloud.onChange(st => {
@@ -653,6 +654,7 @@ function attachGame(game, demo) {
   app.input?.reset();
   if (!demo) {
     preloadIcons();
+    wakeFrame();
     try { app.input?.restoreGroups?.(game); } catch (err) { console.warn('[groups]', err); }
   }   // control groups saved with the game
   app.renderer.setGame(game);
@@ -885,9 +887,18 @@ const pace = {
     return false;
   },
 };
-let last = 0, failCount = 0;
+let last = 0, failCount = 0, frameId = 0;
+function wakeFrame() {
+  if (frameId) return;
+  last = performance.now();
+  frameId = requestAnimationFrame(frame);
+}
 function frame(now) {
-  requestAnimationFrame(frame);
+  frameId = 0;
+  // While the welcome film covers the menu with no active match, pause the rAF loop completely so
+  // zero main-thread frames or WebGL/UI ticks compete with hardware video playback.
+  if (app.demo && welcomeOn()) return;
+  frameId = requestAnimationFrame(frame);
   if (document.hidden) { last = now; return; }   // (a stray frame while hidden: the background ticker owns the game)
   if (pace.skip(now)) return;
   let dt = (now - last) / 1000;
@@ -896,8 +907,6 @@ function frame(now) {
   const rawDt = Math.min(dt, 0.5);
   if (dt > 0.05) dt = 0.05;
   const cpu0 = performance.now();
-  // the welcome picture covers the menu's village: neither simulated nor drawn (the menu stays light on any machine)
-  if (app.demo && welcomeOn()) { try { app.ui.update(rawDt); } catch (err) { console.warn('[menu]', err); } return; }
   try {
     const game = app.game;
     if (game) {
@@ -938,7 +947,8 @@ function frame(now) {
     app.cpuMs = app.cpuMs == null ? cpu : app.cpuMs * 0.9 + cpu * 0.1;
     failCount = 0;
   } catch (err) {
-    if (++failCount === 1 || failCount === 60) showError(err);
+    // (one bad frame passes unseen; the report comes only when the game really does not go on)
+    if (++failCount === 1) console.error(err); else if (failCount === 60) showError(err);
   }
 }
 
@@ -968,7 +978,7 @@ function gpuEnd() {
 // menu is drawn, so the menu showed the fallback fonts first and then swapped. The sign now stays until the faces the
 // menu uses are loaded (at most FONT_WAIT_MS: a slow or blocked font server never holds the game back).
 const FONT_WAIT_MS = 2500;
-const MENU_FACES = ['600 16px Literata', '700 16px Literata', '600 16px "Cormorant SC"', '600 16px Mulish', '700 16px Mulish', '800 16px Mulish'];   // (friends' notes 2026-12-14: new faces)
+const MENU_FACES = ['500 16px Grenze', '600 16px Grenze', '700 16px Grenze', '500 16px "Sofia Sans Semi Condensed"', '600 16px "Sofia Sans Semi Condensed"', '700 16px "Sofia Sans Semi Condensed"'];
 // (player: "ilk acildiginda ana ekranda kare kartondan ev, sonra ana tema yukleniyor") the menu village was
 // drawn with its stand-in boxes while its models were still arriving. The sign also waits for the village's era
 // (the demo stands in age 1) to be in, at most MODEL_WAIT_MS after the page started.
@@ -1082,8 +1092,7 @@ function boot() {
   window.addEventListener('error', ev => { if (!app.game) showError(ev.error || ev.message); });
   window.addEventListener('unhandledrejection', ev => console.warn('[unhandled]', ev.reason));
 
-  last = performance.now();
-  requestAnimationFrame(frame);
+  if (!(app.demo && welcomeOn())) wakeFrame();
   // (after the first frame was drawn, in the same paint: the menu shows over its 3D scene, not over an empty canvas)
   requestAnimationFrame(hideSplash);
   setTimeout(hideSplash, 1500);   // (a tab opened in the background gets no frame)

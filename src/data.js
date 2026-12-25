@@ -102,6 +102,12 @@ export const UNITS = {
   transport: Object.assign(U('transport', 'Nakliye Gemisi', 'ship', 1, { wood: 120 }, 30, 160, 0, 2, 2.8, 0, 2, 7, 1, {}, null, '⛵', 'Silahsız. 40 kara birliğini kıyıdan kıyıya taşır. Bir oyuncunun en çok 5 nakliye gemisi olur.'), { naval: true, cargo: 40, max: 5 }),
   galley: Object.assign(U('galley', 'Kadırga', 'ship', 1, { wood: 110, gold: 40 }, 30, 150, 6, 1, 2.9, 8, 2, 9, 2, { ship: 1.2, building: 0.8 }, 'arrow', '🚣', 'Ok atan savaş gemisi. Gemilere ve kıyıdaki birliklere saldırır.'), { naval: true }),
   galleon: Object.assign(U('galleon', 'Kalyon', 'ship', 3, { wood: 220, gold: 120 }, 40, 320, 22, 3, 2.5, 12, 4, 13, 3, { ship: 1.6, building: 1.8 }, 'stone', '🚢', 'Büyük kürekli savaş gemisi: güvertesindeki mancınıklarla gemilere ve kıyı binalarına taş atar.'), { naval: true }),
+  // (owner 2026-12-25: "güdümlü menzile sahip bir gemi ekle, yapı yıkmakta iyi olsun, maliyeti her gemiden pahalı, menzili normal gemilerin 3 katı, 12 saniyede 1 vuruş")
+  // its firebirds follow what they were sent at (every shot of the game does: game.js projectiles); 36 = three times the Kalyon's reach
+  alevkusu: Object.assign(U('alevkusu', 'Alevkuşu Gemisi', 'ship', 4, { wood: 400, gold: 450, stone: 150, bor: 80 }, 70, 380, 95, 3, 1.9, 36, 12, 16, 5, { ship: 0.7, building: 3.6, infantry: 0.6, ranged: 0.6, cavalry: 0.6 }, 'alevkusu', '🔥', 'En uzun menzilli gemi: hedefini izleyen alevli kuşlar fırlatır. Binaları çok uzaktan yıkar ama 12 saniyede bir atar ve yakında savunmasızdır; yanında savaş gemisi bulundur. Uzağı görmesi için bir birliğin hedefe yakın olmalı.'), { naval: true, spl: 2 }),
+  // (owner 2026-12-25: "kraken öldürüldükten sonra krakenin 3/1 i gücünde bir kraken emrimize geçsin, sadece su içinde kontrol edilsin") a third of
+  // the great one's health and blow (src/sim/kraken.js); no building trains it, it takes up no population
+  genckraken: Object.assign(U('genckraken', 'Genç Kraken', 'ship', 0, {}, 0, 983, 80, 3, 2.44, 7, 5, 14, 0, {}, null, '🐙', 'Kraken’i yenene bağlanan genç Kraken; gücü onun üçte biri kadardır. Kollarıyla gemileri ve kıyıdakileri ezer, yalnızca suda ilerler. Nüfus kaplamaz ama ölürse geri gelmez.'), { naval: true }),
   ironclad: Object.assign(U('ironclad', 'Ejder Gemisi', 'ship', 4, { wood: 200, gold: 220, stone: 80 }, 45, 520, 34, 6, 2.6, 13, 4, 14, 3, { ship: 1.6, building: 2 }, 'stone', '⚓', 'Ejder başlı, bronz kaplı amiral gemisi; ateşli taşlar atar. Denizlerin hâkimi.'), { naval: true }),
 };
 // (owner: "askerlerin hızı çok yavaş") soldiers walk faster; villagers, carts and trains unchanged.
@@ -131,12 +137,12 @@ export const isDropCamp = (type) => { const d = BUILDINGS[type]; return !!d && !
 
 // (owner 2026-12-23) the population limit: START_POP before the first house, every house adds HOUSE_POP in every age, MAX_POP at
 // most. A town center holds START_POP, a castle 20 (game.js _popCap)
-export const START_POP = 30, MAX_POP = 900, HOUSE_POP = 25;   // (owner 2026-12-25: 25 a house, 36 houses, 900 at most)
-// (owner 2026-12-24: "ev yaparken de en fazla yapılacak sınır yazsın") that many houses fill MAX_POP by themselves; no more can be laid
-export const MAX_HOUSES = MAX_POP / HOUSE_POP;
+export const START_POP = 30, MAX_POP = 800, HOUSE_POP = 25;   // (owner 2026-12-25: 25 a house, 30 houses at most, 800 people at most)
+// (owner 2026-12-24: "ev yaparken de en fazla yapılacak sınır yazsın") no more can be laid: 30 houses + the town center (30) + a castle (20) = 800
+export const MAX_HOUSES = 30;
 export const BUILDINGS = {
   towncenter: B('towncenter', 'Şehir Merkezi', 0, { wood: 400, stone: 200 }, 90, 2400, 4, START_POP, ['villager'], ['basket', 'loom', 'wheelbarrow', 'feltvest', 'backpack'], RES.concat('bor'), 6, 7, 10, '🏛️', 'Köylü üretir, tüm kaynaklar teslim alınır, çağ atlanır ve ekonomi geliştirmeleri araştırılır. 30 kişiye yer verir, okla kendini savunur.'),
-  house: B('house', 'Ev', 0, { wood: 30 }, 15, 500, 2, HOUSE_POP, [], [], null, 0, 0, 4, '🏠', 'Nüfus sınırını yükseltir: her ev 25 kişilik yer açar. En fazla 36 ev kurabilirsin.'),
+  house: B('house', 'Ev', 0, { wood: 30 }, 15, 500, 2, HOUSE_POP, [], [], null, 0, 0, 4, '🏠', 'Nüfus sınırını yükseltir: her ev 25 kişilik yer açar. En fazla 30 ev kurabilirsin.'),
   farm: B('farm', 'Tarla', 1, { wood: 150 }, 30, 600, 3, 0, [], ['plow', 'crop', 'irrigation', 'fertilizer', 'thresher'], null, 0, 0, 3, '🌾', 'Ortada ambar, çevresinde 8 parsel: her parselde bir çiftçi ekip biçer, ürünü ambara taşır. Tarım geliştirmeleri ambarda araştırılır.'),
   barracks: B('barracks', 'Kışla', 0, { wood: 125 }, 30, 1200, 3, 0, ['spearman', 'swordsman', 'heavyinf', 'musketeer', 'yeniceri', 'rifleman', 'bayonet', 'guardsman', 'borulu', 'olumsuz', 'berserker', 'atesmizrak', 'huskarl'], ['drill', 'forcedmarch', 'bayonetdrill', 'guardregiment'], null, 0, 0, 6, '⚔️', 'Piyade birlikleri üretir (Mızrakçı, Kılıççı, Baltacı, Yeniçeri, Seçkin Okçu) ve piyade geliştirmeleri araştırır.'),
   archery: B('archery', 'Okçu Meydanı', 1, { wood: 150 }, 30, 1100, 3, 0, ['archer', 'crossbow', 'longbow', 'sharpshooter', 'seriarbalet', 'rumatesi'], [], null, 0, 0, 6, '🏹', 'Menzilli birlikler üretir (Okçu, Arbaletçi, Usta Okçu, Keskin Nişancı).'),
@@ -157,8 +163,8 @@ export const BUILDINGS = {
   lumbercamp: B('lumbercamp', 'Oduncu Kampı', 0, { wood: 70 }, 18, 600, 2, 0, ['oduncu'], ['axe', 'saw', 'twomansaw', 'steamsaw'], ['wood'], 0, 0, 5, '🪵', 'Odun teslim noktası. Odun toplama hızı geliştirmeleri araştırılır.'),
   minecamp: B('minecamp', 'Maden Ocağı', 0, { wood: 70 }, 18, 600, 2, 0, ['madenci'], ['pickaxe', 'shaft', 'blasting', 'steampump'], ['stone', 'gold', 'bor'], 0, 0, 5, '⛏️', 'Taş, altın ve bor teslim noktası. Taş ve altın toplama hızı geliştirmeleri araştırılır.'),
   temple: B('temple', 'Tapınak', 0, { wood: 150, stone: 75 }, 35, 1100, 3, 0, ['healer', 'karakam', 'baksi', 'ayinci'], ['herbs', 'townwatch', 'umay', 'yersu', 'kut', 'medicine', 'ulgen', 'hospital', 'tengri'], null, 0, 0, 7, '⛩️', 'Şamanları yetiştirir (Şifacı, Ateş Şamanı, Davulcu Şaman); Umay Ana, Yer-Su, Ülgen ve Gök Tengri’nin kutsamalarıyla can, şifa ve dayanıklılık geliştirmeleri araştırır. 7 kare içindeki dost birlikleri savaş dışında yavaşça iyileştirir (1 can/sn).'),
-  academy: B('academy', 'Askeri Okul', 2, { wood: 250, stone: 150, gold: 200 }, 50, 1500, 3, 0, [], ['t_kalkan', 't_mizrak', 't_kama', 't_ok', 't_vurkac', 't_hilal', 't_kusatma', 't_hucum', 'formation', 'corning', 'conscription', 'siegeeng', 'mobilization', 'smokeless'], null, 0, 0, 6, '🎖️', 'Savaş taktikleri burada öğrenilir (Hilal Taktiği, Kalkan Duvarı...). Ayrıca eğitim hızı, piyade canı, okçu hasarı ve kuşatma menzili geliştirmeleri.'),
-  dock: B('dock', 'İskele', 0, { wood: 150 }, 35, 1200, 3, 0, ['fishboat', 'transport', 'galley', 'galleon', 'ironclad'], ['nets', 'trawl', 'shipwright', 'gunnery', 'careening', 'copper', 'turret'], null, 0, 0, 6, '⚓', 'Kıyıya kurulur (7x7 alanda en az 6 su, 7 kara karesi; ağaç, taş veya balık olmamalı). Gemi üretir, balıkçı teknelerinin teslim noktasıdır ve denizcilik geliştirmeleri araştırılır.'),
+  academy: B('academy', 'Askeri Okul', 2, { wood: 250, stone: 150, gold: 200 }, 50, 1500, 3, 0, [], ['formation', 'corning', 'conscription', 'siegeeng', 'mobilization', 'smokeless'], null, 0, 0, 6, '🎖️', 'Eğitim hızı, piyade canı, okçu hasarı ve kuşatma menzili geliştirmeleri.'),
+  dock: B('dock', 'İskele', 0, { wood: 150 }, 35, 1200, 3, 0, ['fishboat', 'transport', 'galley', 'galleon', 'ironclad', 'alevkusu'], ['nets', 'trawl', 'shipwright', 'gunnery', 'careening', 'copper', 'turret'], null, 0, 0, 6, '⚓', 'Kıyıya kurulur (7x7 alanda en az 6 su, 7 kara karesi; ağaç, taş veya balık olmamalı). Gemi üretir, balıkçı teknelerinin teslim noktasıdır ve denizcilik geliştirmeleri araştırılır.'),
   bank: B('bank', 'Hazine', 3, { wood: 200, stone: 200, gold: 150 }, 50, 1400, 3, 0, [], ['banking', 'guilds', 'centralbank'], null, 0, 0, 6, '🏦', 'Her hazine 3 saniyede +1 altın kazandırır (en fazla 3 hazine sayılır). Hazine araştırmaları.'),
   pasture: B('pasture', 'Ağıl', 0, { wood: 130 }, 25, 500, 3, 0, [], ['breeding', 'clover', 'winterfold', 'fodder', 'dairy'], null, 0, 0, 3, '🐑', 'Koyun ağılı: koyunlar otlayıp yavaşça 8\'e çoğalır ve kimse çalışmasa da az ama düzenli yiyecek verir. En fazla 6 köylü içeride çalışıp çok daha fazlasını toplar.'),
 };
@@ -305,17 +311,5 @@ Object.assign(TECHS, {
   bayonetdrill: Object.assign(T('bayonetdrill', 'Ağır Mızrakçı Eğitimi', 'Tüm Mızrakçılar Ağır Mızrakçı olur (can 150, saldırı 13, zırh 5)', 4, { food: 400, gold: 300 }, 60, 'mil', '🗡️', {}), { upgrade: { from: 'spearman', to: 'bayonet' } }),
   guardregiment: Object.assign(T('guardregiment', 'Muhafız Birliği', 'Tüm Kılıççılar Muhafız olur (can 155, saldırı 15, zırh 6)', 4, { food: 400, gold: 400 }, 60, 'mil', '💂', {}), { upgrade: { from: 'swordsman', to: 'guardsman' } }),
   hospital: T('hospital', 'Hastane', 'Tapınak ve Şifacı iyileştirmesi +%100', 4, { gold: 350, stone: 200 }, 55, 'def', '🏥', { heal: 1 }),
-});
-// battle tactics (owner 2026-12-22): learned here once, ordered to an army from the unit panel (src/sim/tactics.js holds
-// what each one needs and does; test/tactics-test.mjs keeps the numbers of the two files the same)
-Object.assign(TECHS, {
-  t_kalkan: Object.assign(T('t_kalkan', 'Kalkan Duvarı', 'Taktik öğretir. Kullanmak için gereken: 30 yaya asker.', 2, { food: 200, gold: 150 }, 40, 'mil', '🚩', {}), { tactic: 'kalkan' }),
-  t_mizrak: Object.assign(T('t_mizrak', 'Mızrak Duvarı', 'Taktik öğretir. Kullanmak için gereken: 30 mızrakçı.', 2, { food: 200, wood: 200 }, 40, 'mil', '🚩', {}), { tactic: 'mizrak' }),
-  t_kama: Object.assign(T('t_kama', 'Atlı Kama Hücumu', 'Taktik öğretir. Kullanmak için gereken: 30 atlı.', 2, { food: 250, gold: 200 }, 45, 'mil', '🚩', {}), { tactic: 'kama' }),
-  t_ok: Object.assign(T('t_ok', 'Ok Yağmuru', 'Taktik öğretir. Kullanmak için gereken: 40 okçu.', 2, { wood: 250, gold: 150 }, 45, 'mil', '🚩', {}), { tactic: 'ok' }),
-  t_vurkac: Object.assign(T('t_vurkac', 'Vur-Kaç', 'Taktik öğretir. Kullanmak için gereken: 30 atlı okçu.', 3, { food: 300, gold: 300 }, 50, 'mil', '🚩', {}), { tactic: 'vurkac' }),
-  t_hilal: Object.assign(T('t_hilal', 'Hilal Taktiği', 'Taktik öğretir. Kullanmak için gereken: 50 atlı, 50 okçu ve 50 yaya asker.', 3, { food: 400, gold: 400 }, 60, 'mil', '🚩', {}), { tactic: 'hilal' }),
-  t_kusatma: Object.assign(T('t_kusatma', 'Kuşatma Düzeni', 'Taktik öğretir. Kullanmak için gereken: 5 kuşatma silahı ve 30 yaya asker.', 3, { wood: 350, gold: 300 }, 55, 'mil', '🚩', {}), { tactic: 'kusatma' }),
-  t_hucum: Object.assign(T('t_hucum', 'Büyük Hücum', 'Taktik öğretir. Kullanmak için gereken: Kumandan ve 120 asker.', 4, { food: 600, gold: 600 }, 70, 'mil', '🚩', {}), { tactic: 'hucum' }),
 });
 for (const t of Object.values(TECHS)) if (t.upgrade) UNITS[t.upgrade.from].upgradedBy = t.id;

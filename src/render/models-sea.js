@@ -87,16 +87,45 @@ export function dockWaterDir(map, tx, tz, size) {
   } catch (err) { return 2; }
 }
 function maskDir(mask) { const m = mask & 15; for (let d = 0; d < 4; d++) if (m === 1 << d) return d; return 2; }
-// height the dock model stands at: the ground under its land platform (the half away from the water), never below
-// the water surface (y 0) - the footprint's centre often lies on the waterline or in the water and sank the deck -
-// and capped so a dock on a high bank still reaches down to the water with its piles
-export function dockY(map, x, z, tx, tz, size) {
+// ---------- how the dock lies on its shore ----------
+// (owner 2026-12-25: "iskele konumlandırması hatalı, yapı ya terste ya çok anlamsız bir şekilde eksik çıkıyor") The model is longer than
+// its plot, so every way it can lie is tried on the real ground: turned by 15 degrees, pushed along itself, smaller on a pond. Its hut has
+// to stand on the shore, its pier over the water with open water before its tip, and no ground may come up through its deck.
+// Answers { ry, off, k, y }: the turn, the push along it (tiles), the size (times the plot) and the height of the root.
+const DECK = .05, HUT = [], PIER = [], TIP = [], EDGE = [];   // (DECK: its deck above its waterline, all in lengths of the model)
+for (const z of [-.47, -.38, -.29]) for (const x of [-.27, 0, .27]) HUT.push([x, z]);
+for (const z of [-.2, -.1, -.03]) for (const x of [-.29, 0, .29]) EDGE.push([x, z]);
+for (const z of [.06, .17, .28, .39, .49]) for (const x of [-.24, -.05, .13]) PIER.push([x, z]);
+for (const z of [.6, .72]) for (const x of [-.2, 0, .2]) TIP.push([x, z]);
+export function dockPose(map, x, z, tx, tz, size) {
+  const s = size || 3, C = map._dockP || (map._dockP = new Map()), key = tx + ',' + tz + ',' + s; let best = C.get(key); if (best) return best;
+  best = { ry: DIR_ROT[dockWaterDir(map, tx, tz, s)], off: 0, k: SEA_K, y: .06 };
   try {
-    const s = size || 3, d = SEA_DIR[dockWaterDir(map, tx, tz, s)];
-    const h = map.heightAt(x - d[0] * s * .3, z - d[1] * s * .3);
-    return Math.max(.06, Math.min(.6, h));
-  } catch (err) { return .06; }
+    const N = map.size, h = (a, b) => (a < 0 || b < 0 || a >= N || b >= N ? 9 : map.heightAt(a, b)); let bs = 1e9;
+    const busy = (a, b) => { const i = a | 0, j = b | 0; return i >= 0 && j >= 0 && i < N && j < N && !(i >= tx && i < tx + s && j >= tz && j < tz + s) && map.blocked[j * N + i] && !isWaterT(map.tiles[j * N + i]); };
+    for (const k of [SEA_K, SEA_K * .8, SEA_K * .62]) {
+      const L = 3 * 1.15 * k;
+      for (let t = 0; t < 24; t++) {
+        const ry = t * PI / 12, dx = Math.sin(ry), dz = Math.cos(ry);
+        for (let off = -L * .36; off <= L * .36; off += .5) {
+          const at = (p) => { const f = p[1] * L + off, r = p[0] * L; return [x + dx * f + dz * r, z + dz * f - dx * r]; };
+          let sc = Math.abs(off) * .22 + (SEA_K - k) * 2.2 + (t % 6 ? .25 : 0), up = 0;   // (a square turn when it is as good)
+          for (const p of PIER) { const [a, b] = at(p), q = h(a, b); if (q > -.3) sc += 1.1 + Math.min(1.5, Math.max(0, q + .3)); if (q > up) up = q; if (busy(a, b)) sc += 1; }
+          if (sc > bs) continue;
+          for (const p of TIP) { const [a, b] = at(p); if (h(a, b) > -.4) sc += .6; }
+          for (const p of EDGE) { const [a, b] = at(p), q = h(a, b); if (q > up) up = q; if (busy(a, b)) sc += .8; }
+          HUT.forEach((p, i) => { const [a, b] = at(p), q = h(a, b); if (q < .02) sc += i < 3 ? 1.3 : .6; if (q > up) up = q; if (busy(a, b)) sc += .8; });
+          sc += Math.max(0, up - .35) * 2.5;
+          if (sc < bs) { bs = sc; best = { ry, off, k, y: Math.max(.06, Math.min(1.5, up + .07) - (DECK * L - .35)) }; }
+        }
+      }
+      if (bs < 5) break;
+    }
+  } catch (err) { /* (no ground to look at: as it was) */ }
+  C.set(key, best); return best;
 }
+// height the root of the dock stands at
+export function dockY(map, x, z, tx, tz, size) { return dockPose(map, x, z, tx, tz, size).y; }
 
 // link mask of the dock: its water side
 export function seaMask(view, e) {
@@ -395,8 +424,8 @@ function sailor(p, color, x, y, z, s) {
 // (owner: ships and docks 3x bigger) view-only size factor of the dock model
 export const SEA_K = 3;
 // each ship: [length in tiles, selection ring]
-const SHIP_GLB = { fishboat: [3.7, [2.4, 4.5]], transport: [6.2, [4.2, 7.2]], galley: [7.2, [3.9, 7.8]], galleon: [8.6, [4.8, 9.3]], ironclad: [9.3, [5.1, 10.2]] };
-export const SEA_UNITS = { fishboat: 1, transport: 1, galley: 1, galleon: 1, ironclad: 1 };
+const SHIP_GLB = { fishboat: [3.7, [2.4, 4.5]], transport: [6.2, [4.2, 7.2]], galley: [7.2, [3.9, 7.8]], galleon: [8.6, [4.8, 9.3]], ironclad: [9.3, [5.1, 10.2]], alevkusu: [9.3, [5.3, 10.2]] };
+export const SEA_UNITS = { fishboat: 1, transport: 1, galley: 1, galleon: 1, ironclad: 1, alevkusu: 1 };
 // the Ejder Gemisi's dragon head at the prow: a red neck rising forward, a gold-horned head, open jaws
 // (2026-12-20: three bright red boxes beside the dock's carved timber) a carved head now: a six-sided neck curving up out of
 // the bow, a brow, a snout narrowing to the nose over an open jaw, swept horns and a crest, in painted wood. Same place and size
@@ -437,7 +466,8 @@ const LINE = {   // where the water meets each hull: [half width, z], stern to b
   transport: [[0, -2.76], [.11, -2.73], [.27, -2.63], [.45, -2.46], [.64, -2.23], [.81, -1.95], [.96, -1.62], [1.06, -1.25], [1.11, -.85], [1.13, -.43], [1.14, 0], [1.13, .43], [1.1, .84], [1.03, 1.24], [.92, 1.6], [.76, 1.93], [.58, 2.21], [.4, 2.43], [.23, 2.59], [.09, 2.69], [0, 2.73]],
   galley: [[0, -2.99], [.03, -2.95], [.1, -2.84], [.19, -2.66], [.3, -2.42], [.41, -2.11], [.53, -1.76], [.62, -1.36], [.68, -.92], [.71, -.47], [.72, 0], [.7, .49], [.66, .96], [.59, 1.41], [.49, 1.83], [.38, 2.2], [.27, 2.52], [.17, 2.77], [.08, 2.96], [.03, 3.08], [0, 3.11]],
   galleon: [[0, -3.7], [.11, -3.66], [.23, -3.52], [.37, -3.3], [.49, -3], [.59, -2.62], [.66, -2.18], [.74, -1.68], [.91, -1.14], [.91, -.58], [.91, 0], [.9, .56], [.86, 1.1], [.78, 1.61], [.67, 2.09], [.52, 2.51], [.36, 2.87], [.23, 3.17], [.12, 3.38], [.04, 3.51], [0, 3.55]],
-  ironclad: [[0, -3.66], [.04, -3.62], [.13, -3.48], [.24, -3.26], [.38, -2.96], [.52, -2.59], [.65, -2.15], [.74, -1.66], [.81, -1.13], [.84, -.57], [.84, 0], [.83, .59], [.8, 1.16], [.72, 1.71], [.62, 2.21], [.49, 2.66], [.35, 3.04], [.22, 3.35], [.11, 3.57], [.04, 3.71], [0, 3.76]] };
+  ironclad: [[0, -3.66], [.04, -3.62], [.13, -3.48], [.24, -3.26], [.38, -2.96], [.52, -2.59], [.65, -2.15], [.74, -1.66], [.81, -1.13], [.84, -.57], [.84, 0], [.83, .59], [.8, 1.16], [.72, 1.71], [.62, 2.21], [.49, 2.66], [.35, 3.04], [.22, 3.35], [.11, 3.57], [.04, 3.71], [0, 3.76]],
+  alevkusu: [[0, -4], [.1, -3.95], [.24, -3.8], [.39, -3.56], [.54, -3.23], [.67, -2.83], [.76, -2.35], [1, -1.81], [1.08, -1.24], [1.09, -.62], [1.09, 0], [1.08, .6], [1.03, 1.19], [.94, 1.75], [.81, 2.26], [.65, 2.72], [.48, 3.11], [.31, 3.42], [.16, 3.65], [.06, 3.8], [0, 3.84]] };
 const HULL_W = Object.fromEntries(Object.entries(LINE).map(([k, l]) => [k, [(l[l.length - 1][1] - l[0][1]) / 2, Math.max(...l.map((q) => q[0]))]]));   // half length and half width on the water
 function flatGeo(key, make) {
   let g = FOAM_G.get(key); if (g) return g;
@@ -494,7 +524,7 @@ export function makeSeaUnit(type, color, A, root, inner, P) {
     if (false) { P.funnel = piv(hull, 0, .2, -.75); cy(P.funnel, M.black, .1, .6, 0, 0, 0); bx(P.funnel, cloth, .21, .06, .21, 0, .45, 0); P.funTop = .65; }
     else { cy(hull, M.dwood, .035, 1.6, 0, .2, .2); bx(hull, A >= 2 ? M.canvas : cloth, .9, .7, .03, 0, .8, .22); bx(hull, cloth, .92, .12, .035, 0, 1.38, .22); }
     h = 1.6; pw = .9; pd = 2.0; P.ringE = [1.4, 2.4];
-  } else if (type === 'galley' || type === 'galleon' || type === 'ironclad') {
+  } else if (type === 'galley' || type === 'galleon' || type === 'ironclad' || type === 'alevkusu') {
     const big = type === 'galley' ? 1 : type === 'galleon' ? 1.2 : 1.35; hull.scale.setScalar(big);
     if (type === 'ironclad') dragonProw(hull, 1.05, .35, 1);
     bx(hull, hw, .55, .28, 2.0, 0, -.1, 0); bx(hull, M.dwood, .6, .05, 2.02, 0, .18, 0);

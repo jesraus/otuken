@@ -1,0 +1,73 @@
+@charset "utf-8";
+/* Ötüken - the frames of the running game (owner 2026-12-25: "oyun içi çerçevelerin tasarımını komple değiştir"): beaten bronze over
+   dark felt, a ram's horn at every corner, drawn by tools/make-frames.py. The bars belong to the edge of the page: what is above hangs
+   from it, what is below stands on it. Loaded after altbar.css; the menus before the game keep their own glass */
+html.theme3 #ui :is(.hud, .overlay) {
+  --oy-frame: url(../../assets/ui/cerceve.webp); --kenar: url(../../assets/ui/kenar.webp); --bronz: #b98c52; --line: rgba(190, 150, 96, .30);
+  --oy-key: linear-gradient(180deg, #33404a, #202b34 55%, #161f27);
+  --oy-rim: inset 0 1px 0 rgba(255, 232, 196, .16), inset 0 0 0 1px rgba(168, 128, 78, .62), inset 0 -2px 0 rgba(0, 0, 0, .36), 0 0 0 1px #07090c;
+  --oy-rim-hot: inset 0 1px 0 rgba(255, 240, 210, .45), inset 0 0 0 1px #e0b472, inset 0 -2px 0 rgba(0, 0, 0, .32), 0 0 0 1px #07090c;
+  --oy-dent: inset 0 2px 5px rgba(0, 0, 0, .72), inset 0 0 0 1px rgba(0, 0, 0, .55), 0 1px 0 rgba(255, 226, 180, .08);
+}
+html.theme3 #ui .hud { --ab-bg: linear-gradient(180deg, rgba(27, 37, 46, .90), rgba(17, 25, 33, .91) 34%, rgba(11, 17, 23, .93)); --ab-edge: var(--kenar) 0 0 / 107px 13px repeat-x; }
+html.theme3 #ui :is(.tooltip.panel, .toastlog, .placehint.panel, .quests.panel) { border-image: var(--oy-frame) 118 fill / 30px stretch; }
+html.theme3 #ui .overlay > .modal { border-image: var(--oy-frame) 118 fill / 62px stretch; }
+
+/* ---------- the upper edge ---------- */
+html.theme3 #ui .hud::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 13px; background: var(--kenar) 50% 0 / 107px 13px repeat-x; z-index: 7; pointer-events: none; }
+html.theme3 #ui .hudtop { top: 0; }
+html.theme3 #ui .hudtop .topbar { padding: 17px 24px 11px; border-image: var(--oy-frame) 118 fill / 0 38px 38px 38px stretch; }
+html.theme3 #ui .hud .scoreboard { top: 0; left: 0; padding: 19px 22px 13px 14px; border-image: var(--oy-frame) 118 fill / 0 34px 34px 0 stretch; }
+html.theme3 #ui .hudtop .tbsteps { margin-top: -3px; }
+html.theme3.ui-ust #ui .hud .scoreboard { top: var(--quests-top, 56px); padding-top: 12px; border-image-width: 34px 34px 34px 0; }   /* (narrow windows: under the bar) */
+
+/* ---------- the lower edge ---------- */
+html.theme3 #ui .hudbl .blrow::before, html.theme3 #ui .bottom .panel::before { top: -5px; height: 13px; }
+html.theme3 #ui .bottom .card { border-right: 0 !important; box-shadow: inset -2px 0 0 #0a0d10, inset -4px 0 0 #a87d49, 0 -3px 12px rgba(0, 0, 0, .34) !important; }
+html.theme3 #ui .hudbl .blrow > :is(.respanel, .unitpanel), html.theme3 #ui .bottom .panel:not(.empty) { --yarik: linear-gradient(180deg, transparent, #05080a 14% 86%, transparent) 0 10px / 1px calc(100% - 14px) no-repeat, linear-gradient(180deg, transparent, rgba(190, 150, 96, .42) 14% 86%, transparent) 1px 10px / 1px calc(100% - 14px) no-repeat; }
+html.theme3 #ui .hudbl .blrow > :is(.respanel, .unitpanel) { background: var(--yarik); }
+html.theme3 #ui .bottom .panel:not(.empty) { background: var(--yarik), var(--ab-bg); }
+html.theme3 #ui .hudbl .agepanel { clip-path: none; min-width: 0; width: 490px; align-self: flex-end; padding: 10px 12px 10px 22px; background: linear-gradient(180deg, rgba(200, 156, 98, .85), rgba(200, 156, 98, 0) 2px) no-repeat, var(--ab-bg); border-right: 1px solid rgba(190, 150, 96, .55) !important; }
+html.theme3 #ui .agepanel .obar i { background: linear-gradient(180deg, #f0c679, #b9823e 60%, #7e5424); }
+
+/* ---------- the map ---------- */
+html.theme3 #ui .hudbl .minimap { flex: 0 0 254px; width: 254px; padding: 0; background: none; }
+html.theme3 #ui .hudbl .minimap::before { content: ""; position: absolute; left: 3px; bottom: 3px; width: 244px; height: 244px; border-radius: 6px; background: #0b1016; box-shadow: 0 -4px 14px rgba(0, 0, 0, .42); }
+html.theme3 #ui .hudbl .minimap canvas { position: absolute; left: 12px; bottom: 12px; width: 226px; height: 226px; margin: 0; border-radius: 0; box-shadow: none; z-index: 3; }
+html.theme3 #ui .hudbl .minimap::after { content: ""; position: absolute; left: 0; bottom: 0; width: 250px; height: 250px; background: url(../../assets/ui/harita.webp) 0 0 / 100% 100% no-repeat; pointer-events: none; z-index: 4; }
+html.theme3 #ui .mm-haz { position: absolute; left: 225px; bottom: 225px; width: 40px; height: 40px; padding: 0; z-index: 5; display: grid; place-items: center; cursor: pointer; border: 0; border-radius: 50%; background: radial-gradient(circle at 50% 38%, #30444f, #0e171e 72%); box-shadow: inset 0 0 0 2px #d9ab66, inset 0 0 0 3px #3a2712, 0 0 0 1px #07090c, 0 2px 6px rgba(0, 0, 0, .6); }
+html.theme3 #ui .mm-haz .gi { width: 29px; height: 29px; object-fit: cover; border-radius: 50%; } html.theme3 #ui .mm-haz.hidden { display: none; }
+html.theme3 #ui .mm-haz:hover { box-shadow: inset 0 0 0 2px #ffe0a0, inset 0 0 0 3px #3a2712, 0 0 0 1px #07090c, 0 0 12px rgba(255, 206, 112, .55); }
+html.theme3 #ui .mm-haz b { position: absolute; right: -3px; bottom: -2px; min-width: 17px; height: 17px; border-radius: 9px; background: #a3301f; color: #fff; font: 700 13px/17px var(--sans); text-align: center; box-shadow: 0 0 0 1px #07090c; }
+
+html.theme3 #ui .overlay > .modal { scrollbar-width: thin; scrollbar-color: #8d6a3f transparent; }
+/* the statistics and the end of a match wear the same frame */
+html.theme3 #ui .overlay > .modal.ist-modal { background: none; border: 1px solid transparent; border-image: var(--oy-frame) 118 fill / 62px stretch; border-radius: 0; box-shadow: none; padding: 17px 16px 15px; }
+
+/* ---------- the pause menu ---------- */
+html.theme3 #ui .overlay:has(> .dr) { background: radial-gradient(ellipse at 50% 45%, rgba(8, 11, 15, .34), rgba(6, 8, 11, .74)); }
+html.theme3 #ui .modal.t3-pause.dr { position: relative; width: min(880px, calc(94vw / var(--zv, 1))) !important; max-width: none; max-height: calc(94vh / var(--zv, 1)); box-sizing: border-box; padding: 44px 40px 22px; overflow: visible; display: grid; grid-template: "ad ad" auto "sol sag" minmax(0, 1fr) "alt alt" auto / 272px minmax(0, 1fr); gap: 0 28px; text-align: left; }
+html.theme3 #ui .dr > .dr-ad { grid-area: auto; position: absolute; left: 50%; top: -26px; transform: translateX(-50%); margin: 0; min-width: 340px; height: 58px; box-sizing: border-box; display: grid; place-items: center; padding: 0 62px 2px; border: 0; background: none; border-image: url(../../assets/ui/baslik.webp) 0 64 fill / 0 58px stretch; color: #ffe9c2; font: 700 27px/1 var(--serif); white-space: nowrap; text-shadow: 0 2px 3px rgba(0, 0, 0, .7); }
+html.theme3 #ui .dr-ad::before, html.theme3 #ui .dr-ad::after { content: none; }
+html.theme3 #ui .dr-sol { grid-area: sol; display: flex; flex-direction: column; gap: 9px; min-height: 0; }
+html.theme3 #ui .dr-sol .mbtn { width: 100%; margin: 0; min-height: 46px; justify-content: flex-start; gap: 12px; padding: 0 14px; font: 700 18px/1.15 var(--sans); text-align: left; }
+html.theme3 #ui .dr-sol .mbtn > i { flex: none; width: 28px; height: 28px; display: grid; place-items: center; font-style: normal; } html.theme3 #ui .dr-sol .mbtn > i > * { width: 26px; height: 26px; }
+html.theme3 #ui .dr-sol .mbtn.primary { min-height: 56px; font: 700 23px/1.1 var(--serif); }
+html.theme3 #ui .dr-sol .mbtn.sessiz { min-height: 40px; font-size: 16px; color: #d8cdbb; }
+html.theme3 #ui .dr-ara { flex: 1 1 8px; min-height: 8px; max-height: 60px; }
+html.theme3 #ui .dr-not { margin: 0 0 3px; font: 600 15px/1.35 var(--sans); color: #e6d8bf; }
+html.theme3 #ui .dr-sag { grid-area: sag; display: flex; flex-direction: column; min-height: 0; }
+html.theme3 #ui .dr-dil { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: -1px; }
+html.theme3 #ui .dr-dil button { min-height: 40px; border: 0; border-radius: 4px 4px 0 0; background: rgba(8, 12, 16, .42); color: #c9bda9; font: 700 18px/1 var(--serif); cursor: pointer; box-shadow: inset 0 1px 0 rgba(190, 150, 96, .28); }
+html.theme3 #ui .dr-dil button:hover { color: #fff1d6; } html.theme3 #ui .dr-dil button.on { background: rgba(5, 9, 13, .74); color: #ffe2ae; box-shadow: inset 0 3px 0 #c8995a; }
+html.theme3 #ui .modal.t3-pause.dr .dr-sayfa { flex: 1 1 auto; min-height: 322px; margin: 0 !important; padding: 12px 18px; overflow-y: auto; scrollbar-width: thin; border: 0; border-radius: 0 0 4px 4px; background: rgba(5, 9, 13, .74); box-shadow: inset 0 0 0 1px rgba(190, 150, 96, .16); }
+html.theme3 #ui .dr-sayfa .frow { min-height: 48px; margin: 0 !important; border-bottom: 1px solid rgba(190, 150, 96, .13); } html.theme3 #ui .dr-sayfa .frow[hidden] { display: none; }
+html.theme3 #ui .dr-alt { grid-area: alt; display: flex; justify-content: space-between; gap: 16px; margin-top: 14px; font: 600 14.500px/1.3 var(--sans); color: #b9ae9c; }
+html.theme3 #ui .dr-alt kbd { padding: 1px 7px 2px; border-radius: 3px; background: #26313a; box-shadow: var(--oy-rim); color: #f3e6cf; font: 700 13px/1.3 var(--sans); }
+@media (max-height: 640px) { html.theme3 #ui .modal.t3-pause.dr { padding: 34px 30px 14px; } html.theme3 #ui .dr-sol { gap: 5px; } html.theme3 #ui .dr-sol .mbtn { min-height: 36px; font-size: 16px; } html.theme3 #ui .dr-sol .mbtn.primary { min-height: 42px; font-size: 19px; } html.theme3 #ui .modal.t3-pause.dr .dr-sayfa { min-height: 200px; } html.theme3 #ui .dr-sayfa .frow { min-height: 38px; } }
+@media (max-width: 700px) { html.theme3 #ui .modal.t3-pause.dr { display: flex; flex-direction: column; overflow-y: auto; padding: 40px 22px 14px; } html.theme3 #ui .modal.t3-pause.dr .dr-sayfa { flex: none; min-height: 0; } html.theme3 #ui .dr-ara { display: none; } html.theme3 #ui .dr-sag { margin-top: 12px; } html.theme3 #ui .dr > .dr-ad { position: static; transform: none; min-width: 0; align-self: center; margin: -22px 0 10px; } }
+
+/* narrow windows and phones */
+html.theme3.ui-w1140 #ui .hudbl .agepanel { width: 445px; align-self: flex-start; padding-left: 16px; }
+html.theme3.ui-w1140 #ui .hudbl .minimap { flex-basis: 207px; width: 207px; } html.theme3.ui-w1140 #ui .hudbl .minimap::before { width: 199px; height: 199px; } html.theme3.ui-w1140 #ui .hudbl .minimap::after { width: 205px; height: 205px; } html.theme3.ui-w1140 #ui .hudbl .minimap canvas { left: 10px; bottom: 10px; width: 185px; height: 185px; }
+html.theme3.ui-w1140 #ui .mm-haz { left: 184px; bottom: 180px; width: 34px; height: 34px; } html.theme3.ui-w1140 #ui .mm-haz .gi { width: 23px; height: 23px; }

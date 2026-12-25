@@ -137,9 +137,11 @@ export function hoardShips(g, e) {
 }
 // a boat beside the open treasure: it stays to load it instead of going back to its fish
 export const atHoard = (g, u) => g.lairs.some((l) => l.type === 'kraken' && !l.won && !l.guard && dhypot(u.x - l.x, u.z - l.z) <= HOARD.r);
-// once a second: the beaten Kraken sinks out of sight for good
+// once a second: the beaten Kraken sinks out of sight for good; a young one a third as strong comes up in its place and follows
+// whoever struck the last blow (owner 2026-12-25)
+export const YOUNG = 'genckraken';
 export function krakenSink(g) {
-  for (const l of g.lairs) if (l.type === 'kraken' && l.guard) { const b = g.entities.get(l.guard); if (b && !b.live && !b.dead && g.time - (b.deathTime || 0) > 9) { g._kill(b, null); l.guard = 0; } }
+  for (const l of g.lairs) if (l.type === 'kraken' && l.guard) { const b = g.entities.get(l.guard); if (b && !b.live && !b.dead && g.time - (b.deathTime || 0) > 9) { g._kill(b, null); l.guard = 0; const p = g.players[b.by]; if (p && !p.defeated) { const u = g._addUnit(YOUNG, p.id, b.x, b.z); g.events.emit('krakenOurs', { e: u, owner: p.id }); } } }
 }
 // every so often: an AI with a real fleet goes for the Kraken, one with a few ships for the open treasure
 export function aiHoard(g) {

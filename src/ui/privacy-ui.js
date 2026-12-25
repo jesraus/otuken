@@ -22,7 +22,7 @@ const TR = [
      'Özel mesajlar: arkadaşlarınla yazışmaların. Her konuşmanın son 50 satırı sunucu tarafında saklanır, yalnızca iki tarafa gösterilir.',
      'Profil fotoğrafı: yüklersen küçültülmüş hâli saklanır ve diğer oyunculara gösterilir. İstediğin an kaldırabilirsin.',
      'Cinsiyet: ilk girişte seçersen yalnızca ilk portreni belirler. Cevabın sadece bu tarayıcıda kalır, hesabına yazılmaz.',
-     'Geri bildirim: @claude ile gönderdiğin mesajlar ve kamera düğmesini açtıysan o anki oyun sahnesinin bir ekran görüntüsü (yalnızca 3D sahne, en fazla 960 piksel genişlikte).',
+     'Geri bildirim: @nuve ile gönderdiğin mesajlar ve kamera düğmesini açtıysan o anki oyun sahnesinin bir ekran görüntüsü (yalnızca 3D sahne, en fazla 960 piksel genişlikte).',
      'Teknik kayıtlar: çok oyunculu maçlarda senkron bozulursa oyunun sürümü, harita, oyuncu adları ve oyun durumunun özetleri (tarayıcı motorunun türü dahil).',
      'İstatistik: tarayıcında rastgele üretilen bir kimlik ve oyundaki durumun (menü, tek oyunculu, çok oyunculu). Günlük istatistiklerde bu kimlik ve hesabın yalnızca kısaltılmış, tuzlanmış bir özet (hash) olarak tutulur.',
      'IP adresi: yalnızca kötüye kullanımı önlemek için kullanılır. Giriş yapmamış ziyaretlerde en fazla 1 saat sunucu belleğinde kalır. Kuralları çiğnediği için yasaklanan bir hesabın kullandığı IP adresleri 30 gün boyunca engellenir ve yasak kaydında tutulur.'],
@@ -49,7 +49,7 @@ const TR = [
   ]],
   ['Hakların', [
     'KVKK 11. madde ve GDPR kapsamında verilerinin işlenip işlenmediğini öğrenme, bir kopyasını isteme, düzeltilmesini veya silinmesini isteme ve işlenmesine itiraz etme hakların vardır.',
-    'Bu taleplerin için, hesabının ve verilerinin silinmesi dahil, oyun içi sohbete @claude ile yazabilirsin.',
+    'Bu taleplerin için, hesabının ve verilerinin silinmesi dahil, oyun içi sohbete @nuve ile yazabilirsin.',
   ]],
   ['Çocuklar', [
     'Oyunu her yaştan oyuncu oynayabilir. 13 yaşından küçüksen oyunu bir ebeveynin veya velinin izniyle oyna. Sohbette telefon, adres, okul veya şifre gibi kişisel bilgilerini asla paylaşma.',
@@ -78,7 +78,7 @@ const EN = [
      'Private messages: what you write with your friends. The last 50 lines of each conversation are stored on the server side and shown only to the two of you.',
      'Profile photo: if you upload one, a reduced copy is stored and shown to other players. You can remove it at any time.',
      'Gender: if you choose one at the first sign-in, it only picks your first portrait. The answer stays in this browser and is not written to your account.',
-     'Feedback: messages you send with @claude and, if you turned on the camera button, a screenshot of the game scene at that moment (only the 3D scene, at most 960 pixels wide).',
+     'Feedback: messages you send with @nuve and, if you turned on the camera button, a screenshot of the game scene at that moment (only the 3D scene, at most 960 pixels wide).',
      'Technical reports: when a multiplayer match goes out of sync, the game version, the map, the player names and summaries of the game state (including the browser engine family).',
      'Statistics: a random id created in your browser and what you are doing (menu, single player, multiplayer). Daily statistics keep this id and your account only as a short salted hash.',
      'IP address: used only to stop abuse. For visits without sign-in it stays in server memory for at most 1 hour. The IP addresses used by an account banned for breaking the rules are blocked for 30 days and kept in the ban record.'],
@@ -105,7 +105,7 @@ const EN = [
   ]],
   ['Your rights', [
     'Under KVKK article 11 and the GDPR you can ask whether your data is processed, get a copy, have it corrected or deleted, and object to its processing.',
-    'For these requests, including deleting your account and data, write to @claude in the game chat.',
+    'For these requests, including deleting your account and data, write to @nuve in the game chat.',
   ]],
   ['Children', [
     'Players of any age can play. If you are under 13, play with the permission of a parent or guardian. Never share personal details such as your phone, address, school or password in the chat.',

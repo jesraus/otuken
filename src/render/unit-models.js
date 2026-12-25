@@ -93,5 +93,5 @@ export function parse(buf) {
     if (q.n === 'torso') back = g.boundingBox.min.z;
     parts[q.n] = { geo: g, p: q.p };
   }
-  return { parts, h: head.h, hand: head.hand || [0, -.3, 0], back, nodes: head.nodes || null, bones: head.bones || null, kind: head.kind || '', r: head.r, seg: head.seg, club: !!head.club, fly: !!head.fly, teker: head.teker || null, uc: head.uc || null };   // (nodes: a beast of tools/make-beasts.py; teker: the wheels of an engine of tools/make-siege.py)
+  return { parts, h: head.h, hand: head.hand || [0, -.3, 0], handL: head.handL || (head.hand ? [-head.hand[0], head.hand[1], head.hand[2]] : [0, -.3, 0]), back, nodes: head.nodes || null, bones: head.bones || null, kind: head.kind || '', r: head.r, seg: head.seg, club: !!head.club, fly: !!head.fly, teker: head.teker || null, uc: head.uc || null };   // (nodes: a beast of tools/make-beasts.py; teker: the wheels of an engine of tools/make-siege.py)
 }
