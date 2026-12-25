@@ -15,7 +15,7 @@ export function isIdleMilitary(u) {
 }
 
 const DRAG_PX = 5;
-// (players 2026-11-22..28: edge scrolling in windowed mode, Opera GX and Mac fullscreen)
+// (players..28: edge scrolling in windowed mode, Opera GX and Mac fullscreen)
 // ~24 px edge zone measured from the viewport/canvas inner edge (28 px at the top so Mac fullscreen scrolls
 // before hitting the OS menu bar reveal zone), ramping up toward the edge.
 const EDGE_PX = 24, EDGE_TOP_PX = 28, EDGE_HUD_PX = 5, EDGE_MIN = 0.35;
@@ -47,10 +47,10 @@ export class Input {
     document.body.appendChild(this.box);
     // right-drag formation facing (BFME-style): a ghost arrow from the press point along the drag
     this.fline = document.createElement('div');
-    // (owner 2026-12-04: the green line with a "▶" - an emoji square on Windows - did not fit the game; now a gold
+    // (owner: the green line with a "▶" - an emoji square on Windows - did not fit the game; now a gold
     //  tapered arrow in the UI's palette, drawn as an SVG polygon that _fArrow() stretches to the drag length)
     this.fline.style.cssText = 'position:fixed;display:none;z-index:50;pointer-events:none;height:26px;transform-origin:0 50%;' +
-      'filter:drop-shadow(0 1px 3px rgba(0,0,0,.35))';   // (matte, no outline, the gold of the chosen command button: owner 2026-12-04)
+      'filter:drop-shadow(0 1px 3px rgba(0,0,0,.35))';   // (matte, no outline, the gold of the chosen command button: owner)
     this.fline.innerHTML = '<svg width="0" height="26" style="display:block;overflow:visible;opacity:.95" aria-hidden="true">' +
       '<circle cx="0" cy="13" r="4.5" fill="#efbd52"/>' +
       '<polygon fill="#efbd52"/></svg>';
@@ -76,7 +76,7 @@ export class Input {
         const tap = this.rot.moved < 4; this.rot = null;
         if (tap && this.app.lastAlert) this.app.focus(this.app.lastAlert.x, this.app.lastAlert.z);
       }
-      // Shift released after Shift-placing several buildings: the placement tool stays (2026-11-17 playtest: "letting go
+      // Shift released after Shift-placing several buildings: the placement tool stays (playtest: "letting go
       // of Shift drops the building, you have to pick it from the list again"); the next plain click places the last
       // one and ends it, Esc / right click end it as before
       if (e.key === 'Shift' && this.shiftPlaced) this.shiftPlaced = false;
@@ -123,7 +123,7 @@ export class Input {
   // a drop-off camp (lumber camp, mining camp): a rally flag on it sends new villagers to work around it
   _dropCamp(e) { return isDropCamp(e.type); }
   ownBuildings() { return this.app.selection.filter(id => { const e = this.ent(id); return e && e.kind === 'building' && e.owner === this.me(); }); }
-  sfx(name, kind) { try { if (name !== 'command') this.app.audio.ui(name);   // (owner 2026-12-11: no click on map orders, the unit's answer is enough)
+  sfx(name, kind) { try { if (name !== 'command') this.app.audio.ui(name);   // (owner: no click on map orders, the unit's answer is enough)
     if (name === 'command') this.app.audio.voice?.(this.app.selection, kind); } catch (err) { /* ignore */ } }
   // the target an order went to pulses for a moment (renderer.flashTarget), so the player sees which one was taken
   flash(id, col) { const r = this.app.renderer; try { if (r && typeof r.flashTarget === 'function') r.flashTarget(id, col); } catch (err) { /* ignore */ } }
@@ -473,8 +473,8 @@ export class Input {
         const f = this.fdrag; this.fdrag = null; this.fline.style.display = 'none'; this._sendHeld(f);
       } else {
         const f = this.fdrag, dx = e.clientX - f.x0, dy = e.clientY - f.y0, len = Math.hypot(dx, dy);
-        if (len > 30 && performance.now() - f.t0 > 140) f.active = true;   // (2026-12-11: a plain right click that wobbles a little must not become a second, facing order - it felt like a double click)
-        // (owner 2026-12-11: the arrow popped in at full length) it is drawn from the first pixels of the drag, tiny and
+        if (len > 30 && performance.now() - f.t0 > 140) f.active = true;   // (a plain right click that wobbles a little must not become a second, facing order - it felt like a double click)
+        // (owner: the arrow popped in at full length) it is drawn from the first pixels of the drag, tiny and
         // faint, and grows with it; the facing order itself still needs the real drag (f.active)
         if (len > 3) { const s = this.fline.style; s.display = 'block'; s.opacity = f.active ? '1' : String(Math.min(1, len / 30)); s.left = f.x0 + 'px'; s.top = (f.y0 - 13) + 'px'; s.width = len + 'px'; s.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad)'; this._fArrow(len); }
       }
@@ -850,10 +850,10 @@ export class Input {
     if (!this.active) return;
     const units = this.ownUnits();
     if (units.length) {
-      // (2026-12-11) a plain right-press move is not sent yet: marker and voice answer at once, the order itself goes on
+      // a plain right-press move is not sent yet: marker and voice answer at once, the order itself goes on
       // release - plain, or turned by the facing arrow. Sending it on press and again on release made units stop and
       // restart mid-step (the owner felt it as clicks that do not take or come late).
-      // (owner 2026-12-11: right clicks felt clogged) the order goes out on the press itself, no wait for the release;
+      // (owner: right clicks felt clogged) the order goes out on the press itself, no wait for the release;
       // only a real facing drag (held and pulled) sends the same order again, turned, on release
       if (this.game.cmdMove(units, x, z, queue)) { this.app.renderer.addMarker(x, z, C_MOVE); this.sfx('command'); if (!queue) this._lastMove = { units: units.slice(), x, z }; }
       return;
@@ -926,7 +926,7 @@ export class Input {
       if (!e.repeat && !this.rot) this.rot = { x: this.mouse.x, y: this.mouse.y, space: true, moved: 0 };
       return;
     }
-    if (k === '.' || k === 'Tab' || k === ':') { e.preventDefault(); this.nextIdleVillager(e.shiftKey); return; }   // (with Shift: all of them, owner 2026-11-20)
+    if (k === '.' || k === 'Tab' || k === ':') { e.preventDefault(); this.nextIdleVillager(e.shiftKey); return; }   // (with Shift: all of them, owner)
     // comma: cycle idle military (Shift+,: all idle military). Turkish Q: ',' and Shift ';'; US: ',' and Shift '<'; the
     // physical comma key (code Comma) too, unless it types a letter there (Turkish Q: 'ö')
     if (k === ',' || k === ';' || k === '<' || (code === 'Comma' && !/\p{L}/u.test(k))) { e.preventDefault(); this.nextIdleMilitary(e.shiftKey); return; }
@@ -1052,7 +1052,7 @@ export class Input {
     }
     this.app.select(ids);
   }
-  // E (with nothing selected): every own villager on the map, busy or idle (2026-12-04 feedback f6ba4e6b)
+  // E (with nothing selected): every own villager on the map, busy or idle (feedback f6ba4e6b)
   selectAllVillagers() {
     const ids = this.game.unitsOf(this.me()).filter(u => isWorker(u.type) && !u.dead && !u.aboard && !u.garrisoned && !u.sheltered).map(u => u.id);
     if (!ids.length) {
@@ -1201,7 +1201,7 @@ export class Input {
     this._rpKey = key;
     r.setRoutePreview(this.game.previewPath(lead, g.x, g.z));
   }
-  // ---------- touch (phones / tablets; owner 2026-11-23: players want to play on the phone) ----------
+  // ---------- touch (phones / tablets; owner: players want to play on the phone) ----------
   // One finger drags the map, two fingers pinch-zoom (and pan), a tap selects, a tap with own units selected gives the
   // order a right click would (move, gather, attack, build...), a long press then drag is the selection box, a double
   // tap selects all of that type on screen. The "Bırak" button drops the selection (a ground tap would be an order).
@@ -1222,7 +1222,7 @@ export class Input {
       else this.app.select([]);
     };
     document.body.appendChild(this.dropBtn);
-    // (owner 2026-11-23: "a gamepad analog stick") bottom-right stick pans the map: direction and speed follow the thumb;
+    // (owner: "a gamepad analog stick") bottom-right stick pans the map: direction and speed follow the thumb;
     // with the stick for panning, a one-finger drag on the map is always the selection box
     this.boxMode = true;
     this.stick = { x: 0, y: 0, id: null };

@@ -44,7 +44,7 @@ export function onlinePanel(ui) {
   const all = h('button', 'mbtn small primary op-all', tr('Herkesi Davet Et')); all.type = 'button';
   const msg = h('div', 'op-msg hidden'); msg.setAttribute('role', 'status');
   const list = h('div', 'op-list', tr('Yükleniyor...'));
-  // (owner 2026-11-20: the list grew with every player and pushed the menu off the screen) only the rows scroll; the
+  // (owner: the list grew with every player and pushed the menu off the screen) only the rows scroll; the
   // wheel over them scrolls the list and nothing behind the menu
   list.addEventListener('wheel', (ev) => ev.stopPropagation(), { passive: true });
   wrap.append(head, all, msg, list);

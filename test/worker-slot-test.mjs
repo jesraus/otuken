@@ -1,4 +1,4 @@
-// Worker places on a pasture / farm (player report 2026-11-23: "villagers sent to the pen and called back on the way
+// Worker places on a pasture / farm (player report: "villagers sent to the pen and called back on the way
 // still count as its workers"). Only villagers really there make food and count as workers (b.wk); a cancelled
 // assignment (stop, a new order, death) frees its place at once. node test/worker-slot-test.mjs
 import { Game } from '../src/sim/game.js';

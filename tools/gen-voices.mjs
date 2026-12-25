@@ -1,4 +1,4 @@
-// Unit voice lines (owner 2026-11-25): Gemini TTS -> assets/sfx/vo/*.mp3
+// Unit voice lines (owner): Gemini TTS -> assets/sfx/vo/*.mp3
 // Key: ~/.otuken/gemini-key (never in the repo). Run: node tools/gen-voices.mjs [--only <substring>] [--force]
 // Needs ffmpeg on PATH. Writes src/voice-lines.js (the file list the game reads).
 import fs from 'node:fs';
@@ -74,7 +74,7 @@ for (const [vid, [gv, grp]] of Object.entries(VOICES)) {
   }
 }
 
-// One request per voice + language (owner 2026-11-25: the model allows only 100 requests a day): all missing lines of the
+// One request per voice + language (owner: the model allows only 100 requests a day): all missing lines of the
 // set are read in one go, one per line with a pause between, then cut at the silences. A cut that does not give exactly
 // the asked number of lines is not saved (rerun later); nothing falls back to another model.
 const ff = (a) => execFileSync('ffmpeg', ['-y', '-v', 'error', ...a]);

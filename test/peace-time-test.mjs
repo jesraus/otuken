@@ -1,4 +1,4 @@
-// Peace time option (owner approved 2026-11-29): node test/peace-time-test.mjs
+// Peace time option (owner approved): node test/peace-time-test.mjs
 import { Game, PEACE_OPTS } from '../src/sim/game.js';
 import { NetSession, PEACE_TIMES } from '../src/net/session.js';
 

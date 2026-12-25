@@ -3,7 +3,7 @@
 // keeps the line's admin id (srv/admin.mjs lineId), so decisions already made still match.
 // This reads EVERY chat line once (one read per document): run it once, never on a schedule.
 //   node tools/admin-backfill.mjs --i-know [--dry]
-// (the backfill was done on 2026-11-23: it refuses to run again without --i-know)
+// (the backfill was done on: it refuses to run again without --i-know)
 // Needs the Firebase service-account key: $OTUKEN_SA (a file path), else ~/.otuken/firebase-sa.json. Never commit it.
 import fs from 'fs';
 import os from 'os';

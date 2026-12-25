@@ -55,7 +55,7 @@ for (const [kind, tbl] of [['unit', UNITS], ['building', BUILDINGS], ['tech', TE
 }
 
 // every fx key must be a known mod of the right shape
-const g = new Game({ mapSize: 256, enemies: 0, seed: 7, startAge: 4, sandbox: true });   // (256: the smallest size since 2026-11-13, room for the 12x12 farm)
+const g = new Game({ mapSize: 256, enemies: 0, seed: 7, startAge: 4, sandbox: true });   // (256: the smallest size, room for the 12x12 farm)
 const p = g.players[0], base = p.mods;
 for (const t of Object.values(TECHS)) for (const k in t.fx) {
   if (!(k in base)) fail(`tech ${t.id}: unknown mod ${k}`);

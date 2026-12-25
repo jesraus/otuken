@@ -178,7 +178,7 @@ async function probeAuto() {
     ok = r.ok && (await r.text()).includes('otuken');
   } catch { ok = false; }
   if (!ok) return null;
-  // (2026-12-13, friends test) a tunnel (Cloudflare / localhost.run) holds a long-lived SSE stream back, while the
+  // (friends test) a tunnel (Cloudflare / localhost.run) holds a long-lived SSE stream back, while the
   // probe stream (one event, then closed) passes: behind one, polling (plain request / answer) is the safe fallback
   if (/\.(trycloudflare\.com|lhr\.life|localhost\.run)$/.test(h)) return 'poll';
   return (await import('./transport-sse.js').then(m => m.sseProbe('', 3500)).catch(() => false)) ? 'sse' : 'poll';

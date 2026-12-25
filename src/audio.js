@@ -14,13 +14,13 @@ const BASE = 'sfx/';   // (under assets/: from jsDelivr on the live site, src/cd
 // Logical sound -> { files, vol, cat, minGap (s), pitch (+- fraction), range (world tiles, 0 = non positional) }
 const SOUNDS = {
   // gathering
-  // (chop2 / chop3 were dropped 2026-11-13: hissy recordings, most of their energy above 4 kHz - the owner's "gırç gırç")
+  // (chop2 / chop3 were dropped: hissy recordings, most of their energy above 4 kHz - the owner's "gırç gırç")
   chop:      { files: ['chop1'], vol: 0.34, minGap: 0.3, range: 34, pitch: 0.1 },
   pick:      { files: ['thud1', 'thud2', 'thud3'], vol: 0.2, minGap: 0.5, range: 30, rate: 0.85 },
   rustle:    { files: ['rustle1', 'rustle2', 'rustle3'], vol: 0.3, minGap: 0.3, range: 28 },
   deposit:   { files: ['coins1', 'coins2'], vol: 0.05, minGap: 1.5, range: 26 },
   // building
-  // (2026-11-13: solid wooden knocks; hammer1-3 were creaky door-close recordings, the owner's "gırç" while building)
+  // (solid wooden knocks; hammer1-3 were creaky door-close recordings, the owner's "gırç" while building)
   hammer:    { files: ['tool_hit1', 'arrow_wood1', 'arrow_wood2', 'bld_hit2'], vol: 0.66, minGap: 0.12, range: 36, pitch: 0.08 },
   buildDone: { files: ['hammer4', 'bld_hit2'], vol: 0.72, minGap: 0.3, range: 60 },   // (latch: a hissy metal latch, dropped)
   treeFall:  { files: ['creak1', 'creak2'], vol: 0.6, minGap: 0.3, range: 40 },
@@ -36,13 +36,13 @@ const SOUNDS = {
   bldHit:      { files: ['bld_hit1', 'bld_hit2'], vol: 0.5, minGap: 0.09, range: 40, pitch: 0.05, combat: 1 },
   ram:         { files: ['ram_hit1', 'ram_hit2'], vol: 0.75, minGap: 0.15, range: 48, pitch: 0.05, rate: 0.92, combat: 1 },
   // ranged release
-  bow:         { files: ['arrow_volley_px'], vol: 0.55,   // (owner 2026-12-11: archers firing = his pick, 'Many Arrows Flying By' from Pixabay, one at a time)
+  bow:         { files: ['arrow_volley_px'], vol: 0.55,   // (owner: archers firing = his pick, 'Many Arrows Flying By' from Pixabay, one at a time)
                 minGap: 3.2, range: 38, pitch: 0.05, combat: 1 },
   crossbow:    { files: ['xbow_shot1'], vol: 0.45, minGap: 0.06, range: 40, pitch: 0.05, combat: 1 },
-  // (2026-12-13, Turkish myth: no gunpowder - musket / rifle / cannon / explosion dropped, nothing fires them any more)
+  // (Turkish myth: no gunpowder - musket / rifle / cannon / explosion dropped, nothing fires them any more)
   catapult:    { files: ['catapult1', 'catapult2'], vol: 0.6, minGap: 0.15, range: 50, pitch: 0.05, combat: 1 },
   // projectile impacts
-  arrowWood:   { files: ['arrow_wood1', 'arrow_wood2'], vol: 0.45,   // (owner 2026-12-11: arrow impact from Pixabay)
+  arrowWood:   { files: ['arrow_wood1', 'arrow_wood2'], vol: 0.45,   // (owner: arrow impact from Pixabay)
                minGap: 0.06, range: 34, pitch: 0.05, combat: 1 },
   arrowFlesh:  { files: ['arrow_flesh1', 'arrow_flesh2'], vol: 0.45, minGap: 0.06, range: 34, pitch: 0.05, combat: 1 },
   stoneCrash:  { files: ['stone_crash1', 'stone_crash2'], vol: 0.65, minGap: 0.12, range: 60, pitch: 0.05, combat: 2 },
@@ -93,7 +93,7 @@ const SOUNDS = {
   kamDrum:     { files: ['tungur1', 'tungur2'], vol: 0.35, minGap: 4, range: 40, pitch: 0.04 },
   // production / progress
   trained:   { files: ['equip1', 'equip2'], vol: 0.45, minGap: 0.3, range: 50 },
-  // (2026-12-13, Turkish myth) research and quests: kopuz (the steppe lute) instead of the bell and the cash register
+  // (Turkish myth) research and quests: kopuz (the steppe lute) instead of the bell and the cash register
   researched:{ files: ['kopuz_up'], vol: 0.5, minGap: 0.5, range: 0 },
   quest:     { files: ['kopuz_quest'], vol: 0.55, minGap: 0.5, range: 0 },
   questBell: { files: ['kopuz_up'], vol: 0.35, minGap: 0.5, range: 0 },   // (an ally reached a new age)
@@ -103,7 +103,7 @@ const SOUNDS = {
   ageBoom:   { files: ['kos_age'], vol: 0.8, minGap: 2, range: 0, pitch: 0 },
   enemyAge:  { files: ['horn_alarm'], vol: 0.3, minGap: 5, range: 0, rate: 0.85 },
   enemyAgeDrum: { files: ['kos1', 'kos2'], vol: 0.3, minGap: 5, range: 0, rate: 0.9 },   // a war drum far away
-  // under attack (owner 2026-11-14: not noticed): the boru (low horn) at full level over the war davul
+  // under attack (owner: not noticed): the boru (low horn) at full level over the war davul
   alarm:     { files: ['horn_alarm'], vol: 1.0, minGap: 8, range: 0, pitch: 0 },
   alarm2:    { files: ['horn_alarm'], vol: 0.85, minGap: 8, range: 0, pitch: 0, rate: 0.94 },
   alarmDrum: { files: ['davul_alarm'], vol: 0.6, minGap: 8, range: 0, pitch: 0 },
@@ -128,13 +128,13 @@ const SOUNDS = {
   ui_command:{ files: ['click_a', 'click_b'], vol: 0.2, minGap: 0.05, rotate: true, pitch: 0.02, range: 0, cat: 'ui' },
   ui_order:  { files: ['click_a', 'click_b'], lead: { click_a: 0.036, click_b: 0.072 }, vol: 0.2, minGap: 0.05, rotate: true, pitch: 0.02, range: 0, cat: 'ui' },   // (right-click orders: the same clicks with the quiet head skipped, crisper; menus keep ui_command)
   ui_error:  { files: ['mclick'], vol: 0.6, minGap: 0.15, range: 0, cat: 'ui', rate: 0.75 },
-  // laying a foundation (owner 2026-11-13: "güzel bir ses"): a deep thud, then earth and gravel settling (see ui())
+  // laying a foundation (owner: "güzel bir ses"): a deep thud, then earth and gravel settling (see ui())
   ui_place:  { files: ['k_hit'], vol: 0.62, minGap: 0.1, range: 0, cat: 'ui', pitch: 0.04 },
   ui_placeGravel: { files: ['stone_crash2'], vol: 0.3, minGap: 0.1, range: 0, cat: 'ui', rate: 0.82, pitch: 0.05 },
   ui_chat:   { files: ['dclick7'], vol: 0.8, minGap: 0.25, range: 0, cat: 'ui', rate: 1.12 },   // incoming chat line
 };
 
-// What is loaded when (2026-12-01: the page fetched and decoded all 99 effect files and then 123 voice lines at boot,
+// What is loaded when (the page fetched and decoded all 99 effect files and then 123 voice lines at boot,
 // 222 requests next to the modules and models the menu was waiting for):
 // - at boot only MENU_SOUNDS, the few sounds the menu itself plays;
 // - the rest (every other effect, the ambient beds, then the voice lines) a few at a time once the menu has been up
@@ -144,23 +144,23 @@ const MENU_SOUNDS = ['ui_click', 'ui_select', 'ui_command', 'ui_order', 'ui_erro
 const REST_AFTER_MS = 3000;          // the menu's head start before the background loading begins
 const REST_PAR = 3, REST_PAR_NOW = 12;   // files at a time: in the background / when a match needs them
 
-// (wind removed 2026-11-13: the owner did not want the constant wind bed - its crackle was the "gırç" too)
-// (owner 2026-11-23: "oyunu daha canlı hissettir", very quiet, like soft white noise) the world's beds: they follow what
+// (wind removed: the owner did not want the constant wind bed - its crackle was the "gırç" too)
+// (owner: "oyunu daha canlı hissettir", very quiet, like soft white noise) the world's beds: they follow what
 // the camera looks at: woods, your own village, open grass, water. AMB_MAX: each bed's top level under the ambient volume.
 const AMBIENT = { water: 'amb_water', forest: 'amb_forest', village: 'amb_village', meadow: 'amb_meadow' };
-// (owner 2026-11-23: the meadow's wind got tiring after a while) meadow halved
+// (owner: the meadow's wind got tiring after a while) meadow halved
 const AMB_MAX = { forest: 0.16, village: 0.13, meadow: 0.05 };
 const CATS = ['master', 'sfx', 'voice', 'ambient', 'ui', 'music'];
 const DEFAULT_VOL = { master: 0.8, sfx: 0.9, voice: 0.9, ambient: 0.5, ui: 0.7, music: 0.7 };
-// battle music (owner 2026-11-23): starts when an enemy attacks you, stays under the game, fades out a while after the
+// battle music (owner): starts when an enemy attacks you, stays under the game, fades out a while after the
 // fighting stops. MUSIC_LEVEL is the track's own level under the 'music' volume; the file streams (no 60 MB decode).
-// (2026-12-13, Turkish myth) both tracks are synthesized by tools/gen-myth-audio.mjs: "Kös Cengi" (kös and davul in
+// (Turkish myth) both tracks are synthesized by tools/gen-myth-audio.mjs: "Kös Cengi" (kös and davul in
 // aksak 9/8, kopuz, boru calls) and "Bozkır" (6/8 kopuz over throat singing); levelled like the tracks they replace
 // (owner 2026-12-22: dombra, throat singing and heavy war drums, our own tunes) MENU_TRACKS on the welcome screen and in the
 // lobby, "Ötüken Akını" softly under a peaceful game, "Ötüken Cenk" in battle; the older two stay in assets/music
 const BATTLE_TRACK = 'music/otuken-cenk.m4a';
 const MUSIC_LEVEL = 0.28, MUSIC_IN = 2.0, MUSIC_OUT = 3.5, MUSIC_HOLD = 25;
-// main menu music (owner 2026-11-23): plays while the menu (its background battle) is up, fades out when a game starts
+// main menu music (owner): plays while the menu (its background battle) is up, fades out when a game starts
 // (owner 2026-12-23) the songs to choose from at the bottom of the menu (src/ui/muzik-ui.js): who made it and where to find them;
 // from: where in the file it starts and loops back to (s); on: false = not in the game yet. "Bir at gördüm": the owner
 // spoke with its maker and had it put in (2026-12-23); its row is in assets/music/LICENSE.md
@@ -174,7 +174,7 @@ const LS_KEY = 'otuken.volume';
 const MAX_VOICES = 14;
 const MAX_COMBAT = 6;   // simultaneous small combat voices (combat: 1); a big fight reads as a battle, not noise
 
-// (2026-12-13, Turkish myth: no gunpowder; the Arrade, Ejder Mancınığı and the big ships throw stones)
+// (Turkish myth: no gunpowder; the Arrade, Ejder Mancınığı and the big ships throw stones)
 const STONE_UNITS = { catapult: 1, artillery: 1, galleon: 1, ironclad: 1 };   // (2026-12-14: the Dev Yay (cannon) shoots bolts)
 const CAV_UNITS = { lightcav: 1, knight: 1, cuirassier: 1, atliokcu: 1, atliyeniceri: 1 };
 const SIEGE_UNITS = { ram: 1, catapult: 1, cannon: 1, artillery: 1, train: 1 };
@@ -544,7 +544,7 @@ export class AudioManager {
       if (!def) return false;
       if (this.background && !BACKGROUND_SOUNDS[name]) return false;
       const now = ctx.currentTime;
-      if (name === 'bow') this._bowAsk = now;   // (owner 2026-12-11: the long volley stops soon after the archers stop shooting)
+      if (name === 'bow') this._bowAsk = now;   // (owner: the long volley stops soon after the archers stop shooting)
       const last = this.lastPlay[name];
       if (last !== undefined && now - last < (def.minGap || 0.08)) return false;
 
@@ -619,7 +619,7 @@ export class AudioManager {
     } catch (e) { return false; }
   }
 
-  // ---------- unit voices (owner 2026-11-25: "Emrin olur", "Saldırın!") ----------
+  // ---------- unit voices (owner: "Emrin olur", "Saldırın!") ----------
   // assets/sfx/vo/<voice>_<lang>_<kind><n>.mp3, cut by tools/cut-voices.py. One voice talks at a time; a new order cuts the
   // last line, a re-select never does; a line is not repeated until the others of its set were heard.
   // (owner 2026-12-22 / 23: "her karakterin sesi değişmeli, köylünün dahi", "her komutanın farklı sesi olsun") who speaks with
@@ -699,7 +699,7 @@ export class AudioManager {
       const buf = this.buffers.get('vo/' + set + pick);
       if (v.src) { try { v.src.stop(); } catch (e) { /* */ } }
       const src = ctx.createBufferSource(), gn = ctx.createGain();
-      // (owner 2026-12-11) the answer comes from the unit out on the field, not from next to the ear: quieter and duller
+      // (owner) the answer comes from the unit out on the field, not from next to the ear: quieter and duller
       // the farther the camera is from it, and from its side of the screen (playback only - the files are untouched)
       const L = this.listener || { x: u.x, z: u.z, dist: 30 };
       const dx = u.x - L.x, dz = u.z - L.z, far = Math.sqrt(dx * dx + dz * dz) * 0.6 + (L.dist || 30);
@@ -729,13 +729,13 @@ export class AudioManager {
         this._amb[key] = bed;
         this._bedFill(bed);
       };
-      // (no wind bed: owner decision 2026-11-13)
+      // (no wind bed: owner decision)
       mk('water', 0); mk('forest', 0); mk('village', 0); mk('meadow', 0);
       // occasional real bird recording
       const birdLoop = () => {
         try {
           if (this.game && !this.game.over && this._waterFrac < 0.6) this.play('birds', { vol: 0.6 + Math.random() * 0.4 });
-          // (2026-12-13) now and then a grey wolf howls far off over the woods (wolfFar: quiet, at most every 90 s)
+          // now and then a grey wolf howls far off over the woods (wolfFar: quiet, at most every 90 s)
           if (this.game && !this.game.over && !this.demo && this._forestFrac > 0.4 && Math.random() < 0.2) this.play('wolfFar', { delay: 1 + Math.random() * 3 });
         } catch (e) { /* */ }
         this._ambTimer = setTimeout(birdLoop, 14000 + Math.random() * 22000);
@@ -744,7 +744,7 @@ export class AudioManager {
     } catch (e) { /* ignore */ }
   }
 
-  // (owner 2026-11-23: "a short loop, you can tell it repeats") a bed is not looped as one file: it is played as
+  // (owner: "a short loop, you can tell it repeats") a bed is not looped as one file: it is played as
   // overlapping chunks of 7-13 s from random places in it, each slightly faster or slower, with equal-power
   // crossfades, so the 17 s recording never comes round in the same order. Scheduled ~4 s ahead.
   _bedFill(bed) {
@@ -896,7 +896,7 @@ export class AudioManager {
 
       on('gatherTick', ({ unit, res }) => {
         if (res === 'fish' || unit?.type === 'fishboat' || unit?.naval) return; // no short water sound in assets/sfx
-        // food (farms, berries, hunting) is silent: the 'rustle' cloth swish on every farmer's tick was the endless "gırç gırç" (2026-11-13)
+        // food (farms, berries, hunting) is silent: the 'rustle' cloth swish on every farmer's tick was the endless "gırç gırç" 
         if (res !== 'wood' && res !== 'stone' && res !== 'gold') return;
         const n = res === 'wood' ? 'chop' : 'pick';
         this._at(n, unit);
@@ -954,7 +954,7 @@ export class AudioManager {
         if (!this._audible(px, pz, target && target.kind === 'unit' ? target : null)) return;
         const unitHit = target && target.kind === 'unit' && !target.naval;
         let n, vol = 1;
-        if (proj === 'arrow') { if (!unitHit) return; n = 'arrowFlesh'; }   // (owner 2026-12-11: no ground-hit sound for arrows)
+        if (proj === 'arrow') { if (!unitHit) return; n = 'arrowFlesh'; }   // (owner: no ground-hit sound for arrows)
         else if (proj === 'bullet') { n = unitHit ? 'arrowFlesh' : 'arrowWood'; vol = 0.6; }
         else if (proj === 'stone') n = 'stoneCrash';
         else if (proj === 'cannonball') n = 'stoneCrash';   // (no gunpowder in this world: a big stone)
@@ -1008,8 +1008,8 @@ export class AudioManager {
         }
       });
       on('questDone', () => { this.play('quest'); });
-      // (one horn, 2026-11-17: the three-part alarm was too much) the boru with the war davul struck under it at the same
-      // time (2026-12-13), so the alarm is no longer than before
+      // (one horn: the three-part alarm was too much) the boru with the war davul struck under it at the same
+      // time , so the alarm is no longer than before
       on('underAttack', () => { this.play('alarm'); this.play('alarmDrum'); });
       on('notify', ({ type, text }) => { if (type === 'warn' && text !== 'Saldırı altındasın!' && text !== tr('Saldırı altındasın!')) this.play('notify'); });   // (the attack has its own alarm)
       on('gameOver', ({ won }) => { this._musicStop(true); this.play(won ? 'gameWon' : 'gameLost'); this.play(won ? 'winDrum' : 'loseDrum', { delay: 0.3 }); });

@@ -1,4 +1,4 @@
-// Mixed army speed matching: move / attack-move / patrol cap to slowest military unit (owner 2026-12-02).
+// Mixed army speed matching: move / attack-move / patrol cap to slowest military unit (owner).
 // Run: node test/army-speed-test.mjs
 import { Game } from '../src/sim/game.js';
 import { UNITS } from '../src/data.js';

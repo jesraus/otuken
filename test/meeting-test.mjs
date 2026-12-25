@@ -1,4 +1,4 @@
-// Owner meeting 2026-11-14 (sim side): passable foundations, age-up first in the queue, the mill's techs on the farm,
+// Owner meeting (sim side): passable foundations, age-up first in the queue, the mill's techs on the farm,
 // pasture income without herders, farms from the Bronze Age, 5 start villagers, combat sight, no sight from foundations.
 // node test/meeting-test.mjs
 import { Game, BUILD_TIME_MUL, QUEUE_TIME_MUL, START_VILLAGERS, MAX_WEAPON_RANGE, COMBAT_LOS, unitLos, PASTURE_IDLE_RATE } from '../src/sim/game.js';
@@ -54,7 +54,7 @@ console.log('-- 3: foundations are passable until finished');
   while (!row(z).every(([x, zz]) => g.canPlace('wall', x, zz, 0))) z++;
   const tiles = row(z);
   const ids = g.placeLine(0, 'wall', tiles, []);
-  // (a template nobody has started is walked over; it turns solid when the first builder starts on it, 2026-11-15)
+  // (a template nobody has started is walked over; it turns solid when the first builder starts on it)
   ok(ids.length === tiles.length && ids.every(id => g.map.blocked[z * N + g.getEntity(id).tx] === 2), 'wall templates are passable (2) until work starts');
   const w = g.getEntity(ids[4]), u = g._addUnit('spearman', 1, w.tx + 0.5, w.tz + 0.5);
   g._complete(w);
@@ -119,7 +119,7 @@ console.log('-- 6 / 10: farms from the Bronze Age, the mill techs on the farm, n
   ok(!!farm, 'a farm can be placed in age 1');
   ok(!g.research(fid, 'plow'), 'an unfinished farm offers no research');
   g._complete(farm);
-  // (2026-11-20) the pasture has its own line (Seçici Islah, Yonca Otlağı, Kış Ağılı, Yem Ambarı, Mandıra); the farm keeps the tillage techs
+  // the pasture has its own line (Seçici Islah, Yonca Otlağı, Kış Ağılı, Yem Ambarı, Mandıra); the farm keeps the tillage techs
   ok(['plow', 'crop', 'irrigation'].every(t => BUILDINGS.farm.researches.includes(t)) && !BUILDINGS.farm.researches.includes('breeding') && BUILDINGS.pasture.researches.includes('breeding'), 'plow / crop / irrigation moved to the farm, breeding at the pasture');
   ok(g.research(fid, 'plow') && farm.queue.length === 1, 'a finished farm researches Saban');
   step(g, 25 * QUEUE_TIME_MUL + 1);

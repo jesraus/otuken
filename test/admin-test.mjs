@@ -24,7 +24,7 @@ const CHAT = [
 ];
 const ID1 = feedbackId(CHAT[0].name), ID3 = feedbackId(CHAT[2].name);
 
-// ---- screenshots of @claude lines (2026-11-25): listed as shot: true, read one at a time only on request ----
+// ---- screenshots of @claude lines : listed as shot: true, read one at a time only on request ----
 {
   const IMG = 'data:image/jpeg;base64,/9j/AAAA';
   const lineDoc = (uid, id, text, shot) => ({ name: `${DOCS}/users/${uid}/claude/${id}`, fields: Object.assign({ at: { timestampValue: '2026-11-25T10:00:00Z' }, name: { stringValue: 'A' }, room: { stringValue: 'TEK' }, text: { stringValue: text } }, shot ? { shot: { booleanValue: true } } : {}) });
@@ -233,7 +233,7 @@ try {
   // Banlar (last: a ban also bans the address, and every local test client shares 127.0.0.1)
   const BP = (await auth('bannedplayer1', 'c'.repeat(32), 'Apollon')).ticket;
   ok(!!BP, 'bans: the player has a ticket before the ban');
-  // (owner 2026-11-30) his general chat lines show as stars once banned, and open menus are told to mask them
+  // (owner) his general chat lines show as stars once banned, and open menus are told to mask them
   const chat = async () => (await (await get('/mp/gchat?after=0', OWN)).json()).lines.filter((m) => m.fb === 'bannedplayer1');
   ok((await post('/mp/gchat', BP, { text: 'kotu soz yazdim' })).status === 200 && (await chat())[0].text === 'kotu soz yazdim', 'bans: his chat line shows before the ban');
   await fetch(base + '/mp/inbox?tk=' + encodeURIComponent(PL) + '&t=1');

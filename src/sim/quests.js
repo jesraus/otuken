@@ -21,7 +21,7 @@ const age = (g) => g.players[0].age || 0;
 
 // needsEnemy: skipped when the match has no AI opponents
 const DEFS = [
-  // (farms come with the Bronze Age since 2026-11-14: the first food building is a pasture)
+  // (farms come with the Bronze Age: the first food building is a pasture)
   { id: 'pasture1', title: tr('İlk Ağıl'), desc: tr('Bir koyun ağılı kur (köylü seç → Ekonomi → Ağıl).'), reward: { food: 100 },
     check: (g) => cntB(g, 'pasture') >= 1, prog: (g) => frac(cntB(g, 'pasture'), 1) },
   { id: 'vill10', title: tr('Büyüyen Köy'), desc: tr('10 köylüye ulaş.'), reward: { wood: 150 },
@@ -94,7 +94,7 @@ const DEFS = [
     check: (g) => age(g) >= 4, prog: (g) => frac(age(g), 4) },
   { id: 'factory1', title: tr('Taş Yağmuru'), desc: tr('Bir Büyük Mancınık üret.'), reward: { gold: 500 },
     check: (g) => g.units.some((u) => !u.dead && u.owner === 0 && u.type === 'artillery'), prog: (g) => (g.units.some((u) => !u.dead && u.owner === 0 && u.type === 'artillery') ? 1 : 0) },
-  // (railway removed from play for now, owner 2026-12-03: rail1 quest retired)
+  // (railway removed from play for now, owner: rail1 quest retired)
   { id: 'tech30', title: tr('Her Şeyi Bilen'), desc: tr('30 teknoloji araştır.'), reward: { food: 500, wood: 500, gold: 800 },
     check: (g) => (g.players[0].techs ? g.players[0].techs.size : 0) >= 30, prog: (g) => frac((g.players[0].techs ? g.players[0].techs.size : 0), 30) },
   { id: 'conquer', title: tr('Çağların Hâkimi'), desc: tr('Tüm düşmanları yenilgiye uğrat.'), reward: { gold: 1000 }, needsEnemy: true,

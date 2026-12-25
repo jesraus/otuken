@@ -1,4 +1,4 @@
-// Playtest 3 (2026-11-17, the owner and a friend, chat log T7T7M): node test/playtest3-test.mjs
+// Playtest 3 (the owner and a friend, chat log T7T7M): node test/playtest3-test.mjs
 import { Game, CMD_METHODS, CASTLE_VOLLEY } from '../src/sim/game.js';
 import { METHODS } from '../src/net/session.js';
 import { BUILDINGS } from '../src/data.js';
@@ -35,7 +35,7 @@ ok(CMD_METHODS.every(m => METHODS.includes(m)), 'the lockstep sends every Game c
 
 // 4) Selective Breeding moved from the farm to the pasture
 ok(BUILDINGS.pasture.researches.includes('breeding') && !BUILDINGS.farm.researches.includes('breeding'), 'breeding is researched at the pasture');
-ok(BUILDINGS.pasture.size === 9, 'the pasture is 9x9');   // (6x6 since 2026-11-17, 9x9 since 2026-11-20)
+ok(BUILDINGS.pasture.size === 9, 'the pasture is 9x9');   // (6x6, 9x9)
 
 // 5) idle cannons do not sit inside each other
 {

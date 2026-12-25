@@ -1,10 +1,10 @@
 // Ötüken - read every player's multiplayer chat log from Firestore (users/{uid}/chatlog/*, written by
 // CloudSync.logChat for each line a player sends) and print it in time order.
-//   node tools/read-chatlog.mjs --all [--since 2026-11-15] [--room ABCDE] [--out file.txt]
-//   node tools/read-chatlog.mjs --claude [--since 2026-11-15] [--out file.txt]
+//   node tools/read-chatlog.mjs --all [--since 2026-12-20] [--room ABCDE] [--out file.txt]
+//   node tools/read-chatlog.mjs --claude [--since 2026-12-20] [--out file.txt]
 // --claude: only the feedback lines (players write @claude in the chat, multiplayer or single player = room TEK). They
 // are read from the small copy users/*/claude (CloudSync.logChat writes it), not from the whole chat log.
-// --all: every chat line. (2026-11-23) That costs one Firestore read per line ever written (thousands, from the
+// --all: every chat line. That costs one Firestore read per line ever written (thousands, from the
 // free plan's 50k a day), so it is refused without --all.
 // Needs a Firebase service-account key (Firebase console -> Project settings -> Service accounts -> Generate new
 // private key). Looked up in $OTUKEN_SA, else ~/.otuken/firebase-sa.json. Never commit that file.

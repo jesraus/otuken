@@ -172,7 +172,7 @@ const app = {
       } catch (err) { console.warn('[desync log]', err); }
     };
     on('saveMismatch', ev => { logDesync('save', ev); notify(tr('⚠ Kayıt {0} ile farklı çıktı (senkron sorunu olabilir).', (ev && ev.name) || tr('diğer oyuncu')), 'warn'); });
-    // (2026-11-23, room Q8YQ7: one client split off at minute 1 and played 80 minutes in its own world with only a 6 s
+    // (room Q8YQ7: one client split off at minute 1 and played 80 minutes in its own world with only a 6 s
     // toast) the vote says who split off; that player gets a banner that stays, the others are told whose screen is wrong
     on('desync', ev => {
       logDesync('desync', ev);
@@ -371,7 +371,7 @@ const app = {
   getProfile() {
     const p = memProfile || profile.loadProfile(LS);
     if (p || !TEST_MODE) return p;
-    // (2026-12-13, friends test) every browser gets its own profile (uid), so friends in one room are not the same
+    // (friends test) every browser gets its own profile (uid), so friends in one room are not the same
     // player; ?ad=<name> names it (it can be renamed later in the multiplayer menu)
     let nm = ''; try { nm = (new URLSearchParams(location.search).get('ad') || '').trim(); } catch (e) { /* none */ }
     try { return app.createProfile(nm || ('Bahadır' + (100 + Math.floor(Math.random() * 900)))); } catch (e) { return TEST_PROFILE; }
@@ -653,7 +653,7 @@ function attachGame(game, demo) {
   app.input?.reset();
   if (!demo) try { app.input?.restoreGroups?.(game); } catch (err) { console.warn('[groups]', err); }   // control groups saved with the game
   app.renderer.setGame(game);
-  // (owner 2026-12-11: hitches in the first seconds of a match) build every shader of the new world now, inside the
+  // (owner: hitches in the first seconds of a match) build every shader of the new world now, inside the
   // start freeze the player already sits through, instead of one by one in the first frames of play
   if (!demo) try { const R = app.renderer; R.renderer.compile(R.scene, R.camera); } catch (err) { /* ignore */ }
   try { app.renderer.setSelection([]); } catch (err) { /* ignore */ }
@@ -928,7 +928,7 @@ function frame(now) {
   }
 }
 
-// (owner 2026-12-11: "gerçek fps'i görmüyoruz") the browser never draws faster than the monitor refreshes, so the FPS
+// (owner: "gerçek fps'i görmüyoruz") the browser never draws faster than the monitor refreshes, so the FPS
 // label stops at 60 on a 60 Hz screen. The GPU time of each frame is measured with a timer query; the label's detail
 // view shows the frame rate the machine could reach without that cap: 1000 / max(CPU ms, GPU ms).
 let gpuExt = null, gpuQ = null, gpuQs = [], gpuTried = false;
@@ -950,12 +950,12 @@ function gpuEnd() {
 }
 
 // the loading sign of index.html (#boot-splash) goes when the first menu is up (or an error has to be read)
-// (owner 2026-12-04: "her açtığımda yazı fontları değişiyor, değiştiğini görebiliyorum") the web fonts arrive after the
+// (owner: "her açtığımda yazı fontları değişiyor, değiştiğini görebiliyorum") the web fonts arrive after the
 // menu is drawn, so the menu showed the fallback fonts first and then swapped. The sign now stays until the faces the
 // menu uses are loaded (at most FONT_WAIT_MS: a slow or blocked font server never holds the game back).
 const FONT_WAIT_MS = 2500;
 const MENU_FACES = ['600 16px Literata', '700 16px Literata', '600 16px "Cormorant SC"', '600 16px Mulish', '700 16px Mulish', '800 16px Mulish'];   // (friends' notes 2026-12-14: new faces)
-// (player 2026-12-02: "ilk acildiginda ana ekranda kare kartondan ev, sonra ana tema yukleniyor") the menu village was
+// (player: "ilk acildiginda ana ekranda kare kartondan ev, sonra ana tema yukleniyor") the menu village was
 // drawn with its stand-in boxes while its models were still arriving. The sign also waits for the village's era
 // (the demo stands in age 1) to be in, at most MODEL_WAIT_MS after the page started.
 const MODEL_WAIT_MS = 4500;
@@ -1035,7 +1035,7 @@ function boot() {
     // invites from friends (and being shown online to them) while signed in
     cloud.startInbox(m => { if (m && m.type === 'invite') app.ui.showInvite(m); else if (m && m.type === 'gchat') import('./ui/gchat-ui.js').then(g => g.gchatIn(m.m)).catch(() => {}); else if (m && m.type === 'gchat-mask') import('./ui/gchat-ui.js').then(g => g.gchatMask(m.fb)).catch(() => {}); else if (m && m.type === 'dm') import('./ui/dm-ui.js').then(d => d.dmIn(app.ui, m)).catch(() => {}); });
     // sync runs by itself: every 4 minutes too (new matches from other PCs, renames, TP), never by a button
-    // (2026-11-23) 'lazy': a pull (3+ reads) at most every 20 minutes per browser; the kicks still send what is queued
+    // 'lazy': a pull (3+ reads) at most every 20 minutes per browser; the kicks still send what is queued
     setInterval(() => { if (!document.hidden) cloudSafe(c => c.kick({ pull: 'lazy' })); }, 4 * 60 * 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) cloudSafe(c => c.kick({ pull: 'lazy' })); });
   }
@@ -1075,7 +1075,7 @@ function boot() {
   setTimeout(hideSplash, 1500);   // (a tab opened in the background gets no frame)
 }
 
-// (players f522664864 + f0637f05ba, 2026-11-30: the mouse's back button left a one hour online match) during a real
+// (players: the mouse's back button left a one hour online match) during a real
 // match the page asks before it is left, and the mouse's back/forward buttons do nothing. The game's own reloads
 // (update notice, language) set window.__otukenLeaving first: they ask in their own way.
 const inMatch = () => !!(app.game && !app.demo && !app.game.over && !TEST_MODE && !window.__otukenLeaving);

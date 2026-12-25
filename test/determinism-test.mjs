@@ -81,8 +81,8 @@ const st = A.players.map(p => p.id + ':' + p.stats.unitsTrained + 'u/' + p.stats
 console.log('  sim', (A.tick / 1800).toFixed(1), 'min x3 in', secs.toFixed(1), 's; players', st.join(' '), 'over', JSON.stringify(A.over));
 // cfg.me alone never changes the hash: same game, flip me + fog recompute
 const h0 = A.hash(); A.me = 1; A._updateFog(); A.isEntityVisible(A.units[0]); ok(A.hash() === h0, 'changing me / recomputing fog leaves hash unchanged'); A.me = 0;
-// the sim's math must not use Math.sin/cos/atan2/hypot or ** (engine-dependent last bits: Firefox vs Chrome desyncs,
-// 2026-11-23); src/sim/dmath.js replaces them and stays close to the real functions
+// the sim's math must not use Math.sin/cos/atan2/hypot or ** (engine-dependent last bits: Firefox vs Chrome desyncs);
+// src/sim/dmath.js replaces them and stays close to the real functions
 {
   const fs = await import('fs');
   const bad = fs.readdirSync(new URL('../src/sim/', import.meta.url)).filter(f => f.endsWith('.js') && f !== 'dmath.js')

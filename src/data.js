@@ -2,7 +2,7 @@
 export const RES = ['food', 'wood', 'stone', 'gold'];
 export const PLAYER_COLORS = [0x2e7bff, 0xe23b3b, 0xf2c230, 0x9b4de0, 0x2fbf71, 0xff8a1f, 0x23c9d6, 0xe85fb4];
 
-// Age-ups (owner 2026-11-15: "we skip every age and reach the last one in the first 10 minutes"): about 3.5x the old
+// Age-ups (owner: "we skip every age and reach the last one in the first 10 minutes"): about 3.5x the old
 // cost and twice the time; more building types (reqBuildings: different types, houses / walls / gates / town centres
 // not counted) plus named buildings (reqTypes, finished); and a minimum stay (minStay s since the start or the last
 // age-up), so the next age-up can't be clicked the moment the last one lands.
@@ -50,16 +50,16 @@ export const UNITS = {
   cuirassier: U('cuirassier', 'Seçkin Atlı', 'cavalry', 3, { food: 95, gold: 120 }, 32, 220, 16, 5, 3.35, 0, 1.5, 7, 1, { ranged: 1.4, siege: 3 }, null, '🦄', 'Sultanın seçkin, zırhlı atlısı. Okçulara ve kuşatma silahlarına karşı çok güçlü.'),
   rifleman: U('rifleman', 'Bozkurt Okçusu', 'ranged', 4, { food: 50, gold: 75 }, 24, 65, 24, 2, 2.65, 8, 2, 10, 1, { cavalry: 1.3 }, 'arrow', '🎖️', 'Kurt postlu seçkin okçu: hızlı ve sert ok atar. Süvariye karşı güçlü.'),
   artillery: U('artillery', 'Büyük Mancınık', 'siege', 4, { wood: 220, gold: 250, stone: 120 }, 50, 120, 48, 1, 1.2, 11, 6, 12, 3, { building: 5.8, cavalry: 0.6, tower: 10 }, 'stone', '🧨', 'Karşı ağırlıklı dev mancınık: kocaman ağırlık sandığı düşerken kolu savurur, en iri taşları en uzağa atar, binaları yerle bir eder.'),
-  // (owner 2026-11-24) later archery-range units: a Gunpowder-age longbow and an Industrial-age sharpshooter (longer
+  // (owner) later archery-range units: a Gunpowder-age longbow and an Industrial-age sharpshooter (longer
   // range and slower fire than the barracks' musketeer / rifleman)
   longbow: U('longbow', 'Usta Okçu', 'ranged', 3, { wood: 60, gold: 40 }, 26, 40, 11, 0, 2.3, 9.5, 2, 11, 1, { infantry: 1.5 }, 'arrow', '🏹', 'Uzun yayıyla çok uzağa atar. Piyadeye karşı etkili, altını az harcar.'),
   sharpshooter: U('sharpshooter', 'Keskin Nişancı', 'ranged', 4, { wood: 50, gold: 90 }, 30, 60, 32, 1, 2.0, 11.5, 3.2, 13, 1, { infantry: 1.3 }, 'arrow', '🔭', 'Şahin gözlü okçu: çok uzaktan, yavaş ama sert vurur. Piyadeye karşı etkili.'),
-  // (owner 2026-11-24) final forms of the spear and sword lines: unlocked by a barracks tech (reqTech) in the
+  // (owner) final forms of the spear and sword lines: unlocked by a barracks tech (reqTech) in the
   // Industrial Age; the tech turns every living unit of the old line into the new one and the old one is no longer
   // trained (UNITS[from].upgradedBy, see Game._upgradeLine)
   bayonet: Object.assign(U('bayonet', 'Ağır Mızrakçı', 'infantry', 4, { food: 70, wood: 30, gold: 20 }, 22, 150, 13, 5, 1.95, 0, 1.4, 7, 1, { cavalry: 3 }, null, '🗡️', 'Mızrakçının son hâli: uzun mızraklı, kalkanlı seçkin piyade. Süvariye karşı çok güçlü.'), { reqTech: 'bayonetdrill' }),
   guardsman: Object.assign(U('guardsman', 'Muhafız', 'infantry', 4, { food: 70, gold: 70 }, 26, 155, 15, 6, 1.85, 0, 1.4, 7, 1, { building: 1.5, siege: 1.5 }, null, '💂', 'Kılıççının son hâli: sarayın seçkin, zırhlı muhafızı.'), { reqTech: 'guardregiment' }),
-  // (owner 2026-11-21) the healer: a hooded woman trained at the temple; from the Bronze Age casts a magic bolt (HEALER_BOLT in game.js), heals the friendly living
+  // (owner) the healer: a hooded woman trained at the temple; from the Bronze Age casts a magic bolt (HEALER_BOLT in game.js), heals the friendly living
   // units around her every second, in combat too (see Game._healTick, HEALER_AGE in game.js: one target in the Stone Age, then an area growing per age)
   healer: U('healer', 'Şifacı', 'support', 0, { food: 60, gold: 40 }, 28, 40, 0, 0, 2.2, 0, 1, 11, 1, {}, null, '🧙‍♀️', 'Kadın şaman. Dost birlikleri savaş sırasında da iyileştirir. İlk çağda en yaralı tek birliği, sonra çevresindeki herkesi; alanı (6-8 kare) ve hızı (2-6 can/sn) her çağda artar. 2. çağdan itibaren düşmana büyü oku atar, 3. çağdan itibaren oku küçük bir alana vurur.'),
   // (owner 2026-12-14) temple shaman warriors: the Ateş Şamanı throws a spirit fire (a magic bolt splashing spl, like Tuğrul),
@@ -80,7 +80,7 @@ export const UNITS = {
   savasfili: civU('sasani', U('savasfili', 'Savaş Fili', 'cavalry', 3, { food: 220, gold: 160 }, 45, 420, 26, 3, 2.3, 0, 2, 8, 3, { building: 2, infantry: 1.4 }, null, '🐘', 'Zırhlı dev fil. Yavaştır; askerleri ve binaları ezer, mızrakçılara karşı zayıftır.')),
   berserker: civU('viking', U('berserker', 'Berserker', 'infantry', 2, { food: 60, gold: 55 }, 26, 95, 17, 0, 2.6, 0, 1.3, 6, 1, { building: 1.4 }, null, '🪓', 'Ayı postlu, çift baltalı savaşçı. Zırhı yoktur ama çok sert vurur.')),
   huskarl: civU('viking', U('huskarl', 'Huskarl', 'infantry', 3, { food: 65, gold: 60 }, 26, 130, 14, 4, 2.25, 0, 1.4, 7, 1, { ranged: 1.6 }, null, '🛡️', 'Yuvarlak kalkanlı seçkin koruma. Oklara dayanır, okçulara karşı güçlü.')),
-  // Turkish myth and steppe units (2026-12-13): trained at the temple (Bozkurt, Tepegöz, Tuğrul) and the stable
+  // Turkish myth and steppe units : trained at the temple (Bozkurt, Tepegöz, Tuğrul) and the stable
   // (Atlı Okçu). Titans (titan: true) cost bor, take a lot of population and are capped at TITAN_MAX of each a player
 // (game.js); class bonuses do not apply to them, only bonus.titan (the Titansavar).
   bozkurt: Object.assign(U('bozkurt', 'Bozkurt', 'cavalry', 1, { food: 65 }, 20, 55, 4, 0, 3.0, 0, 1.2, 8, 1, { ranged: 1.5, siege: 2 }, null, '🐺', 'Asena’nın soyundan gök yeleli kurt, Ahır’da yetişir. Hızlı ve ucuz; okçulara ve kuşatma silahlarına karşı güçlü, mızrakçılara karşı zayıf.'), { civ: 'turk' }),   // (owner 2026-12-24: "bozkurt her medeniyette çıkmamalı")
@@ -92,7 +92,7 @@ export const UNITS = {
   // (owner 2026-12-22: "titanların hızları çok yavaş, uçanlar attan çok az daha hızlı") the flying ones are a touch faster than
   // the fastest horse (Akıncı 4.2), Tepegöz keeps up with the foot soldiers
   tugrul: Object.assign(U('tugrul', 'Tuğrul', 'ranged', 3, { food: 500, wood: 300, gold: 400, bor: 150 }, 30, 620, 42, 1, 4.3, 9, 2.8, 11, 15, { cavalry: 1.5, infantry: 1.2 }, 'arrow', '🦅', 'Uzak dövüş titanı: çift başlı dev gök kartalı. Uzaktan yıldırım fırlatır, vurduğu yerin çevresine de hasar verir; yakın dövüşte zayıftır. 15 nüfus, bor ister; aynı anda toplam en çok 3 titan.'), { spl: 2, titan: true }),
-  // (2026-12-13) the strongest titan: Evren, the dragon-serpent of Turkish myth; breathes fire a short way, splashing half its damage around (spl)
+  // the strongest titan: Evren, the dragon-serpent of Turkish myth; breathes fire a short way, splashing half its damage around (spl)
   evren: Object.assign(U('evren', 'Evren', 'infantry', 4, { food: 1300, wood: 600, gold: 700, bor: 300 }, 45, 3200, 60, 8, 4.3, 5, 2.6, 12, 40, { building: 2, siege: 1.5, infantry: 1.2, cavalry: 1.2, ranged: 1.2 }, 'arrow', '🐉', 'En güçlü titan: göğü saran ejder-yılan Evren. Yakından ateş püskürür, çevresindeki herkesi yakar; çok dayanıklıdır ama en pahalısıdır. 40 nüfus, bor ister; aynı anda toplam en çok 3 titan.'), { spl: 2.5, titan: true }),
   // --- naval (ships: naval:true, cls 'ship', live only on water tiles 3/4) ---
   fishboat: Object.assign(U('fishboat', 'Balıkçı Teknesi', 'ship', 0, { wood: 60 }, 22, 60, 0, 0, 2.6, 0, 2, 7, 1, {}, null, '🎣', 'Balık sürülerinden yiyecek toplar ve en yakın iskeleye taşır.'), { naval: true }),
@@ -101,8 +101,8 @@ export const UNITS = {
   galleon: Object.assign(U('galleon', 'Kalyon', 'ship', 3, { wood: 220, gold: 120 }, 40, 320, 22, 3, 2.5, 12, 4, 13, 3, { ship: 1.6, building: 1.8 }, 'stone', '🚢', 'Büyük kürekli savaş gemisi: güvertesindeki mancınıklarla gemilere ve kıyı binalarına taş atar.'), { naval: true }),
   ironclad: Object.assign(U('ironclad', 'Ejder Gemisi', 'ship', 4, { wood: 200, gold: 220, stone: 80 }, 45, 520, 34, 6, 2.6, 13, 4, 14, 3, { ship: 1.6, building: 2 }, 'stone', '⚓', 'Ejder başlı, bronz kaplı amiral gemisi; ateşli taşlar atar. Denizlerin hâkimi.'), { naval: true }),
 };
-// (owner 2026-11-25: "askerlerin hızı çok yavaş") soldiers walk faster; villagers, carts and trains unchanged.
-// (owner 2026-11-25, naval rework) every ship (warships, fishing boats, transports, trade ships) sails 1.8x faster.
+// (owner: "askerlerin hızı çok yavaş") soldiers walk faster; villagers, carts and trains unchanged.
+// (owner, naval rework) every ship (warships, fishing boats, transports, trade ships) sails 1.8x faster.
 const SOLDIER_SPEED = { infantry: 1.4, ranged: 1.4, support: 1.4, cavalry: 1.4, siege: 1.4, ship: 1.8 };
 for (const u of Object.values(UNITS)) { const k = SOLDIER_SPEED[u.cls]; if (k) u.speed = Math.round(u.speed * k * 100) / 100; }
 
@@ -145,7 +145,7 @@ export const BUILDINGS = {
   wall: B('wall', 'Sur', 1, { stone: 50 }, 12.5, 900, 1, 0, [], [], null, 0, 0, 2, '🧱', 'Basılı tutup sürükleyerek sur hattı çiz. Köylüler parçaları sırayla örer.'),
   gate: B('gate', 'Kapı', 1, { stone: 75 }, 30, 1200, 1, 0, [], [], null, 0, 0, 3, '🚪', 'Yalnızca kendi ve müttefik birliklerin geçebilir. Seçip kilitleyebilir veya tekrar açabilirsin.'),
   university: B('university', 'Bilim Evi', 2, { wood: 200, gold: 100, stone: 100 }, 40, 1300, 3, 0, [], ['masonry', 'architecture', 'concrete', 'arrowslits', 'shrapnel', 'guardtower', 'fortify', 'bastion', 'ballistics'], null, 0, 0, 6, '🎓', 'Bina ve sur dayanıklılığı, kule/kale saldırısı ve kuşatma mühendisliği geliştirmeleri araştırır.'),
-  // (2026-12-13) anti-titan defence: a huge iron spear thrower. KAZIK_TITAN_ATK against titans and only d.atk
+  // anti-titan defence: a huge iron spear thrower. KAZIK_TITAN_ATK against titans and only d.atk
   // against anything else; no towerAtk / age bonus; titans first (game.js _updateBuilding)
   kazik: B('kazik', 'Titansavar', 2, { stone: 350, gold: 300, bor: 100 }, 60, 2200, 2, 0, [], [], null, 4, 9, 11, '📍', 'Titan avcısı: dev demir mızraklar fırlatır. Titanlara her atışta 250 hasar verir ama diğer birliklere neredeyse hiç (4) işlemez. Önce titanları hedefler; geliştirmelerden ve çağ bonusundan etkilenmez.'),
   otuken: B('otuken', 'Titan Kapısı', 2, { wood: 250, stone: 400, gold: 200, bor: 50 }, 80, 3200, 4, 0, ['ayinci', 'tepegoz', 'tugrul', 'evren'], [], null, 0, 0, 8, '🏔️', 'Yeraltına açılan dev taş kapı. Halkının din adamı önünde 1 dakika ritüel yapar, sonra bir titan çağırabilirsin. Her titan için yeni bir ritüel gerekir; aynı anda toplam en çok 3 titan.'),
@@ -159,12 +159,12 @@ export const BUILDINGS = {
   bank: B('bank', 'Hazine', 3, { wood: 200, stone: 200, gold: 150 }, 50, 1400, 3, 0, [], ['banking', 'guilds', 'centralbank'], null, 0, 0, 6, '🏦', 'Her hazine 3 saniyede +1 altın kazandırır (en fazla 3 hazine sayılır). Hazine araştırmaları.'),
   pasture: B('pasture', 'Ağıl', 0, { wood: 130 }, 25, 500, 3, 0, [], ['breeding', 'clover', 'winterfold', 'fodder', 'dairy'], null, 0, 0, 3, '🐑', 'Koyun ağılı: koyunlar otlayıp yavaşça 8\'e çoğalır ve kimse çalışmasa da az ama düzenli yiyecek verir. En fazla 6 köylü içeride çalışıp çok daha fazlasını toplar.'),
 };
-// The pasture went 4 -> 6 on 2026-11-17 (owner: "it looks far too small next to everything").
-// Buildings in real proportion to the people (owner decision 2026-11-13): footprints grow ~1.7x, the models
-// keep their design and are drawn scaled by size / baseSize. Towers became 3x3 on 2026-11-14 (owner: walls and towers
+// The pasture went 4 -> 6 on (owner: "it looks far too small next to everything").
+// Buildings in real proportion to the people (owner decision): footprints grow ~1.7x, the models
+// keep their design and are drawn scaled by size / baseSize. Towers became 3x3 on (owner: walls and towers
 // looked tiny next to the bigger buildings). Walls, gates and the dock keep their size (wall lines, the dock's
 // water footprint); walls and gates are drawn taller instead. A building in an old save keeps the size it was built with.
-// (owner 2026-11-20: the generated models stay as big as they were drawn on 2026-11-17 - 1.44x their footprint, the
+// (owner: the generated models stay as big as they were drawn on - 1.44x their footprint, the
 // stable 2.16x - and the footprints grow to them instead, so the foundation, the selection square, the click area and
 // the blocking all match the building: 6 -> 9, 5 -> 7, 3 -> 4, the stable 5 -> 9. The bank keeps 5 (the owner asked
 // for a smaller bank: its model now fills its 5x5), the tower 3 (wall lines), the farm 12.)
@@ -179,7 +179,7 @@ export const TOWER_UP = [
 export const BUILDING_SIZES = { towncenter: 9, castle: 13, house: 4, tower: 3, storage: 4, lumbercamp: 4, minecamp: 4, farm: 12, pasture: 9,
   barracks: 7, archery: 7, stable: 9, blacksmith: 7, market: 7, university: 7, siege: 7, temple: 7, academy: 7, bank: 5, dock: 7 };
 for (const [k, b] of Object.entries(BUILDINGS)) { b.baseSize = b.size; if (BUILDING_SIZES[k]) b.size = BUILDING_SIZES[k]; }
-// the farm (2026-11-13): one 12x12 piece = 3x3 cells of 4 tiles, a granary in the middle and 8 plots around it,
+// the farm : one 12x12 piece = 3x3 cells of 4 tiles, a granary in the middle and 8 plots around it,
 // one farmer per plot. Its model is drawn at its real size (not scaled).
 export const FARM_SLOTS = 8;
 BUILDINGS.farm.baseSize = BUILDINGS.farm.size;
@@ -246,12 +246,12 @@ export const TECHS = {
   // --- pasture ---
   breeding: T('breeding', 'İyi Cins Koyun', 'Çobanlı ağıl verimi +%50 (boş ağıl +%25)', 1, { food: 100, wood: 100 }, 35, 'eco', '🐏', { pasture: 0.5 }),
 };
-// --- later-age steps (owner 2026-11-20: the general tech tree runs to the last age, no building sits idle there).
+// --- later-age steps (owner: the general tech tree runs to the last age, no building sits idle there).
 // Each one continues an existing line with a step of the same size; costs and times grow with the age. No tech needs
 // another one (only the age gates, as before). No more market trade steps: past +30 % the barter round trip
 // (k^4 x BARTER_BONUS^2) would make resources out of nothing.
 Object.assign(TECHS, {
-  // pasture (its own line since 2026-11-20: the farm's techs no longer feed the pasture)
+  // pasture (its own line: the farm's techs no longer feed the pasture)
   clover: T('clover', 'Yonca Otlağı', 'Çobanlı ağıl verimi +%35 (boş ağıl +%17.5)', 1, { wood: 100, gold: 50 }, 35, 'eco', '☘️', { pasture: 0.35 }),
   winterfold: T('winterfold', 'Kış Ağılı', 'Çobanlı ağıl verimi +%25 (boş ağıl +%12.5)', 2, { wood: 150, stone: 100 }, 40, 'eco', '🏚️', { pasture: 0.25 }),
   fodder: T('fodder', 'Yem Ambarı', 'Çobanlı ağıl verimi +%25 (boş ağıl +%12.5)', 3, { wood: 250, gold: 150 }, 50, 'eco', '🌾', { pasture: 0.25 }),
@@ -298,7 +298,7 @@ Object.assign(TECHS, {
   concrete: T('concrete', 'Sağlam Harç', 'Bina dayanıklılığı +%20', 4, { wood: 300, stone: 300 }, 60, 'def', '🧱', { bhp: 0.2 }),
   shrapnel: T('shrapnel', 'Ateşli Oklar', 'Kule ve kale saldırısı +3', 4, { gold: 350, stone: 250 }, 60, 'def', '💣', { towerAtk: 3 }),
   casemate: T('casemate', 'Zırhlı Mazgal', 'Kule ve kale saldırısı +3', 4, { stone: 400, gold: 350 }, 60, 'def', '🏰', { towerAtk: 3 }),
-  // barracks: final forms (owner 2026-11-24), see UNITS.bayonet / guardsman
+  // barracks: final forms (owner), see UNITS.bayonet / guardsman
   bayonetdrill: Object.assign(T('bayonetdrill', 'Ağır Mızrakçı Eğitimi', 'Tüm Mızrakçılar Ağır Mızrakçı olur (can 150, saldırı 13, zırh 5)', 4, { food: 400, gold: 300 }, 60, 'mil', '🗡️', {}), { upgrade: { from: 'spearman', to: 'bayonet' } }),
   guardregiment: Object.assign(T('guardregiment', 'Muhafız Birliği', 'Tüm Kılıççılar Muhafız olur (can 155, saldırı 15, zırh 6)', 4, { food: 400, gold: 400 }, 60, 'mil', '💂', {}), { upgrade: { from: 'swordsman', to: 'guardsman' } }),
   hospital: T('hospital', 'Hastane', 'Tapınak ve Şifacı iyileştirmesi +%100', 4, { gold: 350, stone: 200 }, 55, 'def', '🏥', { heal: 1 }),

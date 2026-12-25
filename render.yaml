@@ -12,6 +12,5 @@ services:
     autoDeploy: true
     envVars:
       # signs relay tickets and the TP ledger (srv/identity.mjs); generated once by Render, never in the repo
-      # (a service made before the game was renamed keeps the secret it has: server.js prefers it)
       - key: OTUKEN_SECRET
         generateValue: true

@@ -1,5 +1,5 @@
 // Ötüken - where the browser gets the files under assets/ (models, sounds, the icon sprite).
-// (2026-11-20: the host's free monthly bandwidth ran out; 2026-11-22, owner: "render.com'u mümkün olduğunca hafifletelim")
+// (the host's free monthly bandwidth ran out; owner: "render.com'u mümkün olduğunca hafifletelim")
 // On the live site they come from jsDelivr, which serves this public repository's files for free, from the edge, and
 // lets browsers keep them for a year. They are pinned to one commit, the ASSET PIN, and not to the deployed commit, so a
 // release that does not touch assets/ does not make every player download the models again (a URL with a commit SHA
@@ -17,7 +17,7 @@ const MAX_FAILS = 3;
 export const USE_CDN = (() => {
   try {
     if (/[?&]cdn=0/.test(location.search)) return false;
-    // (2026-12-13, this Turkish-myth copy) every asset always comes from the host: the copy is played from its owner's
+    // every asset always comes from the host: the game is played from its owner's
     // own server / tunnel and changed many pictures and the icon sprite after ASSET_PIN, which jsDelivr would serve
     // in their old form. ?cdn=1 still tries the CDN.
     return /[?&]cdn=1/.test(location.search);
@@ -26,7 +26,7 @@ export const USE_CDN = (() => {
 let fails = 0;
 
 // the URLs to try for assets/<rel>, in order: [CDN, host] or [host]
-// files this copy added after ASSET_PIN (Turkish myth units, 2026-12-13): jsDelivr has none of them at the pin, and an
+// files added after ASSET_PIN (Turkish myth units): jsDelivr has none of them at the pin, and an
 // <img> (src/icons.js) takes only the first URL, so they always come from the host
 const HOST_ONLY = new Set(['icons/img/u-bozkurt.webp', 'icons/img/u-atliokcu.webp', 'icons/img/u-tepegoz.webp', 'icons/img/u-tugrul.webp',
   'icons/img/u-yeniceri.webp', 'icons/img/u-atliyeniceri.webp', 'icons/img/u-karakam.webp', 'icons/img/u-baksi.webp',

@@ -1,7 +1,7 @@
 // Ötüken - read the multiplayer desync records from Firestore (users/{uid}/desync/*, written by CloudSync.logDesync
 // when the lockstep state hashes of the players differ, or a shared autosave came out different) and line up the
 // records of one match side by side, so the part of the game state that split shows.
-//   node tools/read-desync.mjs [--since 2026-11-20] [--room ABCDE] [--json]
+//   node tools/read-desync.mjs [--since 2026-12-20] [--room ABCDE] [--json]
 // Needs the same Firebase service-account key as tools/read-chatlog.mjs ($OTUKEN_SA, else ~/.otuken/firebase-sa.json).
 import fs from 'fs';
 import os from 'os';

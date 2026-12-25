@@ -1,4 +1,4 @@
-// Ötüken - private messages between signed-in players (owner 2026-12-04: "oradan özel mesaj gönderebilsem").
+// Ötüken - private messages between signed-in players (owner: "oradan özel mesaj gönderebilsem").
 // Pure node (no npm deps); loaded by server.js (/mp/dm*), tested by test/dm-test.mjs.
 //
 // One Firestore document per account, dms/{fb}, holds that account's conversations as JSON: for each other player

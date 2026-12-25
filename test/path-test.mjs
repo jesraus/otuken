@@ -1,4 +1,4 @@
-// Long-route pathing for a crowd (flow field, 2026-11-14): node test/path-test.mjs
+// Long-route pathing for a crowd (flow field): node test/path-test.mjs
 // 300 spearmen / archers are sent from player 0's start to a far tile whose walk is much longer than the straight
 // line (forests, ridges). Every move order must end at its own spot (none dropped mid-route among trees), the
 // per-tick A* budget must not be overrun, and a save taken mid-route must continue exactly like the original.
@@ -31,7 +31,7 @@ function fell(g) {
 for (const [seed, size] of [[11, 320], [7, 320], [42, 384]]) {
   console.log(`seed ${seed}, map ${size}`);
   const { g, ids, tx, tz, walk, straight } = setup(seed, size);
-  // (1.1x since 2026-11-14: forests became groves split by grass lanes, so the worst detour on these maps fell from ~1.3x+ to ~1.15-1.3x)
+  // (1.1x: forests became groves split by grass lanes, so the worst detour on these maps fell from ~1.3x+ to ~1.15-1.3x)
   ok(walk > straight * 1.1, `target (${tx}, ${tz}): walk ${walk} tiles vs straight ${straight.toFixed(0)}`);
   const ends = [], idSet = new Set(ids), on = g._next;
   g._next = function (u) { if (idSet.has(u.id) && u.order && u.order.type === 'move') ends.push(Math.hypot(u.x - u.order.x, u.z - u.order.z)); return on.call(this, u); };

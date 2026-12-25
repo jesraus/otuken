@@ -1,5 +1,5 @@
 // Ötüken - "Genel Sohbet": one chat room for everyone signed in, shown on the right of the main menu and on the
-// multiplayer screen (owner 2026-11-26). Lines come from the game server (server.js /mp/gchat): the history when a panel
+// multiplayer screen (owner). Lines come from the game server (server.js /mp/gchat): the history when a panel
 // opens, then each new line through the inbox long-poll the game already keeps (main.js -> gchatIn), so it costs no
 // extra connection. Community rules are shown once before the first line. A name opens a small profile card with
 // "Arkadaş Ekle" and "Davet Et". Every name and line goes in via textContent.
@@ -67,7 +67,7 @@ function overlay(ui, cls) {
   const x = h('button', 'news-x', '✕'); x.type = 'button'; x.title = tr('Kapat');
   const close = () => { ov.remove(); removeEventListener('keydown', key, true); removeEventListener('pointerdown', barDown, true); if (ovClose === close) ovClose = null; };
   const key = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } };
-  // (review 2026-12-04) the menu's top bar stays usable over a window; pressing it closes the window first
+  // (review) the menu's top bar stays usable over a window; pressing it closes the window first
   const barDown = (ev) => { if (ev.target && ev.target.closest && ev.target.closest('.m3-topbar')) close(); };
   addEventListener('pointerdown', barDown, true);
   ovClose = close;
@@ -92,7 +92,7 @@ export function showRules(ui, onOk) {
 }
 
 // a player's card: avatar, name, level, online state, games; "Mesaj Gönder", "Arkadaş Ekle" and "Davet Et"
-// (owner 2026-12-04: "adamın üzerine tıkladığımda profil olsa, oradan özel mesaj gönderebilsem")
+// (owner: "adamın üzerine tıkladığımda profil olsa, oradan özel mesaj gönderebilsem")
 const PSTATE = { menu: 'Menüde', sp: 'Tek oyunculu maçta', mp: 'Çok oyunculu maçta' };
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const RING_R = 46;
@@ -147,7 +147,7 @@ export async function showPlayer(ui, m) {
     else if (m.mpNeed) nmTop.append(placementBadge(m.mp, m.mpNeed, 'gc-tier'));   // (no tier yet: the placement progress)
     if (m.own) nmTop.append(h('span', 'gc-own', tr('Geliştirici')));
     const lv = levelOf(m.tp | 0);
-    // (review 2026-12-04) no TP known yet (an offline player opened from a list): no "Seviye 1", the ring stays empty
+    // (review) no TP known yet (an offline player opened from a list): no "Seviye 1", the ring stays empty
     const known = (m.tp | 0) > 0 || !!m.local || !!(ui.app.cloud && ui.app.cloud.user && ui.app.cloud.user.uid === m.fb);
     lvRow.classList.toggle('hidden', !known); lvPill.classList.toggle('hidden', !known);
     lvPill.textContent = String(lv.level);
@@ -199,7 +199,7 @@ export async function showPlayer(ui, m) {
       else finish(null);
     }).catch((e) => {
       if (!p.isConnected) return;
-      // (review 2026-12-04) one's own page needs no cloud read: offline it still shows this browser's history
+      // (review) one's own page needs no cloud read: offline it still shows this browser's history
       const showErr = () => { if (p.isConnected) { body.textContent = ''; body.append(h('div', 'prof-empty', errText(e))); } };
       if (!isMe) { showErr(); return; }
       import('./profile-ui.js').then((pu) => { puMod = pu; return pu.ownPublic(ui.app); })
@@ -250,7 +250,7 @@ export async function showPlayer(ui, m) {
   };
   const add = h('button', 'mbtn small', tr('+ Arkadaş Ekle')); add.type = 'button';
   const inv = h('button', 'mbtn small primary', tr('Davet Et')); inv.type = 'button';
-  // (review 2026-12-04) not during a single-player game: a lobby would open over the running match
+  // (review) not during a single-player game: a lobby would open over the running match
   acts.append(dm, add);
   if (!(ui._isInSinglePlayer && safe(() => ui._isInSinglePlayer()))) acts.append(inv);
   safe(() => cloud.friends().then((l) => { if (l.some((f) => f.fb === m.fb)) { add.disabled = true; add.textContent = tr('✔ Arkadaşın'); } }).catch(() => {}));
@@ -308,7 +308,7 @@ export function gchatPanel(ui, opts) {
   const onBadge = h('span', 'gc-online hidden');
   const onDot = h('i', 'gc-ondot');
   const onNum = h('b', '', '');
-  const onTot = h('span', 'gc-ontot', '');   // (owner 2026-12-04) "/ all" quieter than the online count
+  const onTot = h('span', 'gc-ontot', '');   // (owner) "/ all" quieter than the online count
   onBadge.append(onDot, onNum, onTot);
   head.append(title, onBadge);
   let weeklyBox = null, weeklySec = null, wSub = null, tabWeekly = null, tabRanks = null;
@@ -316,13 +316,13 @@ export function gchatPanel(ui, opts) {
   head.append(rb);
   const list = h('div', 'gc-list');
   list.addEventListener('wheel', (ev) => ev.stopPropagation(), { passive: true });
-  // (owner 2026-12-02: "ikiye böl, üst genel sohbet, alt haftanın oyuncuları; tıklamak durumunda kalınmasın") the weekly
+  // (owner: "ikiye böl, üst genel sohbet, alt haftanın oyuncuları; tıklamak durumunda kalınmasın") the weekly
   // top list sits under the chat, always in view, with tabs for "Haftalık" (default) and "Sıralama" (Elo rating)
   if (showWeekly) {
     wrap.classList.add('gc-split');
     weeklySec = h('section', 'gc-wsec');
     const wh = h('div', 'gc-whead');
-    // (owner 2026-12-04: "haftalık ve sıralama aynı kategori değil": the weekly TP list and the rank ladder are two lists of
+    // (owner: "haftalık ve sıralama aynı kategori değil": the weekly TP list and the rank ladder are two lists of
     // their own, so the card's title is the switch: two peer headings, the shown one bright and underlined in gold)
     const wt = h('span', 'gc-wtitle');
     const wTabs = h('div', 'gc-wtabs');
@@ -474,7 +474,7 @@ export function gchatPanel(ui, opts) {
     const end = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
     list.textContent = '';
     if (!lines.length && !pending) {
-      // (owner 2026-12-01: the menu said "no messages" while the lines were still on their way) three small dots until
+      // (owner: the menu said "no messages" while the lines were still on their way) three small dots until
       // the first answer; the empty text only for a history that really is empty
       if (loadErr) list.append(h('div', 'prof-dim gc-empty', loadErr));
       else if (fetched) list.append(h('div', 'prof-dim gc-empty', tr('Henüz mesaj yok. İlk merhabayı sen de.')));
@@ -492,7 +492,7 @@ export function gchatPanel(ui, opts) {
       n.title = tr('Profili gör');
       n.onclick = () => showPlayer(ui, m);
       r.append(n);
-      // (owner 2026-12-04: "ranklar levellar genel sohbette gözükmesi lazım, motive etmesi için… sadece isminin sağında ayrı
+      // (owner: "ranklar levellar genel sohbette gözükmesi lazım, motive etmesi için… sadece isminin sağında ayrı
       // olarak taş ve seviyesi… 2 nokta üst üsteden önce olması lazım") "Name ◆13: text": a small gem in the rank league's colour (grey before placement) and the
       // level, quieter than the name so the two never read as one; the league name is in the tooltip
       const lvN = (m.tp | 0) > 0 ? levelOf(m.tp | 0).level : 0;
@@ -531,7 +531,7 @@ export function gchatPanel(ui, opts) {
     cloud.onlinePlayers().then((r) => {
       if (!wrap.isConnected && wrap._shown) return;
       const n = ((r && (r.total ?? (r.players && r.players.length))) | 0) + 1;
-      // (owner 2026-12-02) online / every account that ever signed in
+      // (owner) online / every account that ever signed in
       const all = r && r.accounts > 0 ? Math.max(r.accounts | 0, n) : 0;
       onNum.textContent = String(n);
       onTot.textContent = all ? '/ ' + all : '';
@@ -579,7 +579,7 @@ export function gchatPanel(ui, opts) {
   return wrap;
 }
 
-// Lobby chat panel: replaces general chat while inside a multiplayer room (owner 2026-12-02).
+// Lobby chat panel: replaces general chat while inside a multiplayer room (owner).
 // Shows "Oda Sohbeti" by default with two top tab buttons to switch between room chat and general chat.
 export function lobbyChatPanel(ui, room) {
   const wrap = h('aside', 'gchat panel gc-room-panel');

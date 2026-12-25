@@ -102,7 +102,7 @@ function waitDots() {
 
 function getActive() {
   if (!active) return null;
-  // (review 2026-12-04) a window left in a menu that a match start hid (no client rects) counts as closed: closed for good
+  // (review) a window left in a menu that a match start hid (no client rects) counts as closed: closed for good
   if (!active.ov || !active.ov.isConnected || !active.ov.getClientRects().length) {
     const a = active;
     safe(() => (a.ov && a.ov.isConnected ? a.close() : a.cleanup()));
@@ -207,7 +207,7 @@ export function openMessages(ui, peer) {
     peer: null,
     msgs: [],
     pending: null,
-    outbox: [],   // (owner 2026-12-11) messages still being sent in the background, oldest first: {t, text, me, fb}
+    outbox: [],   // (owner) messages still being sent in the background, oldest first: {t, text, me, fb}
     threadLoaded: false,
     threadErr: '',
     threadSeq: 0,
@@ -651,7 +651,7 @@ export function openMessages(ui, peer) {
     const text = raw.slice(0, MAX_LEN);
     const target = { ...state.peer };
 
-    // (owner 2026-12-11: "mesaj hemen gitsin, akıcı bir şekilde yazmaya devam edebilelim") the message shows at once as
+    // (owner: "mesaj hemen gitsin, akıcı bir şekilde yazmaya devam edebilelim") the message shows at once as
     // pending and is sent in the background, one after another in order; the box stays free to type the next one
     sayChatErr('');
     state.outbox.push({ t: Date.now(), text, me: true, fb: target.fb, target });

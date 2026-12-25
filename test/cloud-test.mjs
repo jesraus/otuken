@@ -348,7 +348,7 @@ console.log('History sync');
   const r1 = ff.stats.reads;
   await A2.cloud.flush({ pull: true });
   ok(ff.stats.reads - r1 === 3, 'nothing new -> three reads (account profile + TP ledger + empty query): ' + (ff.stats.reads - r1));
-  // (2026-11-22) this PC's local history is emptied (site data cleared): the next pull brings the account's records back
+  // this PC's local history is emptied (site data cleared): the next pull brings the account's records back
   { const pu = A2.cloud.o.profile.get().uid, mine = () => [...A2.history.m.values()].filter((r) => r.uid === pu).length;
     const before = mine(); A2.history.m.clear(); await A2.cloud.flush({ pull: true });
     ok(before > 0 && mine() === before, 'emptied local history is pulled back in full (' + mine() + '/' + before + ')'); }
@@ -360,7 +360,7 @@ console.log('History sync');
   await A.history.put(ab); A.cloud.onRecord(ab); await A.cloud.flush();
   ok(JSON.parse(ff.data(`users/${aFb}/matches/sp-00000000000000aa`).j).result === 'won' && A.history.m.get('sp-00000000000000aa').result === 'won', "a finished result is never replaced by a later 'abandoned'");
 }
-console.log('Read savings (2026-11-23: the free daily read quota ran out)');
+console.log('Read savings (the free daily read quota ran out)');
 {
   T += PULL_EVERY + 1000;
   let r0 = ff.stats.reads;
@@ -454,7 +454,7 @@ const bigData = (n) => ({ players: [{ name: 'Kerem', team: 1 }, { name: 'YZ', te
   const got = await A2.cloud.downloadSave(it.ck, it.key);
   ok(eq(got, rec) && eq(await A2.saves.get('manual-1'), rec), 'download round trip (stored locally)');
   ok(mergeSaveLists(await A2.saves.list(), await A2.cloud.listCloudSaves()).find((x) => x.key === 'manual-1').cloud === 'synced', 'after download: synced');
-  // (2026-12-01) a save stored with its state as JSON text, handed to onSaved: uploaded without reading the store
+  // a save stored with its state as JSON text, handed to onSaved: uploaded without reading the store
   // again, and the cloud copy is exactly the one of the same record with the state as an object
   {
     const objRec = { name: 'Kayıt — metin', time: T + 1, matchId: mid, owner: 'u1', data: bigData(900) };
@@ -530,7 +530,7 @@ console.log('Autosave gate');
   await A.saves.put('auto', { name: 'Otomatik Kayıt', time: T + 5, matchId: mid2, data: bigData(5) });
   A.cloud.onSaved('auto', { auto: true, game: mid2 }); await A.cloud.flush();
   ok(!!ff.data(`users/${aFb}/saves/auto-${mid2}`) && !!ff.data(`users/${aFb}/saves/auto-${mid}`), 'one cloud autosave per match');
-  // (2026-11-23 player report) the autosave of a match queued during a quota pause, then a new match overwrites the
+  // (player report) the autosave of a match queued during a quota pause, then a new match overwrites the
   // local 'auto' slot: the old match must still reach the cloud (it was lost: the queue uploaded the new match only)
   const mid3 = '3333333333333333', mid4 = '4444444444444444';
   T += 6 * 60 * 1000;

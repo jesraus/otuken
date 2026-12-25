@@ -1,4 +1,4 @@
-// Intact walls hold (owner report 2026-11-24: "enemies pass through walls even when they are intact"): node test/wall-pass-test.mjs
+// Intact walls hold (owner report: "enemies pass through walls even when they are intact"): node test/wall-pass-test.mjs
 // A closed wall ring (square, diamond with corner joints only, with and without a gate of the owner) and enemy units
 // sent behind it by move, attack-move and attack orders (also after a save/load and as a big pushing crowd). The walls
 // are made unbreakable, so no enemy may ever stand inside the ring or deep in a wall tile. Own units use the own gate.

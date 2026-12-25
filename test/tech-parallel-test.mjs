@@ -1,4 +1,4 @@
-// Research spreads over buildings of the same type (player report 2026-11-24: "3 banks, all upgrades queue on one
+// Research spreads over buildings of the same type (player report: "3 banks, all upgrades queue on one
 // bank"). A busy building hands a new tech to the idle / least busy one of its type (lowest id on a tie); the same
 // tech cannot be researched twice. node test/tech-parallel-test.mjs
 import { Game } from '../src/sim/game.js';

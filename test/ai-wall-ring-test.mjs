@@ -1,9 +1,9 @@
-// AI town walls are one connected ring (owner 2026-11-24: "the enemy AI doesn't know how to connect walls"):
+// AI town walls are one connected ring (owner: "the enemy AI doesn't know how to connect walls"):
 // node test/ai-wall-ring-test.mjs [minutes]. A hard AI (seed 34, 256 map) fences its town; stretches next to mines,
 // berries and own buildings (and pieces that would shut something in) are closed with gate pieces instead of being
 // left open, so by the end an enemy can no longer walk from outside the ring to the town center.
 import { Game } from '../src/sim/game.js';
-const MIN = +(process.argv[2] || 70);   // (2026-11-30: walls cost 50 stone a piece, 10x before; the ring takes longer)
+const MIN = +(process.argv[2] || 70);   // (walls cost 50 stone a piece, 10x before; the ring takes longer)
 const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ? '  ok   ' : '  FAIL ') + m); };
 const g = new Game({ mapSize: 256, enemies: 1, difficulty: 'normal', startRes: 'normal', startAge: 0, sandbox: false, seed: 34, mp: true });   // (a fixed match in which his town lives to the end; with 25 people a house, 2026-12-25, the towns of seeds 32 and 33 fall, on 34-38 the ring closes)
 g.convertToAI(0, 'hard');
@@ -20,7 +20,7 @@ function enemyReachesTC(pid) {
   for (let x = tc.tx - 1; x <= tc.tx + tc.size; x++) for (let z = tc.tz - 1; z <= tc.tz + tc.size; z++) if (seen[z * N + x]) return true;
   return false;
 }
-for (let t = 1; t <= MIN * 1800; t++) { g.update(1 / 30); if (g.over) g.over = null; }   // (the match goes on: since 2026-11-24 the hard AI may win before its ring is done; this test is about the ring)
+for (let t = 1; t <= MIN * 1800; t++) { g.update(1 / 30); if (g.over) g.over = null; }   // (the match goes on: the hard AI may win before its ring is done; this test is about the ring)
 const W = g.ais[0].wall, bs = g.buildingsOf(0);
 ok(!!W && !!bs.find(b => b.type === 'towncenter'), 'P0 planned a ring and still has its town center');
 console.log(`  ring R ${W.R}, ${bs.filter(b => b.type === 'wall').length} wall, ${bs.filter(b => b.type === 'gate').length} gate pieces`);

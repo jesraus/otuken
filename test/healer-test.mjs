@@ -1,4 +1,4 @@
-// The healer (Büyücü, owner 2026-11-21) and the Stone Age temple: node test/healer-test.mjs
+// The healer (Büyücü, owner) and the Stone Age temple: node test/healer-test.mjs
 import { Game, HEALER_R, HEALER_HP, HEALER_AGE, healerStats, healerRate, healerBolt, PROD_B } from '../src/sim/game.js';
 import { AIController } from '../src/sim/ai.js';
 import { UNITS, BUILDINGS } from '../src/data.js';
@@ -139,7 +139,7 @@ const script = (saveAt) => {
   let t = null; for (let r = 8; r < 30 && !t; r++) for (let dz = -r; dz <= r && !t; dz++) for (let dx = -r; dx <= r && !t; dx++) { const tx = (tc.x | 0) + dx, tz = (tc.z | 0) + dz; if (g.canPlace('temple', tx, tz, 1)) { const id = g.placeBuilding(1, 'temple', tx, tz, []); if (id) t = g.getEntity(id); } }
   if (t) g._complete(t);
   for (const b of g.buildings) if (b.owner === 1 && b !== t && !b.dead) g._kill(b);
-  for (const u of g.units) if (u.owner === 1 && u.type === 'villager' && !u.dead) g._kill(u);   // (since 2026-11-25 a living villager keeps a player in)
+  for (const u of g.units) if (u.owner === 1 && u.type === 'villager' && !u.dead) g._kill(u);   // (since a living villager keeps a player in)
   step(g, 4);
   ok(!!t && !t.dead && p1.defeated, 'a player with only a temple left is defeated (temple ' + (t ? (t.dead ? 'dead' : 'standing') : 'not placed') + ', defeated ' + p1.defeated + ')');
 }
@@ -171,7 +171,7 @@ const script = (saveAt) => {
   ok(g.ais.every(a => !Object.keys(a.errors).length), 'AIs without errors');
 }
 
-// 10) (owner 2026-11-23) she grows with the age: Stone Age = ONE target (the most hurt), then an area that widens, faster per age
+// 10) (owner) she grows with the age: Stone Age = ONE target (the most hurt), then an area that widens, faster per age
 {
   ok(HEALER_AGE.length === 5 && HEALER_AGE[0].one && !HEALER_AGE.slice(1).some(s => s.one), 'one target only in the Stone Age');
   ok(HEALER_AGE.every((s, i) => !i || (s.r >= HEALER_AGE[i - 1].r && s.hp > HEALER_AGE[i - 1].hp)) && HEALER_AGE[4].r === HEALER_R, 'reach never shrinks, rate grows every age, widest = HEALER_R');
@@ -189,7 +189,7 @@ const script = (saveAt) => {
   }
 }
 
-// (owner 2026-11-24) the magic bolt: none in the Stone Age, one target in the Bronze Age, splash from the Middle Ages
+// (owner) the magic bolt: none in the Stone Age, one target in the Bronze Age, splash from the Middle Ages
 for (const age of [0, 1, 2, 3]) {
   const g = mk(); g.players[0].age = age; const b = healerBolt(age);
   const h = g._addUnit('healer', 0, CX, CZ), e1 = g._addUnit('spearman', 1, CX + 4, CZ), e2 = g._addUnit('spearman', 1, CX + 4.6, CZ + 0.4);

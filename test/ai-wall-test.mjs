@@ -1,10 +1,10 @@
-// AI town walls (2026-11-14): node test/ai-wall-test.mjs [minutes]
+// AI town walls : node test/ai-wall-test.mjs [minutes]
 // Hard vs normal AI on a 256 map (all-AI multiplayer match). Both must fence their towns (wall pieces / opened gates),
 // nothing of theirs may be shut in (every unit, building and worked resource stays reachable from the town
 // center), villagers keep working, and a save taken while the walls go up must continue exactly like the original.
 import { Game } from '../src/sim/game.js';
 
-const MIN = +(process.argv[2] || 36);   // (36 min with a 45 min peace time since 2026-12-07: hard AI overran normal AI by minute 14 - issue #10)
+const MIN = +(process.argv[2] || 36);   // (36 min with a 45 min peace time: hard AI overran normal AI by minute 14 - issue #10)
 const fails = [];
 const ok = (c, m) => { if (!c) fails.push(m); console.log((c ? '  ok   ' : '  FAIL ') + m); return !!c; };
 const DT = 1 / 30;

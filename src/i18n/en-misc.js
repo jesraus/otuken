@@ -241,7 +241,7 @@ export default {
   'Google ile giriş tamamlanıyor...': 'Finishing Google sign-in...',
   'Google ile Giriş Yap': 'Sign in with Google',
   'Google penceresi açılıyor...': 'Opening the Google window...',
-  'Çağları aş · Uygarlığını kur': 'Cross the ages · Build your civilization',
+  'Obanı kur · Titanları uyandır': 'Raise your camp · Wake the titans',
   'Hoş Geldin, Komutan': 'Welcome, Commander',
   'Hesabın neyi saklar?': 'What does your account keep?',
   'Oynamak için Google hesabınla giriş yap. Her hesap tek bir oyuncudur: adın, avatarın, TP puanın, maç geçmişin ve kayıtların hesabına bağlı kalır ve her bilgisayarda seninle gelir.': 'Sign in with your Google account to play. Each account is one player: your name, avatar, TP, match history and saves stay with your account and follow you to every computer.',
@@ -513,7 +513,7 @@ export default {
   'Şehir Merkezin düştü. Bilge Ayaz seni bekliyor: yeniden dene.': 'Your Town Center fell. Sage Ayaz is waiting for you: try again.',
   'Ana Menü': 'Main Menu',
   'Yeniden Başla': 'Restart',
-  // (2026-11-24 sweep) avatars, lobby, quests, server messages
+  // (sweep) avatars, lobby, quests, server messages
   "Miğfer": "Helmet",
   "Taç": "Crown",
   "Defne": "Laurel",

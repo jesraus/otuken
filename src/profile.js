@@ -22,7 +22,6 @@ export const FUTURE_MARGIN_MS = 24 * 3600 * 1000;   // imported endedAt may be a
 export const STAT_KEYS = ['unitsTrained', 'unitsLost', 'kills', 'buildingsBuilt', 'buildingsLost', 'razed', 'techs'];
 export const RES_KEYS = ['food', 'wood', 'stone', 'gold'];
 export const EXPORT_FORMAT = 'otuken-profile';
-const OLD_FORMAT = atob('YWV2dW0=') + '-profile';   // files exported before the game was renamed (2026-12-20) still import
 const MAX_IMPORT = 5000;
 const ID_RE = /^[A-Za-z0-9_-]{1,120}$/;
 
@@ -292,7 +291,7 @@ function cleanRecord(r) {
   };
 }
 // ---------- the public part of a profile (profiles/{fb}.pub, readable by every signed-in player) ----------
-// (owner 2026-12-04: "adamın maç geçmişi, kaç maç yaptığı, böyle güzel bir profil sayfası olsa") the totals over all of
+// (owner: "adamın maç geçmişi, kaç maç yaptığı, böyle güzel bir profil sayfası olsa") the totals over all of
 // the account's matches and its last PUB_RECENT matches, as one JSON string the owner's client writes with the card.
 // Self-reported like games / wins already were; rank and rated wins come from the game server instead.
 export const PUB_RECENT = 10;
@@ -338,7 +337,7 @@ export function validateImport(obj, now) {
   const bad = (error) => ({ ok: false, error, profile: null, history: [] });
   if (typeof obj === 'string') { try { obj = JSON.parse(obj); } catch { return bad(tr('Dosya geçerli bir JSON değil.')); } }
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return bad(tr('Dosya biçimi tanınmadı.'));
-  if ((obj.format !== EXPORT_FORMAT && obj.format !== OLD_FORMAT) || obj.v !== 1) return bad(tr('Bu bir Ötüken profil dosyası değil.'));
+  if (obj.format !== EXPORT_FORMAT || obj.v !== 1) return bad(tr('Bu bir Ötüken profil dosyası değil.'));
   const p = obj.profile;
   if (!validProfile(p)) return bad(tr('Dosyadaki profil geçersiz.'));
   if (!Array.isArray(obj.history)) return bad(tr('Dosyadaki maç geçmişi geçersiz.'));

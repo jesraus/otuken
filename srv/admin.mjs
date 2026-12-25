@@ -1,4 +1,4 @@
-// Ötüken - the owner's admin page data (server.js /admin, /mp/admin/*; owner 2026-11-23: "bu pcye ihtiyaç duymayacak
+// Ötüken - the owner's admin page data (server.js /admin, /mp/admin/*; owner: "bu pcye ihtiyaç duymayacak
 // şekilde yap"): every chat line with @claude, read live from Firestore (users/*/chatlog, written by CloudSync.logChat),
 // merged with the owner's decision on it (adminFeedback/{id} {status, note, decidedAt}, written only by this server
 // and tools/read-admin.mjs with the service account; players can neither read nor write it).
@@ -13,11 +13,11 @@ export const NOTE_MAX = 500;
 export const ID_RE = /^f[0-9a-f]{16}$/;
 export const COLLECTION = 'adminFeedback';
 export const feedbackId = (docName) => 'f' + crypto.createHash('sha1').update(String(docName)).digest('hex').slice(0, 16);
-// (2026-11-23: reading every chat line on each load used up the free daily Firestore read quota) the @claude lines
+// (reading every chat line on each load used up the free daily Firestore read quota) the @claude lines
 // are now also written to users/{uid}/claude/{id} (CloudSync.logChat), and only that small collection is read. A
 // copy keeps the id of its chatlog original: the path is hashed as if it were users/{uid}/chatlog/{id}.
 export const FEEDBACK_COLLECTION = 'claude';
-// (2026-11-25) a screenshot attached to a line: users/{uid}/claudeshot/{same id} {img: JPEG data URL}; the line has
+// a screenshot attached to a line: users/{uid}/claudeshot/{same id} {img: JPEG data URL}; the line has
 // shot: true. Read one at a time, only when asked (shot(id)), never with the list.
 export const SHOT_COLLECTION = 'claudeshot';
 export const shotPath = (docName) => { const m = /(users\/[^/]+)\/claude\/([^/]+)$/.exec(String(docName)); return m ? m[1] + '/' + SHOT_COLLECTION + '/' + m[2] : null; };
@@ -31,7 +31,7 @@ export function feedbackRows(docs) {
   return (docs || []).map((d) => {
     const f = d.fields || {};
     const r = { id: lineId(d.name), at: String(val(f.at) || val(f.t) || ''), room: String(val(f.room) || ''), name: String(val(f.name) || '?'), text: String(val(f.text) || '') };
-    // (2026-11-25) the writer's account id, from the document path users/{uid}/...: unlike the chosen name it cannot be faked
+    // the writer's account id, from the document path users/{uid}/...: unlike the chosen name it cannot be faked
     const um = /\/users\/([^/]+)\//.exec(String(d.name || '')); if (um) r.uid = um[1];
     if (val(f.shot) === true && shotPath(d.name)) r.shot = true;
     return r;
@@ -77,7 +77,7 @@ export function decisionFields(d, now = Date.now()) {
   return f;
 }
 
-// ---- Fikirler (owner 2026-11-25: "pratik olsun, aynı sayfada"): the owner's own idea list, adminIdeas/{id}
+// ---- Fikirler (owner: "pratik olsun, aynı sayfada"): the owner's own idea list, adminIdeas/{id}
 // {title, body, pinned, status: 'open'|'done', at, from?, fromName?}. Written only by this server and
 // tools/read-admin.mjs; read with one list query when the page loads (they are few), never polled.
 export const IDEAS = 'adminIdeas';
@@ -128,7 +128,7 @@ const ideaFields = (o) => {
   return f;
 };
 
-// ---- Banlar (owner 2026-11-25: "banlama sistemi, acil"): adminBans/{fb} {fb, name, reason, at}. fb is the
+// ---- Banlar (owner: "banlama sistemi, acil"): adminBans/{fb} {fb, name, reason, at}. fb is the
 // verified Firebase account id (the relay ticket's fb, the users/{fb}/... path): a player can change the name he shows,
 // not this. The game server keeps the set in memory (loaded at start, refreshed every few minutes, updated at once on a
 // ban from this page) and refuses /mp/auth and relay tickets of a banned account, and drops its live connections.
@@ -157,7 +157,7 @@ export function cleanBan(b) {
 }
 // names/{key} of a user name: srv/identity.mjs nameKey (the same folding as src/cloud/sync.js)
 export const banNameKey = (name) => nameKey(name);
-// (IP bans, owner 2026-11-25: "ipden de banla") the addresses a banned account was seen on are kept on its ban doc
+// (IP bans, owner: "ipden de banla") the addresses a banned account was seen on are kept on its ban doc
 // (ips: comma list) and refused for IP_BAN_MS, so a new account from the same place cannot just join again. Kept short:
 // mobile and home addresses are shared and change.
 export const IP_BAN_MS = 30 * 24 * 3600 * 1000;

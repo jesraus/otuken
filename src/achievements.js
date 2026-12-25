@@ -20,7 +20,7 @@ function statOf(s, key) {
 }
 
 // 10 tracks x 4 tiers = 40 achievements.
-// (owner 2026-12-04: "bu başarımlar bu kadar kolay alınmaması lazım") thresholds were raised from the real totals of
+// (owner: "bu başarımlar bu kadar kolay alınmaması lazım") thresholds were raised from the real totals of
 // the most active players: a new player still gets the first Bronz tiers within a few matches, today's busiest players
 // sit around Gümüş / Altın, and Efsane takes hundreds of hours. Every icon key is a painted icon in src/icons.js IMG_ICONS.
 export const ACHIEVEMENT_TRACKS = [

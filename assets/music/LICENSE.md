@@ -2,8 +2,8 @@
 
 | File | Source | Licence |
 |---|---|---|
-| bozkir-kopuz.m4a | original, synthesized by tools/gen-myth-audio.mjs (2026-12-13) | same licence as the game code |
-| kos-cengi.m4a | original, synthesized by tools/gen-myth-audio.mjs (2026-12-13) | same licence as the game code |
+| bozkir-kopuz.m4a | original, synthesized by tools/gen-myth-audio.mjs | same licence as the game code |
+| kos-cengi.m4a | original, synthesized by tools/gen-myth-audio.mjs | same licence as the game code |
 | ata-ruhu.m4a | original tune and arrangement, synthesized by tools/gen-myth-audio.mjs (2026-12-22) | same licence as the game code |
 | otuken-akini.m4a | original tune and arrangement, synthesized by tools/gen-myth-audio.mjs (2026-12-22) | same licence as the game code |
 | otuken-cenk.m4a | original tune and arrangement, synthesized by tools/gen-myth-audio.mjs (2026-12-22) | same licence as the game code |

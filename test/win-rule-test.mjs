@@ -1,4 +1,4 @@
-// The victory rule (owner 2026-11-20, restored 2026-11-29): a player is out when every building that trains units is
+// The victory rule (owner, restored): a player is out when every building that trains units is
 // gone; leftover units, villagers included, do not keep them in. node test/win-rule-test.mjs
 import { Game, LEFT_DEFEAT_S } from '../src/sim/game.js';
 const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ? '  ok   ' : '  FAIL ') + m); };

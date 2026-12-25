@@ -1,6 +1,6 @@
-// Ötüken - the privacy policy (Gizlilik Politikası, KVKK / GDPR notice; owner 2026-12-02). A modal opened from a small
+// Ötüken - the privacy policy (Gizlilik Politikası, KVKK / GDPR notice; owner). A modal opened from a small
 // link in the main menu corner, from the sign-in screen and by the address ?gizlilik. The text follows what the code
-// really collects (see the data inventory of 2026-12-02): change it together with the code. Turkish is the original;
+// really collects (see the data inventory of): change it together with the code. Turkish is the original;
 // English is shown when the game language is English.
 import { LANG, tr } from '../i18n.js';
 

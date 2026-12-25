@@ -49,7 +49,7 @@ const rep = await S2.report(30);
 assert.deepEqual(rep.days.map((d) => [d.day, d.visitors]), [['2026-11-20', 1], ['2026-11-19', 4]]);
 assert.equal(rep.persisted, true);
 
-// (2026-11-23) the owner's screen asks every minute: the stored past days are read once a day, not on every report
+// the owner's screen asks every minute: the stored past days are read once a day, not on every report
 {
   let lists = 0;
   const cs = Object.assign({}, store, { list: async (n) => { lists++; return store.list(n); } });

@@ -87,7 +87,7 @@ const ageName = (a) => (AGES[a] && tr(AGES[a].name)) || String(a);
 // (kept for old call sites: the first window is the sign-in window now)
 export function firstLaunch(ui) { loginScreen(ui); }
 
-// (owner 2026-12-04: "kendi profiline girince de o yeni tasarımı görsün, farklı farklı olmasınlar") the Profile button opens
+// (owner: "kendi profiline girince de o yeni tasarımı görsün, farklı farklı olmasınlar") the Profile button opens
 // the same profile page other players see; name, avatar and account tools moved to menuProfile ("Profil Ayarları")
 export function openProfile(ui) {
   const app = ui.app;
@@ -468,7 +468,7 @@ function buildMpCard(info) {
     left.append(head, h('span', 'pf-mp-lbl', tr('Rank puanı')));
     fill.style.width = Math.round((mpCur / Math.max(1, mpNeed)) * 100) + '%';
     cap.textContent = tr('{0}/{1} çok oyunculu maç', mpCur, mpNeed);
-    // (review 2026-12-04) the matches are done but the account is too new: say so instead of a full bar that never places
+    // (review) the matches are done but the account is too new: say so instead of a full bar that never places
     if (mpCur >= mpNeed && (info.daysLeft | 0) > 0) cap.textContent = tr('en az 3 günlük hesap gerekli') + ' (' + tr('{0} gün kaldı', info.daysLeft | 0) + ')';
     mid.append(bar, cap);
     const s2 = h('div', 'pf-mp-kv'); s2.append(h('b', '', fmtNum(info.mp | 0)), h('span', '', tr('Çok oyunculu maç')));
@@ -552,11 +552,11 @@ export function renderPublic(body, pub, opts = {}) {
   const info = opts && opts.info ? opts.info : null;
   const own = !!(opts && opts.own);
   const mpCard = buildMpCard(info);
-  // (owner 2026-12-04) own page without a match yet: the goals from zero instead of an empty page (a new player's first look)
+  // (owner) own page without a match yet: the goals from zero instead of an empty page (a new player's first look)
   if (!pub && own) pub = P.readPublic(P.publicSummary([]));
   if (!pub) {
     if (mpCard) body.append(mpCard);
-    // (owner 2026-12-04) a player whose open game is an older version: at least the match and win counts of the card
+    // (owner) a player whose open game is an older version: at least the match and win counts of the card
     const cd = opts && opts.card;
     if (cd && (cd.games | 0) > 0) body.append(h('div', 'prof-empty', tr('{0} maç oynadı, {1} galibiyeti var. Ayrıntılı istatistikleri ve başarımları, oyunu güncel sürümle açtığında burada görünür.', cd.games | 0, cd.wins | 0)));
     else body.append(h('div', 'prof-empty', tr('Bu oyuncunun maç geçmişi henüz paylaşılmadı. Oyunu bir sonraki açışında burada görünür.')));

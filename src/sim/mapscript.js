@@ -1,4 +1,4 @@
-// Ötüken - map scripts (owner 2026-12-11: "çık şu fanustan", every map a real landscape). Modelled on how random-map
+// Ötüken - map scripts (owner: "çık şu fanustan", every map a real landscape). Modelled on how random-map
 // scripts work in the classic RTS games (0 A.D. rmgen, AoE random map scripts): start from one base ground, then place
 // clumps - lumpy areas grown round a point - and paint each with layered ground types and a smooth height change,
 // keeping each kind of clump a set distance from others (tile classes + avoid constraints).
@@ -258,7 +258,7 @@ function mountain(W, x, z, maxH, minR, maxR, circles, avoid) {
     for (let zz = cz - r; zz <= cz + r; zz++) for (let xx = cx - r; xx <= cx + r; xx++) {
       if (xx < 1 || zz < 1 || xx >= M - 1 || zz >= M - 1) continue;
       const d = dhypot(xx - cx, zz - cz); if (d > r) continue;
-      const k = zz * M + xx, bell = 0.5 + 0.5 * dcos(3.14159265 * d / r), nh = W.base + rnd() * 0.15 + ch * bell * bell * (3 - 2 * bell);   // (owner 2026-12-11: no spikes - a smooth bell, long gentle foot)
+      const k = zz * M + xx, bell = 0.5 + 0.5 * dcos(3.14159265 * d / r), nh = W.base + rnd() * 0.15 + ch * bell * bell * (3 - 2 * bell);   // (owner: no spikes - a smooth bell, long gentle foot)
       if (W.h[k] < nh) W.h[k] = nh; else if (W.h[k] < nh + 1) W.h[k] = nh + 1;
       all.push(k);
     }
@@ -409,14 +409,14 @@ export function scriptLand(type, { N, V, seed, starts, heights, tiles }) {
   const W = new World(N, B, seed + 7001 + type.length * 131, ocean ? -1.3 : 1.0, ocean ? 4 : 0), M = W.M, rnd = W.rnd; W.base = 1.0;
   const R = (a, b) => a + rnd() * (b - a), RI = (a, b) => a + ((rnd() * (b - a + 1)) | 0), PI = 3.14159265;
   // the mood of this game
-  const hillK = (L.hill || 1) * R(0.4, 1.9), woodK = R(0.3, 0.85), bigWoods = rnd() < 0.15, ringK = R(0.4, 1.6), ringH = R(8, 19);   // (woods: owner 2026-12-12 "tüm dünyanın oksijenini biz sağlıyoruz", far fewer; was R(0.35, 1.7) and 0.35)
+  const hillK = (L.hill || 1) * R(0.4, 1.9), woodK = R(0.3, 0.85), bigWoods = rnd() < 0.15, ringK = R(0.4, 1.6), ringH = R(8, 19);   // (woods: owner "tüm dünyanın oksijenini biz sağlıyoruz", far fewer; was R(0.35, 1.7) and 0.35)
   const S = starts.map(s => [s[0] + B, s[1] + B]);
   const anyW = () => [2 + rnd() * (M - 4), 2 + rnd() * (M - 4)];
   const anyOut = () => { for (let k = 0; k < 20; k++) { const p = anyW(); if (p[0] < B - 4 || p[1] < B - 4 || p[0] > B + N + 4 || p[1] > B + N + 4) return p; } return null; };
   const anyIn = () => [B + 4 + rnd() * (N - 8), B + 4 + rnd() * (N - 8)];
   for (const s of S) W.mark(W.clump(s[0], s[1], PI * 19 * 19, 1, 1), 'player');
   const LAND = { h: 1.0, blend: 5, t: 0, layers: [[2, 2]], cls: 'land' };
-  // (owner 2026-12-11: islands too round and smooth) a landmass is a rough main clump plus 3-6 lobes round its rim -
+  // (owner: islands too round and smooth) a landmass is a rough main clump plus 3-6 lobes round its rim -
   // capes, bays and peninsulas, like real coasts
   const isle = (x, z, area) => {
     const st = new Set(W.clump(x, z, area * R(0.5, 0.7), 0.3, 0.2)), rr = Math.sqrt(area / PI);
@@ -468,7 +468,7 @@ export function scriptLand(type, { N, V, seed, starts, heights, tiles }) {
     let last = -99; path.forEach(([x, z], j) => { if (j - last < 30 || x < B + 4 || z < B + 4 || x > B + N - 4 || z > B + N - 4) return; last = j; W.paint(W.clump(x, z, PI * (wv + 2) * (wv + 2), 0.8, 1).filter(k => W.t[k] === 4 || W.t[k] === 2), { t: 3, h: -0.15, blend: 1 }); });
   }
 
-  // the lie of the land (owner 2026-12-11: no endless flat): broad rises and falls tens of tiles across - whole
+  // the lie of the land (owner: no endless flat): broad rises and falls tens of tiles across - whole
   // stretches sit higher, slopes run long - from two octaves of smooth value noise and a gentle tilt; it fades out
   // towards water so shores stay at the waterline, and rivers run in their own valley
   {

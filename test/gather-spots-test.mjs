@@ -48,7 +48,7 @@ if (isMain) {
   // ---- spreading
   for (const [type, camp, ns] of [['stone', 'minecamp', [6, 10]], ['gold', 'minecamp', [6, 10]], ['tree', 'lumbercamp', [6, 10]], ['berries', 'storage', [6]]]) {
     for (const n of ns) {
-      // (seed 43 since 2026-11-20: 10 workers on one deposit need a second one within reach - MINE_CAP 8 - and the
+      // (seed 43: 10 workers on one deposit need a second one within reach - MINE_CAP 8 - and the
       // map seed 42 makes with the 9x9 town center has none by its start stone)
       const sc = scenario(Game, { type, n, camp, seed: 43 }); if (!ok(sc, `${type} x${n}: scenario set up`)) continue;
       const { g, vs } = sc; let mp = 1e9, lost = 0; const worked = new Set();
@@ -84,7 +84,7 @@ if (isMain) {
   // ---- rates: 3 villagers on one tile for 240 s (the AI puts at most 2-4 on a tile), gathered + carried.
   // The spot system was first checked against the pre-spot code (stone 947, gold 969, tree 927, berries 1072 summed over
   // 4 seeds on 128 maps; all within 5%). Map generation keeps moving trees, which moves where this test can put its camp,
-  // so the baselines below are re-measured on the current smallest map (2026-11-14, code before the forest balance):
+  // so the baselines below are re-measured on the current smallest map (code before the forest balance):
   // median per scenario over 12 seeds, and for trees only scenarios with the camp right next to the trees (3.5..6.5 tiles),
   // because a camp wedged far outside a dense forest measures the walk, not the gathering.
   const SEEDS = [11, 42, 7, 5, 99, 123, 3, 17, 31, 64, 8, 21];

@@ -1,4 +1,4 @@
-// Turkish myth content in the AI (2026-12-13): node test/titan-ai-test.mjs [minutes]
+// Turkish myth content in the AI : node test/titan-ai-test.mjs [minutes]
 // Two hard AIs from the Iron Age (a watcher as player 0): both must gather bor and train titans (never more than
 // TITAN_MAX at once), the Bozkurt and the Atlı Okçu; a Titansavar must go up; no NaN in any AI's villager split.
 import { Game, TITAN_MAX } from '../src/sim/game.js';

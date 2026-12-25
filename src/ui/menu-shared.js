@@ -15,7 +15,7 @@ function hasFlag(name) {
   } catch { return false; }
 }
 
-const KIND = (typeof window !== 'undefined' && window.OTUKEN_MENU) || '';   // (index.html decides; menu3 by default since 2026-11-27)
+const KIND = (typeof window !== 'undefined' && window.OTUKEN_MENU) || '';   // (index.html decides; menu3 by default)
 export const MENU2 = KIND === 'menu2' || hasFlag('menu2');
 export const MENU3 = KIND === 'menu3';
 export const MENU_DRAFT = MENU2 || MENU3;
@@ -52,7 +52,7 @@ export function clickOf(ui, fn) {
   };
 }
 
-// (owner 2026-12-01: the first click on Arkadaşlar / Profil / Kayıtlı Maça Devam Et waited for its module with nothing
+// (owner: the first click on Arkadaşlar / Profil / Kayıtlı Maça Devam Et waited for its module with nothing
 // on screen) a few seconds after the main menu is shown, when the browser is idle, the small screen modules behind
 // those clicks are fetched, so the first click opens at once. Only light UI modules: no renderer, no models.
 let warmed = false;

@@ -14,7 +14,7 @@ const wallLine = (g, owner) => { const ws = []; for (let x = X0; x <= X1; x++) {
   ok(gates.length === 3 && gates.every(b => b.tz === Z && b.done) && gates.map(b => b.tx).sort((a, b) => a - b).join() === [mid.tx - 1, mid.tx, mid.tx + 1].join(), '3 finished gate pieces replace the clicked wall and its neighbours');
   ok(p.res.stone === stone0 - BUILDINGS.gate.cost.stone, 'the gate cost is paid once');
   ok(!g.buildings.some(b => b.type === 'wall' && b.tz === Z && Math.abs(b.tx - mid.tx) <= 1), 'the old wall pieces are gone');
-  // own units walk through, the enemy is stopped. (2026-11-14: one at a time - side by side they fought each other -
+  // own units walk through, the enemy is stopped. (one at a time - side by side they fought each other -
   // and the enemy is checked on the gate tiles: since the forests became groves the wall's open ends can be walked round)
   const me = g._addUnit('spearman', 0, mid.tx + .5, Z - 6);
   g.cmdMove([me.id], mid.tx + .5, Z + 6);

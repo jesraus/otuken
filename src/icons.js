@@ -23,7 +23,7 @@ export const IMG_ICONS = new Set([
   'u-catapult', 'u-musketeer', 'u-cannon', 'u-cuirassier', 'u-rifleman', 'u-artillery', 'u-longbow',
   'u-sharpshooter', 'u-bayonet', 'u-guardsman', 'u-healer', 'u-fishboat', 'u-transport', 'u-galley', 'u-galleon',
   'u-ironclad',
-  // Turkish myth / steppe units (2026-12-13): pictures rendered from their own 3D models
+  // Turkish myth / steppe units : pictures rendered from their own 3D models
   'u-bozkurt', 'u-atliokcu', 'u-tepegoz', 'u-tugrul', 'u-evren', 'b-kazik', 'b-otuken',
   // (2026-12-14) the three Yeniçeri, the temple shamans; pictures rendered from the new unit models
   'u-yeniceri', 'u-atliyeniceri', 'u-karakam', 'u-baksi',
@@ -40,7 +40,7 @@ export const IMG_ICONS = new Set([
   'b-towncenter', 'b-house', 'b-farm', 'b-barracks', 'b-archery', 'b-stable', 'b-blacksmith', 'b-market', 'b-storage',
   'b-tower', 'b-wall', 'b-gate', 'b-university', 'b-castle', 'b-siege', 'b-lumbercamp',
   'b-minecamp', 'b-temple', 'b-academy', 'b-dock', 'b-bank', 'b-pasture',
-  // command card (owner 2026-12-04: "bu kısımdaki ikonlar da")
+  // command card (owner: "bu kısımdaki ikonlar da")
   'c-eco', 'c-mil', 'c-def', 'c-tra', 'x-stop', 'x-explore', 'x-delete', 'x-back', 'x-amove', 'x-patrol',
   'x-stance-aggr', 'x-stance-def', 'x-stance-hold', 'x-unload', 'x-trade', 'f-box', 'f-wedge', 'f-line',
   // building cards: age-up, town bell, rotate, move, the market's resources
@@ -51,7 +51,7 @@ for (const k of Object.keys(TECHS)) IMG_ICONS.add('t-' + k);
 // (the URL is taken when the markup is made: the CDN while it works, the host after a few CDN failures)
 const imgSrc = key => assetUrls('icons/img/' + key + '.webp')[0];
 
-// (owner 2026-12-05: "oyundayken bu ikonların yüklendiğini görüyorum yavaş yavaş geliyorlar") a picture icon was only
+// (owner: "oyundayken bu ikonların yüklendiğini görüyorum yavaş yavaş geliyorlar") a picture icon was only
 // fetched the first time a panel showed it, so command cards filled in one by one. Once the menu is up, every picture
 // icon (~170 files, ~1 MB) is fetched and decoded in the background, a few at a time; the Image objects are kept so the
 // decoded pictures stay in memory. Same URL as ico() makes, so the panels then take them from the cache.
@@ -76,7 +76,7 @@ export function ico(key, cls = '') {
   return `<img class="gi gi-img${cls ? ' ' + cls : ''}" src="${imgSrc(key)}" alt="" aria-hidden="true" draggable="false">`;
 }
 // matches the markup ico() makes, after HTML escaping (used to keep icons inside escaped text)
-// (2026-12-04) an <img> icon is kept only with our own icon address (the pinned CDN or ./assets/icons/img/): text a
+// an <img> icon is kept only with our own icon address (the pinned CDN or ./assets/icons/img/): text a
 // player writes (chat, DMs, names) must never make another browser load an outside picture
 export const ICO_ESCAPED_RE = /&lt;svg class=&quot;gi( [a-z0-9 -]+)?&quot; viewBox=&quot;0 0 24 24&quot; aria-hidden=&quot;true&quot;&gt;&lt;\/svg&gt;|&lt;img class=&quot;gi gi-img( [a-z0-9 -]+)?&quot; src=&quot;(?:https:\/\/cdn\.jsdelivr\.net\/gh\/flickrz\/otuken@[0-9a-f]{7,40}\/|\.\/)assets\/icons\/img\/[a-z0-9_-]+\.webp&quot; alt=&quot;&quot; aria-hidden=&quot;true&quot; draggable=&quot;false&quot;&gt;/g;
 const unesc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');

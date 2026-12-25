@@ -6,33 +6,6 @@ const DB_VERSION = 2;
 export const HISTORY_CAP = 500;
 let dbPromise = null;
 
-// (2026-12-20) the game was renamed: saves and match history made under the old name are copied over once. The old
-// database goes only after every record has arrived; if anything fails it stays and the next visit tries again.
-const ILK = atob('YWV2dW0='), OLD = { db: ILK, stores: [[ILK + '-saves', STORE], [ILK + '-history', HISTORY]] };
-const asked = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-async function moveOld(db) {
-  if (typeof indexedDB.databases === 'function' && !(await indexedDB.databases()).some(d => d.name === OLD.db)) return;
-  const req = indexedDB.open(OLD.db);
-  req.onupgradeneeded = () => { try { req.transaction.abort(); } catch (e) { /* ignore */ } };   // (there was none: do not make one)
-  let old;
-  try { old = await asked(req); } catch (e) { return; }
-  const stores = OLD.stores.filter(([a]) => old.objectStoreNames.contains(a));
-  if (!stores.length) { old.close(); return; }
-  try {
-    for (const [from, to] of stores) {
-      const keys = await asked(old.transaction(from, 'readonly').objectStore(from).getAllKeys());
-      for (const k of keys) {
-        const v = await asked(old.transaction(from, 'readonly').objectStore(from).get(k));
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction(to, 'readwrite'), st = tx.objectStore(to), has = st.getKey(k);
-          has.onsuccess = () => { if (has.result === undefined) st.put(v, k); };   // (a newer record under the new name wins)
-          tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error);
-        });
-      }
-    }
-  } finally { old.close(); }
-  indexedDB.deleteDatabase(OLD.db);
-}
 let blockedHandler = null;
 let wasBlocked = false;
 // fn(true): the database upgrade waits for an older Ötüken tab (the UI tells the player to close it); fn(false): done
@@ -54,7 +27,7 @@ function openDB() {
         if (wasBlocked) { wasBlocked = false; try { if (blockedHandler) blockedHandler(false); } catch (e) { /* ignore */ } }
         // another tab opens a newer version: let it upgrade, reopen on the next call
         db.onversionchange = () => { try { db.close(); } catch (e) { /* ignore */ } dbPromise = null; };
-        moveOld(db).catch(err => console.warn('[storage] old saves not moved yet', err)).then(() => resolve(db));
+        resolve(db);
       };
       req.onblocked = () => {
         console.warn('[storage] upgrade waits for another Ötüken tab to close');
@@ -86,7 +59,7 @@ export async function put(key, value) {
   catch (err) { console.warn('[storage] put failed', err); return false; }
 }
 
-// (speed, 2026-12-01) a save record keeps its game state (rec.data) as JSON text (Game.serializeText()): IndexedDB
+// (speed) a save record keeps its game state (rec.data) as JSON text (Game.serializeText()): IndexedDB
 // copies a string in under 1 ms, the object tree of a late game took ~27 ms of every autosave. Older records hold
 // the object. get() returns the object for both, so every reader sees the record as before; getRaw() returns
 // the record as stored (data: text or object) for callers that only need its other fields or the text itself.

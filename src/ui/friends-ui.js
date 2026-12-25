@@ -47,7 +47,7 @@ export function menuFriends(ui, note) {
   if (!cloud || !cloud.loggedIn) { ui._menuMain(); return; }
   const box = ui._menuBox('');
   box.classList.add('friends');
-  // (owner 2026-12-13: the back button sits in the top-left corner, above the two scrolling lists, not at the bottom)
+  // (owner: the back button sits in the top-left corner, above the two scrolling lists, not at the bottom)
   const back = ui._mbtn(box, '‹ ' + tr('Geri'), () => ui._menuMain(), 'small');
   back.style.cssText = 'position:absolute;top:14px;left:14px;width:auto;margin:0;z-index:2';
   box.style.position = 'relative';
@@ -257,7 +257,7 @@ export function showInvite(ui, m) {
   card.append(top, acts);
   stack.append(card);
   safe(() => (inGame && ui.app.audio?.play ? ui.app.audio.play('invite') : ui.app.audio?.ui('select')));
-  // (owner 2026-11-25: an invite that came while the game was in another tab was lost) a sound that plays in the
+  // (owner: an invite that came while the game was in another tab was lost) a sound that plays in the
   // background, a blinking tab title and a system notification; the card waits until the player is back
   let timer = null;
   const arm = () => { if (!timer) timer = setTimeout(close, 90000); };

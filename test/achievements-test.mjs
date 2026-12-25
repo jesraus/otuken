@@ -58,7 +58,7 @@ console.log('Thresholds & tiers');
   ok(gTier(200).tier === 3 && gTier(200).tierId === TIER_IDS[2] && gTier(200).tierName === TIER_NAMES[2], 'games 200 -> Altın');
   ok(gTier(600).tier === 4 && gTier(600).tierId === TIER_IDS[3] && gTier(600).tierName === TIER_NAMES[3] && gTier(600).next === null, 'games 600 -> Efsane, next = null');
 
-  // today's busiest player (owner's screenshot, 2026-12-04) lands around Gümüş / Altın, nothing Efsane
+  // today's busiest player (owner's screenshot) lands around Gümüş / Altın, nothing Efsane
   const vet = achievements({
     games: 32, wins: 18, totalTime: 90000, mp: 14, maxAge: 4, lastAge: 12,
     stats: { gathered: { food: 4000000, wood: 3000000, stone: 1000000, gold: 1690000 }, kills: 19381, buildingsBuilt: 2868, razed: 2615, techs: 1120 },

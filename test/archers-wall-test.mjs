@@ -1,4 +1,4 @@
-// Archers behind their own wall (2026-11-15, owner: Empire Earth style): node test/archers-wall-test.mjs
+// Archers behind their own wall (owner: Empire Earth style): node test/archers-wall-test.mjs
 // - shooters behind a wall hit enemies on the far side that are in range, without walking out through the gate
 // - an out-of-range enemy on the far side is not chased (auto attack / idle scan / call for help); an order still walks
 // - a shooter right against the wall reaches a foe right against the far side

@@ -23,7 +23,7 @@ const M = {
   iron: m(0x5a5e66, .5, .6), log: m(0x8a6238), hide: m(0x9a7a52, .97), mud: m(0x7a5a3a, 1), mudbrick: m(0xc9a070, .95),
   stone: m(0xa7a399, .95), brick: m(0xa6503a, .88), plaster: m(0xe8e0cc, .9), rope: m(0xd8c89a, .9), concrete: m(0x9c9a94, .95),
 };
-// (player 2026-11-22: "the ground turns brown when building starts, keep the original ground") the site plot is a
+// (player: "the ground turns brown when building starts, keep the original ground") the site plot is a
 // soft patch of trodden earth fading into the grass at its edges, not a hard brown square
 let _plotMat = null;
 function plotMat() {

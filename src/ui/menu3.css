@@ -1,4 +1,4 @@
-/* Ötüken - Main Menu v3 (?menu3), after the owner's mockup (2026-11-27). A storybook menu: the live village sits in a
+/* Ötüken - Main Menu v3 (?menu3), after the owner's mockup . A storybook menu: the live village sits in a
    sunlit clearing ringed by a drawn low-poly forest (menu3-art.js), a castle at dusk closes the left column, the panels
    are dark plaques with a double gold line and notched corners (a 9-slice SVG frame), the main button is chunky gold.
    Cormorant SC for the logo, Literata for titles, Mulish for everything else (friends' notes 2026-12-14; were Cinzel, Alegreya, Nunito).
@@ -52,7 +52,7 @@
 }
 .m3-root .m3-frame::before, .m3-tabs::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; box-sizing: border-box;
-  /* (owner 2026-12-04: the same frosted glass as the in-game panels: no gold frame, no notches, no shadow) */
+  /* (owner: the same frosted glass as the in-game panels: no gold frame, no notches, no shadow) */
   background: linear-gradient(180deg, rgba(32, 33, 35, .62), rgba(19, 20, 21, .7));
   border: 1px solid rgba(255, 255, 255, .07); border-radius: calc(18 * var(--p));
   -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15);
@@ -82,7 +82,7 @@
 .m3-laurel-r { transform: scaleX(-1); }
 
 .m3-tabs { display: flex; align-items: stretch; height: calc(60 * var(--p)); padding: 0 calc(8 * var(--p)); }
-/* (owner 2026-12-04: "daha şeffaf dursa": the top menu bar is a lighter glass than the cards; a soft light behind the hovered button) */
+/* (owner: "daha şeffaf dursa": the top menu bar is a lighter glass than the cards; a soft light behind the hovered button) */
 .m3-tabs::before { background: linear-gradient(180deg, rgba(32, 33, 35, .3), rgba(19, 20, 21, .38)); border-color: rgba(255, 255, 255, .06); }
 .m3-tab {
   position: relative; display: flex; align-items: center; gap: calc(13 * var(--p));
@@ -103,7 +103,7 @@
 
 .m3-top-actions { justify-self: end; display: flex; align-items: center; gap: calc(2 * var(--p)); }
 .m3-rbtn {
-  /* (owner 2026-12-04: "çerçevesi olmasın, ikon olarak da durabilir": bare gold icons, no dark disc, no ring) */
+  /* (owner: "çerçevesi olmasın, ikon olarak da durabilir": bare gold icons, no dark disc, no ring) */
   position: relative; display: grid; place-items: center; width: calc(48 * var(--p)); height: calc(48 * var(--p)); padding: calc(11 * var(--p));
   border-radius: 50%; border: 0; color: var(--gold); background: none; box-shadow: none;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55));
@@ -126,7 +126,7 @@
 
 .m3-left-col { position: relative; display: flex; flex-direction: column; gap: calc(10 * var(--p)); min-height: 0; }
 .m3-left-inner { position: relative; z-index: 1; display: flex; flex-direction: column; gap: calc(17 * var(--p)); min-height: 0; overflow: visible; }
-/* (owner 2026-12-04: the player card moved into the top bar, "Yeni Oyun" stays where it was: the room it left, under the hanging banner) */
+/* (owner: the player card moved into the top bar, "Yeni Oyun" stays where it was: the room it left, under the hanging banner) */
 .m3-left-inner { padding-top: calc(141 * var(--p)); }
 .m3-gh {
   pointer-events: auto; align-self: flex-start; margin-top: auto;
@@ -140,7 +140,7 @@
 }
 .m3-gh:hover { color: var(--gold-hi); border-color: var(--edge-hi); background: rgba(28, 29, 31, .92); }
 .m3-gh-ico { width: calc(18 * var(--p)); height: calc(18 * var(--p)); color: var(--gold); flex: none; }
-/* (owner 2026-12-03) bottom-left corner: one small line of links; the support pill sits in the top bar */
+/* (owner) bottom-left corner: one small line of links; the support pill sits in the top bar */
 .m3-foot { pointer-events: auto; margin-top: auto; display: flex; align-items: center; }
 .m3-flinks { display: flex; align-items: center; gap: calc(8 * var(--p)); padding-left: calc(4 * var(--p)); }
 .m3-flink { display: inline-flex; align-items: center; gap: calc(6 * var(--p)); color: var(--dim); font-weight: 600; font-size: max(10.5px, calc(13 * var(--p))); text-decoration: none; opacity: .85; }
@@ -185,7 +185,7 @@
 .m3-root .m3-play-btn { color: #f3fbfc; }
 .m3-play-btn::before {
   content: ""; position: absolute; inset: 0; z-index: -1; box-sizing: border-box;
-  /* (owner 2026-12-04: the notched, embossed gold "sırıtıyor" next to the glass panels: flat, rounded gold) */
+  /* (owner: the notched, embossed gold "sırıtıyor" next to the glass panels: flat, rounded gold) */
   border-radius: calc(16 * var(--p)); background: linear-gradient(180deg, #319fad, #277e89);
 }
 .m3-play-btn::after { display: none;
@@ -237,7 +237,7 @@
 }
 .m3-root .m3-tip.m3-frame {
   position: absolute;
-  /* (owner 2026-12-03) lightly see-through, the text stays fully readable */
+  /* (owner) lightly see-through, the text stays fully readable */
   background: linear-gradient(180deg, rgba(31, 32, 34, .72), rgba(20, 21, 22, .72)); border: 1px solid rgba(255, 255, 255, .07); border-radius: calc(16 * var(--p));
   backdrop-filter: blur(12px) saturate(1.15); -webkit-backdrop-filter: blur(12px) saturate(1.15);
   box-shadow: none;
@@ -286,7 +286,7 @@
 .m3-chat .gc-wname { font-weight: 700; font-size: max(11px, calc(15.5 * var(--p))); }
 .m3-chat .gc-wtp { font-size: max(10px, calc(14.5 * var(--p))); color: var(--gold); }
 .m3-chat .gc-online b { font-variant-numeric: tabular-nums; }
-/* (owner 2026-12-02) chat on top, Haftanın Oyuncuları as a separate card under it, with a gap between */
+/* (owner) chat on top, Haftanın Oyuncuları as a separate card under it, with a gap between */
 .m3-chat-col { gap: calc(16 * var(--p)); }
 .m3-root .m3-chat.gchat.panel:not(.m3-wcard) { flex: 1.35 1 0; height: auto; }
 .m3-root .m3-chat.gchat.panel.m3-wcard { flex: 1 1 0; height: auto; }
@@ -295,7 +295,7 @@
 .m3-chat .gc-wtitle { display: flex; align-items: center; gap: calc(10 * var(--p)); font-family: var(--serif); font-weight: 600; font-size: calc(23 * var(--p)); color: var(--ink); white-space: nowrap; min-width: 0; }
 .m3-chat .gc-wtitle-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m3-chat .gc-wtitle .m3-card-ico { width: calc(30 * var(--p)); height: calc(30 * var(--p)); }
-/* (owner 2026-12-04: weekly TP and the rank ladder are two lists, not one list's filter: two peer headings, the shown one bright with a gold underline) */
+/* (owner: weekly TP and the rank ladder are two lists, not one list's filter: two peer headings, the shown one bright with a gold underline) */
 .m3-chat .gc-wtabs { gap: calc(20 * var(--p)); padding: 0; border: 0; border-radius: 0; background: none; }
 #ui .m3-chat .gc-wtab { font-family: var(--serif); font-weight: 600; font-size: calc(19 * var(--p)); padding: 0 0 calc(4 * var(--p)); border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--dim); }
 #ui .m3-chat .gc-wtab:hover:not(.on) { color: var(--ink); background: none; }
@@ -317,7 +317,7 @@
 .m3-chat .gc-form .gc-inp {
   height: calc(56 * var(--p)); line-height: calc(56 * var(--p) - 2px); padding: 0 calc(22 * var(--p)); box-sizing: border-box;
   font-weight: 600; font-size: max(11px, calc(17 * var(--p))); color: var(--ink);
-  /* (owner 2026-12-04: "tasarım hatası var… yani renk") the glass panels' soft well, not a solid black box with a gold edge */
+  /* (owner: "tasarım hatası var… yani renk") the glass panels' soft well, not a solid black box with a gold edge */
   background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .07); border-radius: calc(16 * var(--p));
   box-shadow: none;
 }
@@ -363,7 +363,7 @@ html.touch .m3-body { grid-template-columns: calc(452 * var(--p)) minmax(0, 1fr)
 .gfx-low .m3-item { background: linear-gradient(180deg, #252629, #17181a); -webkit-backdrop-filter: none; backdrop-filter: none; }
 #ui .m3-rbtn:disabled { opacity: .4; cursor: default; transform: none; }
 
-/* ---------- Arkadaşlar / Güncellemeler / Nasıl Oynanır tiles under the play list (owner 2026-12-04) ---------- */
+/* ---------- Arkadaşlar / Güncellemeler / Nasıl Oynanır tiles under the play list (owner) ---------- */
 .m3-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: calc(11 * var(--p)); margin: 0 calc(6 * var(--p)); }
 .m3-tile {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(8 * var(--p));
@@ -385,14 +385,14 @@ html.touch .m3-body { grid-template-columns: calc(452 * var(--p)) minmax(0, 1fr)
 .gfx-low .m3-tile { background: linear-gradient(180deg, #252629, #17181a); -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (max-width: 1180px) { .m3-tagline { display: none; } }
 
-/* painted menu pictures (owner 2026-12-04): a little larger than the line icons were, no tint or drop shadow of their own */
+/* painted menu pictures (owner): a little larger than the line icons were, no tint or drop shadow of their own */
 .m3-pic { width: 100%; height: 100%; display: block; object-fit: contain; pointer-events: none; user-select: none; }
 .m3-play-ico:has(.m3-pic) { width: calc(60 * var(--p)); height: calc(60 * var(--p)); filter: drop-shadow(0 calc(2 * var(--p)) calc(2 * var(--p)) rgba(29, 43, 61, .35)); }
 .m3-item-ico:has(.m3-pic) { width: calc(44 * var(--p)); height: calc(44 * var(--p)); filter: none; }
 .m3-tile-ico:has(.m3-pic) { width: calc(40 * var(--p)); height: calc(40 * var(--p)); filter: none; }
 .m3-item:disabled .m3-pic { filter: grayscale(.6); opacity: .6; }
 
-/* (owner 2026-12-04: "üst bar kaybolmasın") the other menu screens keep the top bar: a strip over the top, the screen centred
+/* (owner: "üst bar kaybolmasın") the other menu screens keep the top bar: a strip over the top, the screen centred
    under it, the main menu's forest ring instead of the old dark wash (UI._menuBox) */
 .menu.m3-sub {
   padding-top: calc(114 * var(--p)); box-sizing: border-box; overflow-y: auto; align-items: safe center;
@@ -402,19 +402,19 @@ html.touch .m3-body { grid-template-columns: calc(452 * var(--p)) minmax(0, 1fr)
 }
 .m3-root.m3-barroot { position: fixed; inset: 0 0 auto 0; height: calc(114 * var(--p)); z-index: 3; display: block; }
 .m3-barroot > .m3-topbar { height: 100%; }
-/* (owner 2026-12-04: "üst bar yenileniyor, sabitmiş gibi olsun") only the screen under the bar fades in, the bar stays put */
+/* (owner: "üst bar yenileniyor, sabitmiş gibi olsun") only the screen under the bar fades in, the bar stays put */
 .menu.m3-sub { animation: none; }
 .menu.m3-sub > :not(.m3-barroot) { animation: fadeIn .4s ease; }
-/* (owner 2026-12-04: "çok oyunculuya tıklayınca buzlu arkaplan değişiyor") a fading wrapper (opacity < 1) cuts the glass
+/* (owner: "çok oyunculuya tıklayınca buzlu arkaplan değişiyor") a fading wrapper (opacity < 1) cuts the glass
    panels inside it off from the scene, so they showed unblurred, then snapped to frosted when the fade ended. A wrapper
    (not itself a glass panel, e.g. the multiplayer screen's .mp-wrap) does not fade; its panels fade themselves. */
 .menu.m3-sub > :not(.m3-barroot):not(.panel) { animation: none; }
 .menu.m3-sub > :not(.m3-barroot):not(.panel) > .panel { animation: fadeIn .4s ease; }
-/* (review 2026-12-04) the screens fit in the space under the bar, so only the box scrolls, never the whole menu too */
+/* (review) the screens fit in the space under the bar, so only the box scrolls, never the whole menu too */
 .menu.m3-sub > .menu-box, .menu.m3-sub > .mp-wrap, .menu.m3-sub > .mp-wrap > .menu-box,
 html:not(.touch).theme3 .menu.m3-sub > .menu-box.setup { max-height: calc(calc(100vh / var(--zv, 1)) - 114 * var(--p) - 16px); }
 
-/* (owner 2026-12-04: "yine sarı olsun ama eskisi gibi") Yeni Oyun keeps the list row's size and icon, in the old flat gold */
+/* (owner: "yine sarı olsun ama eskisi gibi") Yeni Oyun keeps the list row's size and icon, in the old flat gold */
 #ui .m3-item.m3-item-new { border-color: transparent; background: linear-gradient(180deg, #319fad, #277e89); -webkit-backdrop-filter: none; backdrop-filter: none; }
 #ui .m3-item.m3-item-new:hover:not(:disabled) { background: linear-gradient(180deg, #34a9b9, #298693); }
 #ui .m3-item.m3-item-new .m3-item-title { color: #f3fbfc; font-weight: 700; text-shadow: 0 1px 0 rgba(213, 220, 224, .5); }
@@ -422,7 +422,7 @@ html:not(.touch).theme3 .menu.m3-sub > .menu-box.setup { max-height: calc(calc(1
 #ui .m3-item.m3-item-new .m3-chev { color: #f3fbfc; }
 #ui .m3-item.m3-item-new .m3-item-ico { filter: drop-shadow(0 calc(2 * var(--p)) calc(2 * var(--p)) rgba(29, 43, 61, .35)); }
 
-/* (owner 2026-12-04: "karartma gibi değil de buz cam gibi" ... "şekil olarak çok iyi, böyle kalsın, temaya uydur") the top bar is a
+/* (owner: "karartma gibi değil de buz cam gibi" ... "şekil olarak çok iyi, böyle kalsın, temaya uydur") the top bar is a
    floating rounded strip of the panels' own frosted glass, a little in from the screen's edges; the banner still hangs from the top */
 .m3-topbar {
   margin: calc(12 * var(--p)) calc(16 * var(--p)) 0; height: calc(var(--top-h) - 12 * var(--p)); border-radius: calc(18 * var(--p));
@@ -434,7 +434,7 @@ html:not(.touch).theme3 .menu.m3-sub > .menu-box.setup { max-height: calc(calc(1
 .m3-topbar::after { display: none; }
 .m3-barroot > .m3-topbar { height: calc(var(--top-h) - 12 * var(--p)); }
 .gfx-low .m3-topbar { background: linear-gradient(180deg, #202123, #131415); -webkit-backdrop-filter: none; backdrop-filter: none; }
-/* (owner 2026-12-04: "noktanın etrafındaki çizgiler olmasın") the new-update / bell dots are a plain gold dot, no dark ring or glow */
+/* (owner: "noktanın etrafındaki çizgiler olmasın") the new-update / bell dots are a plain gold dot, no dark ring or glow */
 .m3-root .m3-dot { box-shadow: none; }
 @keyframes m3-sheen { 0%, 70% { background-position: 130% 0; } 100% { background-position: -30% 0; } }
 
@@ -446,11 +446,11 @@ html:not(.touch).theme3 .menu.m3-sub > .menu-box.setup { max-height: calc(calc(1
 .bn-sw { width: 28px; height: 28px; border-radius: 50%; padding: 0; cursor: pointer; background: var(--sw); border: 2px solid rgba(255, 255, 255, .18); }
 .bn-sw.on { border-color: var(--gold, #8c9fab); box-shadow: 0 0 0 2px rgba(140, 159, 171, .35); }
 
-/* (owner 2026-12-04, a trial: "alttaki küçük yazıları kaldır, beğenmezsem geri alırız") the play list shows titles only */
+/* (owner, a trial: "alttaki küçük yazıları kaldır, beğenmezsem geri alırız") the play list shows titles only */
 .m3-item .m3-item-sub { display: none; }
-/* (owner 2026-12-04: "üst barı yeni oyunun altındaki gibi renkte yap") the bar in the play list buttons' glass, no outline */
+/* (owner: "üst barı yeni oyunun altındaki gibi renkte yap") the bar in the play list buttons' glass, no outline */
 .m3-topbar { background: linear-gradient(180deg, rgba(40, 41, 44, .55), rgba(20, 21, 23, .6)); border: 0; box-shadow: none; outline: 0; }
-/* (owner 2026-12-04: "tıpkı çok oyunculuya tıkladığımızda eski menüler kayboluyor, onlar da öyle kaybolsun") the profile page opens
+/* (owner: "tıpkı çok oyunculuya tıkladığımızda eski menüler kayboluyor, onlar da öyle kaybolsun") the profile page opens
    like a menu screen: the menu behind it (play list, news, chat) fades out while it is open; the top bar stays */
 .menu > .m3-root > .m3-body, .menu.m3-sub > :not(.m3-barroot):not(.gc-ov) { transition: opacity .2s ease, visibility 0s linear 0s; }
 .menu:has(> .gc-ov > .pfx) > .m3-root > .m3-body,

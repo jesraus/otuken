@@ -13,11 +13,11 @@ import { scriptNile, scriptLand } from './mapscript.js';
 export const FARM_CELLS = [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2], [1, 2], [0, 2], [0, 1]];
 const FARM_RATE = 16 / 9 * 0.85;
 const MOVE_REACH = 2, MOVE_LEASH = 5;   // a moving unit fights foes within its reach + MOVE_REACH, chases them MOVE_LEASH tiles
-// (owner 2026-11-20) at most this many villagers of one player work one stone / gold deposit (a cluster of mine tiles)
+// (owner) at most this many villagers of one player work one stone / gold deposit (a cluster of mine tiles)
 // at a time, so a growing economy has to go out and take other deposits. Per player: a rival cannot lock you out of
 // your own gold by parking villagers on it.
 export const MINE_CAP = 8;
-// (2026-12-13) mine tiles worked through deposits and MINE_CAP: stone and gold never run out, bor (the titans' fuel)
+// mine tiles worked through deposits and MINE_CAP: stone and gold never run out, bor (the titans' fuel)
 // does: BOR_TILE a tile, a few deposits on the map
 const MINE_T = { stone: 1, gold: 1, bor: 1 };
 export const BOR_TILE = 250;
@@ -39,7 +39,7 @@ export const PROD_B = new Set(Object.keys(BUILDINGS).filter((k) => (BUILDINGS[k]
 const DOCK_REPAIR_R = 9;   // tiles from a dock's centre where own ships get repaired
 const RES_OF = { tree: 'wood', stone: 'stone', gold: 'gold', bor: 'bor', berries: 'food', deer: 'food', fish: 'food', wolf: 'food', bear: 'food' };
 const RATE = { tree: 0.42, stone: 0.36, gold: 0.36, bor: 0.3, berries: 0.4, deer: 0.5, wolf: 0.5, bear: 0.5 };
-// animals that walk about (kept in this.deer, no tile of their own): deer, and the wild predators (2026-11-23 player
+// animals that walk about (kept in this.deer, no tile of their own): deer, and the wild predators (player
 // feedback). A predator is a resource like a deer, but alive (e.live) until units kill it: it wanders, bites units of
 // any player that come close (aggro tiles), follows them up to leash tiles from home, then lies as a carcass to hunt.
 export const PREY = { deer: 1, wolf: 1, bear: 1, abra: 1, yutpa: 1, kraken: 1 };
@@ -48,27 +48,27 @@ export const PRED = {
   bear: { name: tr('Ayı'), hp: 150, atk: 8, rof: 2, spd: 1.5, aggro: 4.5, leash: 8, food: 320 },
 };
 Object.assign(PRED, SERPENTS);   // (the two serpents of the caves, src/sim/lair.js)
-// (owner 2026-11-24 "saldırınca karşılık vermiyor") a hit predator turns on its attacker (foe/foeT, set in
+// (owner "saldırınca karşılık vermiyor") a hit predator turns on its attacker (foe/foeT, set in
 // _applyDamage) for PRED_FOE_T s and chases it up to PRED_FOE_LEASH tiles from home; predators spawn at least
 // PRED_START tiles from every start (less on small maps: N * PRED_START_K)
 export const PRED_FOE_T = 8, PRED_FOE_LEASH = 16, PRED_START = 36, PRED_START_K = 0.22;
 // stand spots per resource tile (deer move: none) and their offsets from the tile centre (sides, then corners)
 const SPOTS = { stone: 4, gold: 4, bor: 4, tree: 3, berries: 3 }, SPOT_R = 6, SPOT_BOX = 8, SPOT_O = [0, 1.3, 1.3, 0, 0, -1.3, -1.3, 0, 1.12, 1.12, 1.12, -1.12, -1.12, -1.12, -1.12, 1.12];
-// hunting (owner 2026-11-23 "önce öldürsün"): a live animal resource (e.alive) is first brought down with spear
+// hunting (owner "önce öldürsün"): a live animal resource (e.alive) is first brought down with spear
 // throws from HUNT_RANGE, one every HUNT_ROF s, ANIMAL_HP throws; only the carcass is gathered
 const HUNT_RANGE = 2.6, HUNT_ROF = 1.1, ANIMAL_HP = 2;
 const ANIM_OF = { tree: 'chop', stone: 'mine', gold: 'mine', bor: 'mine', berries: 'forage', deer: 'forage', wolf: 'forage', bear: 'forage' };
 const PSPEED = { arrow: 14, bullet: 30, stone: 9, cannonball: 14 };
 // lobbed arrows / crossbow bolts: [arc height base, arc height per tile, flight time base s, tiles per s] (see _fire)
-// (2026-11-17 playtest, owner: "the arrows don't fly, they drop": about twice as fast and flatter than the old
+// (playtest, owner: "the arrows don't fly, they drop": about twice as fast and flatter than the old
 // [0.8, 0.3, 0.25, 11] / [0.45, 0.17, 0.18, 14]; a shot over a wall still lobs high enough to clear it)
 const ARROW_ARC = [0.35, 0.11, 0.1, 22], BOLT_ARC = [0.15, 0.05, 0.06, 30];
 const WALL_CLEAR = 3.4, LOB_MAX = 7, LOB_T = 0.42;   // lob over a wall: height to clear above the ground (walls are drawn ~2.7 high), cap, flight time per sqrt(height)
-// unit stances (owner 2026-11-15: a catapult behind the wall walked out of the gate and died): aggressive chases as
+// unit stances (owner: a catapult behind the wall walked out of the gate and died): aggressive chases as
 // before; defensive chases at most DEF_LEASH tiles from where it stood and walks back; hold never moves for an auto
 // fight (only what is in weapon reach). A player's own order is always obeyed.
 export const STANCES = ['aggressive', 'defensive', 'hold'];
-// group formations for a move order (players 2026-11-19: "V and square formations"): kept per soldier in u.form
+// group formations for a move order (players: "V and square formations"): kept per soldier in u.form
 export const FORMATIONS = ['line', 'box', 'wedge'];
 const DEF_LEASH = 5;
 // body radius per class for the idle separation (two infantry stay 0.56 apart as before; siege engines need more room)
@@ -88,19 +88,19 @@ const BG_CELL = 16;   // cell size of the building grid behind _acquire (see _bC
 const FP_KEEP = 64;     // _findPath searches above this many nodes are kept for an identical repeat (see _fpc)
 const FF_MARGIN = 32;   // a group's field reaches this many steps beyond its furthest unit (see _ffSweep)
 const FF_SEG = 64;   // cells of one flow-field route; a unit asks for the next stretch at its end (cheap: the field stays)
-const TRADE_VAL = { food: 1, wood: 1, stone: 1.3, gold: 2, bor: 4 };   // (bor: owner 2026-12-13 "bor madeni pazarda hiç yok"; dear, it is scarce)
+const TRADE_VAL = { food: 1, wood: 1, stone: 1.3, gold: 2, bor: 4 };   // (bor: owner "bor madeni pazarda hiç yok"; dear, it is scarce)
 const BARTER_BONUS = 1.15;   // resource for resource at the market: one step, a bit better than selling then buying
 const TRIBUTE_RES = ['food', 'wood', 'stone', 'gold'];
 // pacing: construction takes 1.6x and every production/research/age queue 1.5x longer (all players alike);
-// since 2026-11-14 (owner meeting) everything is produced 20 % faster: both divided by 1.2
+// (owner meeting) everything is produced 20 % faster: both divided by 1.2
 export const BUILD_TIME_MUL = 1.6 / 1.2;
 export const QUEUE_TIME_MUL = 1.5 / 1.2;
-// players start with this many villagers (owner 2026-11-14: 3 -> 5; AI and multiplayer starts alike)
-export const START_VILLAGERS = 20;   // (owner 2026-11-14: a quick start)
+// players start with this many villagers (owner: 3 -> 5; AI and multiplayer starts alike)
+export const START_VILLAGERS = 20;   // (owner: a quick start)
 // pasture without herders: food / s per sheep (8 sheep 0.32 food/s; a fully worked big farm makes ~3.1 food/s) and the
 // seconds one more sheep takes to grow up to PASTURE_SHEEP
 export const PASTURE_IDLE_RATE = 0.04, PASTURE_GROW_S = 45, PASTURE_SHEEP = 8;
-// Line of sight (owner 2026-11-14: "always see who shoots at you"): soldiers, warships, towers and castles see at
+// Line of sight (owner: "always see who shoots at you"): soldiers, warships, towers and castles see at
 // least 20 % further than the longest weapon range in the game (units with their best range techs, towers in the
 // last age with every tower tech), so no shooter stands outside their sight. Villagers and other buildings keep theirs.
 export const MAX_WEAPON_RANGE = (() => {
@@ -122,7 +122,7 @@ export const unitLos = (type, p) => {
 export const buildingLos = (b, p) => { const d = BUILDINGS[b.type]; const r = d.los + (p && p.mods ? p.mods.blos : 0) + towerAgeBonus(b.type, p ? p.age : 0) + b.size / 2; return b.type === 'tower' || b.type === 'castle' ? Math.max(r, COMBAT_LOS + b.size / 2) : r; };
 // towers hit harder every age (+5 attack per age since playtest 2 (was +3); other attacking buildings +1)
 export const TOWER_AGE_ATK = 5;
-// (owner 2026-11-25, naval rework) the sea is worth fighting for:
+// (owner, naval rework) the sea is worth fighting for:
 // - fish shoals hold more than a berry bush and refill faster (FISH_AMOUNT, FISH_REGEN /s); fishing boats gather
 //   FISH_RATE food/s (a villager on berries 0.4) and carry FISH_CAP
 // - coastal defence: towers and castles reach ships TOWER_SEA_REACH tiles farther and hit them x TOWER_SHIP_MUL
@@ -131,33 +131,33 @@ export const TOWER_SEA_REACH = 4, TOWER_SHIP_MUL = 2.5;
 const SHIP_BONUS = { ship: TOWER_SHIP_MUL };
 // the temple heals own units within this many tiles of its centre (the view draws it when a temple is selected)
 export const TEMPLE_HEAL_R = 7;
-// the healer (Büyücü, owner 2026-11-21): once a second each one heals every wounded friendly living unit within
+// the healer (Büyücü, owner): once a second each one heals every wounded friendly living unit within
 // HEALER_R tiles (centre distance) by HEALER_HP x (1 + the temple heal techs), in combat too; a unit gets at most one
 // healer's heal per second (no stacking). An idle healer walks to a wounded friend she sees and stops HEALER_STOP off.
-export const HEALER_R = 8, HEALER_HP = 2, HEALER_STOP = 5;   /* (owner 2026-11-22: 5 was "çok dar") */
-// (owner 2026-11-23) the healer grows with her owner's age: in the Stone Age she heals ONE friend (the most hurt within
+export const HEALER_R = 8, HEALER_HP = 2, HEALER_STOP = 5;   /* (owner: 5 was "çok dar") */
+// (owner) the healer grows with her owner's age: in the Stone Age she heals ONE friend (the most hurt within
 // r: lowest hp share, then lowest id), from the Bronze Age everyone wounded within r; r and hp/s grow per age (HEALER_R =
 // the widest, HEALER_HP = the Stone Age rate). hp is before the temple techs and rounded after them.
 export const HEALER_AGE = [{ r: 6, hp: 2, one: true }, { r: 6, hp: 3 }, { r: 7, hp: 4 }, { r: 8, hp: 5 }, { r: 8, hp: 6 }];
 export const healerStats = age => HEALER_AGE[Math.max(0, Math.min(HEALER_AGE.length - 1, age | 0))];
 export const healerRate = p => { const s = healerStats(p ? p.age : 0); return Math.round(s.hp * (1 + ((p && p.mods && p.mods.heal) || 0))); };
-// (owner 2026-11-24) from the Bronze Age the healer also casts a magic bolt (an arrow projectile marked magic) at the
+// (owner) from the Bronze Age the healer also casts a magic bolt (an arrow projectile marked magic) at the
 // nearest foe within r every HEALER_BOLT_ROF s: one target in the Bronze Age, from the Middle Ages it splashes spl
 // tiles (half damage). Modest damage: she stays a support unit. Index = age; null = no attack.
 export const HEALER_BOLT = [null, { atk: 4, r: 6 }, { atk: 5, r: 6, spl: 1.2 }, { atk: 6, r: 6.5, spl: 1.5 }, { atk: 7, r: 7, spl: 1.8 }], HEALER_BOLT_ROF = 2;
 export const healerBolt = age => HEALER_BOLT[Math.max(0, Math.min(HEALER_BOLT.length - 1, age | 0))];
 const healerStop = r => Math.min(HEALER_STOP, r - 1.5);
-// the castle shoots a volley at up to this many targets every 2 s, its attack +4 per age (2026-11-17 playtest)
+// the castle shoots a volley at up to this many targets every 2 s, its attack +4 per age (playtest)
 export const CASTLE_VOLLEY = 3, CASTLE_AGE_ATK = 4;
 // from the Gunpowder Age on, towers fire cannonballs (with their splash) instead of arrows
-export const TOWER_CANNON_AGE = 99;   // (2026-12-13, Turkish myth: no gunpowder, towers shoot arrows in every age)
+export const TOWER_CANNON_AGE = 99;   // (Turkish myth: no gunpowder, towers shoot arrows in every age)
 // a building queues as many units as the player can pay for (paid when queued); this only stops runaway queues
 export const TRAIN_QUEUE_MAX = 100;
 // garrison shelter capacity for the Town Bell (villagers hide inside and are safe from attacks)
 // (owner 2026-12-17 "oduncu köylü ve madenci köylü zili çalınca şehir merkezine sığınmıyor": the Town Center held 20, the
 // first 20 workers filled it and the rest waited at the door; it now takes every worker. Castle and tower keep theirs.)
 export const SHELTER_CAP = { towncenter: Infinity, castle: 15, tower: 5 };
-// wood in one tree (owner 2026-12-12: a pine 300, the round tree 200; was 800 for every tree since 2026-11-12)
+// wood in one tree (owner: a pine 300, the round tree 200; was 800 for every tree)
 export const TREE_WOOD = 200, PINE_WOOD = 300;
 // pine or round tree for a tree on tile (tx, tz): pines mostly up high, round trees mostly low, a slow seeded noise
 // turns whole stands to the other kind (integer hashes only: the same on every client). The renderer draws the kind
@@ -189,7 +189,7 @@ export function effectiveRange(kind, type, p) {
   if (!d || !(d.range > 0)) return 0;
   const mod = (m && m.range && m.range[d.cls]) || 0;
   if (d.cls === 'siege') return Math.max(d.range, effectiveRange('building', 'tower', p)) + mod;
-  // (owner 2026-12-11: "gemilerin menzilleri kulelerle aynı olmalı") warships reach at least as far as the owner's tower
+  // (owner: "gemilerin menzilleri kulelerle aynı olmalı") warships reach at least as far as the owner's tower
   if (d.cls === 'ship') return Math.max(d.range, effectiveRange('building', 'tower', p)) + mod;
   return d.range + mod;
 }
@@ -208,9 +208,9 @@ export const LEFT_DEFEAT_S = 60;
 export const isOpenOrder = (q) => !!q && (q.type === 'gather' || q.type === 'fish' || (q.type === 'move' && !!q.pat));
 export const unitOrderKey = (o) => !o ? '' : (o.type || '') + ':' + (o.targetId ?? '') + ':' + (o.x != null ? (o.x | 0) : '') + ',' + (o.z != null ? (o.z | 0) : '');
 const MOVE_ENEMY_GAP = 14, MOVE_UNIT_GAP = 10, MOVE_HIT_T = 10;
-// peace time choices in minutes (0 = none; owner approved 2026-11-29)
+// peace time choices in minutes (0 = none; owner approved)
 export const PEACE_OPTS = [0, 10, 20, 30, 45];
-// (owner 2026-11-30) game speed: gathering and production (training, building, research, age-ups) for every player,
+// (owner) game speed: gathering and production (training, building, research, age-ups) for every player,
 // the AI included; combat and movement are unchanged. 1 = normal (the speed before this option).
 export const ECO_SPEEDS = [0.5, 0.75, 1, 1.5, 2];
 const rotQ = v => (Number.isInteger(v) ? v & 3 : 0);
@@ -218,7 +218,7 @@ const _strH = new Map();
 function strHash(s) { let h = _strH.get(s); if (h !== undefined) return h; h = 2166136261; const t = String(s); for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); h >>>= 0; _strH.set(s, h); return h; }
 // run-length code for small-valued grids (team vision): flat [value, count, value, count, ...]
 function rleEncode(g) { const out = []; let i = 0; while (i < g.length) { const v = g[i]; let n = 1; while (i + n < g.length && g[i + n] === v) n++; out.push(v, n); i += n; } return out; }
-// compact save helpers (2026-11-13, maps up to 512: a save was ~14 MB): heights as base64 Int16 (x1000),
+// compact save helpers (maps up to 512: a save was ~14 MB): heights as base64 Int16 (x1000),
 // plain trees as short arrays IN PLACE in the entity list (the entity order is part of the simulation)
 const TREE_KEYS = 'id,kind,type,owner,x,z,rot,hp,maxHp,dead,amount,maxAmount,variant,scale';
 function b64FromBytes(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
@@ -269,7 +269,7 @@ const MAP_P = {
   river: { base: 0.45, amp: 2.2, mt: 0.63, mg: 45, mc: 5, lt: 0.33, lg: 30, river: true, pi: 9, po: 16, fs: 0.2, vt: 0.6 },
   continent: { base: 0.5, amp: 2.0, mt: 0.66, mg: 40, mc: 5, lt: 0.28, lg: 30, pi: 12, po: 20, fs: 0.2, vt: 0.6, shape: 'continent', border: true },
   highlands: { base: 0.8, amp: 2.0, mt: 0.66, mg: 45, mc: 5, lt: 0.2, lg: 30, ridge: true, pi: 9, po: 16, fs: 0.24, vt: 0.6 },
-  // (owner 2026-12-11: map scripts, one landscape each) nile: a green river valley through open desert with mesas
+  // (owner: map scripts, one landscape each) nile: a green river valley through open desert with mesas
   valley: { base: 1, amp: 0, mt: 9, mg: 0, mc: 0, lt: 0, lg: 0, pi: 9, po: 16, fs: 0, vt: 9 },
   nile: { base: 0.8, amp: 0, mt: 9, mg: 0, mc: 0, lt: 0, lg: 0, pi: 9, po: 16, fs: 0.1, vt: 9 },
   mountains: { base: 1, amp: 0, mt: 9, mg: 0, mc: 0, lt: 0, lg: 0, pi: 9, po: 16, fs: 0, vt: 9 },
@@ -333,7 +333,7 @@ export class Game {
     this.fogVersion = 0; this._fogT = 0; this._winT = 2; this._uaT = 0; this._uaLast = -1e9; this._uaX = null; this._uaZ = 0; this._popWarnT = 0;
     const N = this.cfg.mapSize;
     this.fog = new Uint8Array(N * N);
-    if (this.cfg.fog === 'explored') this.fog.fill(1);   // (explored map, owner 2026-11-15: the land is known from the start)
+    if (this.cfg.fog === 'explored') this.fog.fill(1);   // (explored map, owner: the land is known from the start)
     this.resAt = new Int32Array(N * N);
     this._bAt = new Array(N * N).fill(null);
     this._bFogVer = 1;
@@ -346,7 +346,7 @@ export class Game {
     this.ais = [];
     for (const p of this.players) if (p.isAI && !this.cfg.tutorial) { try { this.ais.push(new AIController(this, p.id, p.difficulty || this.cfg.difficulty)); } catch (err) { console.error('AI init', err); } }
     const noQuests = { list: [], update() {}, serialize() { return null; }, load() {} };
-    // (owner 2026-11-20: the quests are gone - the story tutorial teaches the game now; no hidden rewards either)
+    // (owner: the quests are gone - the story tutorial teaches the game now; no hidden rewards either)
     if (this.mp || !this.cfg.tutorial) this.quests = noQuests;
     else try { this.quests = new TutorialSystem(this); if (!saved) this.quests.setup(); } catch (err) {
       // a broken tutorial falls back to a normal game (win check and AI back on) instead of one that can never end
@@ -540,7 +540,7 @@ export class Game {
     if (!MAP_P[mt]) mt = 'river';
     cfg.mapType = mt;
     if (mt === 'nile' && (!cfg.climate || cfg.climate === 'random')) cfg.climate = 'nile';
-    // (owner 2026-12-11: towns must not always sit in the same corners) script maps place single-player towns as
+    // (owner: towns must not always sit in the same corners) script maps place single-player towns as
     // 0 A.D. does (playerPlacementCircle): on a circle round the centre, turned by a seeded angle, its radius and
     // each town's spot nudged a little - opponents still face each other across the map
     const useScript = !cfg.tutorial;   // every map type is built by the new map scripts (src/sim/mapscript.js)
@@ -550,7 +550,7 @@ export class Game {
         const an = a0 + order[i] * 1.5708 + (hsh(seed, 3110 + i, 7) - 0.5) * 0.5, r = rr * (0.9 + hsh(seed, 3120 + i, 7) * 0.2);
         starts[i] = [Math.max(24, Math.min(N - 24, Math.round(N / 2 + dcos(an) * r))), Math.max(24, Math.min(N - 24, Math.round(N / 2 + dsin(an) * r)))];
       }
-      // (owner 2026-12-12) the main menu's village sits a seeded few tiles off the middle, so the map's edge never
+      // (owner) the main menu's village sits a seeded few tiles off the middle, so the map's edge never
       // shows behind it (same small map, nothing more to load); its rival keeps its far spot
       if (cfg.demo) { const a = hsh(seed, 3130, 7) * 6.2832, d = N * (0.03 + hsh(seed, 3131, 7) * 0.05); starts[0] = [Math.round(N / 2 + dcos(a) * d), Math.round(N / 2 + dsin(a) * d)]; }
       for (let i = 0; i < np; i++) startByPid[i] = starts[i];
@@ -558,7 +558,7 @@ export class Game {
     const P = MAP_P[mt], riv = mt === 'river', SEA = -1.3, H = N / 2;
     const sstep = (a, b, x) => { let t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     // non-river plateaus: per start, the inner radius stays clear of the map border (sea border must not cut it)
-    // (the flat settling ground around a start: 1.7x since 2026-11-13, sized for the bigger buildings and a town around them)
+    // (the flat settling ground around a start: 1.7x, sized for the bigger buildings and a town around them)
     const plat = starts.map(s => { const bd = Math.min(s[0], s[1], N - s[0], N - s[1]); const pi = Math.max(6, Math.min(Math.round(P.pi * 1.7), bd - 4)); return [s[0], s[1], pi, pi + (P.shape ? 6 : Math.round((P.po - P.pi) * 1.7))]; });   // (sea maps: a short blend, the sea comes close)
     // shape mask: 0 = keep terrain, 1 = open sea
     const shape = !P.shape ? null : P.shape === 'continent' ? (vx, vz) => {
@@ -570,12 +570,12 @@ export class Game {
     } : (() => { // islands: low-frequency fbm with edge falloff, thresholded at a fixed quantile (stable land share)
       const iq = new Float32Array(V * V);
       for (let vz = 0; vz < V; vz++) for (let vx = 0; vx < V; vx++) iq[vz * V + vx] = fbm(vx / N * 4 + 600, vz / N * 4 + 600, seed + 6) - (1 - sstep(0, 0.14, Math.min(vx, vz, N - vx, N - vz) / N)) * 0.3;
-      // ~36 % land overall (2026-11-25: was 44 %, the sea looked token): the start plateaus count first, the threshold is the quantile of the rest
+      // ~36 % land overall (was 44 %, the sea looked token): the start plateaus count first, the threshold is the quantile of the rest
       const out = []; for (let vz = 0; vz < V; vz++) for (let vx = 0; vx < V; vx++) if (!plat.some(s => dhypot(vx - s[0], vz - s[1]) < (s[2] + s[3]) / 2)) out.push(iq[vz * V + vx]);
       out.sort((a, b) => b - a); const thr = out[Math.max(0, Math.min(out.length - 1, Math.round(V * V * 0.36) - (V * V - out.length)))] ?? 9;
       return (vx, vz) => 1 - sstep(thr - 0.03, thr + 0.03, iq[vz * V + vx]);
     })();
-    // (owner 2026-12-11: "çık şu eski harita mantığından") every game draws its own mix of landforms from the seed:
+    // (owner: "çık şu eski harita mantığından") every game draws its own mix of landforms from the seed:
     // rivers crossing at any angle and winding, mountain ranges with passes, lakes. The start grounds are flattened
     // afterwards as before and _mapConnect still links every start, so no one is boxed in.
     const FX = [];
@@ -605,7 +605,7 @@ export class Game {
       if (l < P.lt) h -= (P.lt - l) * P.lg;
       if (P.ridge) { // winding ridges along a noise contour, broken by passes
         const rr = 1 - Math.abs(fbm(vx / N * 3.5 + 700, vz / N * 3.5 + 700, seed + 7) - 0.5) * 2;
-        // (2026-11-13: lower, softer ridges with more and wider passes - they stood like walls and boxed starts in)
+        // (lower, softer ridges with more and wider passes - they stood like walls and boxed starts in)
         if (rr > 0.9) h += Math.min(3.6, (rr - 0.9) * 45) * sstep(0.42, 0.58, vn(vx / N * 8 + 800, vz / N * 8 + 800, seed + 8));
       }
       if (NL) {
@@ -631,7 +631,7 @@ export class Game {
       if (shape) h += (SEA - h) * shape(vx, vz);
       if (riv) {
         const ds = sDist(vx, vz);
-        // (river start ground widened 1.7x with the bigger buildings, 2026-11-13: 9..16 -> 15..27)
+        // (river start ground widened 1.7x with the bigger buildings: 9..16 -> 15..27)
         if (ds < 27) { let t = Math.max(0, Math.min(1, (ds - 15) / 12)); t = t * t * (3 - 2 * t); h = 1.0 + (h - 1.0) * t; }
       } else {
         let t = 1; const pn = P.shape ? 1 + (fbm(vx / N * 9 + 900, vz / N * 9 + 900, seed + 9) - 0.5) * 0.7 : 1; for (const s of plat) { const d = dhypot(vx - s[0], vz - s[1]) * pn; if (d < s[3]) t = Math.min(t, sstep(s[2], s[3], d)); }
@@ -642,7 +642,7 @@ export class Game {
       if (h >= -0.02 && h < 0.2) h = 0.2;
       heights[vz * V + vx] = h;
     }
-    // (islands, owner 2026-11-25: no land link between players at all - war there is by ship only)
+    // (islands, owner: no land link between players at all - war there is by ship only)
     if (SCR) this.map.outer = SCR({ N, V, seed, starts: starts.slice(0, na), heights, tiles, vn, fbm, sstep });   // (outer: the world beyond the edge, view only, not saved)
     else if (mt === 'islands') { this._mapSeparate(heights, N, starts.slice(0, na), SEA); this._mapBalanceIslands(heights, N, starts.slice(0, na), SEA, seed, fbm); }
     else this._mapConnect(heights, N, starts.slice(0, na), seed, hsh);
@@ -669,11 +669,11 @@ export class Game {
     }
     if (cand.length && P.fs > 0) {
       cand.sort((a, b) => a - b);
-      // (solid groves since 2026-11-14: the grass lanes below cut ~1/5 of it, so the tree count stays about as before)
+      // (solid groves: the grass lanes below cut ~1/5 of it, so the tree count stays about as before)
       const thr = cand[Math.min(cand.length - 1, Math.floor(cand.length * (1 - P.fs)))];
       for (let k = 0; k < N * N; k++) if (fv[k] > -5 && fv[k] >= thr) { grassV[k] = tiles[k]; tiles[k] = 6; }
     }
-    // groves, not one mass (owner 2026-11-14: nearly all the wood stood as one solid block by his base): the forest
+    // groves, not one mass (owner: nearly all the wood stood as one solid block by his base): the forest
     // is cut along the edges of jittered Voronoi cells (GC tiles apart) by grass lanes about GW tiles wide, so every
     // wood is a copse of at most ~GC*GC tiles with open land between them (seeded hash only, no rand())
     if (!SCR) {
@@ -707,7 +707,7 @@ export class Game {
       if (bx < 0) continue;
       for (let dz = -GR; dz <= GR; dz++) for (let dx = -GR; dx <= GR; dx++) { const tx = Math.round(bx + dx), tz = Math.round(bz + dz); if (tx < 2 || tz < 2 || tx >= N - 2 || tz >= N - 2 || dhypot(dx, dz) > GR) continue; const t = tiles[tz * N + tx]; if ((t === 0 || t === 1) && aDist(tx + .5, tz + .5) >= FC0) { grassV[tz * N + tx] = t; tiles[tz * N + tx] = 6; } }
     }
-    // forests come in groups (owner 2026-11-14: lone trees scattered round his base kept a 12x12 farm out): a forest
+    // forests come in groups (owner: lone trees scattered round his base kept a 12x12 farm out): a forest
     // bit of fewer than FMIN touching tiles goes back to grass; the forest tiles left are solid wood (see below)
     {
       const FMIN = 8, lab = new Uint8Array(N * N), q = new Int32Array(N * N);
@@ -718,7 +718,7 @@ export class Game {
         if (t < FMIN) for (let k = 0; k < t; k++) tiles[q[k]] = grassV[q[k]];
       }
     }
-    // (owner 2026-12-11: "dümdüz bir şey istemiyorum") rolling land: after the tiles are set, open land gets hills and
+    // (owner: "dümdüz bir şey istemiyorum") rolling land: after the tiles are set, open land gets hills and
     // dips (broad swells plus smaller knolls), never on water, coast or rock and fading out around the town grounds, so
     // the tile layout and every start stay as they were; only the ground itself is no longer a table
     if (!cfg.tutorial && !SCR) {
@@ -744,7 +744,7 @@ export class Game {
       if (isSpec) { p.spectator = true; p.team = 0; }
       this._mods(p); this.players.push(p);
     }
-    // (owner 2026-12-12: "tüm dünyanın oksijenini biz sağlıyoruz") forest covers at most 12% of the land: past that,
+    // (owner: "tüm dünyanın oksijenini biz sağlıyoruz") forest covers at most 12% of the land: past that,
     // whole woods go back to grass, picked by a slow seeded noise (lowest first) so no holes are punched in a wood
     {
       let landN = 0; const fo = [];
@@ -761,7 +761,7 @@ export class Game {
     for (let tz = 1; tz < N - 1; tz++) for (let tx = 1; tx < N - 1; tx++) {
       const t = tiles[tz * N + tx]; const r = this.rand();
       if (sDist(tx + 0.5, tz + 0.5) < 10) continue;
-      // (solid groves; no lone trees on open grass anywhere since 2026-11-14 - r is still drawn, one per tile as before)
+      // (solid groves; no lone trees on open grass anywhere - r is still drawn, one per tile as before)
       if (t === 6 && r >= 0) this._addRes('tree', tx, tz, 80);
     }
     // (start resources keep clear of the town centre and leave room to build camps next to them: none within TCR of
@@ -772,7 +772,7 @@ export class Game {
       if (type !== 'deer') return clump(type, cx, cz, n, rad, amount);
       let placed = 0; for (let k = 0; k < n * 8 && placed < n; k++) { const tx = Math.round(cx + (this.rand() * 2 - 1) * rad), tz = Math.round(cz + (this.rand() * 2 - 1) * rad); if (land(tx, tz) && tDist(tx + 0.5, tz + 0.5) > TCR) { this._addRes(type, tx, tz, amount); placed++; } } return placed;
     };
-    // One compact clump (owner 2026-11-14: mines looked like scattered pebbles): it starts on the free tile nearest
+    // One compact clump (owner: mines looked like scattered pebbles): it starts on the free tile nearest
     // (cx, cz) within rad and grows one tile at a time onto the free side neighbour that touches the most tiles of
     // the clump (seeded rand breaks ties), so the tiles touch each other with no gaps and read as one deposit / grove.
     const clump = (type, cx, cz, n, rad, amount) => {
@@ -806,7 +806,7 @@ export class Game {
       const put = (type, a, d, n, rad, amount) => { d += RD; let q = at(a, d), got = cluster(type, q[0], q[1], n, rad, amount); for (let k = 1; k < 8 && got < (n + 1 >> 1); k++) { q = at(a + k * 0.8, Math.max(8.5 + RD, d - k * 0.6)); got += cluster(type, q[0], q[1], n - got, rad, amount); } };
       put('stone', 0, 11, 4, 1.6, 350);
       put('gold', 1.6, 12, 4, 1.6, 350);
-      put('berries', 3.1, 9, 3, 1.5, 800);   // (owner 2026-11-15: 800 food a bush, three bushes)
+      put('berries', 3.1, 9, 3, 1.5, 800);   // (owner: 800 food a bush, three bushes)
       put('tree', 4.4, 10.5, 14, 3, 80);
       put('deer', 5.4, 11, 4, 2.5, 110);
     }
@@ -824,7 +824,7 @@ export class Game {
     }
     // Ergenekon: the valley inside the ring is worth fighting for - a gold, a stone and a berry patch per town
     if (mt === 'ergenekon') { const a0 = this.rand() * 6.283, n = Math.max(2, na); for (let k = 0; k < n * 3; k++) { const a = a0 + k / (n * 3) * 6.283, d = N * (0.08 + this.rand() * 0.05); cluster(['gold', 'stone', 'berries'][k % 3], N / 2 + dcos(a) * d, N / 2 + dsin(a) * d, k % 3 === 2 ? 3 : 5, 2.5, k % 3 === 2 ? 800 : 500); } }
-    // wild predators (2026-11-23): wolf packs of 2-3 and lone bears, few, on land near trees and far from every start
+    // wild predators : wolf packs of 2-3 and lone bears, few, on land near trees and far from every start
     {
       const nearTree = (x, z) => { for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const X = x + i, Z = z + j; if (X < 0 || Z < 0 || X >= N || Z >= N) continue; const id = this.resAt[Z * N + X]; if (id) { const r = this.entities.get(id); if (r && r.type === 'tree') return true; } } return false; };
       let packs = this.cfg.tutorial ? 0 : Math.max(1, Math.round(N / 64)), bears = this.cfg.tutorial ? 0 : Math.max(1, Math.round(N / 96));
@@ -836,7 +836,7 @@ export class Game {
         else { this._addRes('bear', cx, cz, PRED.bear.food); bears--; }
       }
     }
-    // bor (2026-12-13, the titans' fuel; "Dünya rezervlerinin %73'ü bizde"): a small deposit by every start and a few
+    // bor (the titans' fuel; "Dünya rezervlerinin %73'ü bizde"): a small deposit by every start and a few
     // bigger contested ones far from all starts. Drawn from its own seeded stream (the main one is restored after), so
     // every older map keeps its exact layout.
     {
@@ -861,7 +861,7 @@ export class Game {
       if (this.cfg.mapType === 'highlands' || this.cfg.mapType === 'river' || this.cfg.mapType === 'mountains' || this.cfg.mapType === 'ergenekon') this._ensureOpenExits(live);
     }
     // no stray trees: a tree with fewer than two others touching it (left by a pass cut through a grove, or a start
-    // clump squeezed by water) goes (2026-11-14, owner: no lone trees on open grass)
+    // clump squeezed by water) goes (owner: no lone trees on open grass)
     for (const e of [...this.entities.values()]) {
       if (e.kind !== 'resource' || e.type !== 'tree') continue;
       const x = e.x | 0, z = e.z | 0; let nb = 0;
@@ -873,7 +873,7 @@ export class Game {
       if (p.spectator) continue;
       const ts = BUILDINGS.towncenter.size, h = ts / 2;   // (centred on the start)
       const b = this._addBuilding('towncenter', p.id, Math.round(p.startX - h), Math.round(p.startZ - h), true);
-      // (owner 2026-11-20, like the capitol in Empire Earth: every side knows from the first second where each
+      // (owner, like the capitol in Empire Earth: every side knows from the first second where each
       // starting town center stands. What goes on there stays in the fog until someone goes to look: units are
       // never shown in the fog and the view keeps the look it had when last in sight - src/render/entities.js)
       b.known = 1;
@@ -1336,7 +1336,7 @@ export class Game {
     if (type === 'farm') b.farm = b.size >= 9 ? { stage: 0, growth: 0, plots: Array.from({ length: FARM_SLOTS }, () => ({ g: 0, s: 0 })), w: new Array(FARM_SLOTS).fill(0) } : { stage: 0, growth: 0 };
     if (type === 'pasture') b.pasture = { sheep: 3, g: 0 };
     // map.blocked: 1 solid, 3 open (farm, pasture), 10 + owner a gate, 2 an unfinished foundation (owner meeting
-    // 2026-11-14: foundations block nobody until they are finished; placement still refuses every non-zero tile)
+    // foundations block nobody until they are finished; placement still refuses every non-zero tile)
     const bv = done ? this._solidV(b) : (this._solidV(b) === 3 ? 3 : 2);
     if (type === 'dock') this._navBlockDock(b, bv, bv === 2); else this._block(b, bv, bv === 2);   // (2 on free ground changes nobody's way: no flow-field rebuild)
     if (type !== 'dock' && type !== 'wall' && type !== 'gate') this._flatten(b);   // a level foundation
@@ -1374,7 +1374,7 @@ export class Game {
       this._navMode = nm; this._airMode = am;
     }
   }
-  // A foundation levels the ground under it (owner 2026-11-13): the footprint's corners take their average
+  // A foundation levels the ground under it (owner): the footprint's corners take their average
   // height and a one-vertex ring around eases into the land. Part of the simulation (map.heights is saved and the
   // same on every client); the view redraws that patch on the 'terrain' event.
   _flatten(b) {
@@ -1600,7 +1600,7 @@ export class Game {
     const d = kind === 'unit' ? UNITS[id] : kind === 'building' ? BUILDINGS[id] : TECHS[id];
     if (!d || d.age > p.age || (d.civ && d.civ !== p.civ)) return false;   // (a people's own soldiers, src/sim/kut.js)
     if (kind === 'tech' && p.techs.has(id)) return false;
-    if (kind === 'unit' && ((d.reqTech && !p.techs.has(d.reqTech)) || (d.upgradedBy && p.techs.has(d.upgradedBy)))) return false;   // (final-form lines, owner 2026-11-24)
+    if (kind === 'unit' && ((d.reqTech && !p.techs.has(d.reqTech)) || (d.upgradedBy && p.techs.has(d.upgradedBy)))) return false;   // (final-form lines, owner)
     return true;
   }
   unitsOf(owner) { return this.units.filter(u => u.owner === owner && !u.dead); }
@@ -1609,7 +1609,7 @@ export class Game {
     if (!e || e.hid) return false;   // (hid: the Kraken below, src/sim/kraken.js)
     if (this.reveal || (this.players[this.me] && this.players[this.me].spectator)) return true; if (e.owner === this.me || this.isAlly(e.owner, this.me)) return true;
     if (e.revT !== undefined && this.time - e.revT < 4 && !e.dead && (e.revO === this.me || this.isAlly(e.revO, this.me))) return true;
-    // (owner 2026-11-20) a rival's building plan - a foundation nobody has started on - is shown only to its own side
+    // (owner) a rival's building plan - a foundation nobody has started on - is shown only to its own side
     if (e.kind === 'building' && !e.done && !(e.progress > 0)) return false;
     if (e.known && e.kind === 'building') return true;   // a starting town center: its place is known to all
     const N = this.map.size, tx = Math.min(N - 1, Math.max(0, e.x | 0)), tz = Math.min(N - 1, Math.max(0, e.z | 0)), f = this.fog[tz * N + tx];
@@ -1626,7 +1626,7 @@ export class Game {
   }
   tradeRate(sell, buy, owner = 0) {
     if (!TRADE_VAL[sell] || !TRADE_VAL[buy] || sell === buy) return 0; const p = this.players[owner], k = 0.7 * (1 + (p ? p.mods.trade : 0));
-    // barter (neither side gold, owner playtest 2026-11-14): priced like selling for gold and buying back, as one
+    // barter (neither side gold, owner playtest): priced like selling for gold and buying back, as one
     // step 15 % better (100 wood -> 56 food; was 70, cheaper than going through gold)
     if (sell !== 'gold' && buy !== 'gold') return Math.round(100 * TRADE_VAL[sell] / TRADE_VAL[buy] * k * k * BARTER_BONUS);
     return Math.round(100 * TRADE_VAL[sell] / TRADE_VAL[buy] * k);
@@ -1637,7 +1637,7 @@ export class Game {
     const amt = this.tradeRate(sell, buy, owner); if (!amt || p.res[sell] < 100) return false;
     p.res[sell] -= 100; p.res[buy] += amt; return true;
   }
-  // ---- tribute (owner playtest 2026-11-14: his ally ran out of wood): send resources to an ally, no fee.
+  // ---- tribute (owner playtest: his ally ran out of wood): send resources to an ally, no fee.
   // amount is capped at what the sender has; refused for enemies, oneself, defeated / gone players.
   canTribute(from, to, res, amount) {
     const a = this.players[from], b = this.players[to];
@@ -1684,7 +1684,7 @@ export class Game {
     if (type === 'dock') return this._navCanPlaceDock(tx, tz, ignore) && !this.buildings.some(b => !b.dead && b !== ignore && b.type === 'dock' && tx < b.tx + b.size && tx + size > b.tx && tz < b.tz + b.size && tz + size > b.tz);
     // a gate may replace a finished own wall segment
     if (type === 'gate' && owner != null && !ignore && this._wallToGate(tx, tz, owner)) return true;
-    // walls, gates and towers may also stand in shallow water (owner 2026-11-15: land units wade the shallows, so a
+    // walls, gates and towers may also stand in shallow water (owner: land units wade the shallows, so a
     // wall line that met a ford or a shore left a way round its end that could not be closed); deep water never
     for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
       const cx = tx + i, cz = tz + j, k = cz * N + cx, t = m.tiles[k];
@@ -1791,7 +1791,7 @@ export class Game {
       }
     }
     // animals too: since hunting (a carcass never moves) a deer / wolf / bear left inside a finished footprint could
-    // never be reached again, and gatherers sent to it stood idle forever (sim-smoke 2026-11-23)
+    // never be reached again, and gatherers sent to it stood idle forever (sim-smoke)
     for (const a of this.deer) {
       if (a.dead) continue;
       const ax = a.x | 0, az = a.z | 0;
@@ -1841,7 +1841,7 @@ export class Game {
   // after a build job: next queued order, else the nearest unfinished own foundation (<=14 tiles), else resume previous gather task, else idle
   _nextBuild(u, o) {
     const res = o && o.resume ? o.resume : null;
-    // a wall / gate line is one job (owner 2026-11-15: a builder on a wall left it for a Shift-queued tower): while
+    // a wall / gate line is one job (owner: a builder on a wall left it for a Shift-queued tower): while
     // pieces of the same line are unfinished, the builder goes on with them before the queued orders
     if (u.queue.length && o && o.line && !u.queue.some(q => q.type === 'build' && q.line === o.line)) {
       let lb = null, ld = 1e9;
@@ -1900,7 +1900,7 @@ export class Game {
     this.events.emit('buildingRot', { e: b });
     return true;
   }
-  // ---- moving a finished building (owner approved 2026-11-29: instant, no cost, keeps hp/queue/garrison/rally)
+  // ---- moving a finished building (owner approved: instant, no cost, keeps hp/queue/garrison/rally)
   canMoveBuilding(owner, id) {
     const b = this.entities.get(id);
     return !!b && b.kind === 'building' && !b.dead && !!b.done && b.owner === owner && !NO_MOVE.has(b.type) && !(b.garrison && b.garrison.length);   // (a full building would carry its garrison across the map)
@@ -1981,7 +1981,7 @@ export class Game {
     u.explore = true; u.exploreT = this.time + 1.5;
     return true;
   }
-  // Shift-queue (playtest 2026-11-14): an open-ended order (gathering: trees, farms, endless mines...; trade runs;
+  // Shift-queue (playtest): an open-ended order (gathering: trees, farms, endless mines...; trade runs;
   // fishing; patrols) never finishes on its own, so nothing queued behind it would ever run. Queuing behind one ends it now
   // (queued open-ended orders are dropped the same way); a villager walking to drop off a load delivers it first.
   _setOrder(u, o, queue) {
@@ -2018,7 +2018,7 @@ export class Game {
     const us = this._live(ids); if (!us.length) return false;
     const N = this.map.size; x = Math.min(N - 1.01, Math.max(1, x)); z = Math.min(N - 1.01, Math.max(1, z));
     const air = us.filter(u => !u.naval && this._flies(u)), land = us.filter(u => !u.naval && !air.includes(u)), sea = us.filter(u => u.naval);
-    // mixed land army: move together at the slowest military unit's speed (owner 2026-12-02)
+    // mixed land army: move together at the slowest military unit's speed (owner)
     // (only for players' own selections: AI pushes and hunts keep each unit's own speed, the AI groups its army itself)
     let vmax = 0;
     const foot = land.concat(air);   // (a flying titan keeps with the army it is sent with)
@@ -2399,7 +2399,7 @@ export class Game {
     if (alt) { o.targetId = alt.id; u.targetId = alt.id; u.sheltered = alt.id; u.path = null; u.pk = null; o.fail = 0; return; }
     o.wait = 1; o.wt = 0; u.state = 'idle'; u.anim = 'idle';
   }
-  // Town bell (2026-11-26; garrison inside 2026-11-27): first press sends all villagers to garrison inside the nearest
+  // Town bell (garrison inside): first press sends all villagers to garrison inside the nearest
   // own shelter building (Town Center, Castle, Tower) and saves their tasks; second press ungarrisons everyone next to
   // their shelter and returns them to their previous task. MP-safe (owner forced in execCommand).
   cmdTownBell(owner) {
@@ -2501,7 +2501,7 @@ export class Game {
     const p = this.players[b.owner];
     if (!BUILDINGS[b.type].researches.includes(techId) || !this.isUnlocked(b.owner, 'tech', techId) || p.pending.includes(techId) || !this.canAfford(b.owner, d.cost)) return false;
     // several buildings of this type: a busy one hands the research to the idle / least busy one (lowest id on a tie),
-    // so techs run in parallel (2026-11-24 player report: "3 banks, all upgrades queue on one bank")
+    // so techs run in parallel (player report: "3 banks, all upgrades queue on one bank")
     if (b.queue.length) {
       const b0 = b;
       for (const o of this.buildings) if (o.owner === b0.owner && o.type === b0.type && o.done && !o.dead && (o.queue.length < b.queue.length || (o.queue.length === b.queue.length && o.id < b.id))) b = o;
@@ -2669,7 +2669,7 @@ export class Game {
     this.events.emit('notify', { text: tr('{0} (geliştirici modu)', tr(ageName(age, p.civ))), type: 'good' });
     return true;
   }
-  // developer mode test tools (owner 2026-12-13: "test sürümü için her şeyi hemen yapabileceğim seçenekler"), single player only:
+  // developer mode test tools (owner: "test sürümü için her şeyi hemen yapabileceğim seçenekler"), single player only:
   // devFast: the player's buildings go up at once and train / research / age up 60x faster
   devSetFast(on) { if (!this.cfg.dev) return false; this.devFast = !!on; return true; }
   // every tech the player's age allows and some building can research, at once (pending ones leave their queues)
@@ -2704,7 +2704,7 @@ export class Game {
     const b = this.entities.get(buildingId); if (!b || b.dead || b.type !== 'towncenter' || !b.done) return false;
     if (!this.canAgeUp(b.owner).ok) return false;
     const p = this.players[b.owner], a = AGES[p.age + 1];
-    // (owner 2026-11-14: the age-up goes to the FRONT of the queue; a unit in training keeps its progress and goes on afterwards)
+    // (owner: the age-up goes to the FRONT of the queue; a unit in training keeps its progress and goes on afterwards)
     this._pay(b.owner, a.cost); const got = p.isAI && !picks ? aiPicks(this.cfg.seed, p.id, a.id, p.civ) : cleanPicks(picks, a.id, p.civ || 'turk');
     b.queue.unshift({ kind: 'age', id: a.id, t: 0, total: a.time, ...(got.length ? { picks: got } : {}) }); p.ageProgress = 0;
     this.events.emit('ageUpStart', { owner: b.owner }); return true;
@@ -2741,7 +2741,7 @@ export class Game {
     else if (q.kind === 'tech') { this._refund(owner, TECHS[q.id].cost); const i = p.pending.indexOf(q.id); if (i >= 0) p.pending.splice(i, 1); }
     else if (q.kind === 'age') { this._refund(owner, AGES[q.id].cost); p.ageProgress = 0; }
   }
-  setRally(buildingId, x, z, targetId = null) { const b = this.entities.get(buildingId); if (!b || b.kind !== 'building' || !(BUILDINGS[b.type] && (BUILDINGS[b.type].trains || []).length)) return false; /* (only buildings that train units take a flag, owner 2026-11-15) */ const t = targetId != null ? this.entities.get(targetId) : null; b.rally = { x, z, tid: t ? t.id : null, rtype: t && t.kind === 'resource' ? t.type : null }; return true; }
+  setRally(buildingId, x, z, targetId = null) { const b = this.entities.get(buildingId); if (!b || b.kind !== 'building' || !(BUILDINGS[b.type] && (BUILDINGS[b.type].trains || []).length)) return false; /* (only buildings that train units take a flag, owner) */ const t = targetId != null ? this.entities.get(targetId) : null; b.rally = { x, z, tid: t ? t.id : null, rtype: t && t.kind === 'resource' ? t.type : null }; return true; }
   // live villagers of owner currently assigned to gather entity id (working, walking, or carrying back)
   _resWorkers(id, owner) {
     let n = 0;
@@ -2877,7 +2877,7 @@ export class Game {
       const ex = Math.min(N - 1, Math.max(0, esc.x | 0)), ez = Math.min(N - 1, Math.max(0, esc.z | 0));
       if ((ex !== s0x || ez !== s0z) && P[ez * N + ex]) { s0x = ex; s0z = ez; escPt = [ex + 0.5, ez + 0.5]; }
     }
-    // Route cache (2026-12-01, lag with walls): a unit that cannot reach its target (a town centre inside a closed
+    // Route cache (lag with walls): a unit that cannot reach its target (a town centre inside a closed
     // wall ring) asks again every 0.6 s from the same tile and each ask ran a capped A* plus a whole-map sweep (20-50 ms).
     // The route is a pure function of the walkable map (unchanged while _blkV is), owner, start tile and goal, so a
     // repeated search returns a copy of the stored route and charges the same node count to the tick budget (_pn):
@@ -3140,7 +3140,7 @@ export class Game {
       return [sx, sz, ...sm];
     } finally { this._navMode = nm; this._airMode = am; }
   }
-  // ---- flow field for move orders (2026-11-14: 300 soldiers stalled mid-route). A* stops after a node cap and then
+  // ---- flow field for move orders (300 soldiers stalled mid-route). A* stops after a node cap and then
   // returns a part route to the point nearest the goal, often a dead end in a forest, where units dropped their order.
   // One breadth-first sweep from the goal over the whole map gives every cell its step count to the goal; each unit of
   // the group then walks downhill on it: complete routes of any length, one search per order instead of one per unit.
@@ -3425,7 +3425,7 @@ export class Game {
     if (this._canStep(u.x, u.z, nx, nz, u.owner)) { u.x = nx; u.z = nz; u.rot = datan2(dx, dz); }
   }
   // a small free step from (x, z) to (nx, nz): the new tile must be walkable, and a step to a diagonal tile may not
-  // slip between two blocked tiles that only touch at a corner (2026-11-24: a crowd pushed rams through the joint of a
+  // slip between two blocked tiles that only touch at a corner (a crowd pushed rams through the joint of a
   // diagonal wall line)
   _canStep(x, z, nx, nz, owner) {
     const N = this.map.size, bx = nx | 0, bz = nz | 0;
@@ -3521,7 +3521,7 @@ export class Game {
   _approach(u, t, dt, reach, knownEdge) {
     const edge = knownEdge !== undefined ? knownEdge : this._edge(u, t);
     if (edge <= reach) { u.path = null; u.pk = null; if (u.order && u.order.apE != null) delete u.order.apE; return true; }
-    // (owner 2026-12-11: a big fleet sent at one target shook in place: the ships at the back kept pushing into the
+    // (owner: a big fleet sent at one target shook in place: the ships at the back kept pushing into the
     // ones in front) a ship that has not got closer for a while waits where it is, like a queue, and tries again later
     if (u.naval && u.order) {
       const o = u.order;
@@ -3539,7 +3539,7 @@ export class Game {
       if (key === null) key = t.id + ':' + (t.x | 0) + ':' + (t.z | 0);
       if (wantRem) u.pbT = this.time + 1;
       const o = u.order;
-      // (perf 2026-12-11: 20 ships shelling a coast stalled the game) a ship going for something on land paths to the
+      // (perf: 20 ships shelling a coast stalled the game) a ship going for something on land paths to the
       // water tile nearest to it (once per target), not to the land itself: that search found no way and swept the
       // whole sea, again and again. No water within reach of it: the ship cannot hit it, so it gives up at once.
       let gx = t.x, gz = t.z, gh = half;
@@ -3581,7 +3581,7 @@ export class Game {
     }
     return false;
   }
-  _next(u) { if (u.order && u.order.type === 'gather') this._unhunt(u.order); u.order = u.queue.shift() || null; if (u.order) { if (u.order.dadm) u.order.dadm = 0; if (u.order.resume && u.order.resume.dadm) u.order.resume.dadm = 0; } /* (a mine order back from the queue asks for its place again) */ u.path = null; u.pk = null; u.rpT = 0; u.targetId = u.order ? (u.order.targetId || null) : null; if (!u.order) { u.state = 'idle'; u.anim = 'idle'; u.scanT = 0; } }   // (scanT 0: a soldier whose foe just fell looks for the next one at once - 2026-11-17 playtest)
+  _next(u) { if (u.order && u.order.type === 'gather') this._unhunt(u.order); u.order = u.queue.shift() || null; if (u.order) { if (u.order.dadm) u.order.dadm = 0; if (u.order.resume && u.order.resume.dadm) u.order.resume.dadm = 0; } /* (a mine order back from the queue asks for its place again) */ u.path = null; u.pk = null; u.rpT = 0; u.targetId = u.order ? (u.order.targetId || null) : null; if (!u.order) { u.state = 'idle'; u.anim = 'idle'; u.scanT = 0; } }   // (scanT 0: a soldier whose foe just fell looks for the next one at once)
 
   // ---------- combat ----------
   _dmg(atk, bonus, isSiege, target) {
@@ -3591,7 +3591,7 @@ export class Game {
     else { const d = UNITS[target.type]; mult = d.titan ? bonus.titan || 1 : bonus[d.cls] || 1; armor = d.armor + (this.players[target.owner].mods.armor[d.cls] || 0); }
     return Math.max(1, Math.round(atk * mult - armor));
   }
-  // Arrows are lobbed (2026-11-15, owner: "Empire Earth archers shoot up over the wall and the arrows drop on the
+  // Arrows are lobbed (owner: "Empire Earth archers shoot up over the wall and the arrows drop on the
   // enemy"): a parabola whose height grows with the distance (ARROW_ARC: base + per tile), crossbow bolts flatter and
   // quicker (bolt flag, also read by the view); a shot from a unit across a wall goes at least high enough to clear it
   // (_lobOver: steep when the foe hugs the wall). Flight time = base + distance / speed, or LOB_T x sqrt(height) for a
@@ -3624,7 +3624,7 @@ export class Game {
       this._predWarnAt = this.time + 15;
       this.events.emit('notify', { text: tr('Yırtıcı hayvan köylüne saldırıyor!'), type: 'warn', x: target.x, z: target.z });
     }
-    // under attack (view only, never read by the sim): once per fight (2026-11-17 playtest: "the constant 'you are under
+    // under attack (view only, never read by the sim): once per fight (playtest: "the constant 'you are under
     // attack' is annoying, once is enough") - again only after 30 s without any hit on us, or for a fight more than
     // 30 tiles from the last alert (at most every 15 s)
     if (target.owner === this.me && dmg > 0 && killer && killer.owner >= 0 && this.isEnemy(target.owner, killer.owner)) {
@@ -3699,7 +3699,7 @@ export class Game {
   // scans and calls for help do not send units at it again and again (a foe behind walls, offshore, across water)
   _giveUp(u) { const o = u.order; if (o && o.auto && o.type === 'attack') { const t = this.entities.get(o.targetId); if (t && !t.dead) t['nh' + u.owner] = this.time + 12; } this._next(u); }
   _canEngage(u, t) { const d = UNITS[u.type]; return d.cls !== 'civil' && d.atk > 0 && u.type !== 'ram' && !u.naval && !(t.naval && !(d.range > 0)); }
-  // a plain move by a human player ignores enemies until it arrives (players 2026-11-21: "the soldiers turn to the
+  // a plain move by a human player ignores enemies until it arrives (players: "the soldiers turn to the
   // enemy they see instead of going where I clicked"; attack-move is the order that fights on the way). The AIs'
   // moves keep fighting what is right on their way, and so does an attack-move / patrol (o.am) and the sim's own walk
   // back of a defensive / holding unit after an auto fight (o.ret, see _autoEnd).
@@ -3783,11 +3783,11 @@ export class Game {
     const hc = this._hc, c0 = Math.max(0, ((x - r) / CELL) | 0), c1 = Math.min(hc - 1, ((x + r) / CELL) | 0), r0 = Math.max(0, ((z - r) / CELL) | 0), r1 = Math.min(hc - 1, ((z + r) / CELL) | 0);
     for (let j = r0; j <= r1; j++) for (let i = c0; i <= c1; i++) { const c = this._cells[j * hc + i]; for (let k = 0; k < c.length; k++) fn(c[k]); }
   }
-  // Ranged land units (archers behind their wall, 2026-11-15): a foe already within weapon range comes first (even one
+  // Ranged land units (archers behind their wall): a foe already within weapon range comes first (even one
   // marked out of reach: they shoot from where they stand); one out of range across a wall / gate / tower is skipped,
   // so idle shooters do not walk out through a gate or round the wall to get at it (only the nearest WALL_TRY are tried).
   // Targets of an attacking building (tower / castle): up to n enemy units within R measured from the building's edge
-  // (2026-11-17 playtest: "the archer hits the tower, the tower can't hit the archer" - the old centre distance cost a
+  // (playtest: "the archer hits the tower, the tower can't hit the archer" - the old centre distance cost a
   // diagonal attacker ~0.6 tiles), nearest first (ties by id, deterministic).
   _bTargets(b, R, n, sea = 0) {
     if (this.isPeace()) return [];
@@ -3831,7 +3831,7 @@ export class Game {
               continue;
             }
             if (nk && nowT < (e[nk] || 0)) continue;
-            if (melee && d < 9 && d < (mil ? bd : civBd) && this._walled(sx, sz, e.x, e.z, null)) continue;   // (just across a wall / gate: no blow lands there, owner 2026-11-15)
+            if (melee && d < 9 && d < (mil ? bd : civBd) && this._walled(sx, sz, e.x, e.z, null)) continue;   // (just across a wall / gate: no blow lands there, owner)
             if (far) { if (d < r2) far.push([mil ? 0 : 1, d, e]); }
             else if (mil) { if (d < bd || (d === bd && best && e.id < best.id)) { bd = d; best = e; } }
             else { if (d < civBd || (d === civBd && civBest && e.id < civBest.id)) { civBd = d; civBest = e; } }
@@ -3855,7 +3855,7 @@ export class Game {
     const uDef = src.kind === 'unit' ? UNITS[src.type] : null;
     const isSiege = !!(uDef && uDef.cls === 'siege');
     const skipWalls = !!(uDef && uDef.range > 0 && !isSiege && !(src.naval && uDef.proj === 'cannonball'));
-    // (2026-12-01, lag with many buildings: every idle soldier scanned every building of the map twice a second. Only
+    // (lag with many buildings: every idle soldier scanned every building of the map twice a second. Only
     // the buildings of the grid cells around it are visited now, in this.buildings order like before, with the same tests:
     // one outside these cells could not pass the distance test, so the chosen target and its tie-breaking are unchanged.)
     const bs = this.buildings, cand = this._bCand(sx, sz, r + 2);
@@ -3972,7 +3972,7 @@ export class Game {
           if (u.scanT <= 0) { u.scanT = 0.5; const t = this._acquire(u, u.stance === 'hold' ? (d.range > 0 ? this._wRange(u) : 1.6) : this._uLos(u), false, u.type === 'ram'); if (t && !(t.kind === 'building' && this.time < (t['nh' + u.owner] || 0))) { this._engage(u, t); if (u.order !== o) break; } }
         } else if (!u.naval && UNITS[u.type].atk > 0 && UNITS[u.type].cls !== 'civil' && u.type !== 'ram' && this._movFights(u, o)) {
           u.scanT -= dt;
-          // (players 2026-11-19: "the scout I pull away keeps turning to attack": on the move a unit only fights what is
+          // (players: "the scout I pull away keeps turning to attack": on the move a unit only fights what is
           // right on its way - within its reach plus a little - and goes on once that foe is MOVE_LEASH tiles behind)
           if (u.scanT <= 0) { u.scanT = 0.5; const t = this._acquire(u, Math.min(this._uLos(u), (UNITS[u.type].range > 0 ? this._wRange(u) : 1) + MOVE_REACH), true); if (t && this._canEngage(u, t)) { this._engage(u, t); if (u.order && u.order.auto) u.order.mv = true; break; } }
         }
@@ -4227,7 +4227,7 @@ export class Game {
     // a shooter on an auto attack does not leave its wall: a target out of range on the far side is dropped (checked
     // twice a second; an attack the player ordered still walks round)
     if (o.auto && d.range > 0 && !u.naval && this.time >= (o.wt || 0) && edge > range) { o.wt = this.time + 0.5; if (this._walled(u.x, u.z, t.x, t.z, t.kind === 'building' ? t : null)) return this._next(u); }
-    // melee does not reach across a wall, gate or tower (owner 2026-11-15: both sides hit each other through a closed
+    // melee does not reach across a wall, gate or tower (owner: both sides hit each other through a closed
     // gate): an auto target there is dropped, an ordered one is walked round to (the reach shrinks to touching)
     let reach = range;
     if (!(d.range > 0) && !u.naval && edge <= range + 0.6 && this._walled(u.x, u.z, t.x, t.z, t.kind === 'building' ? t : null)) {
@@ -4272,7 +4272,7 @@ export class Game {
       // up to 8 farmers work INSIDE the plot, each on its own spot (diminishing returns)
       t.nw++; if (t.nw > FARM_SLOTS) { this._warnFarmFull(u.owner, t); return this._next(u); }
       const si = t.nw - 1, FO = [-0.9, -0.9, 0.9, 0.9, 0.9, -0.9, -0.9, 0.9, 0, -0.9, 0, 0.9, -0.9, 0, 0.9, 0];
-      const k = Math.max(1, t.size / 4);   // (herder spots spread with the pasture: 6x6 since 2026-11-17)
+      const k = Math.max(1, t.size / 4);   // (herder spots spread with the pasture: 6x6)
     const sx = t.x + FO[si * 2] * k + dsin(this.time * 0.12 + si * 2.1) * 0.3, sz = t.z + FO[si * 2 + 1] * k + dcos(this.time * 0.1 + si * 1.7) * 0.3;
       const fdx = sx - u.x, fdz = sz - u.z, fd = dhypot(fdx, fdz);
       u.state = 'gather';
@@ -4381,7 +4381,7 @@ export class Game {
     while (c >= 0 && bf.dist[c] > 0) { out.push(c % bf.W + bf.ox + 0.5, ((c / bf.W) | 0) + bf.oz + 0.5); c = bf.par[c]; }
     const p = []; for (let i = out.length - 2; i >= 0; i -= 2) p.push(out[i], out[i + 1]); p.push(x, z); return p;
   }
-  // ---------- mine deposits (owner 2026-11-20: at most MINE_CAP workers on one) ----------
+  // ---------- mine deposits (owner: at most MINE_CAP workers on one) ----------
   // a deposit is a cluster of stone or gold tiles of one kind, each within 3 tiles of another; its id is the id of
   // its first tile (entity order: the same on every peer). Mines never run out, so this is worked out once (old
   // saves: on first use).
@@ -4538,7 +4538,7 @@ export class Game {
   }
   // ---------- building update ----------
   _updateBuilding(b, dt) {
-    // (player report 2026-11-23: villagers sent to a pasture / farm and called back on the way still showed as its
+    // (player report: villagers sent to a pasture / farm and called back on the way still showed as its
     // workers) b.wk = the workers really there this tick (counted by _plotFarm / _pasGather / the old farm once they
     // arrive; units update before buildings), for the selection panel. A farm plot whose farmer got another order,
     // stopped or died is freed at once instead of when the next farmer looks for a plot.
@@ -4552,7 +4552,7 @@ export class Game {
     if (d.atk > 0) {
       if (b.cd > 0) b.cd -= dt;
       else {
-        // (castle, 2026-11-17 playtest "the castle has no real power, you can't even tell it shoots"): a volley of
+        // (castle, playtest "the castle has no real power, you can't even tell it shoots"): a volley of
         // CASTLE_VOLLEY arrows at as many targets, and its attack grows every age like a tower's
         b.cd = 0.4; const castle = b.type === 'castle';
         if (b.type === 'kazik') {
@@ -4571,16 +4571,16 @@ export class Game {
       }
     }
     if (b.type === 'pasture') {
-      // (2026-11-14) sheep graze and slowly multiply up to PASTURE_SHEEP and give a little food with nobody working
+      // sheep graze and slowly multiply up to PASTURE_SHEEP and give a little food with nobody working
       // there (about 1/10 of a fully worked big farm at 8 sheep); herders still gather much more (_pasGather)
       const ps = b.pasture || (b.pasture = { sheep: 3, g: 0 });
       if (ps.sheep < PASTURE_SHEEP) { ps.g = (ps.g || 0) + dt / PASTURE_GROW_S; if (ps.g >= 1) { ps.g = 0; ps.sheep++; this.events.emit('pastureSheep', { e: b, sheep: ps.sheep }); } }
-      // (2026-11-20) the idle flock takes half of the pasture techs (Seçici Islah alone: +25 %, as before), herders all of them
+      // the idle flock takes half of the pasture techs (Seçici Islah alone: +25 %, as before), herders all of them
       ps.acc = (ps.acc || 0) + dt * PASTURE_IDLE_RATE * ps.sheep * (1 + (p.mods.pasture || 0) * 0.5) * this.eco();
       if (ps.acc >= 1) { const n = ps.acc | 0; ps.acc -= n; this._credit(p, 'food', n); }
     }
     if (b.type === 'dock' && b.done) {
-      // (player request 2026-11-25, owner: automatic) own ships near a dock that have not been hit for 5 s are repaired,
+      // (player request, owner: automatic) own ships near a dock that have not been hit for 5 s are repaired,
       // 2% of their hp a second (at least 1)
       b.repT = (b.repT || 0) + dt;
       if (b.repT >= 1) { b.repT -= 1;
@@ -4900,7 +4900,7 @@ export class Game {
   // dark map: the ground under each starting town center (its footprint only) starts explored for every team, so
   // the known town center (see _generate: b.known) does not stand on black
   _knownStarts(g) {
-    // (round the town centre's middle: an odd-sized one, 9x9 since 2026-11-20, stands half a tile off the start point)
+    // (round the town centre's middle: an odd-sized one, 9x9, stands half a tile off the start point)
     const N = this.map.size, h = BUILDINGS.towncenter.size / 2, r = h - 0.25, mid = v => Math.round(v - h) + h;
     for (const q of this.players) if (!q.spectator && q.startX != null) forDisc(N, mid(q.startX), mid(q.startZ), r, (a, b) => { for (let i = a; i < b; i++) if (!g[i]) g[i] = 1; });
   }
@@ -5121,13 +5121,13 @@ export class Game {
     const myTeam = this.teamOf(this.me), meSpec = !!(this.players[this.me] && this.players[this.me].spectator);
     for (const p of this.players) {
       if (p.defeated || p.spectator) continue;
-      // (owner 2026-11-20) a player is out when every building that trains units is gone - town centers, barracks,
+      // (owner) a player is out when every building that trains units is gone - town centers, barracks,
       // archery ranges, stables, siege workshops, factories, docks; a foundation counts once work on it has started.
       // Units left over do not keep a player in: a villager or a scout hidden somewhere no longer stops the match.
       const prod = this.prodLeft(p.id);
       if (p.id === this.me && prod === 1 && (p.prodLeft | 0) > 1) this.events.emit('notify', { text: tr('Birim üreten son binan kaldı! O da yıkılırsa yenilirsin.'), type: 'warn' });
       p.prodLeft = prod;
-      // (owner 2026-11-29, back to the 2026-11-20 rule) no villager exception: a hidden villager must not stall the match
+      // (owner, back to the rule) no villager exception: a hidden villager must not stall the match
       // a disconnected human is defeated after LEFT_DEFEAT_S sim seconds so a leaver cannot stall victory or rank credit
       const leftOut = !p.isAI && !!p.left && !p.idle && p.leftT != null && this.time - p.leftT >= LEFT_DEFEAT_S;
       if (!prod || leftOut) {
@@ -5261,7 +5261,7 @@ export class Game {
     const g = pl.g; pl.s = g < 0.15 ? 1 : g < 0.3 ? 2 : g < 0.6 ? 3 : g < 0.7 ? 4 : 5;
     if (pl.s !== prev) this.events.emit('farmStage', { e: t, plot: si });
     if (pl.s === 5) {
-      o.acc += dt * FARM_RATE * (1 + p.mods.farm) * this.eco();   // (no mill bonus since 2026-11-14)
+      o.acc += dt * FARM_RATE * (1 + p.mods.farm) * this.eco();   // (no mill bonus)
       if (o.acc >= 1) {
         const n = o.acc | 0; o.acc -= n;
         if (!u.carry || u.carry.type !== 'food') u.carry = { type: 'food', amount: 0 };
@@ -5294,7 +5294,7 @@ export class Game {
       return this._next(u);
     }
     const si = t.nw - 1, FO = [-0.9, -0.9, 0.9, 0.9, 0.9, -0.9, -0.9, 0.9, 0, -0.9, 0, 0.9];
-    const k = Math.max(1, (t.size - 3) / 3);   // (the herders spread with the pen: as before in a 6x6 one, 2x in the 9x9 of 2026-11-20)
+    const k = Math.max(1, (t.size - 3) / 3);   // (the herders spread with the pen: as before in a 6x6 one, 2x in the 9x9 of)
     const sx = t.x + FO[si * 2] * k + dsin(this.time * 0.12 + si * 2.1) * 0.3, sz = t.z + FO[si * 2 + 1] * k + dcos(this.time * 0.1 + si * 1.7) * 0.3;
     const fdx = sx - u.x, fdz = sz - u.z, fd = dhypot(fdx, fdz);
     u.state = 'gather';
@@ -5303,7 +5303,7 @@ export class Game {
     u.anim = 'farm'; u.rot = si * 1.3 + dsin(this.time * 0.2 + si) * 0.6;
     const ps = t.pasture;
     const c = [1, 0.7, 0.5, 0.4, 0.3, 0.25][si];
-    // base 0.5 food/s at 5 sheep: 2 herders ~= a 2-farmer farm on average, but steady. (2026-11-20, owner: the pasture
+    // base 0.5 food/s at 5 sheep: 2 herders ~= a 2-farmer farm on average, but steady. (owner: the pasture
     // has its own tech line; the farm's techs no longer count here.) All pasture techs of an age >= the old pasture with
     // Seçici Islah + every farm tech of that age: age 1 1.85 (was 1.85), 2 2.10 (2.00), 3 2.35 (2.00), 4 2.60 (2.00).
     o.acc += dt * c * 0.5 * (ps.sheep / 5) * (1 + (p.mods.pasture || 0)) * this.eco();
@@ -5368,7 +5368,7 @@ export class Game {
   _navSpawn(b) {
     const N = this.map.size, T = this.map.tiles, D = this._navCoastDist(), x0 = b.tx, z0 = b.tz, x1 = b.tx + b.size - 1, z1 = b.tz + b.size - 1;
     const open = (tx, tz) => { let n = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (this._navPass(tx + i, tz + j)) n++; return n; };
-    // (player report 2026-11-25: ships appeared under the dock model, which is drawn ~3x its footprint) spawn clear of the
+    // (player report: ships appeared under the dock model, which is drawn ~3x its footprint) spawn clear of the
     // drawn dock, on the side of the rally flag when there is one
     const CLEAR = 5.5, ra = b.rally;
     let best = null, bs = 1e9;
@@ -5652,7 +5652,7 @@ export class Game {
       u.idleFishT = -10;
       return this._next(u);
     }
-    // (player Nomad 2026-11-30: with more than 3 boats on one shoal the extra boats looked stuck and caught nothing:
+    // (player Nomad: with more than 3 boats on one shoal the extra boats looked stuck and caught nothing:
     // only about 3 hulls fit within reach of the shoal and ship separation kept pushing the rest out) a boat that is
     // not fishing yet and finds FISH_MAX boats already fishing there takes a less crowded shoal nearby, else it fishes
     // from a little further out instead of jostling for a place
@@ -5681,7 +5681,7 @@ export class Game {
     const free = (tx, tz) => tx >= 3 && tz >= 3 && tx < N - 3 && tz < N - 3 && m.blocked[tz * N + tx] === 0 && !this.resAt[tz * N + tx];
     const deep = [], shallow = [];
     for (let tz = 3; tz < N - 3; tz++) for (let tx = 3; tx < N - 3; tx++) {
-      // (owner 2026-11-25: "denizde balık yok"; 2026-11-26: keep a 2-tile water margin off the shore so fish never hug land)
+      // (owner: "denizde balık yok"; keep a 2-tile water margin off the shore so fish never hug land)
       const t = T[tz * N + tx]; if ((t !== 3 && t !== 4) || !free(tx, tz)) continue;
       if (shoreNear(tx, tz, 2)) continue;
       if (t === 4) deep.push([tx, tz]); else shallow.push([tx, tz]);
@@ -5691,7 +5691,7 @@ export class Game {
     const put = c => { this._addRes('fish', c[0], c[1], FISH_AMOUNT); placed.push(c); };
     const pool = deep.length >= 6 ? deep : deep.concat(shallow);
     for (let i = pool.length - 1; i > 0; i--) { const j = (this.rand() * (i + 1)) | 0; const x = pool[i]; pool[i] = pool[j]; pool[j] = x; }
-    // (owner 2026-11-25: more fish) about 1.7x the earlier count, closer together
+    // (owner: more fish) about 1.7x the earlier count, closer together
     const want = Math.max(16, Math.min(110, Math.round(pool.length / 18)));
     for (const c of pool) { if (placed.length >= want) break; if (ok(c, 5)) put(c); }
     for (const p of this.players) {
@@ -5708,7 +5708,7 @@ export class Game {
 
   // ---------- save / load ----------
   serialize() {
-    // (speed, 2026-11-15: an autosave froze the game for ~65 ms on a 384 map, mostly ~12k trees copied, packed and
+    // (speed: an autosave froze the game for ~65 ms on a 384 map, mostly ~12k trees copied, packed and
     // sent through the JSON round trip. A plain tree is now packed straight away with JSON's own value rules and kept
     // out of the round trip; the output is byte-for-byte the same.)
     const ents = [], packed = [];
@@ -5744,7 +5744,7 @@ export class Game {
       tv: this._tv ? [...this._tv].map(([team, g]) => [team, rleEncode(g)]) : null,
     };
   }
-  // (speed, 2026-12-01: an autosave froze the game for 65-80 ms on a 256 map; most of it was the JSON round trip of
+  // (speed: an autosave froze the game for 65-80 ms on a 256 map; most of it was the JSON round trip of
   // serialize() and the copy IndexedDB makes of the resulting object tree.) The same save as JSON text, written
   // once: serializeText() === JSON.stringify(serialize()), byte for byte (test/save-text-test.mjs), and
   // Game.deserialize takes the text as it takes the object. Reads the state only: nothing on the game changes.
@@ -5786,7 +5786,7 @@ export class Game {
   }
   _restore(s) {
     const N = s.map.size, V = N + 1;
-    // (compact saves since 2026-11-13: h16 / tilesR / blockedR / fogR; older saves have plain arrays)
+    // (compact saves: h16 / tilesR / blockedR / fogR; older saves have plain arrays)
     const heights = s.map.h16 ? unpackHeights(s.map.h16, V * V) : Float32Array.from(s.map.heights);
     const tiles = s.map.tilesR ? rleDecode(s.map.tilesR, N * N) : Uint8Array.from(s.map.tiles);
     const blocked = s.map.blockedR ? rleDecode(s.map.blockedR, N * N) : Uint8Array.from(s.map.blocked);
@@ -5820,7 +5820,7 @@ export class Game {
       else if (PREY[e.type]) { if (e.type === 'deer' && e.alive === undefined) e.alive = !e.hunted && e.amount >= e.maxAmount; this.deer.push(e); }   // (saves from before hunting: an untouched deer is alive)
       else this.resAt[(e.z | 0) * N + (e.x | 0)] = e.id;
     }
-    // saves from before 2026-11-14: an unfinished foundation blocked its tiles like a finished building; now it is
+    // saves from before: an unfinished foundation blocked its tiles like a finished building; now it is
     // passable (2) until it is finished (same on every client loading these bytes; no flow field exists yet)
     for (const b of this.buildings) {
       if (b.done || b.dead || b.type === 'farm' || b.type === 'pasture') continue;

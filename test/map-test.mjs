@@ -138,12 +138,12 @@ for (const mt of ['islands', 'random']) {
 
 // ---- AI vs AI on every type
 for (const mt of MAP_TYPES) {
-  const g = new Game({ mapSize: 256, seed: 21, mapType: mt, mp: true, me: 0, players: [{ kind: 'ai', team: 1, difficulty: 'hard' }, { kind: 'ai', team: 2, difficulty: 'hard' }] });   // (the smallest size since 2026-11-13)
+  const g = new Game({ mapSize: 256, seed: 21, mapType: mt, mp: true, me: 0, players: [{ kind: 'ai', team: 1, difficulty: 'hard' }, { kind: 'ai', team: 2, difficulty: 'hard' }] });   // (the smallest size)
   let err = null;
   try { for (let i = 0, n = Math.round(AIMIN * 60 * 30); i < n && !g.over; i++) g.update(1 / 30); } catch (e) { err = e; }
   const st = g.players.map(p => `b${p.stats.buildingsBuilt}/u${p.stats.unitsTrained}/a${p.age}`).join(' ');
-  // (2 buildings in 6 min since 2026-11-13: footprints are ~1.7x and the first farm is a 12x12 piece)
-  // (units >= 1 since 2026-11-15: the AI now saves its first minutes for the dearer Bronze Age, 1000 food; it trains
+  // (2 buildings in 6 min: footprints are ~1.7x and the first farm is a 12x12 piece)
+  // (units >= 1: the AI now saves its first minutes for the dearer Bronze Age, 1000 food; it trains
   // ~24 units by minute 10 on inlandsea seed 21)
   ok(!err && g.players.every(p => p.stats.buildingsBuilt >= 2 && p.stats.unitsTrained >= 1), `${mt}: ${AIMIN} min AI vs AI runs, both build (${st})` + (err ? ' ' + (err.stack || err) : ''));
 }

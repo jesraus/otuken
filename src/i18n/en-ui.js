@@ -142,7 +142,7 @@ export default {
   " {0} eksik.": " {0} short.",
   " Yeterli.": " Enough.",
   "{0}sn": "{0}s",
-  "<div class=\"logo\">ÖTÜKEN</div><div class=\"tagline\">Çağları aş · Uygarlığını kur</div>": "<div class=\"logo\">ÖTÜKEN</div><div class=\"tagline\">Rise through the ages · Build your civilization</div>",
+  "<div class=\"logo\">ÖTÜKEN</div><div class=\"tagline\">Obanı kur · Titanları uyandır</div>": "<div class=\"logo\">ÖTÜKEN</div><div class=\"tagline\">Raise your camp · Wake the titans</div>",
   "Yeni Oyun": "New Game",
   "harita ve ayarlar": "map and settings",
   "Oyuna Dön": "Back to Game",
@@ -618,7 +618,7 @@ export default {
   "{0} {1} seviyesine ulaştı": "{0} reached {1}",
   // ui/menu2.js
   "Ana Sayfa": "Home",
-  "Çağları aş · Uygarlığını kur": "Rise through the ages · Build your civilization",
+  "Obanı kur · Titanları uyandır": "Raise your camp · Wake the titans",
   "Harita ve ayarları belirle, uygarlığını kurmaya başla.": "Choose your map and settings, and start building your civilization.",
   "Yeni Oyun Başlat": "Start New Game",
   "Oyun sizlerle hızla gelişiyor.": "The game is growing fast with you.",
@@ -634,7 +634,7 @@ export default {
   "<b>İpucu:</b> Önerin mi var? <b>Buraya tıkla ve yaz</b>, ya da oyunda <kbd>Enter</kbd> ile sohbeti açıp <b class=\"cmention\">@claude</b> yaz; doğrudan geliştiriciye gider.": "<b>Tip:</b> Have an idea? <b>Click here and write</b>, or in game open chat with <kbd>Enter</kbd> and write <b class=\"cmention\">@claude</b>; it goes straight to the developer.",
   "<b>Önerin mi var?</b> <b>Buraya tıkla ve yaz</b> ya da sohbete <b class=\"cmention\">@claude</b> ile yaz. Mesajın, oyunu açan bilgisayara kaydedilir; Claude bir sonraki çalışmada okuyup değerlendirir.": "<b>Got an idea?</b> <b>Click here and write it</b> or write it in chat with <b class=\"cmention\">@claude</b>. Your message is saved on the computer hosting the game; Claude reads and reviews it in the next work session.",
   "Geliştirmeye katıl": "Contribute on GitHub",
-  // ui/dm-ui.js, private messages (owner 2026-12-04)
+  // ui/dm-ui.js, private messages (owner)
   "Mesajlar": "Messages",
   "Dün": "Yesterday",
   "Özel mesajlar için giriş yap.": "Sign in to use private messages.",
@@ -653,7 +653,7 @@ export default {
   "Bu oyuncu mesaj almıyor.": "This player isn't accepting messages.",
   "Mesajlar alınamadı.": "Could not load the messages.",
   "Mesaj gönderilemedi.": "The message could not be sent.",
-  // public player profile (gchat-ui showPlayer, profile-ui renderPublic; 2026-12-04)
+  // public player profile (gchat-ui showPlayer, profile-ui renderPublic)
   "Dereceli": "Ranked",
   "Çok oyunculu maç": "Multiplayer matches",
   "Rank": "Rank",
@@ -701,7 +701,7 @@ export default {
   "Kıdemli": "Seasoned",
   "Toplam süre": "Total play time",
   "Meydan Okuyan": "Challenger",
-  // bor and titans (2026-12-13)
+  // bor and titans 
   "Bor": "Boron",
   "Savunma yapıları: kule, Titansavar ve sur (kapı: bitmiş suru seç → Kapı Aç).": "Defences: tower, Titan Slayer and wall (gate: select a finished wall → Open Gate).",
   "Bor Madeni": "Boron Mine",

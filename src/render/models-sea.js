@@ -44,7 +44,7 @@ const M = {
 };
 const FOAM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .45, depthWrite: false });
 const RIPPLE = new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: .85, depthWrite: false });
-// (owner 2026-11-25: fish easier to see) dark fish shapes of the shoal just under the surface, always shown
+// (owner: fish easier to see) dark fish shapes of the shoal just under the surface, always shown
 const SHOAL = new THREE.MeshBasicMaterial({ color: 0x0b2f42, transparent: true, opacity: .55, depthWrite: false });
 
 function mk(geo, p, m, sx, sy, sz, x, y, z) {
@@ -246,7 +246,7 @@ function walkBeast(P, u, st, k, dt, A = .36) {
 }
 
 // the pasture's sheep keep the size (and walking speed) they had in the 6x6 pen, which drew its 3x3 design 2x: a
-// bigger pen (the 9x9 of 2026-11-20 draws it 3x, k = 3) scales them back by 2 / k. Placed pastures and the
+// bigger pen (the 9x9 of draws it 3x, k = 3) scales them back by 2 / k. Placed pastures and the
 // placement ghost both use it (entities.js)
 export const pastureSheepK = k => Math.min(1, 2 / (k || 1));
 // per-frame building hook: sheep in the pasture
@@ -388,12 +388,12 @@ function sailor(p, color, x, y, z, s) {
   bx(g, mat(color, .85), .12, .18, .09, 0, 0, 0); bx(g, M.skin, .08, .08, .08, 0, .18, 0);
   return g;
 }
-// (owner 2026-11-25: ships and docks 3x bigger) view-only size factor of the dock model
+// (owner: ships and docks 3x bigger) view-only size factor of the dock model
 export const SEA_K = 3;
 // each ship: [length in tiles, selection ring]
 const SHIP_GLB = { fishboat: [3.7, [2.4, 4.5]], transport: [6.2, [4.2, 7.2]], galley: [7.2, [3.9, 7.8]], galleon: [8.6, [4.8, 9.3]], ironclad: [9.3, [5.1, 10.2]] };
 export const SEA_UNITS = { fishboat: 1, transport: 1, galley: 1, galleon: 1, ironclad: 1 };
-// (2026-12-13) the Ejder Gemisi's dragon head at the prow: a red neck rising forward, a gold-horned head, open jaws
+// the Ejder Gemisi's dragon head at the prow: a red neck rising forward, a gold-horned head, open jaws
 // (2026-12-20: three bright red boxes beside the dock's carved timber) a carved head now: a six-sided neck curving up out of
 // the bow, a brow, a snout narrowing to the nose over an open jaw, swept horns and a crest, in painted wood. Same place and size
 const DRAGON = mat(0x86462f, .85), DRAGON_D = mat(0x4b2d21, .9), HORN = mat(0xb08a4a, .75, .1);
@@ -430,7 +430,7 @@ export function makeSeaUnit(type, color, A, root, inner, P) {
   const hull = P.hull = piv(inner, 0, 0, 0);
   P.ship = type;
   let h = 1, pw = .5, pd = 1.2;
-  const hw = A === 0 ? M.log : M.wood;   // (2026-12-13: no iron hulls, no gunpowder age)
+  const hw = A === 0 ? M.log : M.wood;   // (no iron hulls, no gunpowder age)
   try { loadSea(); } catch (err) { /* procedural ships */ }
   const GL = SHIP_GLB[type], S = GL && addShip(hull, type, color);
   if (S) {
@@ -507,7 +507,7 @@ export function seaAnimUnit(view, v, e, dt, t, gt, y) {
     return y;
   }
   const fishing = P.ship === 'fishboat' && (e.anim === 'fish' || e.state === 'gather');
-  // (owner 2026-12-11: "gemi gibi hissettirmiyor") view-only water feel, nothing in the sim: each hull rides its own
+  // (owner: "gemi gibi hissettirmiyor") view-only water feel, nothing in the sim: each hull rides its own
   // swell (phase from the id), heels out of a turn, lifts its bow when speeding up and settles when slowing down
   const ph = P.ph == null ? (P.ph = ((e.id || 0) * 2.39996) % 6.283) : P.ph, kk = Math.min(1, dt * 3);
   const rot = v.rot || 0; let dr = P.lr == null ? 0 : rot - P.lr; P.lr = rot;

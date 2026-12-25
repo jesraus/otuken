@@ -8,14 +8,14 @@ import { CLIMATES } from '../render/renderer.js';
 import { assetUrls, fetchAsset } from '../cdn.js';
 import { PREVIEW_TYPES } from './map-preview-data.js';
 
-const SIZE = 192, SEED = 424242;   // (owner 2026-12-11: at 112 tiles the map scripts drew other shapes than in the game)
+const SIZE = 192, SEED = 424242;   // (owner: at 112 tiles the map scripts drew other shapes than in the game)
 const cache = new Map();   // type|enemies|climate -> canvas
 // (pictures of older versions were kept in localStorage: free that room, the shader paints one in some ms)
 try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && /MapPrev\d*\|/.test(k)) localStorage.removeItem(k); } } catch (e) { /* ignore */ }
 const rgb = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-// (owner 2026-12-12: "minik ikon gibi bir şey olacak bunlar") the pictures come baked (assets/map-previews/<type>.json,
+// (owner: "minik ikon gibi bir şey olacak bunlar") the pictures come baked (assets/map-previews/<type>.json,
 // tools/bake-map-previews.mjs): one small file per type, painted in a few ms; the map script runs only as a fallback
 const baked = new Map();   // type -> Promise of { enemies: { N, px, mines, spots } } or null
 function bakedType(type) {
@@ -130,7 +130,7 @@ function paint(D, climate, im) {
   }
   }
   cx.putImageData(img, 0, 0);
-  // (owner 2026-12-11: the pictures looked blocky) smooth upscale, then mines and start spots drawn crisp at full size
+  // (owner: the pictures looked blocky) smooth upscale, then mines and start spots drawn crisp at full size
   const S = 2, out = document.createElement('canvas'); out.width = N * S; out.height = N * S;
   const o = out.getContext('2d');
   o.imageSmoothingEnabled = true; o.imageSmoothingQuality = 'high'; o.drawImage(cv, 0, 0, N * S, N * S);

@@ -323,7 +323,7 @@ export default {
   'Yerleştirmeyi İptal Et': 'Cancel Placement',
   'Bekleyen bina yerleştirmesini iptal eder (Esc / sağ tık).': 'Cancels pending building placement (Esc / right-click).',
   '{0} oyundan ayrıldığı için yenik sayıldı.': '{0} forfeited after leaving the match.',
-  // (2026-12-13, phase 2: no gunpowder / industry)
+  // (phase 2: no gunpowder / industry)
   'Beyaz başlıklı seçkin okçu. Süvariye ve piyadeye karşı dengeli.': 'The börk-capped archer infantry of the Kapıkulu corps, armed with bow and sabre. Balanced against cavalry and infantry.',
   'Arrade': 'Arrade (Light Catapult)',
   'Hafif, çabuk kurulan mancınık. Surları ve binaları taş yağmuruyla döver, kalabalıkları dağıtır.': 'A light, quick-to-set-up catapult. Batters walls and buildings with a hail of stones and scatters crowds.',

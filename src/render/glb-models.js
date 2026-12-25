@@ -1,6 +1,5 @@
-// Ötüken - generated 3D building models (2026-11-17). Buildings of every age drawn from GLB files (Seedream concept ->
-// Meshy 3D -> shrunk offline to ~7k triangles with a small 256px texture, kucult-doku.mjs)
-// instead of the procedural models. View only: nothing here touches the simulation.
+// Ötüken - the game's own 3D building models, drawn from GLB files (assets/models/yapi and sur, made by tools/make-houses.py and
+// make-walls.py) instead of the procedural models. View only: nothing here touches the simulation.
 // An era's files load in the background the first time a building of that era is drawn; until a model is ready (or if
 // it fails) the procedural model is drawn, and EntityView rebuilds the building once it arrives (glbVersion()).
 // Team colour: the models carry a blue banner / roof cloth; texture pixels of that saturated blue are repainted per
@@ -11,29 +10,9 @@ import { fxSal } from './fx-shaders.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { assetUrls, cdnFailed } from '../cdn.js';
 
-// the types that have a model, per era (files: assets/models/<era>/<type>.glb). Each age's buildings evolve from the
-// previous age's model. Pasture (live sheep) and farm stay procedural; ships and the dock: see loadSea.
-const BASE = ['towncenter', 'house', 'barracks', 'storage', 'lumbercamp', 'minecamp'];
-const B1 = BASE.concat(['archery', 'stable', 'blacksmith', 'market', 'tower', 'temple']);
-const B2 = B1.concat(['university', 'castle', 'siege']);
-const B3 = B2.concat(['academy', 'bank']);
-// walls and gates (from the Bronze Age): a one-tile wall piece, a small tower for corners / junctions / ends and the
-// gatehouse of a 3-wide gate; each is stretched to the game's wall dimensions (addGlbPiece)
-const WALLS = ['wallseg', 'wallpost', 'gatehouse'];
-// the pasture (an empty pen: the game's own sheep walk in it) in every age, the farm's middle building from the Bronze Age
-const FILES = { 0: BASE.concat(['pasture', 'temple']),   /* (2026-11-21: the temple opens in the Stone Age) */ 1: B1.concat(WALLS, ['pasture', 'farmmill']), 2: B2.concat(WALLS, ['pasture', 'farmmill']),
-  3: B3.concat(WALLS, ['pasture', 'farmmill']), 4: B3.concat(WALLS, ['pasture', 'farmmill']) };
-// (2026-12-13, Turkish myth reskin: "binalarda da türk mitolojisini hissedelim") the generated models of these are
-// European half-timbered houses under slate roofs: they are drawn procedurally instead, as steppe camps of felt yurts,
-// tuğ standards and balbal stones (entities.js BUILD). Their files are no longer loaded. Remove a type from this set to
-// bring its generated model back. (Every era keeps at least one file, so eraSettled() still fires.)
-const STEPPE = new Set(['towncenter', 'house', 'barracks', 'storage', 'lumbercamp', 'minecamp', 'archery', 'stable', 'blacksmith',
-  'market', 'temple', 'university', 'castle', 'siege', 'academy', 'bank']);
-// (owner 2026-12-16: "surları da taştan yapalım tahta sur beğenmedim") walls, gates and towers are drawn procedurally
-// in stone in every age (entities.js wallStyle) instead of the Bozkurt Age's palisade files below; ?sur=ahsap brings
-// the palisade back
-export const STONE_WALLS = (() => { try { return !/[?&]sur=ahsap\b/.test(location.search); } catch (e) { return true; } })();
-if (STONE_WALLS) for (const t of ['wallseg', 'wallpost', 'gatehouse', 'tower']) STEPPE.add(t);
+// (owner 2026-12-16: "surları da taştan yapalım tahta sur beğenmedim") while the wall set of an age is not in yet, walls, gates and
+// towers are drawn procedurally in stone (entities.js wallStyle)
+export const STONE_WALLS = true;
 // (owner 2026-12-21, the first age's own models: "şu denemelik yaptığımız modelleri canlıya alsak") Ötüken's own
 // Creation Age camp (otuken-denemeler/cag1, Blender): the felt yurts and huts of the seven first-age buildings are
 // models in that age; the later ages keep the procedural steppe camps. Each file is made at the game's scale (its
@@ -55,19 +34,15 @@ const isYapi = (type) => Object.prototype.hasOwnProperty.call(YAPI, type);
 // per set; its pieces are drawn at their own size (surPiece). SUR: era -> set.
 const SUR = [null, 'kazik', 'toprak', 'tas', 'tas'], SUR_AS = { wallseg: 'duz0', gatehouse: 'kapi', tower: 'okcu' };
 const SHARED = new Map();     // file -> { r, wait: [fn] | null }
-for (const k in FILES) { FILES[k] = FILES[k].filter(t => !isYapi(t) && (!STEPPE.has(t) || own0(+k, t))).concat(Object.keys(YAPI).filter(t => YAPI[t] <= +k)); if (STONE_WALLS && SUR[k]) FILES[k].push('sur'); }
-// (2026-12-13, same reskin) walls, gates and towers keep the Bozkurt Age's wooden palisade models in the later ages too
-// (the later files are European stone castles with gothic gates): the steppe fortified itself with timber stakes.
-// The farm's middle building likewise keeps the Bozkurt Age's thatched granary (the later file is a Dutch windmill).
-// The era whose files a wall piece / tower of this era is drawn from (entities.js fits them by it).
-const PALISADE = { wallseg: 1, wallpost: 1, gatehouse: 1, tower: 1, farmmill: 1 };
+// what an age draws from files: every building it has, and its walls
+const FILES = [0, 1, 2, 3, 4].map((k) => Object.keys(YAPI).filter((t) => YAPI[t] <= k).concat(SUR[k] ? ['sur'] : []));
+// The era whose files a wall piece / tower of this era is fitted by (entities.js).
 export const wallEra = (era) => Math.min(era | 0, 1);
 const PIECE = { wallseg: 1, wallpost: 1, gatehouse: 1 };
-const LATE_ALIAS = { academy: 'university', bank: 'market' };   // (Askeri Okul, Hazine; see loadEra)
 // which horizontal axis of a piece's file runs along the wall line ('z': turned a quarter round on load);
 // default: the longer one (a gatehouse); per-file overrides where the piece is about as long as it is thick
 const RUN_Z = {};
-// (2026-11-20: the host's free monthly bandwidth ran out, the models were most of it) on the live site the models come
+// (the host's free monthly bandwidth ran out, the models were most of it) on the live site the models come
 // from jsDelivr, pinned to the asset commit (src/cdn.js ASSET_PIN); a file the CDN cannot give comes from the host.
 function loadGlb(rel, ok, fail) {
   const urls = assetUrls('models/' + rel);
@@ -80,7 +55,7 @@ let loader = null;
 const GEO = new Map();        // 'era|type' -> { geo, img (texture source) | null, blue (team-colour mask) }
 const MATS = new Map();       // 'era|type|color' -> material (texture repainted in that player's colour)
 const VC_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, metalness: 0 });   // untextured files
-// (owner 2026-12-11) the renderer's fog-of-war patch, applied to every model material so they darken in the fog
+// (owner) the renderer's fog-of-war patch, applied to every model material so they darken in the fog
 let FOW = null;
 const fowMat = (m) => { if (FOW && m && !m.userData.fow) { m.userData.fow = 1; FOW(m); } return m; };
 export function setFowPatch(fn) { FOW = fn; fowMat(VC_MAT); for (const m of MATS.values()) fowMat(m); }
@@ -184,7 +159,7 @@ function prepare(scene, piece, key, done, pick = null, base = null) {
   }, true);
 }
 // a wall piece's file can stand a few degrees turned (the Middle Age gatehouse: its left tower sat a fifth of a tile in
-// front of the wall line and its right one behind it, owner 2026-11-18): turn it so its footprint's bounding box is the
+// front of the wall line and its right one behind it, owner): turn it so its footprint's bounding box is the
 // smallest (its sides then run along the axes) before it is stretched to the wall's box
 function footArea(p, a) {
   const c = Math.cos(a), s = Math.sin(a);
@@ -323,7 +298,7 @@ function prepShape(geo, piece, key) {
     const q = geo.boundingBox;
     geo.scale(1 / (q.max.x - q.min.x || 1), 1 / (q.max.y - q.min.y || 1), 1 / (q.max.z - q.min.z || 1));
     // (and slanted: the Middle Age gatehouse's front stood ~.2 tiles to the side of its back, a parallelogram no turn
-    //  straightens, owner 2026-11-18: one tower stood proud of the wall, the other left a gap. Shear it square)
+    //  straightens, owner: one tower stood proud of the wall, the other left a gap. Shear it square)
     if (square) { unshear(geo, 0, 2); unshear(geo, 2, 0); }
     // (and tapered: the Gunpowder Age gatehouse's right tower is shallower than its left one, so it sat behind the
     //  wall face while the left one stood proud. Its feet's front and back edges are each stretched to a straight line)
@@ -399,7 +374,7 @@ function prepMask(geo, map) {
   return r;
 }
 
-// Files that arrive together are prepared one per frame during play (2026-11-18: an era loading in the background made
+// Files that arrive together are prepared one per frame during play (an era loading in the background made
 // 50-230 ms main-thread stalls mid-match when several models were prepared back to back in one task)
 const PREP_Q = [];
 let prepBusy = false, prepFast = true;
@@ -424,7 +399,7 @@ function prepPump() {
 }
 
 // A prepared model is drawn once into a 1x1 target on a later frame (one model a frame), so its geometry, texture
-// and shader are on the GPU before a building first uses it (2026-11-18: an age-up's first frame was 75 ms, half of
+// and shader are on the GPU before a building first uses it (an age-up's first frame was 75 ms, half of
 // it these first uploads). Nothing on screen changes.
 // (its picture goes to the card and its program is built in the light of the game's own scene, so nothing is left to do when it is first seen)
 const WARM_Q = [];
@@ -577,21 +552,7 @@ export function loadEra(era, pre) {
       loadGlb('yapi/' + file + '.glb', (gltf) => file === 'towncenter' ? loadCrests().then(() => ready(gltf.scene)) : ready(gltf.scene), (err) => { console.warn('[glb] load failed', file, err && err.message); ready(null); });
       continue;
     }
-    // (2026-12-13, Turkish myth: no gunpowder or industry) the last two ages draw the Iron Age (era 2) models; the
-    // three buildings that only those ages have take the look of an era-2 building of the same kind
-    const srcEra = PALISADE[type] ? wallEra(era) : era >= 3 ? 2 : era, srcType = era >= 3 ? (LATE_ALIAS[type] || type) : type;
-    loadGlb(srcEra + '/' + srcType + '.glb', (gltf) => prepLater(() => {
-      const fin = (r) => {
-        if (r) {
-          const key = era + '|' + type;
-          if (srcType === 'blacksmith') r.chim = detectChimneys(r.geo);
-          GEO.set(key, r); version++; queueWarm(key, r);
-        }
-        settle();
-      };
-      try { prepare(gltf.scene, PIECE[type], srcEra + '|' + type, fin); }   // (shaped as the file's own era: see prepShape)
-      catch (err) { console.warn('[glb] prepare failed', era, type, err); settle(); }
-    }), (err) => { console.warn('[glb] load failed', era, type, err && err.message); settle(); });
+    settle();
   }
 }
 // an era's files have all arrived (or failed): a building can be drawn in it without waiting any longer
@@ -696,7 +657,7 @@ export function addGlbBuilding(body, type, era, size, color, fit = .96, height =
   if (even === 'exact' && height) { m0y = height / mh; mh = height; }   // (exact: stretched or squashed to the height, width kept)
   else if (even && height && mh > height) { k *= height / mh; mh = height; }   // (even: a taller model shrinks whole to the height)
   m.scale.set(k, m0y ? k * m0y : height > mh ? k * height / mh : k, k);
-  m.position.y = isYapi(type) || own0(era, type) ? 0 : -.14;   // (owner 2026-12-11: the model's own grass base ringed it in green on the soil; it sinks under the ground)
+  m.position.y = isYapi(type) || own0(era, type) ? 0 : -.14;   // (owner: the model's own grass base ringed it in green on the soil; it sinks under the ground)
   m.castShadow = true; m.receiveShadow = true; m.userData.glb = true;   // (shared geometry: bake() keeps it as is)
   body.add(m);
   return Math.max(mh, height);
@@ -747,37 +708,29 @@ function prepSur(scene, sk, done) {
 }
 
 // ---------- farm crops ----------
-// One generated wheat clump (assets/models/trees/crop.glb, ~100 flat-coloured triangles) replaces the farm's tuft
-// shape for every age. Normalised to a 1 x 1 x 1 box standing on y = 0 like the tuft; its colours become a grey
-// shading so the crop stage colours (instance colours: seed, shoot, ripe, gold, stubble) still tint it.
+// A clump of ripe wheat for the farm's plots in every age, built here: seven stalks leaning outward, each with an ear and a leaf, about
+// 110 triangles in a 1 x 1 x 1 box standing on y = 0. Its colours are a grey shading, so the crop stage colours (instance colours: seed,
+// shoot, ripe, gold, stubble) tint it.
 let CROP = null;
-function prepCrop(scene) {
-  let mesh = null; scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; });
-  if (!mesh) return null;
-  const g = plainGeo(mesh);
-  g.computeBoundingBox();
-  const b = g.boundingBox;
-  g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
-  g.scale(1 / ((b.max.x - b.min.x) || 1), 1 / ((b.max.y - b.min.y) || 1), 1 / ((b.max.z - b.min.z) || 1));
-  const C = g.attributes.color && g.attributes.color.array;
-  if (C) {
-    let avg = 0; const n = C.length / 3;
-    for (let i = 0; i < n; i++) avg += (C[i * 3] + C[i * 3 + 1] + C[i * 3 + 2]) / 3;
-    avg = avg / n || 1;
-    for (let i = 0; i < n; i++) { const l = Math.min(1.3, Math.max(.4, (C[i * 3] + C[i * 3 + 1] + C[i * 3 + 2]) / 3 / avg * .9)); C[i * 3] = C[i * 3 + 1] = C[i * 3 + 2] = l; }
+function makeCrop() {
+  const P = [], C = [], tri = (a, b, c, l) => { for (const q of [a, b, c]) { P.push(q[0], q[1], q[2]); C.push(l * (.62 + .38 * q[1]), l * (.62 + .38 * q[1]), l * (.62 + .38 * q[1])); } };
+  // a three-sided spindle from ring to ring along a leaning stalk
+  const at = (s, t) => [s.x + s.dx * t * t, t * s.h, s.z + s.dz * t * t];
+  const ring = (s, t, r) => [0, 1, 2].map((i) => { const p = at(s, t), a = s.a + i * Math.PI * 2 / 3; return [p[0] + Math.cos(a) * r, p[1], p[2] + Math.sin(a) * r]; });
+  const tube = (A, B, l) => { for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; tri(A[i], B[i], B[j], l); tri(A[i], B[j], A[j], l); } };
+  for (let n = 0; n < 7; n++) {
+    const a = n * 2.39996, r = n ? .13 + .035 * (n % 3) : 0, s = { a, x: Math.cos(a) * r, z: Math.sin(a) * r, dx: Math.cos(a) * (n ? .24 : .05), dz: Math.sin(a) * (n ? .24 : .05), h: 1 - (n % 4) * .07 };
+    const top = ring(s, .7, .014), mid = ring(s, .82, .058); tube(ring(s, 0, .022), top, .8); tube(top, mid, 1.12);
+    const tip = at(s, 1); for (let i = 0; i < 3; i++) tri(mid[i], tip, mid[(i + 1) % 3], 1.25);
+    const f = at(s, .3), e = [f[0] + Math.cos(a + 1.2) * .2, f[1] + .16, f[2] + Math.sin(a + 1.2) * .2], w = [f[0], f[1] + .07, f[2]]; tri(f, e, w, .9); tri(w, e, f, .9);
   }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  g.computeBoundingBox(); const b = g.boundingBox;
+  g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); g.scale(1 / (b.max.x - b.min.x), 1 / (b.max.y - b.min.y), 1 / (b.max.z - b.min.z));
   g.computeVertexNormals(); g.computeBoundingSphere();
   return g;
 }
-export function loadCrop() {
-  if (CROP !== null || !enabled()) return;
-  CROP = false;   // (loading)
-  if (!loader) { loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder); }
-  loadGlb('trees/crop.glb', (gltf) => { try { CROP = prepCrop(gltf.scene) || false; } catch (err) { CROP = false; } },
-    (err) => console.warn('[glb] crop load failed', err && err.message));
-}
-// the wheat clump geometry, or null while it is not loaded
-export function cropGeo() { return CROP || null; }
+export function cropGeo() { return CROP || (CROP = makeCrop()); }
 
 // ---------- the signs of the peoples ----------
 // (owner 2026-12-23: "türklerin şehir merkezinin simgesi keçi boynuzu değil bozkurt olmalı, keçiyi başka bir ülkede kullan") the carved

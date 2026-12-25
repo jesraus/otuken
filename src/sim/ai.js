@@ -16,7 +16,7 @@ import { QUEUE_TIME_MUL, unitLos, buildingLos, effectiveRange, forDisc, MINE_CAP
 const MIN = 60;
 const DIFF = {
   easy: {
-    // (2026-11-22 feedback "even easy pushes a beginner too hard"): a smaller, hard-capped army, no attack before
+    // (feedback "even easy pushes a beginner too hard"): a smaller, hard-capped army, no attack before
     // the Bronze Age, later and smaller raids / pushes (no reinforcements), and raiders do not single out villagers
     think: 2.5, vill: [11, 20, 28, 34, 38], army: [0.1, 0.22, 0.3, 0.36, 0.42], minArmy: [1, 2, 4, 5, 5],
     ageVill: [14, 23, 31, 37], ageDelay: [135, 110, 230, 170], barracksAt: 12,
@@ -28,7 +28,7 @@ const DIFF = {
     tcs: [1, 1, 2, 2, 2], fwd: 0.2, wallFrom: 18, wallSides: 1, wallTowers: 0, wallRmax: 20, wallChunk: 12, wallKeep: 120, wallBuilders: 1, wallGates2: false,
   },
   normal: {
-    // (owner 2026-12-02: eased halfway towards easy for less punishing pressure while staying clearly above easy)
+    // (owner: eased halfway towards easy for less punishing pressure while staying clearly above easy)
     think: 1.9, vill: [14, 28, 40, 50, 56], army: [0.2, 0.42, 0.52, 0.6, 0.65], minArmy: [2, 4, 6, 8, 10],
     ageVill: [12, 21, 28, 34], ageDelay: [80, 95, 110, 140], barracksAt: 12,
     raidFrom: 14, pushFrom: 24, raidGap: 270, raidSize: 2, firstPush: 6, pushBase: 8, pushGrow: 3, pushGap: 270,
@@ -48,13 +48,13 @@ const DIFF = {
   },
 };
 
-const RK = ['food', 'wood', 'gold', 'stone', 'bor'];   // (bor 2026-12-13: wanted only through the shopping list, for titans / the Titansavar)
+const RK = ['food', 'wood', 'gold', 'stone', 'bor'];   // (bor: wanted only through the shopping list, for titans / the Titansavar)
 const RES_OF = { tree: 'wood', stone: 'stone', gold: 'gold', bor: 'bor', berries: 'food', deer: 'food' };
 const NOMINAL = { food: 0.42, wood: 0.36, gold: 0.32, stone: 0.32, bor: 0.28 }; // per villager per second, before any history
 const TYPE_ROLE = { spearman: 'pike', swordsman: 'inf', heavyinf: 'inf', bayonet: 'pike', guardsman: 'inf', yeniceri: 'inf', atliyeniceri: 'cav', longbow: 'bow', sharpshooter: 'bow', musketeer: 'gun', rifleman: 'gun', archer: 'bow', crossbow: 'bow', lightcav: 'cav', knight: 'cav', cuirassier: 'cav', atliokcu: 'hcav', bozkurt: 'wolf', ram: 'siege', catapult: 'siege', cannon: 'siege', artillery: 'siege',
   borulu: 'inf', olumsuz: 'inf', berserker: 'inf', huskarl: 'inf', atesmizrak: 'pike', seriarbalet: 'bow', rumatesi: 'bow', katafrakt: 'cav', alpatli: 'cav', savasfili: 'cav' };
 const ROLE_UNITS = { pike: ['bayonet', 'spearman'], inf: ['guardsman', 'yeniceri', 'heavyinf', 'swordsman'], gun: ['rifleman', 'musketeer'], bow: ['sharpshooter', 'longbow', 'crossbow', 'archer'], cav: ['cuirassier', 'atliyeniceri', 'knight', 'lightcav'], hcav: ['atliokcu'], wolf: ['bozkurt'], siege: ['artillery', 'cannon', 'catapult', 'ram'] };
-// (2026-12-13) hcav: the Atlı Okçu (stable), wolf: the Bozkurt (temple, see _trainMilitary); titans: _myth
+// hcav: the Atlı Okçu (stable), wolf: the Bozkurt (temple, see _trainMilitary); titans: _myth
 const ROLE_W = [
   { pike: 1 },
   { pike: 0.1, inf: 0.28, bow: 0.3, cav: 0.24, hcav: 0.08, wolf: 0.05 },
@@ -65,7 +65,7 @@ const ROLE_W = [
 const MIL_B = ['barracks', 'archery', 'stable', 'siege'];
 const SPREAD_B = MIL_B.concat(['blacksmith', 'temple', 'university', 'academy', 'bank', 'storage']);
 const ECO_TECHS = ['basket', 'axe', 'plow', 'wheelbarrow', 'pickaxe', 'crop', 'loom', 'breeding', 'saw', 'shaft', 'irrigation', 'handcart', 'banking', 'steam', 'guilds', 'nets', 'assembly', 'coinage',
-  // (2026-11-20) the pasture's own line and the later-age eco steps; town-center ones go through _tcTech
+  // the pasture's own line and the later-age eco steps; town-center ones go through _tcTech
   'clover', 'winterfold', 'trawl', 'fertilizer', 'twomansaw', 'blasting', 'weighbridge', 'fodder',
   'thresher', 'steamsaw', 'steampump', 'freightwagon', 'centralbank', 'dairy', 'copper', 'turret'];
 const MIL_TECHS = {
@@ -76,7 +76,7 @@ const MIL_TECHS = {
   siegecraft: ['siege'], ballistics: ['siege'], explosives: ['siege'], siegeeng: ['siege'],
   guardtower: ['siege'], garrisonart: ['siege'],   // (tower range techs also extend ranged siege reach)
   conscription: ['infantry', 'ranged', 'cavalry', 'siege'],
-  // (2026-11-20) later-age steps
+  // later-age steps
   dropforge: ['infantry', 'cavalry'], cartridge: ['ranged'], minieball: ['ranged'], smokeless: ['ranged'],
   buffcoat: ['infantry'], helmet: ['infantry'], forcedmarch: ['infantry'],
   chainbarding: ['cavalry'], cuirass: ['cavalry'], steelcuirass: ['cavalry'], warhorses: ['cavalry'], steelshoes: ['cavalry'],
@@ -85,7 +85,7 @@ const MIL_TECHS = {
   // (2026-12-22) battle tactics: only with most of the army they need (see _milTechs)
   t_kalkan: ['infantry'], t_mizrak: ['infantry'], t_kama: ['cavalry'], t_ok: ['ranged'], t_vurkac: ['cavalry'], t_kusatma: ['siege'],
   t_hilal: ['infantry', 'ranged', 'cavalry'], t_hucum: ['infantry', 'ranged', 'cavalry', 'siege'],
-  bayonetdrill: ['infantry'], guardregiment: ['infantry'],   // (2026-11-24) final forms of the spear / sword lines
+  bayonetdrill: ['infantry'], guardregiment: ['infantry'],   // final forms of the spear / sword lines
 };
 const DEF_TECHS = ['masonry', 'arrowslits', 'guardtower', 'townwatch', 'herbs', 'garrisonart', 'architecture', 'medicine', 'bastion', 'concrete', 'shrapnel', 'casemate', 'hospital'];
 const NOT_TYPE = { house: 1, wall: 1, gate: 1, towncenter: 1 };
@@ -98,7 +98,7 @@ function d2(ax, az, bx, bz) { const dx = ax - bx, dz = az - bz; return dx * dx +
 function addCost(acc, cost, m = 1) { if (cost) for (const k in cost) acc[k] = (acc[k] || 0) + (cost[k] || 0) * m; return acc; }
 function costSum(c) { let s = 0; if (c) for (const k in c) s += c[k] || 0; return s; }
 function qmul() { try { return QUEUE_TIME_MUL || 1.25; } catch (e) { return 1.25; } }
-// drop-off camps (owner 2026-11-14: the AI built hundreds of lumber camps): at most this many of each kind
+// drop-off camps (owner: the AI built hundreds of lumber camps): at most this many of each kind
 // (lumber / mine), one more on the biggest maps; a lumber camp only beside a real forest, none within CAMP_GAP of another
 const CAMP_GAP = 14, CAMP_TREES = 16, CAMP_MINES = 3;
 // a building of ours the enemy destroyed: no new foundation within LOST_R tiles of it for LOST_S seconds, nor while
@@ -115,7 +115,7 @@ const visTmp = (n) => (VIS_TMP && VIS_TMP.length === n ? VIS_TMP : (VIS_TMP = ne
 const TYPED = { Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array };
 function nowMs() { try { return performance.now(); } catch (e) { return Date.now(); } }
 
-// (owner 2026-11-30) the game speed (cfg.ecoSpeed) also paces the AI: its waits before an age-up and between raids
+// (owner) the game speed (cfg.ecoSpeed) also paces the AI: its waits before an age-up and between raids
 // and pushes shrink or grow with the economy, so it keeps up at a fast speed. Normal (1) returns the table as it is.
 function pacedDiff(d, game) {
   const e = game && game.cfg && game.cfg.ecoSpeed;
@@ -272,7 +272,7 @@ export class AIController {
     // (the same sight as the fog: soldiers see past the longest weapon range, an unfinished foundation sees nothing)
     const span = (a, b) => { vis.fill(st, a, b); exp.fill(1, a, b); };
     for (const u of c.units) if (!u.aboard && !u.garrisoned) forDisc(N, u.x, u.z, unitLos(u.type, c.me), span);
-    // own finished buildings (2026-12-01, lag with many buildings: every think stamped one disc per wall piece): their
+    // own finished buildings (lag with many buildings: every think stamped one disc per wall piece): their
     // discs merged into row spans, made again only when the list of (position, sight) changes - the same tiles get the
     // same marks (stamping is order-free: every span writes the same two values)
     const vb = this._vb || (this._vb = { k: [], sp: null });
@@ -519,7 +519,7 @@ export class AIController {
     const soon = wildLeft < foodW * 60 ? Math.max(0, Math.ceil(foodW / FARM_SLOTS) - c.blds.filter(b => b.type === 'farm' || b.type === 'pasture').length) : 0;
     addCost(s, BUILDINGS[this.unlocked('building', 'farm') ? 'farm' : 'pasture'].cost, Math.min(5, Math.max(c.farmNeed, soon)));
     if (age >= 2 && d.castle && !this.countB(c, 'castle')) addCost(s, BUILDINGS.castle.cost, c.researching || age >= 3 ? 0.5 : 0.2);
-    // (2026-12-13) the next titan (bor and all), and a Titansavar once the enemy has titans (_myth)
+    // the next titan (bor and all), and a Titansavar once the enemy has titans (_myth)
     if (c.age >= 2 && !this.countB(c, 'otuken') && this.unlocked('building', 'otuken')) addCost(s, BUILDINGS.otuken.cost);   // (the titans' building first)
       const tt = this._nextTitan(c, true); if (tt) addCost(s, UNITS[tt].cost, c.phase === 'save' ? 0.3 : 0.8);
     if (this._kazikWant(c) > this.countB(c, 'kazik')) addCost(s, BUILDINGS.kazik.cost);
@@ -573,9 +573,9 @@ export class AIController {
     }
     if (vn >= d.barracksAt || this._baseThreat || age >= 1) want('barracks', 1, true);
     if (age >= 1) { want('archery', 1, true); want('stable', 1, true); want('blacksmith', 1); want('market', 1, true); }
-    // (players 2026-11-19: "the AI stays in a few squares, 5 buildings"): more town centers as it grows, each on a new field
+    // (players: "the AI stays in a few squares, 5 buildings"): more town centers as it grows, each on a new field
     if (age >= d.tc2Age && vn >= 18) want('towncenter', Math.max(2, Math.min(d.tcs[age] || 2, 1 + Math.floor((vn - 6) / 12))));
-    if (age >= 2) { want('otuken', 1, true); want('temple', 1); want('siege', 1, true); want('university', 1); }   // (temple: titans, 2026-12-13)
+    if (age >= 2) { want('otuken', 1, true); want('temple', 1); want('siege', 1, true); want('university', 1); }   // (temple: titans)
     if (age >= 3) { want('academy', 1); want('bank', 1); }
     if (age >= 2 && cnt('storage') < 1) want('storage', 1);
     const prod = MIL_B.reduce((s, t) => s + cnt(t), 0);
@@ -689,7 +689,7 @@ export class AIController {
     const want = {};
     for (const r of RK) want[r] = G * tgt[r] / (sum || 1);
     want.wood = Math.max(want.wood, G * 0.12); want.food = Math.max(want.food, G * 0.2);
-    if ((s.bor || 0) > (me.res.bor || 0)) want.bor = Math.max(want.bor, Math.min(4, G * 0.1));   // (bor for the next titan: a small steady crew, 2026-12-13)
+    if ((s.bor || 0) > (me.res.bor || 0)) want.bor = Math.max(want.bor, Math.min(4, G * 0.1));   // (bor for the next titan: a small steady crew)
     let ws = 0; for (const r of RK) ws += want[r];
     for (const r of RK) want[r] = Math.min(cap[r], Math.round(want[r] * G / (ws || 1)));   // (ws 0: no villagers left)
     let diff = G - RK.reduce((a, r) => a + want[r], 0);
@@ -802,7 +802,7 @@ export class AIController {
       const e = list[i];
       if (e.dead || !(e.amount > 0) || u(e.id) >= lim) continue;
       if (r !== 'wood' && this.game.mineLoad(this.game._depOf(e), this.pid) + u('d' + this.game._depOf(e)) >= MINE_CAP) continue;   // (a full deposit)
-      if (r === 'wood' && !this._openSide(e)) continue;   // (solid forests since 2026-11-14: a tree inside the wood cannot be reached yet)
+      if (r === 'wood' && !this._openSide(e)) continue;   // (solid forests: a tree inside the wood cannot be reached yet)
       if (this._unsafe(e.x, e.z)) continue;
       const sc = e._dd + Math.sqrt(d2(e.x, e.z, v.x, v.z)) * 0.15 + u(e.id) * 3;
       if (sc < bs) { bs = sc; best = e; }
@@ -886,7 +886,7 @@ export class AIController {
       if (this._buildType(c, p.type, p.ess && !essBlocked)) continue;
       if (p.ess && !essBlocked && c.phase !== 'save') { block(BUILDINGS[p.type].cost, 'ess:' + p.type); essBlocked = true; } // the age-up comes first
     }
-    // 9b) titans and the Titansavar (2026-12-13): before the army, with their cost held back when short
+    // 9b) titans and the Titansavar : before the army, with their cost held back when short
     this._myth(c);
     // 10) army up to the target, from every production building in parallel
     if (c.mil.length < c.armyTarget) this._trainMilitary(c, false);
@@ -913,7 +913,7 @@ export class AIController {
     }
   }
 
-  // ---------- Turkish myth (2026-12-13): titans from the temple, the Titansavar against the enemy's ----------
+  // ---------- Turkish myth : titans from the temple, the Titansavar against the enemy's ----------
   // how many titans in all this AI keeps at most (the rule allows TITAN_MAX of each; the AI keeps 3 in all, fewer for
   // the easy one and in the Iron Age)
   _titanCap(c) { return this.difficulty === 'easy' ? 1 : Math.min(TITAN_MAX, c.age >= 4 ? 3 : 2); }
@@ -960,7 +960,7 @@ export class AIController {
       const temple = c.blds.find(b => b.type === 'otuken' && b.done && !(b.queue || []).some(q => q.kind === 'unit' && UNITS[q.id] && UNITS[q.id].titan));
       // (the first titan goes before every other reservation but the age-up's)
       const ageR = c.phase === 'save' && AGES[c.age + 1] ? AGES[c.age + 1].cost : {}, cost = UNITS[tt].cost;
-      const first = g.titanCount(this.pid) === 0 && Object.keys(cost).every(k => (c.me.res[k] || 0) >= cost[k]);   // (2026-12-13: before the age-up saving too; it waited for ever)
+      const first = g.titanCount(this.pid) === 0 && Object.keys(cost).every(k => (c.me.res[k] || 0) >= cost[k]);   // (before the age-up saving too; it waited for ever)
       if (temple && !ritualReady(temple)) this._rite(c, temple);
       if (temple) { if (ritualReady(temple) && (c.can(cost) || first)) g.train(temple.id, tt); else if (c.phase !== 'save' && !this._baseThreat) c.block(UNITS[tt].cost, 'titan'); }
     }
@@ -990,7 +990,7 @@ export class AIController {
     let ok = false;
     const H = c.home, ed = c.edir;
     // (radii: tiles from the middle of the town center to the middle of the new building - wider since the footprints
-    // grew on 2026-11-20: the town center 9x9, most buildings 7x7)
+    // grew on: the town center 9x9, most buildings 7x7)
     if (type === 'market') ok = this.tryBuild(c, type, 11, 26, H, 2, { x: -ed.x, z: -ed.z });
     else if (type === 'towncenter') {
       // another town center beside a resource field no town center of ours covers yet; each one further out
@@ -1000,7 +1000,7 @@ export class AIController {
       const near = (p, q) => d2(p.x, p.z, H.x, H.z) - d2(q.x, q.z, H.x, H.z) || p.id - q.id;
       // (gold / stone fields first; a forest edge only when none is left)
       const site = idx.gold.concat(idx.stone).filter(fits).sort(near)[0] || idx.tree.filter(fits).sort(near)[0];
-      // (the 9x9 town center of 2026-11-20 rarely fits within 10 tiles of a tile of the field: up to 14, then a little
+      // (the 9x9 town center of rarely fits within 10 tiles of a tile of the field: up to 14, then a little
       // further toward home - between the field and the base - before the field is given up)
       const at = site ? { x: site.x, z: site.z } : { x: H.x - ed.x * 16, z: H.z - ed.z * 16 };
       ok = this.tryBuild(c, type, 3, 14, at, 3);
@@ -1016,7 +1016,7 @@ export class AIController {
         bad.add(site.id);
       }
     } else if (type === 'castle') {
-      // (the 9x9 castle of 2026-11-20: toward the enemy first, then anywhere round home a little further out)
+      // (the 9x9 castle of: toward the enemy first, then anywhere round home a little further out)
       ok = this.tryBuild(c, type, 9, 24, H, 3, ed);
       if (!ok && this.noSpot) ok = this.tryBuild(c, type, 9, 34, H, 3);
     }
@@ -1026,12 +1026,12 @@ export class AIController {
       // the base grows outward: production and tech buildings go round each town center in turn and towards the
       // front (part of the way to the enemy: on hard past the middle of the map), not all packed round the first one
       const at = SPREAD_B.includes(type) ? this._spreadAnchor(c, type) : H;
-      // (the front point: its home side first and at most 8 tiles past it - the 7x7 buildings of 2026-11-20 found no
+      // (the front point: its home side first and at most 8 tiles past it - the 7x7 buildings of found no
       // room right at it and went up to 15 tiles beyond, towards the enemy, which then pulled the defence out of the base)
       const front = !!at.front, nb = (def.size || 1) >= 3 ? 2 : 1;
       ok = this.tryBuild(c, type, 5, 36, at, nb, front ? { x: -ed.x, z: -ed.z, home: H, lim: dhypot(at.x - H.x, at.z - H.z) + 8 } : undefined);
       if (!ok && at !== H) ok = this.tryBuild(c, type, 5, 36, H, nb);
-      // (players 2026-11-19 & 2026-11-26: the hard AI stayed in the Middle Ages - a crowded/walled base or small island
+      // (players: the hard AI stayed in the Middle Ages - a crowded/walled base or small island
       // had valid 7x7 university spots, none aligned to the coarse 4-tile grid): fall back to fine (step 1) search, and
       // for an age-required building relax the planned wall clash as a last resort so it never soft-locks the age-up
       if (!ok && essential && (this.noSpot || (c.reqMissing && c.reqMissing.includes(type))) && c.can(def.cost)) {
@@ -1063,7 +1063,7 @@ export class AIController {
     if (pend >= Math.max(2, d.builds)) return;
     const anchor = c.tc || c.home;
     const nf = this.countB(c, 'farm'), np = this.countB(c, 'pasture');
-    // (farms come with the Bronze Age since 2026-11-14: before it, pastures - at most 3)
+    // (farms come with the Bronze Age: before it, pastures - at most 3)
     const farmOk = this.unlocked('building', 'farm');
     if (!farmOk && np >= 3) return;
     const wantPasture = !farmOk || (np * 2 < nf && (c.me.res.wood || 0) - (c.reserve.wood || 0) > 200);
@@ -1071,7 +1071,7 @@ export class AIController {
     if (!c.can(BUILDINGS[type].cost)) { if (c.work && c.work.cnt.food < (c.want ? c.want.food : 0) - 2) c.block(BUILDINGS[type].cost, type); return; }
     // (the big farm needs room: it is searched farther out)
     const big = type === 'farm';
-    // (radii wider since 2026-11-20: the 9x9 town center and pasture)
+    // (radii wider: the 9x9 town center and pasture)
     if (!this.tryBuild(c, type, 3, big ? 28 : 20, { x: anchor.x, z: anchor.z }, big ? 2 : 1) && !this.tryBuild(c, type, 3, big ? 36 : 26, c.home, big ? 2 : 1) && big && this.noSpot) this.tryBuild(c, type, 30, 44, c.home, 2);   // (the 12x12 farm, a base of 9x9 / 7x7 buildings: past the walls too)
   }
 
@@ -1200,7 +1200,7 @@ export class AIController {
       }
     }
     if (age >= 2 && d.castle && !this.countB(c, 'castle') && (this.countB(c, 'university', true) || age >= 3) && c.can(BUILDINGS.castle.cost)) this._buildType(c, 'castle');
-    // the temple (Stone Age on since 2026-11-21) once an army worth healing is up, for its healers (see _healers); not
+    // the temple (Stone Age on) once an army worth healing is up, for its healers (see _healers); not
     // while the base is under attack (that money goes into soldiers first)
     if (c.mil.length >= 8 && !this.countB(c, 'temple') && c.phase !== 'save' && !this._baseThreat && this.unlocked('building', 'temple') && c.can(BUILDINGS.temple.cost) && c.pendingB < d.builds) this._buildType(c, 'temple');
     // gold / everything floating: defensive techs, temple, more production
@@ -1220,7 +1220,7 @@ export class AIController {
     }
   }
 
-  // ---------- town walls (2026-11-14, owner: "the enemy AI never builds walls; it must use them for a fair match") ----------
+  // ---------- town walls (owner: "the enemy AI never builds walls; it must use them for a fair match") ----------
   // Once the town has a few buildings and stone to spare the AI fences it with a square ring round its town center
   // (radius: every own building near home inside, plus a margin). Hard walls all four sides, normal the three facing
   // the enemy, easy only the one facing it. Every walled side gets a gate (3 pieces, opened as soon as they stand,
@@ -1282,7 +1282,7 @@ export class AIController {
       if (this._wallMoreGates(c, freeStone)) return;
     }
     // the ring pieces still missing (never built, or broken); unexplored ones come last, once every seen one is placed
-    // (2026-11-24: a ring corner nobody had looked at stayed open for good)
+    // (a ring corner nobody had looked at stayed open for good)
     let left = 0;
     const todo = [], fog = [];
     for (let i = 0; i < W.tiles.length; i++) {
@@ -1493,7 +1493,7 @@ export class AIController {
       if (d.wallGates2 && span.size >= 28) { const g2 = pickGate(g1 > 0 ? -R / 2 : R / 2, g1); if (g2 != null) gts.push(g2); }
       for (const gt of gts) gates.push({ t: [at(s, gt - 1), at(s, gt), at(s, gt + 1)] });
       // wall pieces from the gates outwards (the parts next to a gate close first)
-      // (2026-11-24, owner: "the AI does not know how to connect walls"): stretches of the line left open next to
+      // (owner: "the AI does not know how to connect walls"): stretches of the line left open next to
       // mines, berries or own buildings are closed with gate pieces (own villagers walk through, enemies do not)
       // instead of staying holes; a stretch shorter than three takes ring tiles next to it, so it stands as a gate
       const used = new Set(); for (const gt of gts) for (const k of [gt - 1, gt, gt + 1]) used.add(k);
@@ -1545,7 +1545,7 @@ export class AIController {
     if (!q || q.length < wh * 2) q = this._wfQ = new Int32Array(wh * 2);
     let qh = 0, qt = 0;
     const P = g._passMap(pid);
-    // (foundations block nobody until they are finished, 2026-11-14; the flood counts them as the walls they become)
+    // (foundations block nobody until they are finished; the flood counts them as the walls they become)
     let fnd = fndPre;
     if (!fnd) {
       fnd = this._wfFnd;
@@ -1721,7 +1721,7 @@ export class AIController {
     return true;
   }
 
-  // drop-off camps next to far-away resources (wood / mines). Capped (2026-11-14, the AI used to build hundreds):
+  // drop-off camps next to far-away resources (wood / mines). Capped (the AI used to build hundreds):
   // at most _campCap() lumber camps and as many mine camps, a lumber camp only beside a real forest (CAMP_TREES
   // trees close by) and a mine camp beside a deposit, never within CAMP_GAP tiles of another camp of its kind.
   camps(c) {
@@ -2452,7 +2452,7 @@ export class AIController {
       const lost = 1 - live.length / gr.initial;
       const stale = now - Math.max(gr.lastHit || 0, gr.phase === 'fight' ? this._bldHitT || 0 : 0, gr.phaseT || gr.start) > 150;
       const losing = foes > live.length * 1.6 && hp < mhp * 0.5;
-      // (playtest 2026-11-14: a push that had razed what it knew went home and left the enemy alive) a hunting push
+      // (playtest: a push that had razed what it knew went home and left the enemy alive) a hunting push
       // does not go stale; it keeps looking until the enemy is gone, the push is beaten, or HUNT_GIVEUP s pass without
       // a kill or a hit on a building
       const huntOut = gr.hunting && now - Math.max(gr.lastHit || 0, this._bldHitT || 0, gr.huntS || gr.start) > HUNT_GIVEUP;
@@ -2580,7 +2580,7 @@ export class AIController {
     if (ids.length) g.cmdMove(ids, c.rally.x, c.rally.z);
   }
 
-  // ---------- healers (2026-11-21) ----------
+  // ---------- healers ----------
   // About one per 8 soldiers (at most 4), trained at the temple with resources the plan does not hold back; they walk
   // with the army: to the middle of a push out in the field, else to the rally point. One busy healing a friend where
   // she stands stays until that is done (her own idle search, Game._healerSeek, walks her to wounded friends she sees).

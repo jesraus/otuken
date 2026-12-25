@@ -1,10 +1,10 @@
 // Ötüken - a plain log of every multiplayer chat line this browser sees (lobby and in-game, sent and received).
-// Owner 2026-11-15: revisions are agreed over chat with friends; the log is downloaded as a .txt and handed over so
+// Owner: revisions are agreed over chat with friends; the log is downloaded as a .txt and handed over so
 // the revisions can be picked out of the talk. Kept in localStorage (the free server's disk does not survive a
 // redeploy or its sleep), capped at MAX lines. Never part of the game state.
 const KEY = 'otuken.chatlog.v1', MAX = 20000;
 let mem = null, sink = null;
-// (player request 2026-11-25) a feedback line to @claude may be up to FB_MAX characters; any other line CHAT_MAX
+// (player request) a feedback line to @claude may be up to FB_MAX characters; any other line CHAT_MAX
 export const CHAT_MAX = 200, FB_MAX = 1000;
 export const chatMax = (text) => (/@claude/i.test(String(text || '')) ? FB_MAX : CHAT_MAX);
 export const clipChat = (text) => { const s = String(text || ''); return s.slice(0, chatMax(s)); };
@@ -26,7 +26,7 @@ export function logChat(m) {
   L.push(e);
   // (m.shot: a screenshot data URL attached to a @claude line; only the cloud copy gets it, never localStorage)
   if (m.mine && sink) { try { sink(m.shot ? Object.assign({}, e, { shot: m.shot }) : e); } catch { /* the cloud copy is best effort */ } }
-  // (2026-12-13, Turkish-myth copy) a @claude line I sent also goes to the game server this page came from, which
+  // a @claude line I sent also goes to the game server this page came from, which
   // writes it to ../geri-bildirim/bildirimler.md on the owner's PC (server.js /mp/feedback): no Google account needed
   if (m.mine && /@claude/i.test(e.text)) sendFeedback(e, m.shot);
   if (L.length > MAX) L.splice(0, L.length - MAX);

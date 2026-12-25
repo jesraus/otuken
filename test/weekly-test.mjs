@@ -15,7 +15,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 console.log('Unit tests (srv/weekly.mjs)');
 {
-  // Turkey time (UTC+3): 2026-11-29 21:05 UTC is 2026-11-30 00:05 in Turkey
+  // Turkey time (UTC+3): 2026-11-29 21:05 UTC is 00:05 in Turkey
   let t = Date.parse('2026-11-29T21:05:00Z');
   ok(dayOf(t) === '2026-11-30', 'dayOf uses Turkey time UTC+3 (' + dayOf(t) + ')');
 
@@ -30,14 +30,14 @@ console.log('Unit tests (srv/weekly.mjs)');
   ok(!w.add({ fb: 'fb1', name: 'Ali', av: 'crown' }, -3), 'negative TP ignored');
   ok(!w.add({ fb: 'bad/id', name: 'Ali', av: 'crown' }, 3), 'invalid fb ignored');
 
-  // Day 1 (2026-11-30): Ali +3, Banu +1
+  // Day 1 : Ali +3, Banu +1
   ok(w.add({ fb: 'fbA', uid: 'a'.repeat(32), email: 'a@x.com', name: 'Ali', av: 'crown' }, 3), 'add Ali +3');
   ok(w.add({ fb: 'fbB', uid: 'b'.repeat(32), name: 'Banu', av: 'helm' }, 1), 'add Banu +1');
   let r = w.top();
   ok(r.players.length === 2 && r.players[0].name === 'Ali' && r.players[0].tp === 3 && r.players[1].name === 'Banu' && r.players[1].tp === 1, 'sorted by weekly TP desc');
   ok(!('fb' in r.players[0]) && !('uid' in r.players[0]) && !('email' in r.players[0]) && r.players[0].avatar === 'crown', 'public rows expose only {name, avatar, tp}');
 
-  // 3 days later (2026-12-03): Banu +6 (total 7), Can +4
+  // 3 days later : Banu +6 (total 7), Can +4
   t += 3 * 86400000;
   w.add({ fb: 'fbB', name: 'Banu', av: 'helm' }, 6);
   w.add({ fb: 'fbC', name: 'Can', av: 'shield' }, 4);
@@ -57,7 +57,7 @@ console.log('Unit tests (srv/weekly.mjs)');
   t += CACHE_MS;
   ok(w.top().updated === t, 'top() refreshes after 60s');
 
-  // Rolling 7-day expiry: 7 days after 2026-11-30 is 2026-12-07 -> Ali's day-0 TP expires, Banu's day-0 (+1) expires leaving +6
+  // Rolling 7-day expiry: 7 days after is -> Ali's day-0 TP expires, Banu's day-0 (+1) expires leaving +6
   t = Date.parse('2026-12-07T10:00:00Z');
   r = w.top();
   ok(r.players.length === 2 && r.players[0].name === 'Banu' && r.players[0].tp === 6 && r.players[1].name === 'Can' && r.players[1].tp === 4, 'TP older than 7 days drops out of the rolling window');

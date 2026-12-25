@@ -555,6 +555,6 @@
   }
 }
 
-/* the row avatar opens the profile (2026-12-04) */
+/* the row avatar opens the profile */
 .dm-row-av { flex: none; display: inline-flex; border-radius: 50%; cursor: pointer; transition: box-shadow .12s; }
 .dm-row-av:hover { box-shadow: 0 0 0 2px var(--gold, #8c9fab); }

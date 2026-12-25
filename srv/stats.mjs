@@ -15,8 +15,7 @@ export const PAST_TTL = 6 * 3600 * 1000;    // the stored past days are read aga
 const VID_RE = /^[A-Za-z0-9]{8,32}$/;
 export const okVid = (v) => typeof v === 'string' && VID_RE.test(v);
 export const dayOf = (t) => new Date(t + 3 * 3600 * 1000).toISOString().slice(0, 10);
-const ILK = Buffer.from('YWV2dW0=', 'base64').toString();   // (see srv/identity.mjs)
-const h10 = (s) => crypto.createHash('sha256').update(ILK + '-stats|' + s).digest('hex').slice(0, 10);
+const h10 = (s) => crypto.createHash('sha256').update('otuken-stats|' + s).digest('hex').slice(0, 10);
 const setOf = (s) => new Set(typeof s === 'string' && s ? s.split(',') : []);
 
 function emptyDay(d) { return { d, v: new Set(), p: new Set(), r: new Set(), sp: 0, mp: 0, peak: 0 }; }
@@ -119,7 +118,7 @@ export function createStats({ now = () => Date.now(), store = null, log = () => 
       try { await store.put(day.d, encodeDay(day)); return true; } catch (e) { dirty = true; log('stats put', e); return false; }
     },
     // the owner's view: online now, today, and the last n days (today first)
-    // (2026-11-23: the owner's screen asks every minute, and each list() is a batchGet of n+1 day documents) the
+    // (the owner's screen asks every minute, and each list() is a batchGet of n+1 day documents) the
     // past days never change: they are read once per day (and n), at most every PAST_TTL, and served from memory
     async report(n = 30) {
       roll();

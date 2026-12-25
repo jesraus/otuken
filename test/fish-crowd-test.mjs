@@ -1,4 +1,4 @@
-// Crowded fish shoals (player Nomad 2026-11-30: "more than 3 fishing boats on one shoal look stuck, you cannot tell
+// Crowded fish shoals (player Nomad: "more than 3 fishing boats on one shoal look stuck, you cannot tell
 // whether the fish is collected"): 6 boats sent to one shoal must all end up fishing, either on that shoal (from a
 // little further out) or on a less crowded one nearby.   node test/fish-crowd-test.mjs
 import { Game } from '../src/sim/game.js';

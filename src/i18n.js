@@ -1,4 +1,4 @@
-// Ötüken - two languages (owner 2026-11-24: "tarayıcının diline göre olsun, ingilizce de olsun").
+// Ötüken - two languages (owner: "tarayıcının diline göre olsun, ingilizce de olsun").
 // The game's texts stay written in Turkish in the code; tr('...') returns the English one when the language is
 // English. The English texts live in src/i18n/en-*.js, one file per area, each a plain map
 // { 'Türkçe metin': 'English text' }, merged here.

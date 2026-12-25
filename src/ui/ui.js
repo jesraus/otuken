@@ -54,14 +54,14 @@ function devModeOffered() {
 applyIcons();
 const BELL_ICO = ico('c-bell');
 
-const RES_LIST = ['food', 'wood', 'stone', 'gold', 'bor'];   // (bor 2026-12-13: never in the market or tribute)
+const RES_LIST = ['food', 'wood', 'stone', 'gold', 'bor'];   // (bor: never in the market or tribute)
 const RES_ICON = RES_ICONS;
 // the market's buy / sell / barter buttons show painted resource pictures (the top bar and costs keep RES_ICON)
 const CARD_RES = { food: ico('c-food'), wood: ico('c-wood'), stone: ico('c-stone'), bor: ico('r-bor', 'res-bor') };
 const RES_NAME = { food: tr('Yiyecek'), wood: tr('Odun'), stone: tr('Taş'), gold: tr('Altın'), bor: tr('Bor') };
 const BARTER_RES = ['food', 'wood', 'stone'];   // (gold has the Sat / Al buttons)
 const STATE_TR = { idle: tr('Boşta'), move: tr('Yürüyor'), gather: tr('Topluyor'), return: tr('Taşıyor'), build: tr('İnşa ediyor'), attack: tr('Saldırıyor'), ritual: tr('Ritüel yapıyor'), dead: tr('Öldü') };
-// Arayüz Boyutu (UI._applyUiScale): a slider in % of the automatic size (owner 2026-12-04: the 3 small steps did nothing visible)
+// Arayüz Boyutu (UI._applyUiScale): a slider in % of the automatic size (owner: the 3 small steps did nothing visible)
 const UI_SCALE_MIN = 0.7, UI_SCALE_MAX = 1.4, IN_MATCH = 0.92;
 const uiScaleOf = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(UI_SCALE_MIN, Math.min(UI_SCALE_MAX, Math.round(v * 20) / 20)) : 1);
 const CLS_TR = { civil: tr('Sivil'), infantry: tr('Piyade'), ranged: tr('Menzilli'), cavalry: tr('Süvari'), siege: tr('Kuşatma'), ship: tr('Gemi') };
@@ -79,8 +79,8 @@ const BUILD_CATS = {
   mil: { name: tr('Askeri'), icon: CAT_ICONS.mil, desc: tr('Askeri binalar: Kışla, Okçu Meydanı, Ahır, Titan Kapısı...'), list: ['barracks', 'archery', 'stable', 'otuken', 'blacksmith', 'siege', 'castle', 'academy'] },
   def: { name: tr('Savunma'), icon: CAT_ICONS.def, desc: tr('Savunma yapıları: kule, Titansavar ve sur (kapı: bitmiş suru seç → Kapı Aç).'), list: ['tower', 'kazik', 'wall'] },
 };
-// (players 2026-11-22: "I can't put a gate in my walls, couldn't find it") the build page's own words for the wall;
-// (owner 2026-11-23) no separate gate card: a gate is opened from a selected wall piece only
+// (players: "I can't put a gate in my walls, couldn't find it") the build page's own words for the wall;
+// (owner) no separate gate card: a gate is opened from a selected wall piece only
 const BUILD_DESC = {
   wall: tr(BUILDINGS.wall.desc) + tr(' Kapı için: bitmiş bir sur parçasını seç → Kapı Aç (Q).'),
 };
@@ -90,7 +90,7 @@ const TILE_COL = [[79, 125, 58], [91, 74, 46], [201, 183, 122], [74, 163, 199], 
 const MM = 220;
 // map climates (view only, src/render/renderer.js CLIMATES); 'random' is picked from the map seed
 const CLIMATE_OPTS = [['random', tr('Rastgele')], ['temperate', tr('Ilıman')], ['spring', tr('İlkbahar')], ['autumn', tr('Sonbahar')], ['winter', tr('Kış')], ['arid', tr('Kurak')], ['mediterranean', tr('Akdeniz')], ['nordic', tr('Kuzey')], ['steppe', tr('Bozkır')]];
-const SPEED_UI_OPTS = [[0.5, tr('Çok Yavaş')], [0.75, tr('Yavaş')], [1, tr('Normal')], [1.5, tr('Hızlı')], [2, tr('Çok Hızlı')]];   // (owner 2026-11-30) gathering + production for everyone
+const SPEED_UI_OPTS = [[0.5, tr('Çok Yavaş')], [0.75, tr('Yavaş')], [1, tr('Normal')], [1.5, tr('Hızlı')], [2, tr('Çok Hızlı')]];   // (owner) gathering + production for everyone
 const PEACE_UI_OPTS = [[0, tr('Yok')], [10, tr('10 dk')], [20, tr('20 dk')], [30, tr('30 dk')], [45, tr('45 dk')]];
 const FLARE_MS = 7000;
 const CARD_GUARD_MS = 350;   // after the command card switches page, clicks / hover on it wait this long
@@ -98,13 +98,13 @@ const HOLD_DELAY_MS = 400;   // market buy/sell hold-to-repeat: wait before firs
 const HOLD_STEP_MS = 150;    // market buy/sell hold-to-repeat: interval between repeats
 const ATTACK_TEXT = 'Saldırı altındasın!';   // the sim's notify text for underAttack (the attack banner shows it instead of a toast)
 // food rates the selection panel shows (mirror src/sim/game.js): a farmer's food / s while his plot is ripe (FARM_RATE),
-// the ripe share of a plot's 30 s cycle less the walks to the granary (measured 2026-11-22: 8 farmers ~160 food/min),
+// the ripe share of a plot's 30 s cycle less the walks to the granary (measured: 8 farmers ~160 food/min),
 // and the herders' shares in a pasture (_pasGather)
 const FARM_RATE_UI = 16 / 9 * 0.85, FARM_RIPE_SHARE = 0.22, PASTURE_HERD_C = [1, 0.7, 0.5, 0.4, 0.3, 0.25];
 const ATTACK_MS = 4000;  // how long the attack banner stays
 const DIR_TR = [tr('doğusunda'), tr('güneydoğusunda'), tr('güneyinde'), tr('güneybatısında'), tr('batısında'), tr('kuzeybatısında'), tr('kuzeyinde'), tr('kuzeydoğusunda')];   // how long a map flare stays on the minimap
 // map types (must match the generator's cfg.mapType values; 'random' is resolved by the simulation)
-// (2026-12-13, owner: the map names point at the lands where the Turkic peoples lived)
+// (owner: the map names point at the lands where the Turkic peoples lived)
 const MAP_TYPES = [['random', tr('Rastgele')], ['kraken', tr('Kraken Denizi')], ['mountains', tr('Tanrı Dağları')], ['ergenekon', tr('Ergenekon')], ['river', tr('Orhun Vadisi')], ['continent', tr('Turan')], ['highlands', tr('Altay Yaylaları')], ['plains', tr('Kıpçak Bozkırı')], ['inlandsea', tr('Hazar Denizi')], ['islands', tr('Aral Adaları')], ['nile', tr('Ceyhun Vadisi')], ['valley', tr('Fergana Vadisi')]];
 const MAP_TYPE_TR = Object.fromEntries(MAP_TYPES);
 // what each map type plays like (the "Yeni Oyun" screen)
@@ -179,7 +179,7 @@ export class UI {
 
   get game() { return this.app.game; }
   _me() { return this.app.game?.me ?? 0; }
-  // a rival's entity in the fog: known to stand there, but what goes on there is not shown (owner 2026-11-20)
+  // a rival's entity in the fog: known to stand there, but what goes on there is not shown (owner)
   _fogged(e) {
     const g = this.app.game, me = this._me();
     if (!g?.map || !g.fog || g.reveal || !(e.owner >= 0) || e.owner === me || this._ally(me, e.owner)) return false;
@@ -209,7 +209,7 @@ export class UI {
     this.root.append(this.hudEl, this.menuEl);
 
     // top bar
-    // (owner 2026-11-22) one slim row: current age / clock / buttons; the developer age buttons hang under it as a tab.
+    // (owner) one slim row: current age / clock / buttons; the developer age buttons hang under it as a tab.
     // The resources, population, idle villagers and the next age live in the bottom-left block (minimap + panels).
     this.topPanel = el('div', 'topbar panel');
     const top = el('div', 'tbrow');
@@ -248,7 +248,7 @@ export class UI {
     this.tribBtn = tb(ico('x-ally'), tr('Müttefike Kaynak Gönder'), tr('Takım arkadaşına yiyecek, odun, taş ya da altın gönder (kesinti yok).'), () => this.showTribute());
     this.tribBtn.style.display = 'none';
     this.chatBtn = tb(ico('x-chat'), tr('Sohbet'), tr('Takım arkadaşlarına mesaj yaz. Kısayol: Enter'), () => this.openChat());
-    // (owner 2026-12-12: "üst menüden açabilsinler") the general chat drawer and the messages window, over the running game
+    // (owner: "üst menüden açabilsinler") the general chat drawer and the messages window, over the running game
     tb(demir('globe'), tr('Genel Sohbet'), tr('Herkesle sohbet: sağda açılır, oyun durmaz. Tekrar basınca kapanır.'), () => this._hudGchat());
     const mailB = tb(demir('mail'), tr('Mesajlar'), tr('Özel mesajlar: arkadaşlarınla yazış, oyun durmaz.'), () => import('./dm-ui.js').then((m) => m.openMessages(this)).catch((e) => console.warn('[dm]', e)));
     // a gold dot while there are unread messages (the same signal as the main menu's envelope)
@@ -259,7 +259,7 @@ export class UI {
     this.pauseBtn = tb(ico('x-pause'), tr('Menü / Duraklat'), tr('Oyun menüsünü aç (Esc). Tek oyunculuda oyun durur; çok oyunculuda menüden herkes için duraklatabilirsin (P).'), () => this.toggleGameMenu(true));
     this._buildFullscreenBtn(top);
     this.hudTop = el('div', 'hudtop'); this.hudTop.append(this.topPanel); this.hudEl.append(this.hudTop);
-    // (owner 2026-11-22) the Stone Age objective steps hang under the top bar as an attached tab, not in the age box
+    // (owner) the Stone Age objective steps hang under the top bar as an attached tab, not in the age box
     this.stepsEl = el('div', 'tbsteps panel hidden'); this.hudTop.append(this.stepsEl);
     this.hintAt = {}; this.rateSamples = []; this.rateT = -99; this.slowT = -99; this.orphanSince = new Map(); this.objSig = null;
 
@@ -267,7 +267,7 @@ export class UI {
     this.hudEl.append(this.fpsEl);
     this.fpsEl.onclick = () => { this.fpsMore = !this.fpsMore; };
 
-    // bottom-left block (owner 2026-11-22, the layout of the medeniyet-rts fork): the next age box on top, spanning
+    // bottom-left block (owner, the layout of the medeniyet-rts fork): the next age box on top, spanning
     // the minimap and the resource panel to its right (the panel is as tall as the minimap)
     this.blEl = el('div', 'hudbl');
     // next age: objective steps (Stone Age only), cost, missing requirements and the age-up button on the right
@@ -345,7 +345,7 @@ export class UI {
     this.toastLog = [];
     this.toastLogEl = el('div', 'toastlog panel hidden');
     this.toastLogEl.addEventListener('wheel', (ev) => ev.stopPropagation(), { passive: true });
-    this.questsEl = el('div', 'quests panel hidden');   // (no quests since 2026-11-20; kept empty so the layout code stays simple)
+    this.questsEl = el('div', 'quests panel hidden');   // (no quests since; kept empty so the layout code stays simple)
     this.tipEl = el('div', 'tooltip panel hidden');
     this.pauseEl = el('div', 'overlay hidden');
     this.modalEl = el('div', 'overlay hidden');
@@ -409,7 +409,7 @@ export class UI {
     }).finally(() => { this._delAsk = false; });
     return true;
   }
-  // the click sound plays on PRESS, not on the 'click' event (which fires on release and felt late, owner 2026-11-23);
+  // the click sound plays on PRESS, not on the 'click' event (which fires on release and felt late, owner);
   // _click() from an onclick handler is then a no-op for that same press.
   _click() { if (performance.now() - (this._pressT || -1e9) < 600) return; safe(() => this.app.audio?.ui('click')); }
   _clickable(t) {
@@ -431,7 +431,7 @@ export class UI {
   _error() { safe(() => this.app.audio?.ui('error')); }
 
   // ------------------------------------------------------------------ tooltip
-  // (players 2026-11-22: "the card tooltip stays a second and goes, I can't read it") a selection change hid it and a
+  // (players: "the card tooltip stays a second and goes, I can't read it") a selection change hid it and a
   // re-render replaced the hovered button (a selected unit dying in a fight does both every few moments). The hovered
   // node is remembered; _tipKeep finds the button now under the mouse and shows its tooltip again.
   // a small list under the population number: now, and the most there can be (owner 2026-12-24: the big number only shows after a click)
@@ -583,9 +583,9 @@ export class UI {
     this.menuEl.innerHTML = ''; this.menuEl.classList.remove('with-hud', 'm-left', 'm3-sub', 'sefer-ac');
     const box = el('div', 'menu-box panel' + (cls ? ' ' + cls : ''), html);
     this.menuEl.append(box);
-    // (owner 2026-12-04: "çok oyunculuya ya da yeni oyuna girince üst bar kaybolmasın") the new menu's top bar - profile,
+    // (owner: "çok oyunculuya ya da yeni oyuna girince üst bar kaybolmasın") the new menu's top bar - profile,
     //  logo, the icons - stays over every menu screen: the same element, so its buttons keep working (src/ui/menu3.js)
-    // (review 2026-12-04) not over a multiplayer lobby (keepLobby): the bar's buttons open other menu screens, and those
+    // (review) not over a multiplayer lobby (keepLobby): the bar's buttons open other menu screens, and those
     //  close the room without asking - the lobby keeps its own settings button (openSettingsModal) as before
     if (draftMain && this._m3Top && this._signedIn() && !opts?.keepLobby) {
       const bar = el('div', 'm3-root m3-barroot'); bar.append(this._m3Top);
@@ -606,10 +606,10 @@ export class UI {
     if (draftMain) return draftMain(this, note);
     // nothing is playable before signing in with Google (one account = one player)
     if (!this._signedIn()) { loginScreen(this); if (note) this._menuNote(note); return; }
-    // (owner 2026-11-20: the layout of the draft he liked - one column on the left over the live demo, the big
+    // (owner: the layout of the draft he liked - one column on the left over the live demo, the big
     //  "Yeni Oyun" first, the rest as a list, three small buttons in a row, the feedback note bottom left, the
     //  player plate top right - in the game's own look: the same panel and gold buttons as before)
-    const box = this._menuBox(tr('<div class="logo">ÖTÜKEN</div><div class="tagline">Çağları aş · Uygarlığını kur</div>'));
+    const box = this._menuBox(tr('<div class="logo">ÖTÜKEN</div><div class="tagline">Obanı kur · Titanları uyandır</div>'));
     box.classList.add('main');
     this.menuEl.classList.add('m-left');
     if (note) this._menuNote(note);
@@ -651,14 +651,14 @@ export class UI {
       box.insertBefore(st, row);   // (a list row: four small buttons did not fit their names)
     }).catch(() => {});
     // feedback: anything written to @claude in the game's chat reaches the developer (tools/read-chatlog.mjs --claude)
-    // (player request 2026-11-25) the note opens a box to write a bug report or idea straight from the main menu
+    // (player request) the note opens a box to write a bug report or idea straight from the main menu
     { const fb = el('div', 'menu-fb panel', `<span class="mi">${ico('x-chat')}</span><span>${tr('Hata mı buldun, önerin mi var? <b>Buraya tıkla ve yaz</b>, ya da oyunda <kbd>Enter</kbd> ile sohbeti açıp <b class="cmention">@claude</b> yaz; doğrudan geliştiriciye gider.')}</span>`);
       fb.classList.add('menu-fb-click'); fb.setAttribute('role', 'button'); fb.tabIndex = 0;
       fb.addEventListener('click', () => { safe(() => this._click()); this._fbBox(); });
       this.menuEl.append(fb); }
     safe(() => { if (this._signedIn()) { const gc = gchatPanel(this, { weekly: true }); gc.classList.add('menu-chat'); this.menuEl.append(gc); } });   // "Genel Sohbet" on the right (gchat-ui.js)
     safe(() => menuHud(this));   // the player plate (avatar, name, level, TP) and account chips around the menu
-    // (owner 2026-11-20, drawn on a screenshot) the account unit (player plate, and the status pill and Profil / Çıkış
+    // (owner, drawn on a screenshot) the account unit (player plate, and the status pill and Profil / Çıkış
     // right under it) at the top left over the menu's column; the menu, and the feedback note right under it
     safe(() => {
       const hud = this.menuEl.querySelector('.menu-hud');
@@ -728,11 +728,11 @@ export class UI {
     // (owner 2026-12-14: "sandbox kısmına geliştirici modu ekle") the sandbox offers it everywhere, the live site too: a
     // sandbox game is already single player with no TP and no match history, so the developer tools change nobody else's game
     const devOffered = !!sandbox || devModeOffered();
-    if (sandbox && this.devOn == null && devOffered) this.devOn = true;   // (owner 2026-12-13: the sandbox is for testing: on unless unticked)
+    if (sandbox && this.devOn == null && devOffered) this.devOn = true;   // (owner: the sandbox is for testing: on unless unticked)
     const devBox = dev.querySelector('input'); devBox.checked = !!this.devOn;
     devBox.onchange = () => { this._click(); this.devOn = devBox.checked; };
     right.append(dev);
-    // (owner 2026-11-20: his developer mode was gone on the live site) also offered to the game's owner, as the server
+    // (owner: his developer mode was gone on the live site) also offered to the game's owner, as the server
     // says (the same check as his statistics; no address in the source)
     if (devOffered) dev.classList.remove('hidden');
     // (2026-12-14: no `this.devOn = false` here any more: it unticked the sandbox's default after a visit to this screen; a
@@ -773,7 +773,7 @@ export class UI {
     if (!R) return true; if (!R.eraSettled(g.players?.[g.me | 0]?.age | 0)) return false;
     return !R.ready || !R.ready.on || R.ready.calm > 12;      // (and nothing on screen waits for its graphics program)
   }
-  // (owner 2026-11-20: "oda kur kısmında da harita görselleri olsun") the seven map cards of the Yeni Oyun screen, no big
+  // (owner: "oda kur kısmında da harita görselleri olsun") the seven map cards of the Yeni Oyun screen, no big
   // picture (the cards show it); the host picks, the others see the chosen one marked
   _lobbyMap(sets, players, onPick) {
     const cur = sets.mapType || 'random', climate = previewClimate(sets.climate), enemies = Math.max(1, Math.min(7, (players | 0) - 1));
@@ -956,7 +956,7 @@ export class UI {
       seg.append(b);
     }
     row.append(seg); parent.append(row);
-    // (owner 2026-12-04: big screens) the size of every screen, menus and the game's interface
+    // (owner: big screens) the size of every screen, menus and the game's interface
     const zcur = Math.round(uiScaleOf(this.settings.uiScale) * 100);
     const zrow = el('div', 'frow sol', `<label>${tr('Arayüz Boyutu')}</label><input type="range" min="${UI_SCALE_MIN * 100}" max="${UI_SCALE_MAX * 100}" step="5" value="${zcur}"><span class="val">%${zcur}</span>`);
     const zin = zrow.querySelector('input'), zval = zrow.querySelector('.val');
@@ -966,7 +966,7 @@ export class UI {
     zrow.ondblclick = (ev) => { if (ev.target === zval) { zin.value = 100; zin.oninput(); zin.onchange(); } };
     zval.title = tr('Çift tıkla: %100');
     parent.append(zrow);
-    // (players 2026-11-22: "make it playable with a touchpad") two-finger scroll pans the camera, a pinch zooms (src/input.js onWheel)
+    // (players: "make it playable with a touchpad") two-finger scroll pans the camera, a pinch zooms (src/input.js onWheel)
     const trow = el('div', 'frow', `<label>${tr('Touchpad modu')}</label>`);
     const tseg = el('div', 'seg');
     for (const [v, t] of [[false, tr('Kapalı')], [true, tr('Açık')]]) {
@@ -1084,7 +1084,7 @@ export class UI {
     safe(() => { if (k === 1) document.documentElement.style.removeProperty('--ui-k'); else document.documentElement.style.setProperty('--ui-k', String(k)); });
     this._applyUiZoom();
   }
-  // (owner 2026-12-04) the px-drawn screens take the size of the main menu (style.css "one interface size"): uiZ = one --p
+  // (owner) the px-drawn screens take the size of the main menu (style.css "one interface size"): uiZ = one --p
   // in CSS px, the same formula as theme3.css (1080p = 1, above it a third of the growth), times Arayüz Boyutu; never below
   // .8 so the HUD's small text stays readable on small laptops. Touch screens keep their own layout (html.touch zooms).
   _applyUiZoom() {
@@ -1204,7 +1204,7 @@ export class UI {
     if (this.flareBtn) this.flareBtn.style.display = isSpec ? 'none' : '';
     if (this.tribBtn) this.tribBtn.style.display = !isSpec && this._allies().length ? '' : 'none';
     const mp = !!this.app.net;
-    // (owner 2026-11-30) the menu button stays in multiplayer and spectating too: Esc was the only way to the menu there
+    // (owner) the menu button stays in multiplayer and spectating too: Esc was the only way to the menu there
     if (this.pauseBtn) this.pauseBtn.style.display = '';
     if (this.saveBtn) { this.saveBtn.style.display = isSpec ? 'none' : ''; this.saveBtn.title = mp ? tr('Maçı kaydet: herkes aynı anda kaydeder (Çok Oyunculu → Kayıtlı Maça Devam Et)') : this.saveBtn.title; }
     if (this.chatBtn) this.chatBtn.style.display = mp ? '' : 'none';
@@ -1220,7 +1220,7 @@ export class UI {
     this.scoreSig = null;
     if (this.mode !== 'hud') this.showHUD();
   }
-  // Under attack (owner 2026-11-14: nobody noticed it): red edge flash + a banner that says what and where (click /
+  // Under attack (owner: nobody noticed it): red edge flash + a banner that says what and where (click /
   // Space: go there) + a big minimap ping. The sim throttles 'underAttack' to once per 10 s; the alarm is in audio.js.
   _attackAlert(x, z) {
     const g = this.game, me = this._me();
@@ -1247,7 +1247,7 @@ export class UI {
     b._at = { x, z };
     b.innerHTML = `<b>${ico('x-atk')} ${tr('Saldırı altındasın!')}</b><span>${esc([nm, where].filter(Boolean).join(' · ') || tr('Mini haritadaki kırmızı işarete bak.'))}</span><small>${tr('Tıkla ya da Boşluk: oraya git')}</small>`;
     b.classList.remove('hidden', 'show'); void b.offsetWidth; b.classList.add('show');
-    // (no red screen-edge flash any more, 2026-11-17: "make it plainer" - the banner, the minimap ping and one horn)
+    // (no red screen-edge flash any more: "make it plainer" - the banner, the minimap ping and one horn)
     clearTimeout(this._attackT);
     this._attackT = setTimeout(() => { b.classList.remove('show'); b.classList.add('hidden'); this.flashEl.classList.remove('on'); }, ATTACK_MS);
   }
@@ -1269,7 +1269,7 @@ export class UI {
         else if (r.webkitRequestFullscreen) r.webkitRequestFullscreen();
       } catch (err) { fail(); }
     };
-    // (owner 2026-11-24) Esc in fullscreen should only deselect in-game: Keyboard Lock (Chromium) keeps Esc for the page;
+    // (owner) Esc in fullscreen should only deselect in-game: Keyboard Lock (Chromium) keeps Esc for the page;
     // the button, F11 and holding Esc still leave fullscreen. Other browsers: no lock, Esc exits as before.
     const kb = navigator.keyboard;
     const lockEsc = (on) => { try { if (!kb || !kb.lock) return; if (on) { const p = kb.lock(['Escape']); if (p && p.catch) p.catch(() => {}); } else kb.unlock(); } catch (err) { /* unsupported */ } };
@@ -1406,7 +1406,7 @@ export class UI {
       if (u.state === 'build' && u.order && u.order.targetId != null) building.add(u.order.targetId);
     }
     const ib = this._idleBEl || this.idleEl.querySelector('b'); if (ib.textContent !== String(idle)) ib.textContent = idle;
-    // (players 2026-11-22) how many workers gather each resource (villagers and fishing boats; one walking a load home counts too)
+    // (players) how many workers gather each resource (villagers and fishing boats; one walking a load home counts too)
     const wk = { food: 0, wood: 0, stone: 0, gold: 0, bor: 0 };
     for (const u of units) {
       if (u.dead || (!isWorker(u.type) && u.type !== 'fishboat')) continue;
@@ -1472,7 +1472,7 @@ export class UI {
     if (this.objEl.classList.contains('hidden')) { this.objEl.classList.remove('hidden'); this._clearDirty = true; }
     const has = (t) => blds.some((b) => b.type === t && !b.dead);
     const ga = p.stats?.gathered || {};
-    // (players 2026-11-22: it asked for a farm in the Stone Age, the farm opens in the Bronze Age) a step that names a
+    // (players: it asked for a farm in the Stone Age, the farm opens in the Bronze Age) a step that names a
     // building shows only once that building is open in the player's age
     const steps = [
       [tr('Yiyecek ve odun topla'), (ga.food || 0) + (ga.wood || 0) >= 150],
@@ -1519,9 +1519,9 @@ export class UI {
     this.stepsEl.classList.toggle('hidden', !steps.length);
     this.objEl.querySelector('.ot').textContent = this._ageNm(next.id);
     const acost = this.objEl.querySelector('.acost'); acost.innerHTML = cost;
-    // (player 2026-11-23: "the materials in the age bar have no names") each chip names itself on hover / tap
+    // (player: "the materials in the age bar have no names") each chip names itself on hover / tap
     for (const ch of acost.querySelectorAll('[data-r]')) this._chipTip(ch, ch.dataset.r);
-    /* (owner 2026-11-22) no 'Eksik: …' line: the cost chips show what is short and the age button's tooltip lists the rest */
+    /* (owner) no 'Eksik: …' line: the cost chips show what is short and the age button's tooltip lists the rest */
     const om = this.objEl.querySelector('.om'); om.innerHTML = ''; om.classList.remove('ready'); void mtxt;
     // what is missing besides resources (building types, named buildings, the minimum stay) for the age button's tooltip
     const resIc = Object.values(RES_ICON);
@@ -1624,7 +1624,7 @@ export class UI {
         b.onclick = () => { this._click(); safe(() => this.game.devSetAge(i)); };
         this.devEl.append(b);
       }
-      // test tools (owner 2026-12-13): instant building / 60x training, every tech of the age, units for anyone
+      // test tools (owner): instant building / 60x training, every tech of the age, units for anyone
       const fast = el('button', 'devfast', simgele(tr('⚡ Anında')));
       fast.title = tr('Binalar hemen biter; üretim, araştırma ve çağ atlama 60 kat hızlı');
       fast.onclick = () => { this._click(); safe(() => this.game.devSetFast(!this.game.devFast)); this._devPanel(); };
@@ -1697,9 +1697,9 @@ export class UI {
         if (ni.kind === 'poll') netTxt += ' · HTTP';
         else if (ni.kind && this.fpsMore) netTxt += ' · ' + String(ni.kind).toUpperCase();
       }
-      // (owner 2026-12-11: the label shows the game's own frame rate, not the monitor's refresh cap) frames the machine
+      // (owner: the label shows the game's own frame rate, not the monitor's refresh cap) frames the machine
       // could draw per second from this frame's CPU and GPU time; the shown rate (vsync) is in the detail view
-      // (owner 2026-12-12: "oyunlarda nasıl yapıyorlarsa öyle") a plain FPS counter like in games: the frames really
+      // (owner: "oyunlarda nasıl yapıyorlarsa öyle") a plain FPS counter like in games: the frames really
       // drawn in the last half second. The browser always syncs to the screen (vsync), so a 60 Hz screen tops out at 60.
       const shown = this.frames / this.fpsT, worst = (this.worstDt || 0) * 1000;
       this.fpsEl.textContent = Math.round(shown) + ' FPS' + netTxt + more + (this.fpsMore ? ' · ' + tr('en uzun kare {0} ms', Math.round(worst)) : '');
@@ -1778,7 +1778,7 @@ export class UI {
       const v = Math.floor(p.res[r] || 0), d = this.resEls[r];
       if (this.lastRes[r] !== v) {
         (d._b || d.querySelector('b')).textContent = v;
-        /* (owner 2026-11-22: the rows 'göz kırpıyor') no flash when a resource comes in: the number moving is enough */
+        /* (owner: the rows 'göz kırpıyor') no flash when a resource comes in: the number moving is enough */
         this.lastRes[r] = v;
       }
     }
@@ -1937,7 +1937,7 @@ export class UI {
       if (e.done) s.push(...safe(() => this._extraStats(e), []));
       if (e.queue?.length) s.push(`<span>Kuyruk: <b>${e.queue.length}</b></span>`);
     } else if (e.kind === 'resource' && (e.type === 'stone' || e.type === 'gold' || e.type === 'bor') && this.game?.mineLoad) {
-      // (owner 2026-11-20) at most MINE_CAP villagers on one deposit
+      // (owner) at most MINE_CAP villagers on one deposit
       const n = safe(() => this.game.mineLoad(this.game._depOf(e), this._me()), 0);
       s.push(`<span>${ico('u-villager')} ${tr('<b>{0}/{1}</b> işçin bu maden öbeğinde', n, MINE_CAP)}</span>`);
     } else if (e.kind === 'resource' && (e.type === 'deer' || e.type === 'wolf' || e.type === 'bear' || serpentDef(e.type))) {
@@ -1963,7 +1963,7 @@ export class UI {
     };
     const workers = (cap) => { const a = Math.min(cap, assigned()), n = Math.min(a, e.wk | 0); return { n, way: a - n }; };
     const way = (k) => k > 0 ? ` · <b>${k}</b> yolda` : '';
-    // (players 2026-11-22: "how much food a minute do the pasture and the farm give") the sim's own rates, see
+    // (players: "how much food a minute do the pasture and the farm give") the sim's own rates, see
     // Game._farmGather / _pasGather and the pasture's idle flock in _updateBuilding
     const mods = g.players?.[e.owner]?.mods || {};
     if (e.type === 'farm') {
@@ -2127,7 +2127,7 @@ export class UI {
           (same && tot ? `<div class="stats">${tr('Kuyruk:')} ${parts.join(' ')} <span class="mbq">· ${tr('sıradaki:')} <b>%0</b></span></div><div class="hpbar mbqbar"><i></i></div>` : ''));
         p.append(host);
       } else {
-        // (players 2026-11-22: "how many archers / spearmen do I have", "select only the riders") one chip per type
+        // (players: "how many archers / spearmen do I have", "select only the riders") one chip per type
         // with its count: click = only that type, Shift+click = drop that type, Ctrl+click = that type on the whole screen
         host = el('div', 'selinfo msel');
         const by = new Map(); for (const x of ents) by.set(x.type, (by.get(x.type) || 0) + 1);
@@ -2227,7 +2227,7 @@ export class UI {
       b.ok = !!c.ok;
       b.node.classList.toggle('off', !c.ok);
       b.node.classList.toggle('locked', !!c.locked);
-      if (b.spec.active) b.node.classList.toggle('active', !!safe(b.spec.active, false));   // (the stance in use, owner 2026-11-15)
+      if (b.spec.active) b.node.classList.toggle('active', !!safe(b.spec.active, false));   // (the stance in use, owner)
     }
   }
   _specs(ents) {
@@ -2256,7 +2256,7 @@ export class UI {
       desc: tr('İnşaatı iptal eder ve kalan kaynakları iade eder.'),
       run: () => this.confirmDelete(ids),
     };
-    // buildings are deleted only via the Delete key so players do not click Sil by mistake (owner 2026-12-07)
+    // buildings are deleted only via the Delete key so players do not click Sil by mistake (owner)
     const delBld = {
       icon: ico('x-delete'), name: tr('Sil'), desc: tr('Binayı silmek için Delete tuşuna bas.'),
       run: () => {
@@ -2293,7 +2293,7 @@ export class UI {
           put({ icon: c.icon, name: tr('İnşa: ') + c.name, desc: c.desc, run: () => { this.page = k; return true; } });
         }
       }
-      // stances for soldiers (owner 2026-11-15): aggressive / defensive / hold ground; the active one is marked
+      // stances for soldiers (owner): aggressive / defensive / hold ground; the active one is marked
       const fighters = ents.filter((e) => e.kind === 'unit' && UNITS[e.type] && UNITS[e.type].cls !== 'civil' && UNITS[e.type].atk > 0);
       if (fighters.length) {
         const cur = (st) => fighters.every((e) => (e.stance || 'aggressive') === st);
@@ -2303,7 +2303,7 @@ export class UI {
           ['hold', 'x-stance-hold', tr('Mevzi Koru'), tr('Hiç yerinden ayrılmaz; yalnızca menziline gireni vurur. Duvar arkasındaki okçu ve mancınıklar için.')],
         ];
         ST.forEach(([st, em, nm, ds], i) => put({ icon: ico(em), name: nm, desc: ds + tr(' Seçili mod altın çerçeveyle gösterilir.'), active: () => cur(st), run: () => safe(() => g.cmdStance(fighters.map((e) => e.id), st), false) !== false }, 5 + i));
-        // formation of the group on a move (players 2026-11-19): one button cycling line -> box -> V
+        // formation of the group on a move (players): one button cycling line -> box -> V
         const FM = { line: [tr('Hat'), tr('Geniş ve sığ saf: yakın dövüşçüler önde, okçular arkada (varsayılan).')], box: [tr('Kare'), tr('Sıkı bir kare blok: her yöne karşı toplu durur.')], wedge: ['V', tr('Ok ucu gibi V dizilişi: öndeki birim yolu açar, diğerleri iki kanatta ilerler.')] };
         const fNow = () => { const n = { line: 0, box: 0, wedge: 0 }; for (const e of fighters) n[e.form || 'line']++; return Object.keys(n).sort((p, q) => n[q] - n[p])[0]; };
         const fIcon = (f) => ico('f-' + f);   // painted pictures of the three formations (assets/icons/img/f-*.webp)
@@ -2361,7 +2361,7 @@ export class UI {
     const pool = ents.length > 1 ? ents.filter((x) => x.done) : [first];
     const e = pool[0] || first, bd = BUILDINGS[e.type] || {};
     const many = () => (this.app.input?.shift ? 5 : 1); // Shift+click / Shift+hotkey: 5 per building
-    // (players 2026-11-22: "let us turn buildings") Döndür on slot 12 of one own building
+    // (players: "let us turn buildings") Döndür on slot 12 of one own building
     const turnBtn = () => {
       if (ents.length !== 1 || e.owner !== this._me()) return;
       if (!NO_ROTATE.has(e.type) && slots[12] == null) put({ icon: ico('c-rotate'), name: tr('Döndür'), desc: tr('Binayı çeyrek tur çevirir. Sadece görünüşü değişir. Yerleştirirken R tuşu da çevirir.'), run: () => safe(() => g.cmdRotateBuilding(this._me(), e.id), false) !== false }, 12);
@@ -2478,8 +2478,8 @@ export class UI {
       return any;
     };
     for (const tid of bd.researches || []) {
-      // a researched / queued tech leaves its slot empty, so the others keep their place and hotkey (2026-11-17
-      // playtest: "the blacksmith's upgrades shift when one disappears")
+      // a researched / queued tech leaves its slot empty, so the others keep their place and hotkey
+      // (playtest: "the blacksmith's upgrades shift when one disappears")
       const t = TECHS[tid]; if (!t) continue;
       if (p.techs?.has(tid) || queuedTech.has(tid)) { put(false); continue; }
       if (later(t.age)) { put(false); continue; }
@@ -2544,7 +2544,7 @@ export class UI {
           run: () => { let ok = false; for (let i = many(); i > 0; i--) if (safe(() => g.trade(this._me(), 'gold', r), false)) ok = true; return ok; },
         });
       }
-      // barter (owner playtest 2026-11-14): resource for resource on its own page
+      // barter (owner playtest): resource for resource on its own page
       put({
         icon: ico('x-trade'), lbl: tr('Takas'), name: tr('Takas: Kaynak ver, kaynak al'),
         desc: tr('Altına çevirmeden doğrudan takas: örneğin odun verip yiyecek al. Tek adımda, sat-al yapmaktan biraz daha kârlı.'),
@@ -2741,7 +2741,7 @@ export class UI {
     window.addEventListener('mouseup', () => { drag = false; });
     this.mm.addEventListener('contextmenu', (ev) => ev.preventDefault());
   }
-  // (players 2026-11-22) the 4 screen corners cast onto the ground plane at the camera target's height; a corner above
+  // (players) the 4 screen corners cast onto the ground plane at the camera target's height; a corner above
   // the horizon is taken far out along its direction. Only the camera's matrices (no three.js here).
   _camQuad(N) {
     const R = this.app.renderer, c = R?.camera, cam = R?.cam;
@@ -2780,7 +2780,7 @@ export class UI {
     }
     if (g.fog && this.mmFogVer !== g.fogVersion) {
       this.mmFogVer = g.fogVersion;
-      // (speed 2026-11-15: one pixel buffer kept for the game, only changed cells rewritten; it was a fresh 4*N*N
+      // (speed: one pixel buffer kept for the game, only changed cells rewritten; it was a fresh 4*N*N
       //  buffer four times a second)
       const fx = this.mmFog.getContext('2d'), NN = N * N;
       if (!this._mmFogImg || this._mmFogImg.width !== N) {
@@ -2857,7 +2857,7 @@ export class UI {
       if (e.kind === 'building') { const s = Math.max(3, (e.size || 1) * k); ctx.fillRect(e.x * k - s / 2, e.z * k - s / 2, s, s); if (g.mp && e.owner !== me && this._ally(me, e.owner)) { ctx.strokeStyle = 'rgba(140,200,255,.95)'; ctx.lineWidth = 1; ctx.strokeRect(e.x * k - s / 2 - 0.5, e.z * k - s / 2 - 0.5, s + 1, s + 1); } }
       else ctx.fillRect(e.x * k - 1.25, e.z * k - 1.25, 2.5, 2.5);
     }
-    // (owner 2026-11-20) a rival down to its last one or two buildings that train units: they blink on the minimap, also
+    // (owner) a rival down to its last one or two buildings that train units: they blink on the minimap, also
     // in the fog, so the match does not drag on with a building nobody can find
     {
       const blink = 0.5 + 0.5 * Math.sin(performance.now() / 260);
@@ -2876,7 +2876,7 @@ export class UI {
         if (p.defeated || p.spectator || p.id === me || this._ally(me, p.id)) continue;
         const last = byOwner.get(p.id);
         const cnt = last ? last.length : 0;
-        /* (owner 2026-11-22) never reveal a rival's starting town center at match start: trigger when they
+        /* (owner) never reveal a rival's starting town center at match start: trigger when they
            dropped from 3+, lost their TC, lost buildings and are down to 1-2, or stayed at 1-2 late game */
         const peak = Math.max(this._prodPeak.m.get(p.id) || 0, cnt); this._prodPeak.m.set(p.id, peak);
         // a production building lost (count went down): deleted foundations (progress 0) and houses, walls etc. do not count
@@ -3344,7 +3344,7 @@ export class UI {
   // a NetSession under this account's verified identity (the relay checks the Google session: srv/identity.mjs)
   async _mpSession() {
     const cloud = this.app.cloud;
-    // (2026-12-13, friends test) ?test on this PC's server (OTUKEN_NO_AUTH): the relay takes a dev identity, no Google
+    // (friends test) ?test on this PC's server (OTUKEN_NO_AUTH): the relay takes a dev identity, no Google
     const devT = (TEST_MODE || GUEST) && !(cloud && cloud.loggedIn);
     if (!devT && (!cloud || !cloud.loggedIn)) throw new Error(tr('Çok oyunculu için Google ile giriş gerekli.'));
     let t;
@@ -3489,7 +3489,7 @@ export class UI {
   // the online players list and chat panel next to this menu box while it is shown.
   // In a room (roomChat provided): online players leftmost, tabbed room/general chat to its right, lobby box right.
   _onlinePanel(box, roomChat) {
-    // (owner 2026-11-20: one block, not two panels far apart) the box and the list side by side, same height
+    // (owner: one block, not two panels far apart) the box and the list side by side, same height
     import('./online-ui.js').then((m) => {
       if (!box.isConnected || this.menuEl.querySelector('.online-panel')) return;
       const wrap = el('div', 'mp-wrap' + (roomChat ? ' mp-lobby' : ''));
@@ -3500,7 +3500,7 @@ export class UI {
         wrap.append(box);
       } else if (GUEST) wrap.append(box); else {
         wrap.append(box, m.onlinePanel(this));
-        safe(() => wrap.append(gchatPanel(this)));   // (owner 2026-11-26) the general chat here too
+        safe(() => wrap.append(gchatPanel(this)));   // (owner) the general chat here too
       }
       import('./muzik-ui.js').then((s) => { if (wrap.isConnected && !wrap.querySelector('.sarki')) wrap.append(s.songStrip(this, 'sarki-mp')); }).catch(() => { /* no strip */ });
     }).catch((e) => console.warn(e));
@@ -3594,7 +3594,7 @@ export class UI {
         row.lastChild.style.background = s.spectator ? '#9ab0c8' : hex(PLAYER_COLORS[i] ?? 0xffffff);
         if (s.kind === 'human') row.append(avatarEl(s.av, s.uid, 'av-sm'));
         row.append(el('span', 'lb-name', esc(pn(s.name) || (s.kind === 'ai' ? tr('Yapay Zekâ') : tr('Oyuncu'))) + (s.peer && s.peer === st.hostPeer ? ' <small>' + ico('x-crown') + '</small>' : '') + (mine ? ' <small>' + tr('(sen)') + '</small>' : '')));
-        // (owner 2026-12-04) another player's name opens their card: profile and 'Mesaj Gönder'
+        // (owner) another player's name opens their card: profile and 'Mesaj Gönder'
         if (s.kind === 'human' && !mine && s.fb && /^[A-Za-z0-9]{1,128}$/.test(s.fb)) import('./friends-ui.js').then((f) => f.openable(this, [row.querySelector('.lb-name')], { fb: s.fb, name: s.name, av: s.av, uid: s.uid, tp: s.tp })).catch(() => {});
         if (s.kind === 'human' && s.tp != null) row.append(el('span', 'lb-tp', tr('Sv ') + levelOf(s.tp).level + ' · ' + esc(tpText(s.tp))));
         row.append(el('span', 'lb-kind ' + s.kind, s.kind === 'ai' ? tr('Yapay Zekâ') : tr('İnsan')));
@@ -3805,7 +3805,7 @@ export class UI {
     if (!this.app.net && !(this.game && !this.app.demo)) return null;
     if (!this.chatDock) {
       const d = el('div', 'chatdock hidden');
-      // (owner 2026-11-25: on a small window the dock sat over the bottom-left block) place it at once and on every resize,
+      // (owner: on a small window the dock sat over the bottom-left block) place it at once and on every resize,
       // not only on the next half-second HUD tick
       if (!this._clearRz) { this._clearRz = () => { this._clearSig = null; this._clearDirty = false; this._chatPosDirty = true; safe(() => this._clearTop()); }; window.addEventListener('resize', this._clearRz); }
       requestAnimationFrame(() => this._clearRz());
@@ -3814,7 +3814,7 @@ export class UI {
       tg.title = tr('Sohbet (Enter)');
       tg.onmousedown = (ev) => ev.preventDefault();   // keep focus in the input while open
       tg.onclick = () => { this._click(); if (this.chatOpen) this.closeChat(); else this.openChat(); };
-      // (no download button any more, 2026-11-17: the logs are read from Firestore, tools/read-chatlog.mjs)
+      // (no download button any more: the logs are read from Firestore, tools/read-chatlog.mjs)
       head.append(tg, el('span', 'chattitle', tr('Sohbet · Enter: gönder · Esc: kapat')));
       const feed = el('div', 'chatfeed', '<div class="cspacer"></div>');
       const row = el('div', 'chatin');
@@ -3823,7 +3823,7 @@ export class UI {
       mode.onmousedown = (ev) => ev.preventDefault();
       mode.onclick = () => { this._click(); this._setChatTeam(!this._chatTeam); i.focus(); };
       const i = el('input', 'mpinput'); i.maxLength = FB_MAX; i.placeholder = tr('Mesaj yaz… (@claude: hata / öneri bildir)'); i.autocomplete = 'off'; i.spellcheck = false;
-      // 📷: attach a screenshot of the game to the next @claude line (2026-11-25)
+      // 📷: attach a screenshot of the game to the next @claude line 
       const cam = el('button', 'chatshot', demir('cam')); cam.type = 'button'; cam.title = tr('Ekran görüntüsü ekle (yalnız @claude mesajlarına)');
       cam.setAttribute('aria-pressed', 'false');
       cam.onmousedown = (ev) => ev.preventDefault();

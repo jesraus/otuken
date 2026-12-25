@@ -1,4 +1,4 @@
-// Moving finished buildings (owner approved 2026-11-29): node test/move-building-test.mjs
+// Moving finished buildings (owner approved): node test/move-building-test.mjs
 import { readFileSync } from 'node:fs';
 import { Game, CMD_METHODS, NO_MOVE, NO_ROTATE, MOVE_RANGE } from '../src/sim/game.js';
 import { METHODS } from '../src/net/session.js';

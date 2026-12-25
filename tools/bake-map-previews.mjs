@@ -1,5 +1,5 @@
 // Ötüken - bakes the "Yeni Oyun" map pictures (src/ui/map-preview.js) into assets/map-previews/<type>.json, so the
-// setup screen paints them at once instead of running a whole map script per card (owner 2026-12-12: "minik ikon gibi
+// setup screen paints them at once instead of running a whole map script per card (owner: "minik ikon gibi
 // bir şey olacak bunlar"). Run again whenever the map generator changes:  node tools/bake-map-previews.mjs [type]
 // Per type and enemy count (1..7): one byte per tile, deflated and base64'd, plus the mines and start spots.
 //   byte < 128: ground tile (tile << 4) | light (0..15; for rock the snow level instead)

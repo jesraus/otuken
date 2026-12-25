@@ -1,4 +1,4 @@
-// Game speed (owner 2026-11-30): cfg.ecoSpeed scales gathering and production for every player, the AI included;
+// Game speed (owner): cfg.ecoSpeed scales gathering and production for every player, the AI included;
 // normal (1) is the old speed. node test/eco-speed-test.mjs
 import { Game, ECO_SPEEDS } from '../src/sim/game.js';
 import { AIController } from '../src/sim/ai.js';

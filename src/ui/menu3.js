@@ -1,4 +1,4 @@
-// Ötüken - Main Menu v3 draft (?menu3), after the owner's mockup (2026-11-27): a top bar (logo left, a few tabs in a
+// Ötüken - Main Menu v3 draft (?menu3), after the owner's mockup : a top bar (logo left, a few tabs in a
 // framed group, round icon buttons right), a left column (player card on a red banner, Duyurular, the big gold
 // "Yeni Oyun", the play list as framed cards), the live village in the middle ringed by a dark forest vignette, the
 // Genel Sohbet on the right and a slim tip bar at the bottom. Off without ?menu3; reuses newsBox / gchatPanel.
@@ -17,7 +17,7 @@ import { withBusy } from './busy.js';
 import { privacyLink } from './privacy-ui.js';
 import { songStrip } from './muzik-ui.js';
 
-// (owner 2026-12-03) the donation page
+// (owner) the donation page
 import { assetUrls, cdnFailed } from '../cdn.js';
 import { GAME_NAME } from './theme3.js';
 export { MENU3 };
@@ -54,7 +54,7 @@ export function menu3Main(ui, note) {
   const click = (fn) => clickOf(ui, fn);
 
   // the forest-dark ring around the village (under the panels, over the scene)
-  root.append(h('div', 'm3-vignette'));   // (owner 2026-11-27: no drawn trees, castle or flowers behind the menu)
+  root.append(h('div', 'm3-vignette'));   // (owner: no drawn trees, castle or flowers behind the menu)
 
   // ==================== TOP BAR ====================
   const topbar = h('header', 'm3-topbar');
@@ -63,9 +63,9 @@ export function menu3Main(ui, note) {
   // the logo: ram horn, the wolf emblem, the name (theme3.js GAME_NAME) over its Old Turkic letters, ram horn (brand.css)
   brand.innerHTML = '<span class="brand-emblem" aria-hidden="true"></span><span class="m3-brand-txt"><span class="m3-logo brand-img" role="img"></span><span class="m3-tagline"></span></span>';
   brand.querySelector('.m3-logo').setAttribute('aria-label', GAME_NAME);
-  brand.querySelector('.m3-tagline').textContent = tr('Çağları aş · Uygarlığını kur');
+  brand.querySelector('.m3-tagline').textContent = tr('Obanı kur · Titanları uyandır');
 
-  // (owner 2026-12-04: "ortada logo olacak, üst ortadaki menüleri oradan alalım, kutucuklara koyalım") Arkadaşlar /
+  // (owner: "ortada logo olacak, üst ortadaki menüleri oradan alalım, kutucuklara koyalım") Arkadaşlar /
   // Güncellemeler / Nasıl Oynanır are a row of tiles under the play list now; the top bar keeps profile, logo and actions
   const tabs = h('nav', 'm3-tiles');
   tabs.setAttribute('aria-label', tr('Ana Menü'));
@@ -82,7 +82,7 @@ export function menu3Main(ui, note) {
   // (owner 2026-12-14: the Güncellemeler tile with the old change history taken out)
   const tabHow = addTab(menuPic('howto'), tr('Nasıl Oynanır'), () => ui._menuHowto());
   tabs.append(tabFriends, tabHow);
-  // (owner 2026-12-04: "bana özel istatistikler butonu olmasın, panel yaptık zaten") no owner-only Statistics tile: /admin has them
+  // (owner: "bana özel istatistikler butonu olmasın, panel yaptık zaten") no owner-only Statistics tile: /admin has them
 
   const topActs = h('div', 'm3-top-actions');
   const roundBtn = (iconHtml, title, fn) => {
@@ -92,14 +92,14 @@ export function menu3Main(ui, note) {
     b.onclick = click(fn);
     return b;
   };
-  // private messages (owner 2026-12-04: "sağ üstteki ikonlara mesaj ikonu ekleyelim, oradan görebilsin mesajlarını"):
+  // private messages (owner: "sağ üstteki ikonlara mesaj ikonu ekleyelim, oradan görebilsin mesajlarını"):
   // the envelope opens the messages window (dm-ui.js); its gold dot follows the unread count (otuken:dm-unread)
   const mailDot = h('span', 'm3-dot m3-rbtn-dot hidden');
   const mailBtn = roundBtn(SVG_MAIL, tr('Mesajlar'), () => import('./dm-ui.js').then((d) => d.openMessages(ui)).catch((e) => console.warn('[dm]', e)));
   mailBtn.append(mailDot);
   if (typeof window !== 'undefined') {
     // one listener for the whole session that updates the dot of the menu on screen (a listener per menu build kept
-    // every old menu alive: review 2026-12-04)
+    // every old menu alive: review)
     mailDotNow = mailDot;
     if (!mailListening) {
       mailListening = true;
@@ -162,7 +162,7 @@ export function menu3Main(ui, note) {
     for (const o of pTop.querySelectorAll('.kim-kademe')) o.remove();
     const rk = cloud && cloud.loggedIn ? cloud.rank : null;
     if (rk && rk.placed) { const tb = rankBadge(rk.tier, 'kim-kademe'); if (tb) pTop.append(tb); }
-    // (owner 2026-12-04: "buradaki rank yazısı nerede") the rank only rides on a fresh ticket; a game opened again reuses the
+    // (owner: "buradaki rank yazısı nerede") the rank only rides on a fresh ticket; a game opened again reuses the
     // stored ticket, so ask the server once (at most every 60 s after a failure). myRank() emits, which redraws this card.
     else if (!rk && cloud && cloud.loggedIn && typeof cloud.myRank === 'function' && Date.now() - rankAskAt > 60000) {
       rankAskAt = Date.now();
@@ -180,7 +180,7 @@ export function menu3Main(ui, note) {
 
   // (2) the Duyurular box was taken out, owner 2026-12-14)
 
-  // 3) the play list, "Yeni Oyun" first (owner 2026-12-04: "diğerleriyle aynı olsun, ikon da onlarla aynı boyutta" - no big gold
+  // 3) the play list, "Yeni Oyun" first (owner: "diğerleriyle aynı olsun, ikon da onlarla aynı boyutta" - no big gold
   //    button any more, the same row as the others)
   const listEl = h('div', 'm3-list');
   const addItem = (iconHtml, title, sub, fn, cls = '', art = '') => {
@@ -240,7 +240,7 @@ export function menu3Main(ui, note) {
     gc.classList.add('m3-frame');
     const plane = gc.querySelector('.m3-send-ico'); if (plane) plane.innerHTML = SVG_SEND;
     chatCol.append(gc);
-    // (owner 2026-12-02: "bitişik olmasın, biraz ayrı olsun") Haftanın Oyuncuları as its own card under the chat
+    // (owner: "bitişik olmasın, biraz ayrı olsun") Haftanın Oyuncuları as its own card under the chat
     const ws = gc.querySelector('.gc-wsec');
     if (ws) {
       gc.classList.remove('gc-split');
@@ -255,7 +255,7 @@ export function menu3Main(ui, note) {
   otkLayout({ ui, body, leftInner, listEl, tabs, stage, chatCol, foot });
   root.append(topbar, body);
   ui.menuEl.append(root);
-  ui._m3Top = topbar;   // (owner 2026-12-04: "üst bar kaybolmasın") UI._menuBox puts this same bar over every other menu screen
+  ui._m3Top = topbar;   // (owner: "üst bar kaybolmasın") UI._menuBox puts this same bar over every other menu screen
   ui._m3Redraw = () => { drawBanner(); drawPlayer(); };   // (UI._menuBox: the avatar / name may have changed meanwhile)
   warmMenuModules(ui);   // (once, in idle time: the modules behind the first clicks)
 }
@@ -270,7 +270,7 @@ function otkLayout({ ui, body, leftInner, listEl, tabs, stage, chatCol, foot }) 
   // the logo: the grey wolf over the name (owner 2026-12-22: "logomuz bozkurt üzerine olsun")
   crest.innerHTML = '<span class="oy-logo"><img alt="" draggable="false"></span><span class="m3-crest-tag"></span>';
   const logo = crest.querySelector('img'); logo.alt = GAME_NAME; logo.src = assetUrls('ui/logo.webp')[0];
-  crest.querySelector('.m3-crest-tag').textContent = tr('Çağları aş · Uygarlığını kur');
+  crest.querySelector('.m3-crest-tag').textContent = tr('Obanı kur · Titanları uyandır');
   const notes = [...leftInner.children].filter((el) => el !== listEl && el !== tabs);   // (the session note / expired sign-in)
   const play = h('div', 'm3-playrow');
   play.append(...notes, listEl, tabs);

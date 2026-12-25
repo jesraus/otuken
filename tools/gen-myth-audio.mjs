@@ -1,4 +1,4 @@
-// Turkish-myth / steppe sound set (2026-12-13): every sound here is synthesized from scratch by this script (no samples,
+// Turkish-myth / steppe sound set : every sound here is synthesized from scratch by this script (no samples,
 // no downloads, no web service): seeded noise, Karplus-Strong plucked strings, additive voices and modal drums.
 // Original work for the game; same licence as the code.
 //   assets/sfx/<name>.mp3     effects (44.1 kHz mono, 96 kb/s, like the recorded ones), names in SFX below

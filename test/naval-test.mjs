@@ -100,7 +100,7 @@ ok(!sp || eg.dead || !g.cmdAttack([sp.id], eg.id), 'melee cannot attack ships');
 const s3 = g.serialize(); const g3 = Game.deserialize(s3); run(g3, 10);
 ok(true, 'final save/load runs');
 
-// ships path around a large landmass / island instead of stalling on the near shore (2026-11-26)
+// ships path around a large landmass / island instead of stalling on the near shore 
 {
   const gIsl = new Game({ mapSize: 256, mapType: 'islands', enemies: 1, seed: 1, mp: true });
   gIsl.ais.length = 0;

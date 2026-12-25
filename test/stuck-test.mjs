@@ -72,7 +72,7 @@ function runDenseBase() {
 }
 {
   const r1 = runDenseBase();
-  // (one of the 96 may give up in the crowd: over seeds 11-17 that happens as often in the original game, 6 against 4 here)
+  // (one of the 96 may give up in the crowd: over seeds 11-17 that happens a few times)
   ok(r1.miss <= 1 && r1.onBlk === 0, `dense base group moves: ${r1.miss}/${r1.total} missed (worst ${r1.worst.toFixed(2)}), ${r1.onBlk} on blocked`);
   const r2 = runDenseBase();
   ok(r1.hash === r2.hash, `dense base deterministic (hash ${r1.hash})`);

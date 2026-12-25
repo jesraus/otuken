@@ -175,7 +175,7 @@ export function menu2Main(ui, note) {
   bannerBody.append(
     htmlEl('div', 'm2-crest-emblem', '<span class="brand-emblem" aria-hidden="true"></span>'),
     htmlEl('div', 'm2-logo brand-img', '<span class="sr-only">' + GAME_NAME + '</span>'),
-    h('div', 'm2-tagline', '✦ ' + tr('Çağları aş · Uygarlığını kur') + ' ✦')
+    h('div', 'm2-tagline', '✦ ' + tr('Obanı kur · Titanları uyandır') + ' ✦')
   );
   const bannerTip = htmlEl('div', 'm2-banner-tip',
     '<svg viewBox="0 0 280 28" preserveAspectRatio="none" aria-hidden="true">' +

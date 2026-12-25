@@ -1,4 +1,4 @@
-// Ships near an own dock are repaired (player request 2026-11-25): node test/dock-repair-test.mjs
+// Ships near an own dock are repaired (player request): node test/dock-repair-test.mjs
 import { Game } from '../src/sim/game.js';
 const fails = [];
 const ok = (c, m) => { if (!c) fails.push(m); else console.log('  ok', m); return !!c; };

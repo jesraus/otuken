@@ -1,4 +1,4 @@
-// Delete confirmation dialog (owner approved 2026-11-29): node test/delete-confirm-test.mjs
+// Delete confirmation dialog (owner approved): node test/delete-confirm-test.mjs
 import { readFileSync } from 'node:fs';
 import { ask, askOpen, deleteConfirmText } from '../src/ui/ask.js';
 import { Game } from '../src/sim/game.js';

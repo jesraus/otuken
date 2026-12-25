@@ -236,7 +236,7 @@ const PAINT = {
     cx.fillStyle = 'rgba(0,0,0,.13)';
     for (let i = 0; i < S; i += 4) { cx.fillRect(0, i, S, 1.5); cx.fillRect(i, 0, 1.5, S); }
   },
-  // grass: the ground seen from above, short blades in tufts over soft patches (no dots: owner 2026-12-11)
+  // grass: the ground seen from above, short blades in tufts over soft patches (no dots: owner)
   grass(cx, r) {
     // (owner 2026-12-14: "abartı doku") soft, broad patches only; the few tufts are faint and light, never dark streaks
     const n = fbm(r, [[2, 1], [4, .6], [8, .25]]);

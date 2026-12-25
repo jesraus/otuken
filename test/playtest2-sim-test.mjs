@@ -1,4 +1,4 @@
-// Owner playtest 2 (2026-11-14, sim side): node test/playtest2-sim-test.mjs
+// Owner playtest 2 (sim side): node test/playtest2-sim-test.mjs
 //  A) Shift-queued orders do not wait behind an open-ended gather (endless mines, farms, trees)
 //  B) balance: cannons weaker against units and wrecked by cavalry, towers hit as hard as cannons
 //  C) towers shoot over their own walls at enemies outside
@@ -170,7 +170,7 @@ if (only('D')) {
   };
   runHunt('walled town center', 5, ring, 12, shut);
   runHunt('walled town center (seed 9)', 9, ring, 12, shut);
-  // scattered remains: a lone town center in a far corner and houses far apart, two villagers (since 2026-11-19 a
+  // scattered remains: a lone town center in a far corner and houses far apart, two villagers (since a
   // player with no town center at all loses after 2 minutes, so the remains keep one for the push to hunt down)
   runHunt('scattered remains', 5, (g, p, place) => {
     place('towncenter', 30, 220);

@@ -6,10 +6,6 @@
   const zlib = await import('node:zlib');
   const crypto = await import('node:crypto');
 
-  // (2026-12-20) the settings were renamed: a host still set up with the old names (ILK_*) keeps working. Its old SECRET even wins
-  // over a new one: the players' ids are made from it
-  const ILK = Buffer.from('YWV2dW0=', 'base64').toString();
-  for (const k of Object.keys(process.env)) { const o = ILK.toUpperCase() + '_'; if (k.startsWith(o)) { const n = 'OTUKEN_' + k.slice(o.length); if (process.env[n] === undefined || n === 'OTUKEN_SECRET') process.env[n] = process.env[k]; } }
   const ROOT = path.dirname(path.resolve(process.argv[1]));
   const PORT = Number(process.env.PORT) || 5173;
   // verified player identity (srv/identity.mjs): Firebase ID token -> relay ticket; TP ledger.
@@ -84,7 +80,7 @@
     adminStore = ADM.createMemoryAdminStore(seed);
   }
   const ADMIN = adminStore ? ADM.createAdmin({ store: adminStore }) : null;
-  // the number of accounts for the general chat's "online / all players" badge (owner 2026-12-02): never awaited by a
+  // the number of accounts for the general chat's "online / all players" badge (owner): never awaited by a
   // request; one Firestore count at most every 10 minutes (ADMIN caches it too), null until the first one answers
   let ACC_N = null, ACC_T = 0;
   const accountsCount = () => {
@@ -92,7 +88,7 @@
     return ACC_N;
   };
   setInterval(() => { STATS.flush().catch(() => {}); WEEKLY.flush().catch(() => {}); }, 3 * 60 * 1000).unref();
-  // private messages between players (srv/dm.mjs; owner 2026-12-04): Firestore dms/{fb} via SA_STORE, a JSON file with
+  // private messages between players (srv/dm.mjs; owner): Firestore dms/{fb} via SA_STORE, a JSON file with
   // OTUKEN_DM_FAKE in the NO_AUTH tests, memory only otherwise
   const DMM = await import(pathToFileURL(path.join(ROOT, 'srv', 'dm.mjs')).href);
   let dmStore = SA_STORE;
@@ -118,7 +114,7 @@
     },
   });
   setInterval(() => { DM.flush().catch(() => {}); DM.sweepRate(); }, 60 * 1000).unref();
-  // ---- update notices (owner 2026-11-20: players are told before an update and continue where they left off) ----
+  // ---- update notices (owner: players are told before an update and continue where they left off) ----
   // How a release goes:
   //   1. The owner clicks "Güncelleme Duyur" in the main menu (owner only) -> POST /mp/announce {inSec: 60}.
   //      Every open tab polls GET /mp/notice (every 20 s) and shows a countdown banner. ~15 s before the deadline the
@@ -163,7 +159,7 @@
   // with OTUKEN_NO_AUTH a dev ticket, e.g. fb 'devowner1' with OTUKEN_OWNERS=devowner1)
   const ownerCheck = (me) => (!me ? 401 : OWNERS.has(me.fb) ? 0 : 403);
   // ...or a short token signed with the game's service account key (tools/announce.mjs on the publisher's machine,
-  // owner 2026-11-20: "otomatik hale getir"): checked against Google's public certificates of that account
+  // owner: "otomatik hale getir"): checked against Google's public certificates of that account
   const AAM = await import(pathToFileURL(path.join(ROOT, 'srv', 'announce-auth.mjs')).href);
   const announceAuth = AAM.createAnnounceAuth({ email: SA && SA.client_email });
   // a deploy or a restart: tell the tabs, keep serving a few seconds, write the last minutes of numbers, then go
@@ -181,7 +177,7 @@
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, onStopSignal);
   // (Windows gives a child process no real SIGTERM: test/notice-test.mjs sends it over the IPC channel instead)
   if (NO_AUTH && typeof process.send === 'function') process.on('message', (m) => { if (m === 'SIGTERM') onStopSignal(); });
-  // ---- the live site serves only index.html, the favicons and /mp/* (owner 2026-11-22: "render.com'u mümkün olduğunca
+  // ---- the live site serves only index.html, the favicons and /mp/* (owner: "render.com'u mümkün olduğunca
   // hafifletelim"): index.html names the deployed commit and the page loads style.css and src/** from jsDelivr at that
   // commit (assets/** at the asset pin, src/cdn.js); this host keeps a copy of everything as the fallback.
   // Private deployments serve their own code. Only opt into the public CDN with an explicit OTUKEN_CDN_COMMIT.
@@ -345,7 +341,7 @@
   function gchatClean(s) {
     return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁯﻿]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, GCHAT_LEN);
   }
-  // (owner 2026-11-26: "sıfırlanmasın") the lines survive a restart: one Firestore document serverState/gchat with the
+  // (owner: "sıfırlanmasın") the lines survive a restart: one Firestore document serverState/gchat with the
   // lines as JSON, written at most once a minute when something changed and when the server stops, read at start. A
   // release starts the new server before the old one stops: it reads again a little later and merges by id (an id is
   // a time in ms, so lines from both servers sort right).
@@ -655,12 +651,12 @@
   setInterval(() => { const t = Date.now(); for (const [ip, e] of beatIps) if (t - e.t > 3600000) beatIps.delete(ip); }, 10 * 60000).unref();
   // the identity of a request: ticket in the X-Otuken-Ticket header or the tk query parameter (EventSource cannot set headers)
   function identOf(req, url) {
-    const tk = req.headers['x-otuken-ticket'] || req.headers['x-' + ILK + '-ticket'] || url.searchParams.get('tk') || '';
+    const tk = req.headers['x-otuken-ticket'] || url.searchParams.get('tk') || '';
     const id = tk ? ID.checkTicket(String(tk)) : null;
     if (id && isBanned(id.fb, req)) { noteBannedIp(id.fb, req); return null; }   // (banned: as if it had no ticket)
     return id;
   }
-  // ---- bans (owner 2026-11-25, srv/admin.mjs BANS): a banned account gets no relay ticket and no relay access; the
+  // ---- bans (owner, srv/admin.mjs BANS): a banned account gets no relay ticket and no relay access; the
   // addresses it is seen on are refused for IP_BAN_MS too (a new account from the same place). Loaded at start and every
   // 5 minutes; a ban from the admin page applies at once and drops the account's live connections.
   const BANNED = new Map();      // fb -> ban row {fb, name, ips: []}
@@ -676,7 +672,7 @@
     for (const fb of BANNED.keys()) if (!had.has(fb)) gchatMaskOut(fb);
     RANKS.invalidateCache();
   }
-  // (owner 2026-11-30: "yazdıkları yıldızlı gözüksün") a banned account's general chat lines are served with every
+  // (owner: "yazdıkları yıldızlı gözüksün") a banned account's general chat lines are served with every
   // letter as '*' (an unban shows them again); the open menus are told to mask the lines they already show.
   const gchatShown = (m) => BANNED.has(m.fb) ? Object.assign({}, m, { text: String(m.text || '').replace(/\S/g, '*') }) : m;
   function gchatMaskOut(fb) {
@@ -1119,7 +1115,7 @@
   function handleMp(req, res, url) {
     const room = (url.searchParams.get('room') || '').toUpperCase(), peer = url.searchParams.get('peer') || '';
     if (url.pathname === '/mp/ping') { reply(res, 200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }, 'otuken-mp'); return; }
-    // (2026-12-13, Turkish-myth copy) @claude feedback from the game (chat lines, the menu box): written to
+    // @claude feedback from the game (chat lines, the menu box): written to
     // ../geri-bildirim/ next to the game folder (outside the served folder: nobody can download it through a tunnel),
     // one Markdown line per message + its screenshot as a .jpg. Read by Claude in the owner's next session.
     if (url.pathname === '/mp/feedback' && req.method === 'POST') {
@@ -1389,7 +1385,7 @@
       });
       return;
     }
-    // ---- private messages (owner 2026-12-04: "adamın üzerine tıkladığımda profil olsa, oradan özel mesaj gönderebilsem"):
+    // ---- private messages (owner: "adamın üzerine tıkladığımda profil olsa, oradan özel mesaj gönderebilsem"):
     // stored per account (srv/dm.mjs), pushed live through the inbox to a receiver who has the game open
     if (url.pathname === '/mp/dm' && req.method === 'GET') {
       const me = identOf(req, url);
@@ -1440,13 +1436,13 @@
       if (on) out.s = STATS.fbStates().get(fb) || 'menu';
       if (box && box.card) Object.assign(out, { name: box.card.name, av: box.card.av || null, uid: box.card.uid, tp: box.card.tp | 0 });
       const rt = RANKS.tierFor(fb); if (rt) { out.rt = rt; const rr = RANKS.ratingFor(fb); if (rr != null) out.rr = rr; }
-      // (2026-12-04, public profile page) multiplayer record from the in-memory rank table: no Firestore read
+      // (public profile page) multiplayer record from the in-memory rank table: no Firestore read
       { const sm = RANKS.summary(fb); out.mp = sm.mp | 0; out.mpNeed = sm.mpNeed | 0; if (sm.ageOk === false) out.daysLeft = sm.daysLeft | 0; if (rt) { out.rw = sm.w | 0; out.rl = sm.l | 0; } }
       if (OWNERS.has(fb)) out.own = 1;
       reply(res, 200, J, JSON.stringify(out));
       return;
     }
-    // ---- the general chat of the menus (owner 2026-11-26): one room for everyone signed in, kept in memory only
+    // ---- the general chat of the menus (owner): one room for everyone signed in, kept in memory only
     // (the last GCHAT_MAX lines; a restart clears it). A line goes out through the inbox long-poll every client already
     // keeps, and only to players in the menus, so a match never gets the traffic. Banned accounts have no ticket here.
     if (url.pathname === '/mp/gchat' && req.method === 'GET') {
@@ -1806,7 +1802,7 @@
         res.end('404 - Bulunamadi: ' + rel);
         return;
       }
-      // (2026-11-20: the free plan's 5 GB a month ran out - every visit downloaded everything again under "no-store")
+      // (the free plan's 5 GB a month ran out - every visit downloaded everything again under "no-store")
       // Files carry an ETag, so a browser that has one gets an empty 304. The game's code and pages are revalidated on
       // every load (a new version shows at once); models, sounds, icons and the favicons are kept for a day before asking
       // again. Text files go out gzipped (kept in memory per file version). (On the live site only index.html, the

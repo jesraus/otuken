@@ -1,4 +1,4 @@
-// Ötüken - the "working" state of a menu button (owner 2026-12-01: "butona basınca bekliyorsun, basıldı mı
+// Ötüken - the "working" state of a menu button (owner: "butona basınca bekliyorsun, basıldı mı
 // anlaşılmıyor"). withBusy(btn, fn) marks the button on the click itself (class is-busy + a small CSS ring in the
 // button's own text colour: style.css .btn-spin), ignores further clicks and clears it all when fn settles. The
 // button keeps its size and its look; nothing else changes.

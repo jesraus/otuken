@@ -55,7 +55,7 @@ if (argv.includes('--bans')) {
   fs.writeFileSync(out, Buffer.from(img.slice(img.indexOf(',') + 1), 'base64'));
   console.log(out);
 } else if (argv.includes('--approve') || argv.includes('--reject')) {
-  // (2026-11-25, the nightly task) approve / reject a line from the command line, with an optional note
+  // (the nightly task) approve / reject a line from the command line, with an optional note
   const f = argv.includes('--approve') ? '--approve' : '--reject', id = arg(f), note = argv[argv.indexOf(f) + 2], status = f === '--approve' ? 'approved' : 'rejected';
   const d = cleanDecision(note != null ? { id, status, note } : { id, status });
   if (d.error) { console.error(d.error); process.exit(1); }

@@ -15,7 +15,7 @@
 
 html.theme3 {
   /* 1 design px of a 1920x1080 screen (menu v3 is laid out in it); the rest of the UI stays in real px.
-     (owner 2026-12-04, 24" screen: "her şey aynı oranda büyüyor ve bu da kötü duruyor") up to 1080p the menu follows
+     (owner, 24" screen: "her şey aynı oranda büyüyor ve bu da kötü duruyor") up to 1080p the menu follows
      the window as before; above it, it grows only a third as fast (1440p: x1.11 instead of x1.33, 4K: x1.35 instead of
      x2), so a big screen shows more room instead of bigger boxes. --ui-k is the player's Menü Boyutu (UI._applyUiScale) */
   --vs: calc(min(calc(1vh / var(--zv, 1)), calc(0.5625vw / var(--zv, 1))) / 10.8);
@@ -23,7 +23,7 @@ html.theme3 {
   --p: calc(min(var(--vs), 1px + (var(--vs) - 1px) * .35) * var(--ui-k));
   --frame-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='78' height='78'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23202123'/%3E%3Cstop offset='1' stop-color='%23131415'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M13 1.5H65V4a9 9 0 0 0 9 9H76.5V65H74a9 9 0 0 0-9 9V76.5H13V74a9 9 0 0 0-9-9H1.5V13H4a9 9 0 0 0 9-9Z' fill='url(%23g)' stroke='%237d6130' stroke-width='1.2'/%3E%3Cpath d='M17 5.5H61a13 13 0 0 0 11.5 11.5V61a13 13 0 0 0-11.5 11.5H17a13 13 0 0 0-11.5-11.5V17a13 13 0 0 0 11.5-11.5Z' fill='none' stroke='%23c7a05a' stroke-width='1.2' opacity='.85'/%3E%3C/svg%3E");
   --frame-sm-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23202123'/%3E%3Cstop offset='1' stop-color='%23131415'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M8 1H40V2.5a5.5 5.5 0 0 0 5.5 5.5H47V40H45.5a5.5 5.5 0 0 0-5.5 5.5V47H8V45.5a5.5 5.5 0 0 0-5.5-5.5H1V8H2.5a5.5 5.5 0 0 0 5.5-5.5Z' fill='url(%23g)' stroke='%237d6130'/%3E%3Cpath d='M11 4H37a8 8 0 0 0 7 7V37a8 8 0 0 0-7 7H11a8 8 0 0 0-7-7V11a8 8 0 0 0 7-7Z' fill='none' stroke='%23c7a05a' opacity='.8'/%3E%3C/svg%3E");
-  /* the same frame with a see-through fill: HUD panels are frosted glass over the map (owner 2026-12-04: "bu çok iyi olmuş") */
+  /* the same frame with a see-through fill: HUD panels are frosted glass over the map (owner: "bu çok iyi olmuş") */
   --frame-sm-glass-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23202123' stop-opacity='.62'/%3E%3Cstop offset='1' stop-color='%23131415' stop-opacity='.7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M8 1H40V2.5a5.5 5.5 0 0 0 5.5 5.5H47V40H45.5a5.5 5.5 0 0 0-5.5 5.5V47H8V45.5a5.5 5.5 0 0 0-5.5-5.5H1V8H2.5a5.5 5.5 0 0 0 5.5-5.5Z' fill='url(%23g)' stroke='%237d6130'/%3E%3Cpath d='M11 4H37a8 8 0 0 0 7 7V37a8 8 0 0 0-7 7H11a8 8 0 0 0-7-7V11a8 8 0 0 0 7-7Z' fill='none' stroke='%23c7a05a' opacity='.8'/%3E%3C/svg%3E");
   --gold-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='78' height='78'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffe7a0'/%3E%3Cstop offset='.16' stop-color='%23f4c95f'/%3E%3Cstop offset='.62' stop-color='%23e0a63b'/%3E%3Cstop offset='.9' stop-color='%23bd8324'/%3E%3Cstop offset='1' stop-color='%238c5a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M13 1.5H65V4a9 9 0 0 0 9 9H76.5V65H74a9 9 0 0 0-9 9V76.5H13V74a9 9 0 0 0-9-9H1.5V13H4a9 9 0 0 0 9-9Z' fill='url(%23g)' stroke='%233a2406' stroke-width='1.6'/%3E%3Cpath d='M17 5.5H61a13 13 0 0 0 11.5 11.5V61a13 13 0 0 0-11.5 11.5H17a13 13 0 0 0-11.5-11.5V17a13 13 0 0 0 11.5-11.5Z' fill='none' stroke='%23fff3c4' stroke-width='1.2' opacity='.7'/%3E%3C/svg%3E");
   --gold-hot-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='78' height='78'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff1bd'/%3E%3Cstop offset='.16' stop-color='%23fbd676'/%3E%3Cstop offset='.62' stop-color='%23ebb448'/%3E%3Cstop offset='.9' stop-color='%23bd8324'/%3E%3Cstop offset='1' stop-color='%238c5a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M13 1.5H65V4a9 9 0 0 0 9 9H76.5V65H74a9 9 0 0 0-9 9V76.5H13V74a9 9 0 0 0-9-9H1.5V13H4a9 9 0 0 0 9-9Z' fill='url(%23g)' stroke='%233a2406' stroke-width='1.6'/%3E%3Cpath d='M17 5.5H61a13 13 0 0 0 11.5 11.5V61a13 13 0 0 0-11.5 11.5H17a13 13 0 0 0-11.5-11.5V17a13 13 0 0 0 11.5-11.5Z' fill='none' stroke='%23fff3c4' stroke-width='1.2' opacity='.7'/%3E%3C/svg%3E");
@@ -64,7 +64,7 @@ html.theme3 {
   --t3-gold-edge: #f3fbfc;
   --t3-gold-shadow: inset 0 0 0 1.5px rgba(234, 229, 217, .45), 0 2px 0 #f3fbfc, 0 5px 9px rgba(0, 0, 0, .5);
   --t3-on: rgba(44, 144, 157, .16);                          /* a chosen option */
-  --t3-shadow: none;   /* (owner 2026-12-04 "tüm panellerden kalksın": no shadow under any plaque; was 0 8px 18px rgba(0,0,0,.55)) */                /* under a plaque */
+  --t3-shadow: none;   /* (owner "tüm panellerden kalksın": no shadow under any plaque; was 0 8px 18px rgba(0,0,0,.55)) */                /* under a plaque */
   --t3-shadow-sm: none;   /* (was 0 4px 10px rgba(0,0,0,.5)) */
   --t3-rule: linear-gradient(90deg, transparent, rgba(39, 127, 139, .6), transparent);   /* a thin gold divider */
   --t3-veil: rgba(8, 9, 7, .72);                             /* behind a modal */
@@ -82,7 +82,7 @@ html.theme3 {
 
 /* ---------- plaques ---------- */
 .theme3 .panel {
-  /* plain rounded frosted glass: no gold frame, no notched corners (owner 2026-12-04: "sarı çerçeveyi de atsak ... çentikli tasarım olmasa") */
+  /* plain rounded frosted glass: no gold frame, no notched corners (owner: "sarı çerçeveyi de atsak ... çentikli tasarım olmasa") */
   background: linear-gradient(180deg, rgba(32, 33, 35, .62), rgba(19, 20, 21, .7)); border: 1px solid rgba(255, 255, 255, .07); border-radius: 12px;
   border-image: none;
   -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15);
@@ -411,7 +411,7 @@ html:not(.touch).theme3 .menu-box.setup { max-height: calc(94vh / var(--zv, 1));
   font-family: var(--serif); font-weight: 600; font-size: 22px; line-height: 1.15; letter-spacing: 0; text-transform: none; color: var(--ink);
 }
 .theme3 .op-count { padding: 2px 10px; background: var(--t3-on); border: 1px solid rgba(119, 142, 157, .45); color: var(--gold-hi); font-size: 13px; font-weight: 800; }
-/* (owner 2026-12-04: the green pill "tasarımsal sıkıntı var gibi") no box: a green dot with a soft halo, the online count
+/* (owner: the green pill "tasarımsal sıkıntı var gibi") no box: a green dot with a soft halo, the online count
    in green, "/ all accounts" quiet */
 .theme3 .gc-online { padding: 0; background: none; border: 0; gap: 7px; color: var(--dim); font-size: 13px; font-weight: 600; }
 .theme3 .gc-online .gc-ondot { box-shadow: 0 0 0 3px rgba(79, 208, 122, .16); }
@@ -662,7 +662,7 @@ html:not(.touch).theme3 .menu-box.setup { max-height: calc(94vh / var(--zv, 1));
 /* small square buttons (top bar, idle villagers, town bell): dark card, gold icon */
 .theme3 .tbtn {
   position: relative; border-radius: 9px;
-  /* see-through and without an outline, like the command-card buttons (owner 2026-12-04: "bu çok koyu") */
+  /* see-through and without an outline, like the command-card buttons (owner: "bu çok koyu") */
   background: linear-gradient(180deg, rgba(40, 41, 44, .55), rgba(20, 21, 23, .6)); border: 1px solid transparent;
   transition: border-color .12s, background-color .12s;
 }
@@ -672,14 +672,14 @@ html:not(.touch).theme3 .menu-box.setup { max-height: calc(94vh / var(--zv, 1));
 .theme3 .topbar .tbtn .gi, .theme3 .respanel .tbtn .gi { fill: var(--gold); }
 .theme3 .tbtn.fsbtn.on, .theme3 .tbtn.on { border-color: var(--gold); background: var(--t3-on); }
 
-/* the strips under the bar: small frosted-glass pills of their own, like the panels (owner 2026-12-04) */
+/* the strips under the bar: small frosted-glass pills of their own, like the panels (owner) */
 .theme3 .hudtop .tbsteps, .theme3 .hudtop .devpanel {
   margin-top: 6px; border: 1px solid rgba(255, 255, 255, .07); border-radius: 12px; border-image: none;
   background: linear-gradient(180deg, rgba(32, 33, 35, .62), rgba(19, 20, 21, .7)); box-shadow: none;
   -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15);
 }
 .theme3.gfx-low .hudtop .tbsteps, .theme3.gfx-low .hudtop .devpanel { background: linear-gradient(180deg, #202123, #131415); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.theme3 .hudtop .devpanel { align-self: center; margin-right: 0; }   /* (centred under the bar like the goal strip, owner 2026-12-04) */
+.theme3 .hudtop .devpanel { align-self: center; margin-right: 0; }   /* (centred under the bar like the goal strip, owner) */
 .theme3 .hudtop .tbsteps { padding: 6px 16px; font-size: 12.5px; }
 .theme3 .hudtop .tbsteps .cur, .theme3 .agepanel .osteps .cur { color: var(--gold-hi); font-weight: 800; }
 .theme3 .devpanel b { font-family: var(--caps); letter-spacing: .08em; }
@@ -822,7 +822,7 @@ html:not(.touch).theme3 .menu-box.setup { max-height: calc(94vh / var(--zv, 1));
 /* ---------- selection panel ---------- */
 .theme3 .portrait {
   border-radius: 12px; border: 1px solid transparent;
-  background: linear-gradient(180deg, rgba(40, 41, 44, .55), rgba(20, 21, 23, .6));   /* (the same see-through tile as the buttons, owner 2026-12-04: "bunlar koyu kalmış") */
+  background: linear-gradient(180deg, rgba(40, 41, 44, .55), rgba(20, 21, 23, .6));   /* (the same see-through tile as the buttons, owner: "bunlar koyu kalmış") */
 }
 .theme3 .portrait .gi, .theme3 .qi .gi, .theme3 .mu .gi, .theme3 .mg .gi, .theme3 .selpanel .stats .gi { fill: var(--gold); }
 .theme3 .selname { font-family: var(--serif); font-size: 21px; font-weight: 600; line-height: 1.1; letter-spacing: 0; color: var(--ink); }
@@ -843,7 +843,7 @@ html:not(.touch).theme3 .menu-box.setup { max-height: calc(94vh / var(--zv, 1));
 .theme3 .qi:hover { border-color: var(--red); }
 .theme3 .qi.qmore { font-weight: 800; color: var(--gold-hi); }
 .theme3 .qi .qcnt { background: rgba(12, 14, 17, .86); color: var(--gold-hi); font-weight: 800; }
-.theme3 .mu { border-radius: 8px; border-color: transparent; background: linear-gradient(180deg, rgba(40, 41, 44, .55), rgba(20, 21, 23, .6)); }   /* like the command buttons (owner 2026-12-04) */
+.theme3 .mu { border-radius: 8px; border-color: transparent; background: linear-gradient(180deg, rgba(40, 41, 44, .55), rgba(20, 21, 23, .6)); }   /* like the command buttons (owner) */
 .theme3 .mu:hover { background: var(--t3-card-hot); }
 .theme3 .mu i { background: #6fcf7c; }
 .theme3 .mgrp > b { font-family: var(--serif); font-size: 17px; font-weight: 600; margin-right: 6px; }
@@ -873,7 +873,7 @@ html:not(.touch).theme3 .menu-box.setup { max-height: calc(94vh / var(--zv, 1));
 .theme3 .vq-more { font-size: 11px; color: var(--dim); padding-left: 6px; font-weight: 700; }
 
 /* ---------- command card ---------- */
-/* the buttons have no outline (owner 2026-12-04: "dış çizgi olmadan"); only the chosen one (.active) keeps its gold edge */
+/* the buttons have no outline (owner: "dış çizgi olmadan"); only the chosen one (.active) keeps its gold edge */
 .theme3 .cmd {
   border-radius: 10px; border: 1px solid transparent; background: linear-gradient(180deg, rgba(40, 41, 44, .55), rgba(20, 21, 23, .6));
   transition: border-color .1s, transform .1s;
@@ -1077,7 +1077,7 @@ html:not(.touch).theme3 .menu-box.setup { max-height: calc(94vh / var(--zv, 1));
 .theme3.gfx-low .tbtn { background: var(--t3-card); }
 .theme3.gfx-low .tbtn:hover { background: var(--t3-card-hot); }
 
-/* menu boxes, modals and the pop-ups over a menu: frosted glass too, no gold notched frame (owner 2026-12-04) */
+/* menu boxes, modals and the pop-ups over a menu: frosted glass too, no gold notched frame (owner) */
 .theme3 .menu-box, .theme3 .modal, .theme3 .mp-wrap > .online-panel, .theme3 .mp-wrap > .gchat, .theme3 .gc-modal, .theme3 .news-modal {
   border-image: none; border: 1px solid rgba(255, 255, 255, .07); border-radius: 16px;
   background: linear-gradient(180deg, rgba(32, 33, 35, .78), rgba(19, 20, 21, .86));
@@ -1085,7 +1085,7 @@ html:not(.touch).theme3 .menu-box.setup { max-height: calc(94vh / var(--zv, 1));
 }
 .theme3.gfx-low .menu-box, .theme3.gfx-low .modal, .theme3.gfx-low .mp-wrap > .online-panel, .theme3.gfx-low .mp-wrap > .gchat, .theme3.gfx-low .gc-modal, .theme3.gfx-low .news-modal { background: linear-gradient(180deg, #202123, #131415); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
-/* menu screens in the same flat glass look (owner 2026-12-04, the new game screen "tuhaf duruyor"): the box is glass, the
+/* menu screens in the same flat glass look (owner, the new game screen "tuhaf duruyor"): the box is glass, the
    wells inside it a light darkening, buttons and cards without outlines, the chosen one gold-tinted, the gold button flat */
 .theme3 .menu-box.setup { background: linear-gradient(180deg, rgba(32, 33, 35, .62), rgba(19, 20, 21, .7)); }
 .theme3 .su-big, .theme3 .su-seg, .theme3 .st-tile, .theme3 .st-table, .theme3 .up-list, .theme3 .gate-card, .theme3 .menu-box > .howto {
@@ -1105,7 +1105,7 @@ html:not(.touch).theme3 .menu-box.setup { max-height: calc(94vh / var(--zv, 1));
 .theme3.gfx-low .chatdock.open { background: linear-gradient(180deg, #202123, #131415); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .theme3.gfx-low .portrait, .theme3.gfx-low .qi, .theme3.gfx-low .mg { background: var(--t3-card); }
 
-/* Haftanın Oyuncuları / Rank Sıralaması: two peer headings instead of a boxed "Haftalık / Sıralama" segment (owner 2026-12-04) */
+/* Haftanın Oyuncuları / Rank Sıralaması: two peer headings instead of a boxed "Haftalık / Sıralama" segment (owner) */
 .theme3 .gc-wtitle { gap: 10px; min-width: 0; }
 .theme3 .gc-wtabs { display: flex; gap: 16px; padding: 0; background: none; border: 0; border-radius: 0; min-width: 0; }
 .theme3 #ui .gc-wtab { font-family: var(--serif); font-weight: 600; font-size: 15px; padding: 0 0 3px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--dim); white-space: nowrap; }
@@ -1113,7 +1113,7 @@ html:not(.touch).theme3 .menu-box.setup { max-height: calc(94vh / var(--zv, 1));
 .theme3 #ui .gc-wtab.on { background: none; color: var(--ink); border-bottom-color: var(--gold); }
 .theme3 #ui .m3-chat .gc-wtab { font-size: calc(19 * var(--p)); padding-bottom: calc(4 * var(--p)); }
 
-/* menu screens without dark grey slabs (owner 2026-12-04: "koyu griler var, bunları istemiyorum"): the main menu's look -
+/* menu screens without dark grey slabs (owner: "koyu griler var, bunları istemiyorum"): the main menu's look -
    light glass boxes, the wells a soft darkening, cards and secondary buttons a faint glass, outlined chips ("Kurallar") */
 .theme3 .menu {
   --t3-inset-bg: rgba(0, 0, 0, .22); --t3-inset-edge: transparent; --t3-inset-shadow: none;
@@ -1128,7 +1128,7 @@ html:not(.touch).theme3 .menu-box.setup { max-height: calc(94vh / var(--zv, 1));
 .theme3 #ui .menu .mp-wrap > .gchat .gc-rbtn:hover { border-color: var(--edge-hi); color: var(--gold-hi); }
 .theme3.gfx-low .menu .menu-box, .theme3.gfx-low .menu .mp-wrap > .online-panel, .theme3.gfx-low .menu .mp-wrap > .gchat { background: linear-gradient(180deg, #202123, #131415); }
 
-/* player card (gchat-ui showPlayer): online state under the level line, and the "Mesaj Gönder" button (owner 2026-12-04) */
+/* player card (gchat-ui showPlayer): online state under the level line, and the "Mesaj Gönder" button (owner) */
 .gc-plive { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-size: 13px; color: var(--dim, #b9b2a3); }
 .gc-plive.hidden { display: none; }
 .gc-pdot { width: 8px; height: 8px; border-radius: 50%; background: #6b675e; flex: none; }
@@ -1153,21 +1153,21 @@ span.pl-open:focus-visible { outline: 2px solid rgba(140, 159, 171, .6); outline
   .gc-pmp { grid-template-columns: 1fr 1fr; }
 }
 
-/* the filled buttons had a dark brown tile (owner 2026-12-04: "sağdaki boş kutucuk gibi olsa"): every button and tile
+/* the filled buttons had a dark brown tile (owner: "sağdaki boş kutucuk gibi olsa"): every button and tile
    uses the empty slot's background */
 .theme3 .cmd:not(.active), .theme3 .portrait, .theme3 .mu, .theme3 .qi, .theme3 .mg { background: rgba(0, 0, 0, .16); }
 .theme3 .cmd:not(.active):hover, .theme3 .mu:hover, .theme3 .mg:hover { background: rgba(255, 255, 255, .08); }
-/* the small square buttons (town bell, top bar) too (owner 2026-12-04: "bu zil şeyi kahverengi kalmış"); the lit states keep their gold */
+/* the small square buttons (town bell, top bar) too (owner: "bu zil şeyi kahverengi kalmış"); the lit states keep their gold */
 .theme3 .tbtn:not(.on):not(.has) { background: rgba(0, 0, 0, .16); }
 .theme3 .tbtn:not(.on):not(.has):hover { background: rgba(255, 255, 255, .08); }
-/* (owner 2026-12-04: "çerçeveler dursun ama içerisinde ikon olanlar çerçeve renginde olsun") the empty slots keep their
+/* (owner: "çerçeveler dursun ama içerisinde ikon olanlar çerçeve renginde olsun") the empty slots keep their
    darker box, a button or tile that holds a picture takes the card's own colour */
 .theme3 .cmd:not(.active), .theme3 .portrait, .theme3 .mu, .theme3 .qi, .theme3 .mg { background: transparent; }
 .theme3 .cmd:not(.active):hover, .theme3 .mu:hover, .theme3 .mg:hover { background: rgba(255, 255, 255, .08); }
-/* (owner 2026-12-04: "o çerçeve izini çok hafif soluk bir çizgiyle belli edelim") a faint line keeps the box's shape */
+/* (owner: "o çerçeve izini çok hafif soluk bir çizgiyle belli edelim") a faint line keeps the box's shape */
 .theme3 .cmd:not(.active), .theme3 .portrait, .theme3 .mu, .theme3 .qi, .theme3 .mg { border: 1.5px solid rgba(0, 0, 0, .3); }   /* (owner: "biraz daha belirgin") the empty slot's dark ("boş çerçeve içindeki koyu renk gibi") */
 
-/* the windows over a game in the HUD look (owner 2026-12-04: "bu kısım yeni temamıza uymuyor", then the ask box "bu kısım da
+/* the windows over a game in the HUD look (owner: "bu kısım yeni temamıza uymuyor", then the ask box "bu kısım da
    hala aynı"): a plain rounded glass card with a thin edge like the HUD cards; the plain buttons and the settings box are the
    command card's dark slots (the gold and the red buttons keep their colour) */
 .theme3 .overlay > .modal {
@@ -1179,15 +1179,15 @@ span.pl-open:focus-visible { outline: 2px solid rgba(140, 159, 171, .6); outline
 .theme3 .overlay .modal .mbtn:not(.primary):not(.danger):not(.askdanger):not(.on):hover:not(:disabled) { background: rgba(255, 255, 255, .08); }
 .theme3 .modal.t3-pause > .t3-set { background: rgba(0, 0, 0, .16); border: 1.5px solid rgba(0, 0, 0, .3); box-shadow: none; }
 
-/* the newest release on the Updates screen sat on an opaque dark brown (owner 2026-12-04: "koyu kahve arkaplanla gözüküyor"):
+/* the newest release on the Updates screen sat on an opaque dark brown (owner: "koyu kahve arkaplanla gözüküyor"):
    the same see-through card as the others, told apart by its gold edge and the "En yeni" badge */
 .theme3 .up-rel.latest { background: linear-gradient(180deg, rgba(44, 144, 157, .16), rgba(44, 144, 157, .06)); }   /* ("farklı bir renkte olsun ki yeni olduğu belli olsun") a see-through gold tint */
 
-/* the newest release on the Updates screen sat on an opaque dark brown (owner 2026-12-04: "koyu kahve arkaplanla gözüküyor",
+/* the newest release on the Updates screen sat on an opaque dark brown (owner: "koyu kahve arkaplanla gözüküyor",
    then "farklı bir renkte olsun ki yeni olduğu belli olsun"): a see-through gold tint, the gold edge and the "En yeni" badge */
 .theme3 .up-rel.latest { background: linear-gradient(180deg, rgba(44, 144, 157, .16), rgba(44, 144, 157, .06)); }
 
-/* (owner 2026-12-12) in a match: Genel Sohbet drawer on the right, toggled from the chat dock's 🌐 button */
+/* (owner) in a match: Genel Sohbet drawer on the right, toggled from the chat dock's 🌐 button */
 .hud-gchat { position: fixed; right: 12px; top: 70px; bottom: 190px; width: min(340px, 34vw); z-index: 40; display: flex; flex-direction: column; pointer-events: auto; }
 .hud-gchat > .gchat { flex: 1; min-height: 0; margin: 0; }
 .hud-gchat-x { position: absolute; top: -32px; right: 0; z-index: 2; width: 26px; height: 26px; border-radius: 8px; border: 0; background: rgba(0, 0, 0, .35); color: #eee; cursor: pointer; }
@@ -1197,13 +1197,13 @@ span.pl-open:focus-visible { outline: 2px solid rgba(140, 159, 171, .6); outline
 .tb-dot.hidden { display: none; }
 
 /* ==================== TURKISH MYTHOLOGY HUD (Gök Tengri) ====================
-   (2026-12-13, the Turkish mythology re-theme) the in-game look in Gök Tengri sky blue, gold and felt / leather browns:
+   (the Turkish mythology re-theme) the in-game look in Gök Tengri sky blue, gold and felt / leather browns:
    a kilim (woven rug) band along the top of the HUD panels and the tooltip, tamga-like brackets in their lower corners,
    an Orkhon-like rune band along the bottom of the top bar, Gök Tengri sun discs at the bar's ends and before the age
    name, leather with stitching for the developer panel and the toasts, a sky-blue age-up screen with kilim bars and a
    Bozkurt (grey wolf) on each side of its label. Every ornament is a tiny inline SVG drawn for this game (background
    layers, outlines, pseudo-elements out of the flow), so no box changes size or place, and nothing here redraws per
-   frame. It brings back some frame and colour the 2026-12-04 glass look had taken out; to return to that look,
+   frame. It brings back some frame and colour the glass look had taken out; to return to that look,
    delete this block in one piece (to the end of the file). The SVG ornaments: kilim, runes, corner, sun, wolf. */
 html.theme3 {
   --tk-sky: #3d7fbf; --tk-sky-hi: #9cc8ec; --tk-gold-line: rgba(187, 170, 129, .42);

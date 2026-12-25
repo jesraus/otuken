@@ -45,7 +45,7 @@ export const CLIMATES = {
     leaf: [0x8a9a4a, 0x9fa856, 0x76863e, 0xb0aa5c], pine: [0x5c6e3a, 0x667840, 0x52643a, 0x748048], blade: [0xc4b468, 0xd6c278, 0xa89c56, 0xe0cc84],
     atmo: { h: 0xeadab4, z: 0x5f8fc6, s: 0xffe4b8, mix: 0.6 }, fog: 1.15,
     deep: 0x20566a, shallow: 0x6bbab2, mm: [[190, 168, 104], [150, 136, 82]] },
-  // (owner 2026-12-11: every map should feel like a real place) region themes
+  // (owner: every map should feel like a real place) region themes
   mediterranean: { name: 'Akdeniz', grass: 0x9aa65a, forest: 0x6b7a3e, grass2: 0xb3b468, grass3: 0x7f9048, dry: 0xc8b27a, sand: 0xd6c396, earth: 0x98694a, rock: 0xb3a894, litter: 0x6e5a3a, bare: .55,
     leaf: [0x6f8a4a, 0x8a9c5a, 0x5c7840, 0x9aa868], pine: [0x34552e, 0x3e6236, 0x2e4c2a, 0x4a6a3c], blade: [0xb0ac66, 0xc4bc72, 0x98985a, 0xd2c47e],
     atmo: { h: 0xf2e6c8, z: 0x4f8fd0, s: 0xfff0c8, mix: 0.55 }, fog: 0.8,
@@ -194,7 +194,7 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-// (owner 2026-12-11: "adaların etrafı kötü duruyor") the coast is cut from tiles, so it ran as square steps and
+// (owner: "adaların etrafı kötü duruyor") the coast is cut from tiles, so it ran as square steps and
 // little cliffs. View only: a copy of the heights is blurred in a narrow band around the waterline, so the shore
 // becomes a soft slope and the waterline (where it crosses 0) a rounded curve. Inland and open sea are untouched.
 function coastSmooth(map) {
@@ -412,7 +412,7 @@ export class Renderer {
       }
       if (hide) {
         bv += `#ifdef USE_INSTANCING
-        transformed *= step(0.02, texture2D(uFow, instanceMatrix[3].xz / uMapSize).r);   // (owner 2026-12-12: no seed-like growing as the fog fades in; full size once explored)
+        transformed *= step(0.02, texture2D(uFow, instanceMatrix[3].xz / uMapSize).r);   // (owner: no seed-like growing as the fog fades in; full size once explored)
         #endif\n`;
       }
       sh.vertexShader = 'uniform sampler2D uFow;\nuniform float uMapSize;\nuniform float uTime;\n' + (sway > 0 ? 'uniform float uSway;\n' : '') + 'varying vec2 vFowUv;\n' +
@@ -426,18 +426,18 @@ export class Renderer {
         fowWp = modelMatrix * fowWp;
         vFowUv = fowWp.xz / uMapSize;`);
       // outside the map (opt.outside: the scenery around it): at the edge exactly the map's own fog shade (no seam),
-      // then within a few tiles the full daylight of the map (owner 2026-11-14: the land goes on, no dark band), and
+      // then within a few tiles the full daylight of the map (owner: the land goes on, no dark band), and
       // far out a soft haze of the sky's fog colour
       const fowLine = opt.outside
         ? 'vec2 fo = max(-vFowUv, vFowUv - 1.0); float fd = (length(max(fo * uMapSize + 24.0, 0.0)) - 24.0);\n' +
-          'vec2 fwc = clamp(vFowUv, 0.0, 1.0); float fwo = texture2D(uFowS, fwc).r;\n' +   // (owner 2026-12-11: same soft sample as the map itself, so no bright seam line at the edge)
+          'vec2 fwc = clamp(vFowUv, 0.0, 1.0); float fwo = texture2D(uFowS, fwc).r;\n' +   // (owner: same soft sample as the map itself, so no bright seam line at the edge)
           'if (uEdge > 0.5 && fd > 0.0) { float sp = (2.0 + fd) / uMapSize; float a = 0.0; for (int k = -4; k <= 4; k++) for (int q = -4; q <= 4; q++) a += texture2D(uFow, clamp(vFowUv + vec2(float(k), float(q)) * sp * 0.25, 0.0, 1.0)).r; fwo = mix(fwo, a / 81.0, smoothstep(0.0, 2.0, fd)) * (1.0 - smoothstep(0.0, 3.0, fd)); }\n' +
           'gl_FragColor.rgb *= mix(mix(0.26, 1.0, fwo), 1.0, (1.0 - uEdge) * smoothstep(0.5, 7.0, fd));\n' +
           '#ifdef USE_FOG\ngl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, (1.0 - uEdge) * 0.3 * smoothstep(6.0, 90.0, fd));\n#endif\n' +
-          // (owner 2026-12-11, as 0 A.D. does it: on script maps the world past the edge sinks into darkness within ~10 tiles)
-          'gl_FragColor.rgb *= mix(1.0, 1.0 - 0.96 * smoothstep(-3.0, 10.0, fd), uEdge);\n'   // (owner 2026-12-11: dark, but the land out there still shows)
+          // (owner, as 0 A.D. does it: on script maps the world past the edge sinks into darkness within ~10 tiles)
+          'gl_FragColor.rgb *= mix(1.0, 1.0 - 0.96 * smoothstep(-3.0, 10.0, fd), uEdge);\n'   // (owner: dark, but the land out there still shows)
         : 'float fws = texture2D(uFowS, clamp(vFowUv, 0.0, 1.0)).r + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.02;\n' +
-          'gl_FragColor.rgb *= mix(0.26, 1.0, fws);\n';   // (owner 2026-12-11: sight edges soft and natural, no tile steps)
+          'gl_FragColor.rgb *= mix(0.26, 1.0, fws);\n';   // (owner: sight edges soft and natural, no tile steps)
       sh.fragmentShader = 'uniform sampler2D uFow;\nuniform sampler2D uFowS;\nuniform float uMapSize;\nuniform float uEdge;\nvarying vec2 vFowUv;\n' +
         sh.fragmentShader.replace('#include <dithering_fragment>', fowLine + '#include <dithering_fragment>');
     };
@@ -548,7 +548,7 @@ export class Renderer {
     this._fowInAct = new Uint8Array(n);
     this._fowActN = 0;
     this._fowFogRef = null; this._fowFog32 = null;
-    // (owner 2026-12-12: "soft yayılan bir aydınlık, dümdüz daire değil") the texture gets a blurred copy of the fog
+    // (owner: "soft yayılan bir aydınlık, dümdüz daire değil") the texture gets a blurred copy of the fog
     // (two box passes each way, ~4 tiles), so the light fades out softly round what units see
     this._fowBlur = new Uint8Array(n);
     this._fowMid = new Uint8Array(n);
@@ -573,7 +573,7 @@ export class Renderer {
       this._fowVer = g.fogVersion;
       for (let i = 0; i < n; i++) {
         const f = fog ? fog[i] : 2;
-        const target = f === 2 ? 255 : f === 1 ? 38 : 0;   // (owner 2026-12-11: explored-but-unseen ground darker, 112 felt like an open map)
+        const target = f === 2 ? 255 : f === 1 ? 38 : 0;   // (owner: explored-but-unseen ground darker, 112 felt like an open map)
         cur[i] = target; out[i] = target; prev[i] = f; inAct[i] = 0;
       }
       this._fowActN = 0;
@@ -617,7 +617,7 @@ export class Renderer {
     for (let k = actN - 1; k >= 0; k--) {
       const i = act[k];
       const f = prev[i];
-      const target = f === 2 ? 255 : f === 1 ? 38 : 0;   // (owner 2026-12-11: explored-but-unseen ground darker, 112 felt like an open map)
+      const target = f === 2 ? 255 : f === 1 ? 38 : 0;   // (owner: explored-but-unseen ground darker, 112 felt like an open map)
       let c = cur[i];
       if (c !== target) {
         const d = target - c;
@@ -768,7 +768,7 @@ export class Renderer {
   // Natural hills around the map (view only; the simulation never sees them): a ring of rolling, rocky,
   // partly snowy hills that rises from the map's edge, with pines on the lower slopes, so the world does not
   // end in a cut-off edge. Fog of war darkens them like the map edge next to them.
-  // (owner 2026-12-11: no frame round the map) a map script built the world far past the edge (map.outer): show it
+  // (owner: no frame round the map) a map script built the world far past the edge (map.outer): show it
   // as it is - same ground types, heights, water and woods - so the land just runs on; past it, it fades into haze
   _buildOuter(O) {
     const N = this.N, B = O.B, M = O.M, MV = M + 1, hv = O.hv, T = O.t, K = this.climate || CLIMATES.temperate;
@@ -881,11 +881,11 @@ export class Renderer {
     { const O = this.game && this.game.map && this.game.map.outer; if (O) return this._buildOuter(O); }
     const N = this.N, H = this._heights, W = N + 1, B = 40, S = 1;      // ring width (tiles), grid step
     const edgeH = (x, z) => { const cx = clamp(Math.round(x), 0, N), cz = clamp(Math.round(z), 0, N); return H[cz * W + cx]; };
-    // (owner 2026-12-11: no "you are inside the borders" feel) the world runs on past the edge: the ground keeps its
+    // (owner: no "you are inside the borders" feel) the world runs on past the edge: the ground keeps its
     // own height for a while (how far wanders with noise, so there is no straight line) before it rises into hills,
     // and water at the edge flows on outward, winding a little, so rivers and seas do not stop at a wall
     const side = (x, z) => { const ox = x < 0 ? -x : x > N ? x - N : 0, oz = z < 0 ? -z : z > N ? z - N : 0; return ox >= oz ? 0 : 1; };
-    // (owner 2026-12-11: "dış çevre de değişmesi lazım") the land beyond the edge differs per map and per direction:
+    // (owner: "dış çevre de değişmesi lazım") the land beyond the edge differs per map and per direction:
     // around the map a few seeded control points each pick alpine peaks, low hills, flat lowland, open sea or
     // stepped mesas; they blend smoothly with the angle, so one side may be mountains and another a coast
     let sseed = 0; for (let k = 0; k < 24; k++) sseed = (sseed * 31 + Math.round(H[((k * 7919) % (W * W))] * 1000)) | 0;
@@ -1034,7 +1034,7 @@ export class Renderer {
     const t = this.terrain; if (!t || !r || !this._seat) return;
     const N = this.N, W = N + 1, H = this._heights, pos = t.geometry.attributes.position, nrm = t.geometry.attributes.normal;
     const x0 = Math.max(0, r.x0 - 1), z0 = Math.max(0, r.z0 - 1), x1 = Math.min(N, r.x1 + 1), z1 = Math.min(N, r.z1 + 1);
-    // (2026-12-11) the view keeps its own coast-smoothed copy of the heights: take the sim's new ground (a building's
+    // the view keeps its own coast-smoothed copy of the heights: take the sim's new ground (a building's
     //  level pad) into it first, or the patch redrew the old slope and the pad never showed; the shore keeps its smoothing
     { const S = this.game && this.game.map && this.game.map.heights; if (S && S !== H) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { const i = z * W + x; if (S[i] > -0.05) H[i] = S[i] + (this._crest ? this._crest[i] : 0); } }
     const h = (x, z) => H[clamp(z, 0, N) * W + clamp(x, 0, N)];
@@ -1200,7 +1200,7 @@ export class Renderer {
     // Trees are drawn in chunks of TREE_CHUNK x TREE_CHUNK tiles, each its own instanced mesh with a bounding
     // sphere: the camera and the sun's shadow camera skip every chunk they do not see (one mesh for the whole map
     // drew all forests twice a frame, the biggest GPU cost on large maps).
-    // (owner 2026-12-12: the round low-poly tree mixed in, in stands, for variety) pines mostly up high, round trees
+    // (owner: the round low-poly tree mixed in, in stands, for variety) pines mostly up high, round trees
     // mostly low; a slow noise turns whole stands to the other kind
     const kindOf = (e) => (e.variant & 8 ? (e.variant & 4 ? 1 : 0) : this._treeKind(e.x, e.z, this.heightAt(e.x, e.z)));   // (the sim decides the kind: wood differs)
     const keyOf = (sp, x, z) => sp + ':' + Math.floor(x / TREE_CHUNK) + ':' + Math.floor(z / TREE_CHUNK);
@@ -1903,7 +1903,7 @@ export class Renderer {
     this.sky.position.copy(this.camera.position);
 
     // sun: slow drift, shadow frustum follows camera target
-    const az = 0.85, el = 0.92;   // (owner 2026-12-11: the slow sun drift turned the shadow map a hair every frame - shadows flickered; the sun now stands still)
+    const az = 0.85, el = 0.92;   // (owner: the slow sun drift turned the shadow map a hair every frame - shadows flickered; the sun now stands still)
     this.sunDir.set(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).normalize();
     const half = Math.ceil(clamp(c.dist * 0.88, 16, 72) / 4) * 4;   // tight view-fitted shadow bounds: sharper texels and fewer off-screen casters
     const sc = this.sun.shadow.camera;
@@ -2056,7 +2056,7 @@ export class Renderer {
     }
   }
 
-  // a screenshot for a @claude feedback line (2026-11-25): draws the scene again and copies the canvas in the same
+  // a screenshot for a @claude feedback line : draws the scene again and copies the canvas in the same
   // task (the WebGL buffer is still intact then, no preserveDrawingBuffer needed), downscaled to maxW, as a JPEG
   // data URL; null when it fails. The HUD (HTML) is not in it.
   snapshot(maxW = 960, q = 0.6) {

@@ -1,4 +1,4 @@
-// Ötüken - end-of-game graphs (player request 2026-11-24): a small time series per player, one sample every
+// Ötüken - end-of-game graphs (player request): a small time series per player, one sample every
 // HIST_STEP seconds of game time. Read-only over the sim state (never part of hash() or any decision), so every
 // multiplayer client records the same numbers; kept in saves so a continued match keeps its graph.
 import { UNITS } from '../data.js';

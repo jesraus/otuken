@@ -3,7 +3,7 @@
 All files in this folder (not `menu/`, see the end) are real recordings (no synthesized or AI-generated audio), converted with ffmpeg to mono 44.1 kHz MP3, trimmed and peak-normalized.
 
 - **LIB** = the free "1000+ UR.FASTEDITOR SFX" pack (no explicit redistribution licence; these files are removed on the rights holder's request)
-- **KIT** = owner's normalized kit `D:/Elara/06-araclar/sfx/kit/` (derived from the same library)
+- **KIT** = owner's normalized kit (derived from the same library)
 - **KENNEY** = Kenney "RPG Audio" pack (kenney.nl), Creative Commons Zero (CC0 1.0)
 - **KIMPACT** = Kenney "Impact Sounds" 1.0 (https://kenney.nl/assets/impact-sounds), CC0 1.0 (License.txt in the pack)
 - **SNM** = Still North Media "Medieval Sound Effects: Weapon Impacts", part 1 (https://opengameart.org/content/medieval-sound-effects-weapon-impacts), CC0 ("Our team holds CC0 NO RIGHTS RESERVED"); real recorded weapon-on-weapon hits
@@ -51,13 +51,13 @@ Combat files are cut from the source recordings (onset-trimmed, 5 ms fade-in, co
 | k_tick.mp3 | KIT: tick.wav | owner's library licence |
 | k_hud.mp3 | KIT: hud.wav | owner's library licence |
 | amb_water.mp3 | LIB: WATER 1.wav (looped) | owner's library licence |
-| amb_forest.mp3 | generated for the game (Mirelo text-to-audio via Higgsfield, 2026-11-23), looped | owner's generation |
-| amb_village.mp3 | generated for the game (Mirelo text-to-audio via Higgsfield, 2026-11-23), looped | owner's generation |
-| amb_meadow.mp3 | generated for the game (Mirelo text-to-audio via Higgsfield, 2026-11-23), looped | owner's generation |
+| amb_forest.mp3 | generated for the game (Mirelo text-to-audio via Higgsfield), looped | owner's generation |
+| amb_village.mp3 | generated for the game (Mirelo text-to-audio via Higgsfield), looped | owner's generation |
+| amb_meadow.mp3 | generated for the game (Mirelo text-to-audio via Higgsfield), looped | owner's generation |
 | click_a.mp3 | Pixabay: "mouse click" by DRAGON-STUDIO (346047), clip at 1.01 s (press + release) | Pixabay Content License |
 | click_b.mp3 | Pixabay: same file, clip at 2.84 s (press + release) | Pixabay Content License |
 
-## Combat (rebuilt 2026-11-11)
+## Combat (rebuilt)
 
 | File | Source | Licence |
 |---|---|---|
@@ -113,7 +113,7 @@ Not available from allowed sources (left unmapped): birdsong loop, horse whinny 
 
 - `arrow_volley_px.mp3` (trimmed "Many Arrows Flying By" by DJARTMUSIC) - pixabay.com/sound-effects, Pixabay Content License.
 
-- Turkish-myth set (2026-12-13): kos_*, davul_*, tungur*, kopuz_*, wolf_*, tepegoz_*, evren_*, tugrul_*, serpent_*, titan_fall1 and the other files made by `tools/gen-myth-audio.mjs` - original, synthesized from scratch by that script (no samples), same licence as the game code.
+- Turkish-myth set : kos_*, davul_*, tungur*, kopuz_*, wolf_*, tepegoz_*, evren_*, tugrul_*, serpent_*, titan_fall1 and the other files made by `tools/gen-myth-audio.mjs` - original, synthesized from scratch by that script (no samples), same licence as the game code.
 
 - Titan calls (2026-12-24): dev_hirilti1-3, dev_ofke1-2, ejder_kukre1-2, kartal_ofke1-2, kimera_kukre1, tilki_hirla1 - pitched and layered by `tools/gen-titan-sounds.sh` from our own synthesized tepegoz_*, evren_*, tugrul_* and wolf_* files, same licence as the game code.
 

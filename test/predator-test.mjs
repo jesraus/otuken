@@ -1,4 +1,4 @@
-// Wild predators (wolf packs, lone bears; player feedback 2026-11-23): node test/predator-test.mjs
+// Wild predators (wolf packs, lone bears; player feedback): node test/predator-test.mjs
 import { Game, PRED, PREY, PRED_START, PRED_START_K } from '../src/sim/game.js';
 const fails = []; const ok = (c, m) => { if (!c) fails.push(m); console.log((c ? '  ok   ' : '  FAIL ') + m); };
 const step = (g, s, fn) => { for (let i = 0; i < Math.round(s * 30); i++) { g.update(1 / 30); if (fn && fn()) return true; } return false; };
@@ -63,7 +63,7 @@ for (const [mapSize, seed] of [[256, 3], [384, 9]]) {
   const c = Game.deserialize(a.serialize());
   ok(c.deer.length === a.deer.length && c.deer.filter(e => e.live).length === a.deer.filter(e => e.live).length, 'save/load keeps the predators');
 }
-// 9) (owner 2026-11-24) far from every start; a bear aggroes within its radius; a hit bear / wolf always fights back
+// 9) (owner) far from every start; a bear aggroes within its radius; a hit bear / wolf always fights back
 for (const [mapSize, seed] of [[256, 3], [384, 9], [192, 5]]) {
   const g = new Game({ mapSize, enemies: 1, difficulty: 'easy', startAge: 0, seed });
   const pr = g.deer.filter(e => e.live), tc = g.buildings.filter(x => x.type === 'towncenter'), min = Math.min(PRED_START, Math.max(18, mapSize * PRED_START_K)) - 1;

@@ -1,4 +1,4 @@
-// Ötüken - static batching of finished buildings (view only, 2026-11-15).
+// Ötüken - static batching of finished buildings (view only).
 // Late in a match most draw calls were buildings: every wall / gate piece drew ~5 baked meshes (one per material),
 // twice with the shadow pass. Finished buildings that look exactly like their static model are merged here, per
 // 16x16-tile chunk and per material, into one world-space mesh. The view's own meshes stay in place (selection,

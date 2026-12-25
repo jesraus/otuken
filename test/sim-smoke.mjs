@@ -13,7 +13,7 @@ for (const id of ['villager', 'spearman', 'swordsman', 'archer', 'lightcav', 'he
 for (const id of ['towncenter', 'house', 'farm', 'barracks', 'archery', 'stable', 'blacksmith', 'market', 'storage', 'tower', 'wall', 'gate', 'university', 'castle', 'siege']) ok(BUILDINGS[id], 'building ' + id);
 for (const b of Object.values(BUILDINGS)) { for (const u of b.trains || []) ok(UNITS[u], b.id + ' trains unknown ' + u); for (const t of b.researches || []) ok(TECHS[t], b.id + ' researches unknown ' + t); }
 
-let g = new Game({ mapSize: 256, enemies: 1, difficulty: 'hard', startRes: 'normal', startAge: 0, sandbox: false, seed: 7 });   // (the smallest size since 2026-11-13)
+let g = new Game({ mapSize: 256, enemies: 1, difficulty: 'hard', startRes: 'normal', startAge: 0, sandbox: false, seed: 7 });   // (the smallest size)
 for (const m of ['update', 'getEntity', 'canAfford', 'isUnlocked', 'canPlace', 'placeBuilding', 'cmdMove', 'cmdAttack', 'cmdGather', 'cmdBuild', 'cmdStop', 'train', 'research', 'ageUp', 'canAgeUp', 'cancelQueue', 'setRally', 'trade', 'tradeRate', 'deleteEntity', 'isEntityVisible', 'resourceNear', 'unitsOf', 'buildingsOf', 'serialize']) ok(typeof g[m] === 'function', 'method ' + m);
 ok(typeof Game.deserialize === 'function', 'Game.deserialize');
 for (const f of ['cfg', 'time', 'map', 'players', 'entities', 'projectiles', 'fog', 'fogVersion', 'events', 'quests', 'ais']) ok(g[f] !== undefined, 'field ' + f);
@@ -77,7 +77,7 @@ function human(game) {
   });
   if (tc && tc.queue.length < 2 && vs.length < 26) game.train(tc.id, 'villager');
   if (p.pop + 4 >= p.popCap && p.popCap < 200 && bs.filter(b => b.type === 'house' && !b.done).length === 0) build(game, 'house');
-  if (cnt('farm') < 2) build(game, 'farm');   // (8 farmers per farm; farms come with the Bronze Age since 2026-11-14)
+  if (cnt('farm') < 2) build(game, 'farm');   // (8 farmers per farm; farms come with the Bronze Age)
   if (cnt('pasture') < 1) build(game, 'pasture');   // (the first age's food building)
   if (cnt('barracks') < 1 && cnt('farm') + cnt('pasture') >= 1) build(game, 'barracks');
   if (cnt('storage') < 1 && cnt('barracks') >= 1) build(game, 'storage');

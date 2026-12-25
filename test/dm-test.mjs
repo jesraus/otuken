@@ -48,7 +48,7 @@ const { createDm, MSGS_MAX, THREADS_MAX, DM_LEN, dmClean, BLOCKS_MAX, DOC_BYTES_
   const dm2 = createDm({ store, now, known: async (fb) => fb !== 'ghost' });
   t += 1000; ok((await dm2.send(A, 'ghost', 'x')).error === 404, 'a made-up account is refused (no document written)');
   ok(!docs.has('dms/ghost'), 'no document for the made-up account');
-  // (review 2026-12-04) block: only real accounts, rate limited, at most BLOCKS_MAX kept
+  // (review) block: only real accounts, rate limited, at most BLOCKS_MAX kept
   t += 1000; ok((await dm2.block(A, 'ghost', true)).error === 404, 'blocking a made-up account is refused');
   ok((await dm2.block(A, 'ghost2x', false)).blocked === false, 'unblocking someone never talked to writes nothing');
   { const dm3 = createDm({ now }); let n429 = 0; for (let i = 0; i < 25; i++) if ((await dm3.block(A, 'fbX' + i, true)).error === 429) n429++;

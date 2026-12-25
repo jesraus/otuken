@@ -33,7 +33,7 @@ export const HIST_PAGE = 200;
 export const HIST_BATCH = 100;                       // records per commit
 export const CHUNKS_PER_COMMIT = 4;                  // 4 x 512 KiB base64 < the 10 MiB request limit
 export const ATOMIC_CHARS = 8 * 1024 * 1024;         // a save up to this size goes up in one atomic commit (chunks + meta)
-// (2026-11-23, the free daily Firestore read quota ran out) listing the saves costs one read per save: the list is
+// (the free daily Firestore read quota ran out) listing the saves costs one read per save: the list is
 // kept for the session and updated locally on upload / delete; it is read again at most every 30 minutes, or every
 // 5 minutes while the save screens are opened (fresh)
 export const SAVE_LIST_TTL = 30 * 60 * 1000;
@@ -196,7 +196,7 @@ export class CloudSync {
     this._listeners = new Set();
   }
 
-  // (2026-11-23) a quota error (429 RESOURCE_EXHAUSTED) stops every Firestore call of every tab of this browser for
+  // a quota error (429 RESOURCE_EXHAUSTED) stops every Firestore call of every tab of this browser for
   // 30-40 minutes (persisted: a reload or another tab does not start again at once); the calls fail fast as 'quota'
   // without reaching the network, so the queued writes simply wait. The jitter spreads the tabs that resume.
   _gated(api) {
@@ -212,7 +212,7 @@ export class CloudSync {
   // (a stored time further away than one pause: the clock was turned back meanwhile, the pause is over)
   quotaWait() { const w = (Number(lsGet(this.ls, QUOTA_KEY)) || 0) - this.now(); return w > 0 && w <= QUOTA_WAIT + QUOTA_JITTER ? w : 0; }
 
-  // ---------- chat log (owner 2026-11-15: revisions are agreed over chat; read back with tools/read-chatlog.mjs) ----------
+  // ---------- chat log (owner: revisions are agreed over chat; read back with tools/read-chatlog.mjs) ----------
   // one chat line this player SENT -> users/{uid}/chatlog/{id} (each line is written once, by its sender). Best effort:
   // a failed write is dropped (the browser keeps its own copy, src/chatlog.js).
   logChat(e) {
@@ -221,7 +221,7 @@ export class CloudSync {
     const data = { t: String(e.t || ''), room: String(e.room || ''), name: String(e.name || '').slice(0, 40), text: clipChat(e.text), uid: this.auth.user.uid, at: null };
     // a line to @claude also goes to users/{uid}/claude/{id} (the owner's admin page reads only that small collection,
     // srv/admin.mjs); a separate write, so the chat log line never depends on it
-    // (2026-11-25) a screenshot attached to it goes to users/{uid}/claudeshot/{same id} {img}: a separate document, so
+    // a screenshot attached to it goes to users/{uid}/claudeshot/{same id} {img}: a separate document, so
     // the admin list never downloads images; the line only carries shot: true
     if (/@claude/i.test(data.text)) {
       const img = typeof e.shot === 'string' && /^data:image\/jpeg;base64,/.test(e.shot) && e.shot.length <= SHOT_MAX ? e.shot : null;
@@ -232,7 +232,7 @@ export class CloudSync {
     return this.fs.commit([{ set: this._base() + '/chatlog/' + id, data, serverTime: ['at'] }]).then(() => true, () => false);
   }
 
-  // ---------- desync log (owner 2026-11-20: see why a multiplayer match split; read with tools/read-desync.mjs) ----------
+  // ---------- desync log (owner: see why a multiplayer match split; read with tools/read-desync.mjs) ----------
   // one record per client and event -> users/{uid}/desync/{id}: this client's state hash and section summary at the
   // tick that split, the other players' hashes, the game version and the browser engine family. Best effort.
   logDesync(rec) {
@@ -616,7 +616,7 @@ export class CloudSync {
     return j || {};
   }
   // the relay ticket of this account: the server verified our Google session and read our profile -> {ticket, ident, exp}
-  // (2026-11-23) each /mp/auth costs the server 3-4 Firestore reads: the 12 h ticket is kept in localStorage and
+  // each /mp/auth costs the server 3-4 Firestore reads: the 12 h ticket is kept in localStorage and
   // reused by reloads and other tabs until 10 minutes before it expires. fresh: a new one (a transport reconnect).
   async relayTicket(fresh = false) {
     if (!this.loggedIn) throw new CloudError('auth', 'NO_SESSION', tr('Giriş yapılmadı.'));
@@ -739,7 +739,7 @@ export class CloudSync {
   async tpClaim(mt, result, team) {
     if (!mt || (result !== 'won' && result !== 'lost')) return { ok: false, gained: 0, tp: this.tp.tp, reason: '', rank: null };
     if (team == null && this._lastRec && this._lastRec.mode === 'mp' && this.now() - this._lastRec.at < 60000) team = this._lastRec.team;
-    // (2026-11-23) pulls are 'lazy' now (up to 20 minutes old): the server builds the new ledger on the one sent here,
+    // pulls are 'lazy' now (up to 20 minutes old): the server builds the new ledger on the one sent here,
     // so a ledger another PC raised meanwhile is read first (1 read per match). Otherwise that PC's TP would be lost.
     await this._pullRemoteLedger();
     try {
@@ -786,7 +786,7 @@ export class CloudSync {
     return { fb: d.id, name: P.checkName(x.name || '').ok ? P.checkName(x.name).name : 'Oyuncu', avatar: isAvatar(x.avatar) ? x.avatar : null, games: x.games | 0, wins: x.wins | 0 };
   }
   // registered players, most recently active first (my own card left out) -> [{fb, name, avatar, games, wins}]
-  // (2026-11-23: one read per listed card) the newest PLAYERS_LIMIT cards, kept in localStorage for PLAYERS_TTL
+  // (one read per listed card) the newest PLAYERS_LIMIT cards, kept in localStorage for PLAYERS_TTL
   async players(limit = PLAYERS_LIMIT) {
     if (!this.loggedIn) return [];
     const me = this.auth.user.uid;
@@ -937,7 +937,7 @@ export class CloudSync {
     const r = await this._withTicket((t) => this._relay('/mp/gchat', { text }, t.ticket));
     return r.m || null;
   }
-  // ---- private messages (owner 2026-12-04; server.js /mp/dm*, srv/dm.mjs). Every call throws a CloudError whose message
+  // ---- private messages (owner; server.js /mp/dm*, srv/dm.mjs). Every call throws a CloudError whose message
   // is ready to show (the server's Turkish sentence through srvTr) ----
   _dmCall(pathname, body, method) {
     if (!this.loggedIn) return Promise.reject(new CloudError('auth', 'NO_SESSION', tr('Giriş yapılmadı.')));
@@ -1145,11 +1145,11 @@ export class CloudSync {
   // incremental pull (cursor = last (t, name) seen); merges into the local cache. -> number of new / changed records
   async _pull(sid) {
     const st = this._st(), p = this.o.profile.get();
-    // (2026-11-22: an account showed 2 of its 22 matches) the cursor only fetches records newer than the last pull, so
+    // (an account showed 2 of its 22 matches) the cursor only fetches records newer than the last pull, so
     // a local history that was emptied (site data cleared, a new browser profile) never got the older ones back. When
     // this PC holds fewer of the account's records than it did after the last pull, or that count was never kept
     // (older state), pull everything again once.
-    // (2026-11-23) the re-pull never touches st.cursor before it completed (a failed page used to leave a null
+    // the re-pull never touches st.cursor before it completed (a failed page used to leave a null
     // cursor behind, saved by the next state write: every later pull read the whole history again), and it runs at
     // most FULL_PULL_TRIES times a day on this PC (a history list that keeps failing / shrinking cannot loop it)
     let cursor = st.cursor, held = false;
@@ -1231,7 +1231,7 @@ export class CloudSync {
     this._alive(sid);
     const t = P.summarize(mine);
     // the account's name as the cloud has it (a stale local copy never puts an old name back on the card)
-    // (2026-12-04) + pub: totals and the last matches for the public profile page
+    // + pub: totals and the last matches for the public profile page
     const card = { name: st.name || p.name, games: t.games, wins: t.wins, avatar: avatarOf(p.avatar, p.uid), pub: P.publicSummary(mine) };
     if (st.card && st.card.name === card.name && st.card.games === card.games && st.card.wins === card.wins && st.card.avatar === card.avatar && st.card.pub === card.pub) return;
     await this.fs.commit([{ set: 'profiles/' + this.auth.user.uid, data: card, serverTime: ['updated'] }]);
@@ -1343,7 +1343,7 @@ export class CloudSync {
     this._queue('s', [key]);
     this.kick();
   }
-  // (2026-11-23 player report: "the save was not there") the single local autosave slot 'auto' is about to hold the
+  // (player report: "the save was not there") the single local autosave slot 'auto' is about to hold the
   // autosave of another match. When its current record has not reached the cloud yet (queued during a quota pause or
   // offline, or waiting for the 5 minute gate), the queue would upload the new match instead and the old one was lost:
   // keep it under its own key 'auto-<match id>' (= its cloud key) and queue that. -> the kept key or null
@@ -1418,7 +1418,7 @@ export class CloudSync {
     this._alive(sid);
     if (st.up[ck] === pk.sha) return;   // the cloud already holds exactly this save
     // the version this upload replaces (from the cached list: at worst a stale entry leaves orphaned chunk docs of
-    // a version another PC uploaded meanwhile; the meta doc always points to complete chunks). (2026-11-23) the list
+    // a version another PC uploaded meanwhile; the meta doc always points to complete chunks). the list
     // is read once per session for this (one read per save), not again before every upload: it is kept up to date here
     const list = this._saveList || await this.listCloudSaves({ strict: true });
     this._alive(sid);

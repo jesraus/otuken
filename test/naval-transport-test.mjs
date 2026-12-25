@@ -79,7 +79,7 @@ console.log(`  seed ${seedB}: dock ${m(dockAt)} warship ${m(warAt)} transport ${
 ok(dockAt != null, 'AI built a dock');
 ok(warAt != null, 'AI built warships');
 ok(tpAt != null, 'AI built a transport');
-ok(shellAt != null && shellAt < 27 * 60, 'a warship shelled an enemy building (dock included) within 27 min');   // (2026-12-13: was 25; phase 1 shelled at 25.0, bor and the titans at 25.8 with the same landing time)
+ok(shellAt != null && shellAt < 27 * 60, 'a warship shelled an enemy building (dock included) within 27 min');   // (was 25; phase 1 shelled at 25.0, bor and the titans at 25.8 with the same landing time)
 ok(landedAt != null && ais.some(a => (a.stats.landings || 0) > 0), 'AI landed troops on the enemy island');
 
 if (fails.length) { console.log('FAIL', fails); process.exit(1); }

@@ -195,7 +195,7 @@ console.log('A peer withholding his lists while he keeps talking');
   H.close(); J.close(); games.clear(); clock.frozen.clear();
 }
 
-console.log('Pause and save: no limits (owner 2026-11-22)');
+console.log('Pause and save: no limits');
 {
   const [H, J] = await match('7');
   await runFor(1000);

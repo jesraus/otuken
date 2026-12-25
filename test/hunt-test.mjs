@@ -1,4 +1,4 @@
-// Hunting (owner 2026-11-23 "önce öldürsün"): a villager sent to a live animal first kills it, and only then gathers
+// Hunting (owner "önce öldürsün"): a villager sent to a live animal first kills it, and only then gathers
 // food from the carcass; the full food amount is kept. node test/hunt-test.mjs
 import { Game } from '../src/sim/game.js';
 

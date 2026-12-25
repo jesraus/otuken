@@ -1,10 +1,10 @@
-// Ötüken - order lines on the ground (view only, owner playtest 2026-11-14):
+// Ötüken - order lines on the ground (view only, owner playtest):
 //  * rally line: a dashed, semi-transparent ribbon from a selected own building to its rally flag
 //  * waypoint line: for selected own units with shift-queued orders, a thin ribbon from the unit through every
 //    queued order's point (move spots, build sites, gather and attack targets), with a small marker at each point.
 // Both are flat ribbons laid on the terrain (cut into short pieces that follow the height), in preallocated
 // buffers that are refilled a few times a second. Nothing here touches the simulation.
-//  * range outline (2026-11-17 playtest: "a building that works on its surroundings must show its radius when
+//  * range outline (playtest: "a building that works on its surroundings must show its radius when
 //    selected, and a tower how far it shoots"): a selected own / allied tower, castle or town centre gets its shooting
 //    reach (measured from the footprint's edge, as the sim does: a rounded square), a temple its healing circle.
 //    A selected own / allied healer (Büyücü) shows her healing circle round her.
@@ -72,7 +72,7 @@ class Ribbon {
   dispose() { this.geo.dispose(); this.mat.dispose(); }
 }
 
-// (owner 2026-11-22: the healer's dashed circle "titriyor", wanted "daha smooth") a soft light on the ground round ONE
+// (owner: the healer's dashed circle "titriyor", wanted "daha smooth") a soft light on the ground round ONE
 // selected healer: nearly clear in the middle, brighter toward a thin solid rim, following her smoothly and fading in/out.
 // Rebuilt every frame on the terrain (6 rings x 64 segments), so it never sinks into slopes.
 const HALO_SEG = 64;
@@ -148,16 +148,16 @@ export class OrderLines {
   // the reach / healing outline of a selected building (nothing for other buildings)
   _range(game, e, hf) {
     const d = BUILDINGS[e.type]; if (!d || !e.done) return false;
-    // (owner 2026-11-24: "the extra dashed lines on the temple and the town center are not needed") no outline for those two
+    // (owner: "the extra dashed lines on the temple and the town center are not needed") no outline for those two
     if (e.type === 'temple' || e.type === 'towncenter' || !(d.atk > 0)) return false;
     const p = game.players && game.players[e.owner];
     const R = buildingRange(e, p), h = (e.size || 1) / 2, pts = [];
     for (const [cx, cz, a0] of [[h, h, 0], [-h, h, 0.5], [-h, -h, 1], [h, -h, 1.5]]) for (let i = 0; i <= 12; i++) { const a = (a0 + i / 24) * Math.PI; pts.push([e.x + cx + Math.cos(a) * R, e.z + cz + Math.sin(a) * R]); }
     this._loop(this.rAtk, pts, hf); return true;
   }
-  // attack range circle of a selected siege weapon (owner 2026-12-03: no ring around ranged infantry; 2026-12-11: nor warships)
+  // attack range circle of a selected siege weapon (owner: no ring around ranged infantry; nor warships)
   _unitRange(game, e, hf) {
-    const d = UNITS[e.type]; if (!d || d.cls !== 'siege' || !(d.range > 0) || !(d.atk > 0)) return false;   // (owner 2026-12-11: no jagged ring around warships either)
+    const d = UNITS[e.type]; if (!d || d.cls !== 'siege' || !(d.range > 0) || !(d.atk > 0)) return false;   // (owner: no jagged ring around warships either)
     const p = game.players && game.players[e.owner];
     const R = effectiveRange('unit', e.type, p);
     if (!(R > 0)) return false;

@@ -19,7 +19,7 @@ import { FX_ON, FX_T, fxFire, fxLava, fxWater, fxFlag, FLAG_GEO } from './fx-sha
 import { addSancak } from './sancak.js';
 import { LOD, withLod, useLod, pickLod } from './lod.js';
 import { unitModelId, unitModel, unitModelsVersion, preloadUnitModels } from './unit-models.js';
-import { setFowPatch, loadGlbModels, loadEra, glbVersion, hasGlb, glbPlanned, eraSettled, STONE_WALLS, hasSur, addSurPiece, addGlbBuilding, addGlbPiece, glbChimneys, loadCrop, cropGeo, loadSea, hasSea, dockFile, addSeaModel, glbWarmColors, wallEra } from './glb-models.js';
+import { setFowPatch, loadGlbModels, loadEra, glbVersion, hasGlb, glbPlanned, eraSettled, STONE_WALLS, hasSur, addSurPiece, addGlbBuilding, addGlbPiece, glbChimneys, cropGeo, loadSea, hasSea, dockFile, addSeaModel, glbWarmColors, wallEra } from './glb-models.js';
 
 const PI = Math.PI;
 
@@ -72,7 +72,7 @@ const G = {
   bow: new THREE.TorusGeometry(.22, .012, 4, 8, PI).rotateY(PI / 2).rotateX(PI),
   yay: bowGeo(), kilic: sabreGeo(), balta: axeGeo(),   // (2026-12-24) a steppe bow gripped at its middle, a sabre that starts in the fist
   ring: new THREE.RingGeometry(.42, .5, 24).rotateX(-PI / 2),
-  // (owner 2026-12-11: thinner, finer ship selection: the ring is stretched to the hull, so its band is kept narrow)
+  // (owner: thinner, finer ship selection: the ring is stretched to the hull, so its band is kept narrow)
   shipRing: new THREE.RingGeometry(.488, .5, 72).rotateX(-PI / 2),
   sq: new THREE.RingGeometry(.66, .7071, 4, 1).rotateZ(PI / 4).rotateX(-PI / 2),
   wheel: new THREE.CylinderGeometry(.5, .5, 1, 12).rotateZ(PI / 2),
@@ -286,7 +286,7 @@ const SELM = [
   // [3] ally (same team, not controllable)
   new THREE.MeshBasicMaterial({ color: 0x4aa8ff, transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false }),
 ];
-// (owner 2026-11-23: the thin square "sırıtıyor") a selected building gets a soft glow pad instead: a rounded square
+// (owner: the thin square "sırıtıyor") a selected building gets a soft glow pad instead: a rounded square
 // of light under it, brightest along the edge, fading inward and out. One texture (alpha only), tinted per material.
 let _glowTex = null;
 function glowTex() {
@@ -308,7 +308,7 @@ function glowTex() {
 }
 const SELB = SELM.map(m => { const c = m.clone(); c.opacity = .6; c.map = glowTex(); return c; });
 const GLOW_G = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2);
-// (owner 2026-12-11: "hale gibi yap, gemiye yaklaştır") ship selection: a soft oval halo hugging the hull, not a line
+// (owner: "hale gibi yap, gemiye yaklaştır") ship selection: a soft oval halo hugging the hull, not a line
 let _haloTex = null;
 function haloTex() {
   if (_haloTex) return _haloTex;
@@ -352,7 +352,7 @@ const TUFT = new THREE.CylinderGeometry(.3, .5, 1, 6, 1).translate(0, .5, 0);   
 const FROWS = 7, FPER = 14;
 const PLOT_W = .95;   // a plot's share of its farm cell (the rest is the path round it)   // crop rows per plot, plants per row
 const _cc = new THREE.Color(), _e = new THREE.Euler();
-// tilled soil (owner 2026-11-17: the flat brown plots did not read as earth): a painted texture of dark furrows
+// tilled soil (owner: the flat brown plots did not read as earth): a painted texture of dark furrows
 // between raised rows (FROWS of them, along the ridges), crumbly clods and a few pebbles
 function soilTex(rows, light) {
   const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
@@ -527,7 +527,7 @@ function bake(group, sh) {
   const amp = ORG.amp * Math.min(1, Math.max(.35, ((sh && sh.size) || 3) / 3));
   group.traverse(o => {
     if (!o.isMesh) return;
-    // a generated model's mesh keeps its shared geometry (2026-11-18: copying ~10k triangles per building made each
+    // a generated model's mesh keeps its shared geometry (copying ~10k triangles per building made each
     // placement a 7-20 ms hitch and kept the static batches from instancing it); it is re-added below with the same
     // world transform (that of the group's own scale too, e.g. a wall's height stretch)
     if (o.userData.glb) { kept.push([o, o.matrixWorld.clone()]); return; }
@@ -720,7 +720,7 @@ function posts(c, w, d, x, z, h) {
   for (let i = 0; i < 4; i++) cy(c.body, c.P.trim, .04, h, x + (i & 1 ? 1 : -1) * w / 2, 0, z + (i & 2 ? 1 : -1) * d / 2);
 }
 
-// ---------- steppe parts (2026-12-13, Turkish myth reskin: "binalarda da türk mitolojisini hissedelim") ----------
+// ---------- steppe parts ("binalarda da türk mitolojisini hissedelim") ----------
 // The camps of the early Turks (Göktürk, Oğuz, Uygur): felt yurts (a lattice wall under felt, a domed roof of poles,
 // the tündük crown ring at the top), tuğ horsetail standards, balbal stones, bitig stelae on turtle plinths, kilim
 // bands in madder red, Gök Tengri blue and gold (dark, muted tones: the bright player colours stay the owner's alone).
@@ -1095,7 +1095,7 @@ function sunPole(c, x, z, h, moon) {
 
 const BUILD = {
   farm() { },
-  // Titansavar (2026-12-13, the titan hunter): a round stone base carrying a big wooden spear thrower that aims a
+  // Titansavar (the titan hunter): a round stone base carrying a big wooden spear thrower that aims a
   // huge iron stake up at the sky, more stakes stacked beside it and an owner-colour band and banner
   // Titan Kapısı (titans): a grassy burial mound on a stone ring, a stone-lined door, balbal stones and a Tengri banner
   otuken(c) {
@@ -1120,7 +1120,7 @@ const BUILD = {
   },
   tower(c) {
     // a 1x1 tower (old saves) is built at 1.5x to stand out; a 3x3 one (mask bit 16) is already drawn at 3x by its
-    // footprint, so it keeps its design size (owner 2026-11-14: 4.5x dwarfed the walls). Wall stubs bridge to the walls.
+    // footprint, so it keeps its design size (owner: 4.5x dwarfed the walls). Wall stubs bridge to the walls.
     const ST = STONE_WALLS && !wallStyle(c).pal, TS = (c.mask & 16 ? .9 : TOWER_SCALE) * (ST ? KTW : 1), TY = TS / (ST ? KTW : 1) * (ST ? KT[Math.min(4, c.era | 0)] : 1);   // (3x3: a slim tower about twice the wall height)
     const n0 = c.body.children.length, r0 = c.roof.children.length;
     const ty = towerModel(c);
@@ -1257,7 +1257,7 @@ const BUILD = {
       for (const z of [-(D / 2 - .02), D / 2 - .02]) for (let j = 0; j < 8; j++) wLog(c.roof, j % 2 ? S.stake : S.stake2, .05, .26 + rnd() * .08, -.4375 + .125 * j, BY + .19, z, 0, 0, rnd());
       if (S.band) bx(c.body, S.band, bR - bL, .04, D - .02, (bL + bR) / 2, BY + .05, 0);
     } else {
-      bx(c.body, wm, bR - bL, BH - .05, D, (bL + bR) / 2, BY, 0);   // (stops under the walkway cap: equal tops flickered, owner 2026-11-14)
+      bx(c.body, wm, bR - bL, BH - .05, D, (bL + bR) / 2, BY, 0);   // (stops under the walkway cap: equal tops flickered, owner)
       bx(c.body, S.cap, x1 - x0 + .002, .05, D + .04, (x0 + x1) / 2, BY - .01, 0);   // lintel
       bx(c.body, S.line, bR - bL, .03, D + .01, (bL + bR) / 2, BY + .12, 0);
       bx(c.body, S.cap, bR - bL, .05, D + .06, (bL + bR) / 2, BY + BH - .05, 0);
@@ -1348,7 +1348,7 @@ const BUILD = {
     bx(c.body, c.cm, .3, .2, .03, -.5, .95, .42);
     banner(c, 1.3, 0, 1.3, 1.2);
   },
-  // ---- steppe camps (2026-12-13, Turkish myth reskin; the parts: see "steppe parts" above) ----
+  // ---- steppe camps (the parts: see "steppe parts" above) ----
   // Şehir Merkezi: the khan's great felt tent on a raised earth floor, its door under an awning, the horde's tall tuğ
   // (a gold wolf's head from the Bozkurt Age), two door tuğs and a cauldron on its fire. The camp grows with the ages:
   // a cart, then side yurts and a palisade behind, a raised iron / gold / sky-blue crown, a bitig stele.
@@ -1697,8 +1697,8 @@ function wArmBase(p, m, d, a0, a1, w, h, y, off) {
   return d[0] ? bx(p, m, L + .002, h, w, d[0] * ca, y, off) : bx(p, m, w, h, L + .002, off, y, d[1] * ca);
 }
 const wArm = wArmBase;
-// walls are WALL_T thicker across the line than their design (owner 2026-11-14), stubs and gates follow
-const WALL_T = 1.6;   // (2026-11-25: 1.4 -> 1.6 with the taller walls)
+// walls are WALL_T thicker across the line than their design (owner), stubs and gates follow
+const WALL_T = 1.6;   // (1.4 -> 1.6 with the taller walls)
 // era look: palisade (ages 0-1), stone (2), brick + plaster (3), brick + iron (4).
 // pal: stake/stake2 log woods, plank walkway, foot stone footing, band team-colour lashing. Masonry: body/base(plinth)/
 // cap(walkway)/line(courses)/acc(blocks of another shade, nAcc of them)/mer(merlons)/merCap/band/quoin(corner strips)/
@@ -1848,7 +1848,7 @@ function wallScaf(c, scaf) {
 
 // walls and gates: WALL_H x taller on their 1-tile footprint (same thickness everywhere, so straight runs, corners and
 // junctions still meet flush); towers grow through their 3x3 footprint instead (data.js BUILDING_SIZES)
-const WALL_H = 3.6;   // (owner 2026-11-25: 2.5 -> 3.6, walls had fallen behind the grown buildings)
+const WALL_H = 3.6;   // (owner: 2.5 -> 3.6, walls had fallen behind the grown buildings)
 // Gate axis from mask: explicit axis bits (1024 = Z, 2048 = X), else gate-neighbour pair, else wall-neighbour fallback.
 // Keeps a gate oriented and visible even when a second wall or gate stands right beside it.
 function gateAlongZ(mask) {
@@ -1900,7 +1900,7 @@ function glbWall(c, type, era, color) {
     if (c.mask & 512) return;   // an end piece of a 3-wide gate: the middle piece draws the whole gatehouse
     const gL = !!(c.mask & (alongZ ? 128 : 256)), gR = !!(c.mask & (alongZ ? 32 : 64));
     // (depth: bigScale stretches a gate WALL_T * .6 / .7 across the line, so D / that = exactly the wall's thickness)
-    // (owner 2026-11-18: the gatehouse sat oddly in its wall. Its towers narrow above their foot, so at their full width
+    // (owner: the gatehouse sat oddly in its wall. Its towers narrow above their foot, so at their full width
     //  of three tiles they stood a little apart from the walls: it is drawn a bit wider, the towers' sides running into
     //  the wall ends, and a bit deeper, the towers standing proud of the wall faces like a real gatehouse)
     // (the Bronze Age gate keeps its first fit: the owner liked it as it was)
@@ -1919,21 +1919,21 @@ function glbWall(c, type, era, color) {
   const P = Math.min(.98, .74 * WALL_T);
   addGlbPiece(c.body, 'wallpost', era, color, P, H + .3, P, 0, 0, 0);
 }
-// a generated tower: scaled evenly to the Bronze Age tower's height (owner 2026-11-17: the Middle and Gunpowder Age
+// a generated tower: scaled evenly to the Bronze Age tower's height (owner: the Middle and Gunpowder Age
 // towers came out huge; a squat model is still stretched up to it), with a wall piece from its foot to the edge of
 // its plot toward every linked wall (owner: a tower next to a wall stood apart from it). False if a piece is missing.
-const TOWER_FIT = { 1: 1, 4: 1 };   // (owner 2026-11-20: a model fills its plot, no more)
-const TOWER_GROW = 1.85;   // (owner 2026-11-25: see glbTower)
+const TOWER_FIT = { 1: 1, 4: 1 };   // (owner: a model fills its plot, no more)
+const TOWER_GROW = 1.85;   // (owner: see glbTower)
 const TOWER_WIDE = 2.0;   // the wide-footed Bronze / Industrial models: width only
 function glbTower(c, era, size, color, H) {
   // (.62: about the Bronze Age tower's girth. The Bronze and Industrial models have a wide foot and a shaft under half
-  // their width, so they came out toothpick-thin (owner 2026-11-17): they fill the plot instead, squashed to the height)
-  // (owner 2026-11-25: towers looked small) every other building grew about 1.4x after 0.9.0 (town center 6 -> 9,
+  // their width, so they came out toothpick-thin (owner): they fill the plot instead, squashed to the height)
+  // (owner: towers looked small) every other building grew about 1.4x after 0.9.0 (town center 6 -> 9,
   // barracks 5 -> 7) but the tower kept its 3x3 plot, which walls meet in the middle. The plot stays; the model is drawn
   // 1.4x wider and taller over it
   if (hasSur(era)) { surTower(c, era, color); return true; }
   const T = TOWER_FIT[wallEra(era)], K = TOWER_GROW;
-  if (T) addGlbBuilding(c.body, 'tower', era, size * TOWER_WIDE, color, T, H * K, 'exact');   // (owner 2026-11-25: the Bronze and Industrial shafts as wide as the Middle / Gunpowder ones, same height)
+  if (T) addGlbBuilding(c.body, 'tower', era, size * TOWER_WIDE, color, T, H * K, 'exact');   // (owner: the Bronze and Industrial shafts as wide as the Middle / Gunpowder ones, same height)
   else addGlbBuilding(c.body, 'tower', era, size * K, color, .62, H * K, true);
   const m = c.mask & 15, u = c.mask & 16 ? 1 / 3 : 1;   // u = one tile in tower units (a 3x3 tower is drawn at 3x)
   let ok = true;
@@ -1943,8 +1943,8 @@ function glbTower(c, era, size, color, H) {
   }
   return ok;
 }
-// generated building models fill their footprint exactly (owner 2026-11-20: the foundation, the selection square and
-// the building must match). The models keep the size they had on 2026-11-17 (drawn 1.44x the old footprints, the
+// generated building models fill their footprint exactly (owner: the foundation, the selection square and
+// the building must match). The models keep the size they had on (drawn 1.44x the old footprints, the
 // stable 2.16x): the footprints grew to them instead (BUILDING_SIZES, src/data.js), the bank's smaller look is its 5x5.
 const glbFit = () => 1;
 // height of the procedural 3x3 Bronze Age tower (without its banner), measured once (glb towers take this height)
@@ -1957,7 +1957,7 @@ function towerH1() {
   }
   return TOWER_H1;
 }
-// the dock model pushed out along its water side (owner 2026-11-25: on a pond edge and on an open coast alike the
+// the dock model pushed out along its water side (owner: on a pond edge and on an open coast alike the
 // pier has to stand over the water): stepped out until the tile under the pier tip is water, but never so far that the
 // back of the hut leaves the land by more than about a tile
 function dockPush(map, e, U, size, k = 1) {
@@ -1979,7 +1979,7 @@ function dockPush(map, e, U, size, k = 1) {
     return -1;
   };
   // the mask's side first; another side only when it needs a shorter push (the pier toward the nearest open water)
-  // (SEA_K, owner 2026-11-25: 3x bigger) on a small pond the big model's pier reached over to the far bank and
+  // (SEA_K, owner: 3x bigger) on a small pond the big model's pier reached over to the far bank and
   // covered the whole pond: there it is drawn smaller, the first size (SEA_K, halfway, 1x) whose pier finds water
   let ry = U.dockRy, best = -1, sk = SEA_K;
   for (const k0 of [SEA_K, (SEA_K + 1) / 2, 1]) {
@@ -2017,7 +2017,7 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
     bx(slab, FM.yard, P * .9, .7, P * .9, 0, -.675, 0);                                 // yard round the granary (top +.025)
     const furs = [], fur = new THREE.Group(); root.add(fur);
     FARM_CELLS_R.forEach(([cx, cz], i) => {
-      const ox = (cx - 1) * P, oz = (cz - 1) * P, w = P * PLOT_W;   // (owner 2026-11-17: narrow paths, a field not a garden)
+      const ox = (cx - 1) * P, oz = (cz - 1) * P, w = P * PLOT_W;   // (owner: narrow paths, a field not a garden)
       bx(slab, FM.bank, w + .06, .7, w + .06, ox, -.678, oz);                            // grassy bank round the plot
       bx(slab, FM.soil, w, .7, w, ox, -.675, oz);                                        // tilled soil (top +.025)
       const g = new THREE.Group(); fur.add(g);
@@ -2034,9 +2034,9 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
       }
     }
     // the granary with sacks and barrels by its doors
-    // the farm's middle building is the mill (owner 2026-11-14: the mill's upgrades live here; its look too):
+    // the farm's middle building is the mill (owner: the mill's upgrades live here; its look too):
     // the same model the mill building has in this era, sails/wheel turning, with sacks and a hay bale by it
-    if (!noGlb && hasGlb('farmmill', era)) { addGlbBuilding(c.body, 'farmmill', era, P * 1.08, color); U.glb = true; }   // (owner 2026-11-20: the mill keeps its big 2026-11-17 look)   // (generated granary / mill, glb-models.js)
+    if (!noGlb && hasGlb('farmmill', era)) { addGlbBuilding(c.body, 'farmmill', era, P * 1.08, color); U.glb = true; }   // (owner: the mill keeps its big look)   // (generated granary / mill, glb-models.js)
     else BUILD.mill(c);
     bx(c.body, MT.hay, .5, .28, .5, 1.35, 0, -1.35); bx(c.body, MT.canvas, .26, .2, .2, -1.4, 0, 1.3); bx(c.body, MT.canvas, .22, .18, .2, -1.15, 0, 1.45);
     const crops = new THREE.InstancedMesh(TUFT, CROP_MAT, FARM_CELLS_R.length * FROWS * FPER);
@@ -2087,7 +2087,7 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
     // gate is one gatehouse drawn by its middle piece (the two end pieces stay empty, a lone gate gets a short one)
     if (!noGlb && (type === 'wall' || type === 'gate') && hasGlb(glbKey(type), era)) {
       body.clear(); roof.clear(); c.chim.length = 0; c.spin = null;
-      if (type === 'gate' && wallEra(era) >= 2) slab.clear();   // (its plate showed under the open arch, owner 2026-11-18)
+      if (type === 'gate' && wallEra(era) >= 2) slab.clear();   // (its plate showed under the open arch, owner)
       if (hasSur(era)) { slab.clear(); surWall(c, type, era, color); U.sur = true; } else glbWall(c, type, era, color);
       U.glb = true;
     }
@@ -2098,8 +2098,8 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
         body.clear(); roof.clear(); slab.clear(); c.chim.length = 0; c.spin = null;
         let d = 2; for (let i = 0; i < 4; i++) if ((mask & 15) === 1 << i) d = i;
         const ry = [Math.PI, Math.PI / 2, 0, -Math.PI / 2][d], dm = addSeaModel(body, dockFile(era), color, size * 1.15 * SEA_K, -.35, ry);
-        // (owner 2026-11-25: "biraz daha suya doğru") the model is pushed out over the water side
-        // (owner 2026-11-25, open sea: a dock mostly on water floated out) how far depends on the land in its footprint,
+        // (owner: "biraz daha suya doğru") the model is pushed out over the water side
+        // (owner, open sea: a dock mostly on water floated out) how far depends on the land in its footprint,
         // set by EntityView (dockPush) once the map is known; U.dockM / U.dockRy carry the mesh and its turn
         if (dm) { U.dockM = dm; U.dockRy = ry; }
         U.glb = true;
@@ -2108,9 +2108,9 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
     // a generated 3D model for this type and era (glb-models.js): it replaces the procedural body, roof and pad
     // (the model stands on its own grass base); chimney smoke and spinning parts belong to the old model
     else if (!noGlb && hasGlb(type, era)) {
-      // towers keep the procedural tower's height in every age (owner 2026-11-17: the models came out short):
+      // towers keep the procedural tower's height in every age (owner: the models came out short):
       // the model is stretched upward to it
-      // (owner 2026-11-17: the Bronze Age tower's height is right; the later procedural towers grow too tall, so every
+      // (owner: the Bronze Age tower's height is right; the later procedural towers grow too tall, so every
       // age's tower model takes the Bronze Age one's height)
       const tall = type === 'tower' && !hasSur(era) ? towerH1() : 0;
       body.clear(); roof.clear(); slab.clear(); c.chim.length = 0; c.spin = null;
@@ -2153,7 +2153,7 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
 }
 
 // ---------- resources ----------
-// Stone and gold deposits (owner 2026-11-14: they read as scattered pebbles): every tile is a chunky clump of
+// Stone and gold deposits (owner: they read as scattered pebbles): every tile is a chunky clump of
 // faceted boulders, so a compact group of tiles reads as one mine. Gold: dark ore rock with veins of bright gold
 // nuggets that glint now and then. Cheap: a few variants per type are built once and shared (one vertex-coloured
 // rock mesh + one gold mesh per tile, never disposed per entity).
@@ -2173,7 +2173,7 @@ const MINE_GOLD = (() => {
   m.customProgramCacheKey = () => 'otuken_mine_gold';
   return m;
 })();
-// bor (2026-12-13): white-blue crystals that glow faintly
+// bor : white-blue crystals that glow faintly
 const MINE_BOR = new THREE.MeshStandardMaterial({ color: 0xdff6ff, roughness: .2, metalness: .1, emissive: 0x3fb6d8, emissiveIntensity: .45, flatShading: true });
 const BERRY = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: 0, side: THREE.DoubleSide });
 const MINE_GEO = new Map();
@@ -2305,7 +2305,7 @@ const KIT = {
   sharpshooter: { weapon: 'bow', helm: 'veil', falcon: 1, legs: 0x4a5236 },   // Keskin Nişancı: veiled, a falcon on the shoulder
   bayonet: { weapon: 'pike', shield: 'tower', helm: 'sivri', legs: 0x22324f },   // Ağır Mızrakçı: long pike, tall shield
   guardsman: { armor: 1, weapon: 'mace', shield: 1, helm: 'bostanci', legs: 0x5a1f1f, big: 1.1 },   // Muhafız: tall red cap, gürz
-  // (2026-12-13, Turkish names) the Yeniçeri wears the white börk, the Mehmetçik the fur kalpak, the Baltacı,
+  // (Turkish names) the Yeniçeri wears the white börk, the Mehmetçik the fur kalpak, the Baltacı,
   // Zırhlı Atlı and Silahtar the pointed turbaned helmet (sivri miğfer) from the Middle Ages on (see makeHuman's head styles)
   musketeer: { kaftan: 1, weapon: 'bow', helm: 'bork' },
   rifleman: { weapon: 'bow', helm: 'wolf', legs: 0x2f3540 },   // Bozkurt Okçusu: a wolf-pelt hood
@@ -2320,7 +2320,7 @@ const KIT = {
   baksi: { robe: 1, weapon: 'drum', helm: 'kamcap', legs: 0x5a3a22 },   // Davulcu Şaman: a big frame drum and its stick
   yeniceri: { kaftan: 1, weapon: 'sword', shield: 1, helm: 'bork', legs: 0x7a1f1a },
   atliyeniceri: { cav: 1, kaftan: 1, weapon: 'sword', helm: 'bork', coat: 0x6b4a2e },
-  // Turkish myth / steppe units (2026-12-13); the Bozkurt has its own quadruped (makeBozkurt, rig 'deer')
+  // Turkish myth / steppe units ; the Bozkurt has its own quadruped (makeBozkurt, rig 'deer')
   atliokcu: { cav: 1, weapon: 'bow', helm: 'steppe', coat: 0xc9a06a },
   // (owner 2026-12-22) the soldiers only one people has (src/sim/kut.js CIVS)
   borulu: { weapon: 'sword', shield: 1, helm: 'wolf', legs: 0x2f3540 },
@@ -2407,7 +2407,7 @@ function makeHuman(g, color, k, P, age) {
   if (k.tepegoz) return makeTepegoz(g, color, P, AR);
   if (k.tugrul) return makeTugrul(g, color, P, AR);
   if (k.evren) return makeEvren(g, color, P, AR);
-  // (2026-12-13, Turkish myth: no gunpowder uniforms) people dress as in the Iron Age (2) in the last two ages too;
+  // (Turkish myth: no gunpowder uniforms) people dress as in the Iron Age (2) in the last two ages too;
   // the Turkish head styles below still follow the real age (AR)
   const A = Math.min(AR, 2);
   const cloth = mat(color, .85, 0);
@@ -2447,7 +2447,7 @@ function makeHuman(g, color, k, P, age) {
   else if (A === 2) hs = k.armor ? 'great' : k.helm === 'hood' ? 'hood' : 'kettle';
   else if (A === 3) hs = k.helm === 'hat' ? 'hat' : 'morion';
   else hs = k.helm === 'kepi' ? 'kepi' : 'shako';
-  // Turkish head styles (2026-12-13), each from the age its unit belongs to
+  // Turkish head styles , each from the age its unit belongs to
   if (!V) {
     if (k.helm === 'steppe') hs = 'steppe';
     else if (k.helm === 'bork' && AR >= 3) hs = 'bork';
@@ -2660,7 +2660,7 @@ function healerStaff(arm, P, A) {
   sp(st, XM.orb, .045, 0, .74, 0);
   P.staff = 1;
 }
-// ---- Turkish myth units (2026-12-13). Same rig as makeHuman (legL/legR/torso/head/armL/armR, no rest rotation on
+// ---- Turkish myth units . Same rig as makeHuman (legL/legR/torso/head/armL/armR, no rest rotation on
 // those pivots) so _animHuman drives them and the GPU pose path takes them; everything else hangs static under them.
 const TM = {
   giant: mat(0xb08462, .85), eagle: mat(0x6b4526, .9), eagleD: mat(0x3a2415, .9), eagleL: mat(0xe9dfc8, .9),
@@ -2878,7 +2878,7 @@ function makeHorse(g, coatHex, P, sc) {
   }
   if (sc) P.hbody.scale.setScalar(sc);
 }
-// (owner 2026-11-23: "ayıyı düzelt", the stretched horse read as a horse) a bear of its own: heavy low body with a
+// (owner: "ayıyı düzelt", the stretched horse read as a horse) a bear of its own: heavy low body with a
 // shoulder hump, no neck, a big head with round ears and a lighter snout, short thick legs. Same pivots as makeHorse
 // (hbody / hhead / hl) so _animHorse walks it.
 function makeBear(g, P, sc) {
@@ -3070,7 +3070,7 @@ function makeUnitRaw(type, color, age, gu) {
 // from P (or from a node's userData arrays: wagon wheels), anything hidden at build time (tools, crew figures),
 // and non-standard / transparent materials. Merged geometries are shared per (type, age, colour) and refcounted.
 const UMAT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true });
-// (perf 2026-12-11, GPU_POSE) instanced human / cav segments: the instance matrix is the segment's ANCHOR (inner, or
+// (perf, GPU_POSE) instanced human / cav segments: the instance matrix is the segment's ANCHOR (inner, or
 // a cav's hbody / rider leg) and the vertex shader rebuilds the few pivot transforms between anchor and segment from
 // angles the CPU computed (same Euler formulas as three's XYZ makeRotationFromEuler, x or y only). iSeg.w = role + 1, so
 // a geometry drawn without the attribute (default (0,0,0,1)) and every CPU-path instance (role 0) stay untouched.
@@ -3392,7 +3392,7 @@ const _hits = [];
 const _fm = new THREE.Matrix4(), _fs = new THREE.Sphere(new THREE.Vector3(), 2.5), _ss = new THREE.Sphere(new THREE.Vector3(), 6.5), _ks = new THREE.Sphere(new THREE.Vector3(), 22), _ps = new THREE.Sphere(new THREE.Vector3(), 6);
 const _bcBox = new THREE.Box3(), _bcPt = new THREE.Vector3();
 const B_MACRO = 64;   // spatial chunk size (tiles) for direct-rendered (unbatched) buildings
-// (perf 2026-12-11, weak PCs) the parts of an instanced unit compose their local matrix straight from position /
+// (perf, weak PCs) the parts of an instanced unit compose their local matrix straight from position /
 // Euler rotation / scale (three's own XYZ rotation formula), and only when one of them changed since the last frame.
 // Their rotation setters no longer refresh a quaternion nobody reads (see _fastParts): saves the Euler->quaternion->
 // matrix round trip for every arm, leg and head of every unit, every frame.
@@ -3543,7 +3543,7 @@ const PROJ = {
 
 function grpStatic(g) { return !g || (g.visible && g.scale.x === 1 && g.scale.y === 1 && g.scale.z === 1 && g.position.y === 0); }
 
-// (2026-12-13, the invisible-units hunt) a drawing error is shown once on screen, so the player can tell us what broke
+// (the invisible-units hunt) a drawing error is shown once on screen, so the player can tell us what broke
 const _faults = new Set();
 function renderFault(where, err) {
   const msg = String((err && err.message) || err).slice(0, 140), key = where + '|' + msg;
@@ -3654,7 +3654,7 @@ export class EntityView {
     this.scene = scene; this.game = game; this.ctx = ctx || {};
     this._gy = (x, z) => this.game.map.heightAt(x, z);
     this.fx = this.ctx.fx || (this.ctx.renderer && this.ctx.renderer.fx) || null;
-    // (owner 2026-12-11: mines stayed bright in the dark) the shared mine materials take the fog-of-war shade too, once
+    // (owner: mines stayed bright in the dark) the shared mine materials take the fog-of-war shade too, once
     if (this.ctx.renderer && !MINE_ROCK.userData.fow) { MINE_ROCK.userData.fow = MINE_GOLD.userData.fow = 1; this.ctx.renderer.patchMaterial(MINE_ROCK); this.ctx.renderer.patchMaterial(MINE_GOLD);
       const R = this.ctx.renderer, fow = (m) => { if (m && !m.userData.fow && !m.transparent) { m.userData.fow = 1; R.patchMaterial(m); } };
       for (const k in MT) fow(MT[k]); fow(UMAT); guFow = fow; for (const m of GU_UMAT.values()) fow(m); for (const m of SKIN_M.values()) fow(m); fow(CROP_MAT); fow(CROP_MAT_VC);
@@ -3701,7 +3701,7 @@ export class EntityView {
       // (the main menu's background village: only its own age's models at first, glb-models.js loadGlbModels)
       const demo = !!(game && game.cfg && game.cfg.demo && game.players && game.players.length);
       loadGlbModels(demo ? Math.min(...game.players.map(p => p.age | 0)) : null);
-      loadCrop(); if (game && game.players) glbWarmColors(game.players.map(p => this._color(p.id)));
+      if (game && game.players) glbWarmColors(game.players.map(p => this._color(p.id)));
     } catch (err) { /* procedural models only */ }
     try {
       const ev = game && game.events;
@@ -3980,7 +3980,7 @@ export class EntityView {
     // pasture sheep: the meshes stay in their (animated) groups but are drawn through shared instanced batches (_sheep)
     if (U.live && (U.live.userData.sheep || U.live.userData.herd)) {
       const sl = U.sheepSlots = [];
-      // (the 9x9 pasture of 2026-11-20 draws its design 3x: the sheep keep the size they had in the 6x6 one, 2x)
+      // (the 9x9 pasture of draws its design 3x: the sheep keep the size they had in the 6x6 one, 2x)
       const shk = pastureSheepK(v.k);
       for (const sh of U.live.userData.sheep || []) { sh.scale.setScalar(shk); sh.traverse(o => { if (o.isMesh) sl.push({ o, sh, k: o.geometry.uuid + o.material.uuid }); }); }
       for (const sh of U.live.userData.herd || []) sh.traverse(o => { if (o.isMesh) sl.push({ o, sh, k: o.geometry.uuid + o.material.uuid }); });   // (the stable's horses)
@@ -3988,9 +3988,9 @@ export class EntityView {
     if (e.type === 'farm') v.h = .5;
     else { v.root.updateMatrixWorld(true); const b1 = groupMaxY(U.body), b2 = groupMaxY(U.roof); v.h = Math.max(.6, isFinite(b1) ? b1 : 0, isFinite(b2) ? b2 : 0); }
     { const k = v.k || 1; this._proxy(v, (e.size || 1) * .85 / k, Math.max(.4, v.h * .6) / k, (e.size || 1) * .85 / k); }
-    // (owner 2026-11-25: the dock was hard to select) the dock model is drawn ~3x its plot and pushed out over the water:
+    // (owner: the dock was hard to select) the dock model is drawn ~3x its plot and pushed out over the water:
     // its click box is the model's own box, riding on the model
-    if (U.dockM && U.dockM.geometry) { try { const gm = U.dockM.geometry; if (!gm.boundingBox) gm.computeBoundingBox(); const bb = gm.boundingBox, p = v.proxy; v.root.remove(p); U.dockM.add(p); p.scale.set(bb.max.x - bb.min.x, Math.max(.3, bb.max.y - bb.min.y), bb.max.z - bb.min.z); p.position.set((bb.max.x + bb.min.x) / 2, bb.min.y, (bb.max.z + bb.min.z) / 2); p.updateMatrix(); } catch (err) { /* keep the plot box */ } }   // (G.box stands on y = 0)   // (child of the k-scaled root; owner 2026-11-25: lower and narrower than the model, so a building standing behind another one can be clicked)
+    if (U.dockM && U.dockM.geometry) { try { const gm = U.dockM.geometry; if (!gm.boundingBox) gm.computeBoundingBox(); const bb = gm.boundingBox, p = v.proxy; v.root.remove(p); U.dockM.add(p); p.scale.set(bb.max.x - bb.min.x, Math.max(.3, bb.max.y - bb.min.y), bb.max.z - bb.min.z); p.position.set((bb.max.x + bb.min.x) / 2, bb.min.y, (bb.max.z + bb.min.z) / 2); p.updateMatrix(); } catch (err) { /* keep the plot box */ } }   // (G.box stands on y = 0)   // (child of the k-scaled root; owner: lower and narrower than the model, so a building standing behind another one can be clicked)
     v.damaged = false; v.farmKey = -1; v._farmK = null; v._granP = undefined; v.prog = -1;
     v.root.visible = v.vis !== false;
     this._attachBChunk(v);
@@ -4023,7 +4023,7 @@ export class EntityView {
       this._proxy(v, .95, .7, .95);
       this.scene.add(v.root); v.inScene = true;
     }
-    // (owner 2026-12-11: berry bushes, animals, mines stayed bright in the dark) every lit material of a world object
+    // (owner: berry bushes, animals, mines stayed bright in the dark) every lit material of a world object
     // takes the fog-of-war shade, like the ground; shared materials are patched once
     const R = this.ctx.renderer;
     if (R && v.root) v.root.traverse((o) => {
@@ -4199,12 +4199,12 @@ export class EntityView {
   }
 
   _updBuilding(v, e, dt, y, vis, fogd) {
-    // (owner 2026-11-20: the rival's town center is known from the start, its growth is not - an age-up is seen
+    // (owner: the rival's town center is known from the start, its growth is not - an age-up is seen
     // only once someone goes there)
     const moved = v.x !== e.x || v.z !== e.z;
     const age = v.age != null && fogd ? v.age : this._vage(v, e);
     if (MASKED[e.type] && (e.type !== 'dock' ? v._maskVer !== this._linksVer || v._lv !== e.lv : moved)) { v._maskVer = this._linksVer; v._lv = e.lv; const mk = this._maskOf(e); if (mk !== v.mask) { v.mask = mk; if (age === v.age) v.quiet = true; this._buildBuildingMesh(v, e, age); } }
-    // an age-up waits for the new era's generated model (owner 2026-11-17: the old look flashed in between):
+    // an age-up waits for the new era's generated model (owner: the old look flashed in between):
     // the building keeps its old model until that era's files are in (or failed)
     if (age !== v.age) {
       if (glbPlanned(e.type, age) && !hasGlb(glbKey(e.type), age) && !eraSettled(age)) loadEra(age);
@@ -4444,7 +4444,7 @@ export class EntityView {
     const dx = e.x - v.x, dz = e.z - v.z, ox = v.x, oz = v.z, snap = dx * dx + dz * dz > 9;
     if (snap) { v.x = e.x; v.z = e.z; v.vx = 0; v.vz = 0; }
     else if (v.P && v.P.ship) {
-      // (owner 2026-12-11: "gemiler bir anda duramaz", "geri gitmesi mantıksız") view only: the hull trails its sim spot a
+      // (owner: "gemiler bir anda duramaz", "geri gitmesi mantıksız") view only: the hull trails its sim spot a
       // little and eases onto it, so a stop is a glide that only slows down, never passes the spot or backs up
       const ks = 1 - Math.exp(-3 * dt); v.x += dx * ks; v.z += dz * ks;
     } else if (v.P && v.P.skin && !e.dead) { const ks = 1 - Math.exp(-4.5 * dt); v.x += dx * ks; v.z += dz * ks; }   // (a heavy flyer gathers way and loses it slowly)
@@ -4577,7 +4577,7 @@ export class EntityView {
       }
     }
     if (P.wheels && walking) { const w = P.wheels; for (let i = 0; i < w.length; i++) w[i].rotation.x += dt * 6; }
-    // (2026-12-13, owner: "Evren biraz uçsun") the Evren dragon flies: it rises after it is trained, glides above
+    // (owner: "Evren biraz uçsun") the Evren dragon flies: it rises after it is trained, glides above
     // the ground with a slow heave (stronger while it moves) and swoops down a little as it breathes fire. View only:
     // the sim still has it on the ground (hits, paths, selection), and the shadow stays below it
     if (flies(e.type, P)) {
@@ -4723,7 +4723,7 @@ export class EntityView {
     this._hpB.flush(); this._hpF.flush(); if (this._blobB) this._blobB.flush();
   }
 
-  // Arrows and bolts fly a ballistic arc (2026-11-15): drawn from the sim's own flight (sx/sy/sz -> tx/ty/tz, t / dur,
+  // Arrows and bolts fly a ballistic arc : drawn from the sim's own flight (sx/sy/sz -> tx/ty/tz, t / dur,
   // arc height), so they land on the tick the damage does, but on a clock that runs on between sim ticks (smooth at any
   // frame rate) and nose along the velocity: up, level at the apex, then diving onto the target. Per arrow (from its
   // id, view only) the lob is up to 20 % higher (never lower: it must clear the wall) and bends a little sideways, so a volley fans out instead of one
@@ -4791,7 +4791,7 @@ export class EntityView {
     const y = map.heightAt(x, z) - _v2.y * h; _m4.lookAt(_v2, _v.set(0, 0, 0), _upY); _q.setFromRotationMatrix(_m4); _m4.compose(_v.set(x - _v2.x * h, y, z - _v2.z * h), _q, _s.set(1, 1, 1)); S.push({ type: r.type, t: 0, m: _m4.elements.slice() });
   }
 
-  // (2026-12-13, units spawned late went invisible: one entity that threw here stopped the whole pass, so every unit
+  // (units spawned late went invisible: one entity that threw here stopped the whole pass, so every unit
   // after it in the list got no model) each entity on its own: a failing one is reported once per type and skipped
   _stepEnt(e, dt, f, tm, gt, map, fr, shFr, meId, tVer, fogVer, rev, spec, batchOn) {
     try { this._stepEnt0(e, dt, f, tm, gt, map, fr, shFr, meId, tVer, fogVer, rev, spec, batchOn); }
@@ -5006,7 +5006,7 @@ export class EntityView {
       for (const e of game.entities.values()) this._stepEnt(e, dt, f, tm, gt, map, fr, shFr, meId, tVer, fogVer, rev, spec, batchOn);
     }
     const flagB = this._flagB;
-    // (2026-12-13) a failing projectile / culling pass must never keep the unit batches from being flushed
+    // a failing projectile / culling pass must never keep the unit batches from being flushed
     try { this._updProjectiles(dt); } catch (err) { renderFault('projectiles', err); }
     this._flushBatches();
     const dead = this._dead; dead.length = 0;
@@ -5170,7 +5170,7 @@ export class EntityView {
     if (this.ghosts) for (const g of this.ghosts) if (g && g.root.visible) g.root.rotation.y = bYaw(g.type, this._ghostRot);
   }
   // spec {type,tx,tz,valid[,size][,rot]} or an ARRAY of specs (wall line preview); null hides all
-  // (speed, 2026-12-01) A wall line is one ghost model per tile, and a tile's model depends on which
+  // (speed) A wall line is one ghost model per tile, and a tile's model depends on which
   // neighbours it links to (mask). The ghosts were kept by their place in the line, so moving the cursor one tile
   // shifted the staircase and most of them were thrown away and built again (makeBuilding) in that one event. Now a
   // ghost is looked up by what it shows (type, age, mask): the ones already built are moved to where they are needed,

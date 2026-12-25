@@ -1,7 +1,7 @@
 // Ötüken - deterministic math for the simulation.
 // Math.sin / cos / atan2 / hypot (and **) are "implementation-approximated" in JavaScript: V8 (Chrome, Edge) and
 // SpiderMonkey (Firefox) may return results one bit apart. In lockstep multiplayer such a bit grows into a split
-// game (2026-11-23: every logged desync had a Firefox client on one side, Chrome on the other). These versions use
+// game (every logged desync had a Firefox client on one side, Chrome on the other). These versions use
 // only + - * / Math.sqrt and Math.round, which IEEE 754 defines exactly, so every engine gets the same bits.
 // Use them (not Math.*) everywhere in src/sim.
 

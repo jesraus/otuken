@@ -76,7 +76,7 @@ export function rankBadge(tierId, cls = '') {
   return s;
 }
 
-// (owner 2026-12-04: "rank yoksa boş duruyor… ne uygun olur sen düşün") no tier yet: the placement progress as a goal, "Yerleştirme 3/10"
+// (owner: "rank yoksa boş duruyor… ne uygun olur sen düşün") no tier yet: the placement progress as a goal, "Yerleştirme 3/10"
 export function placementBadge(mp, need, cls = '') {
   need = (need | 0) || PLACEMENT_MATCHES;
   const cur = Math.max(0, Math.min(need, mp | 0));
@@ -186,7 +186,7 @@ function nightGate(ui) {
   const brand = h('div', 'gate-brand');
   const logo = document.createElement('img'); logo.alt = GAME_NAME; logo.draggable = false; logo.src = assetUrls('ui/logo.webp')[0];
   const row = h('span', 'oy-logo'); row.append(logo);
-  brand.append(row, h('div', 'gate-tag', tr('Çağları aş · Uygarlığını kur')));
+  brand.append(row, h('div', 'gate-tag', tr('Obanı kur · Titanları uyandır')));
   box.append(brand);
   return box;
 }
@@ -206,8 +206,8 @@ export function loginScreen(ui) {
     h('p', 'gate-text', tr('Oynamak için Google hesabınla giriş yap. Her hesap tek bir oyuncudur: adın, avatarın, TP puanın, maç geçmişin ve kayıtların hesabına bağlı kalır ve her bilgisayarda seninle gelir.')),
     h('p', 'gate-small', tr('Kullanıcı adını ilk girişte seçersin, sonra Profil ekranından değiştirebilirsin.')));
   card.append(more);
-  box.append(card);   // (owner 2026-11-20: no 'Nasıl Oynanır' link before signing in)
-  // (owner 2026-12-02) the privacy policy, one small line under the sign-in
+  box.append(card);   // (owner: no 'Nasıl Oynanır' link before signing in)
+  // (owner) the privacy policy, one small line under the sign-in
   const pl = h('p', 'gate-small gate-priv');
   const [pre, post] = tr('Giriş yaparak {0} metnini okumuş sayılırsın.').split('{0}');
   import('./privacy-ui.js').then((m) => { const a = m.privacyLink(ui, 'gate-plink'); a.textContent = tr('Gizlilik Politikası'); pl.append(pre || '', a, post || ''); }).catch(() => pl.remove());

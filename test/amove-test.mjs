@@ -1,10 +1,10 @@
 // Attack-move and patrol, and the plain move that ignores enemies: node test/amove-test.mjs
-// (adapted from webalet's PR 3 on the public mirror; players 2026-11-21: a plain move by a human no longer turns to
+// (adapted from webalet's PR 3 on the public mirror; players: a plain move by a human no longer turns to
 // fight enemies it meets on the way, attack-move is the order that does)
 import { Game, CMD_METHODS } from '../src/sim/game.js';
 import { METHODS } from '../src/net/session.js';
 const fails = []; const ok = (c, m) => { if (!c) fails.push(m); else console.log('ok  ', m); };
-// (no wild predators: since they came (2026-11-23) a bear of seed 11 roams by this field, and idle soldiers of these
+// (no wild predators: since they came a bear of seed 11 roams by this field, and idle soldiers of these
 // checks charge it instead of doing what is measured)
 const mk = () => { const g = new Game({ mapSize: 256, enemies: 1, difficulty: 'easy', startRes: 'normal', startAge: 0, sandbox: false, seed: 11 }); g.ais.length = 0; for (const d of g.deer.filter(e => e.live)) g._kill(d, null); return g; };
 const step = (g, s) => { for (let i = 0; i < s * 30; i++) g.update(1 / 30); };

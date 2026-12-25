@@ -1,4 +1,4 @@
-// Naval rework test (2026-11-25): long-range ship bombardment of land,
+// Naval rework test : long-range ship bombardment of land,
 // towers reaching ships. node test/naval-eco-test.mjs
 import { Game, TOWER_SEA_REACH } from '../src/sim/game.js';
 import { UNITS } from '../src/data.js';
