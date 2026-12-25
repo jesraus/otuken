@@ -2,6 +2,7 @@
 import { Game } from '../src/sim/game.js';
 import { LAIRS, LAIR_GONE, LAIR_HOLD, SERPENTS, lairWhy, lairGuard } from '../src/sim/lair.js';
 import { HERO } from '../src/sim/kut.js';
+import { BUILDINGS, UNITS } from '../src/data.js';
 const LAIR_MEN = 15;   // (a real army against the serpent; the cave itself asks for no number of soldiers since 2026-12-24)
 
 const fails = [];
@@ -58,6 +59,19 @@ const put = (l) => { at(hero, l); men.forEach((u, i) => { at(u, l, i + 1); u.hp 
   const s = Game.deserialize(g.serialize()); s.ais.length = 0; run(g, LAIR_GONE + 2); run(s, LAIR_GONE + 2);
   ok(gone === 1 && g.lairs.length === 1 && !g.entities.get(abra.id), 'the cave falls in and is gone'); ok(!g.map.blocked[at0] && g.canPlace('house', abra.tx, abra.tz, 0) !== undefined, 'its ground is open again');
   ok(s.hash() === g.hash() && s.lairs.length === 1, 'saved while it falls: loaded alike'); ok(lairWhy(g, yutpa, 1) === 'age', 'Yutpa still sleeps');
+}
+{ // the cave's gift (owner 2026-12-25): ten snake soldiers, made of villagers, 1.5 times as strong as the strongest horseman
+  const top = Math.max(...Object.values(UNITS).filter(d => d.cls === 'cavalry' && !d.titan && d.id !== HERO && d.id !== 'savasfili').map(d => d.atk)), Y = UNITS.yilan;
+  ok(p.yilan === 10 && !(g.players[1].yilan > 0), 'the cave gave him leave for ten, nobody else');
+  ok(Y.atk === UNITS.cuirassier.atk * 1.5 && Y.hp >= UNITS.cuirassier.hp && Y.atk >= top, `strength ${Y.atk}, the best horseman ${UNITS.cuirassier.atk}`);
+  ok(!Object.values(BUILDINGS).some(b => (b.trains || []).includes('yilan')), 'no building trains them');
+  const vs = []; for (let i = 0; i < 14; i++) vs.push(g._addUnit('villager', 0, p.startX + 6 + i * 0.4, p.startZ + 8)); const pop = p.pop;
+  const his = g._addUnit('villager', 1, p.startX + 6, p.startZ + 10), sw = men[0];
+  ok(!g.cmdYilan([his.id].concat()) || his.type === 'villager', 'a villager of somebody without a cave stays one'); g.cmdYilan([sw.id]); ok(sw.type === 'swordsman' && p.yilan === 10, 'a soldier cannot be turned');
+  g.cmdYilan(vs.slice(0, 4).map(u => u.id)); ok(vs.slice(0, 4).every(u => u.type === 'yilan' && u.hp === u.maxHp && u.maxHp >= Y.hp) && p.yilan === 6, 'four turned, six left');
+  const s = Game.deserialize(g.serialize()); s.ais.length = 0; ok(s.players[0].yilan === 6 && s.hash() === g.hash(), 'saved and loaded alike'); s.players[0].yilan = 5; ok(s.hash() !== g.hash(), 'and part of the check between players');
+  g.cmdYilan(vs.map(u => u.id)); ok(vs.filter(u => u.type === 'yilan').length === 10 && p.yilan === 0, 'never more than ten'); run(g, 2); ok(p.pop === pop + 0 || p.pop >= pop, 'they still count as people');
+  const u = vs[0], foe = g._addUnit('villager', 1, u.x + 1, u.z + 1); foe.hp = foe.maxHp = 500; g.cmdAttack([u.id], foe.id); run(g, 6); ok(foe.hp < 500, 'and it fights'); g._kill(foe, null);
 }
 ok(SERPENTS.abra.hp < SERPENTS.yutpa.hp, 'Yutpa is the greater one');
 console.log(fails.length ? `\n${fails.length} FAILED` : '\nall ok'); process.exit(fails.length ? 1 : 0);

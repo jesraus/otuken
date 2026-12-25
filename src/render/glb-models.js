@@ -142,7 +142,7 @@ function plainGeo(mesh) {
 // the mesh of a building's file for an age: ev<footprint> (every age) or ev<footprint>_<age it starts in>
 function ownMesh(scene, era) {
   let best = null, b = -2, low = null, l = 99;
-  scene.traverse((o) => { const q = o.isMesh && /^ev(\d+)(?:_(\d))?$/.exec(o.name || ''); if (!q) return; const a = q[2] ? +q[2] : -1; if (a <= era && a > b) { b = a; best = o; } if (a < l) { l = a; low = o; } });
+  scene.traverse((o) => { const q = o.isMesh && /^ev(\d+)(?:_(\d+))?$/.exec(o.name || ''); if (!q) return; const a = q[2] ? +q[2] : -1; if (a <= era && a > b) { b = a; best = o; } if (a < l) { l = a; low = o; } });
   return best || low;
 }
 function prepare(scene, piece, key, done, pick = null, base = null) {
@@ -757,7 +757,7 @@ export function addCrest(parent, civ, era, x, y, z, h, lean = 0) {
 // ---------- ships and docks ----------
 // the ships and the harbour, laid by hand (tools/make-ships.py, make-houses.py): one file each, loaded the first time one is drawn;
 // until then the procedural model is drawn and the view rebuilds it once the file is in (glbVersion()). Ships look to +z, y = 0 is the water.
-const SHIPS = ['fishboat', 'transport', 'galley', 'galleon', 'ironclad', 'galley+', 'ironclad+', 'er', 'net'], SHIP_SIDE = 7;   // (order and size of the meshes ev7_0 .. ev7_8; +: its oars and rowers, a mesh of their own; er: a soldier aboard, net: the cast net)
+const SHIPS = ['fishboat', 'transport', 'galley', 'galleon', 'ironclad', 'galley+', 'ironclad+', 'er', 'net', 'fishboat~', 'transport~', 'galley~', 'galleon~', 'ironclad~'], SHIP_SIDE = 7;   // (order and size of the meshes ev7_0 .. ev7_13; ~: its ropes, which throw no shadow; +: its oars and rowers, a mesh of their own; er: a soldier aboard, net: the cast net)
 let seaStarted = false;
 export function loadSea() {
   if (seaStarted || !enabled()) return;
@@ -785,6 +785,7 @@ export function addShip(parent, type, color) {
   m.castShadow = true; m.receiveShadow = true; m.userData.glb = true; parent.add(m);
   let row = null;
   if (GEO.has(key + '+')) { const R = look(key + '+', color); row = new THREE.Mesh(R.geo, R.mat); row.scale.setScalar(SHIP_SIDE); row.receiveShadow = true; row.userData.glb = true; parent.add(row); }
+  if (GEO.has(key + '~')) { const R = look(key + '~', color), g = new THREE.Mesh(R.geo, R.mat); g.scale.setScalar(SHIP_SIDE); g.userData.glb = true; parent.add(g); }
   return [m, L.geo.boundingBox.max.y * SHIP_SIDE, row];
 }
 // the harbour: one file (yapi/dock.glb) with a mesh for every age, its pier to +z

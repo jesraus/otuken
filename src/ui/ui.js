@@ -29,6 +29,8 @@ import { ageChoice, PowerBar, civPicker, civOptions, civTitle, civFlag, drawCivs
 import { TacticBar, bindWar, lairDef, lairDots, lairPanel, serpentDef } from './war-ui.js';
 import { titanOf, CIVS, ageName, fainted } from '../sim/kut.js';
 import { onWay } from '../sim/ferry.js';
+import { YILAN_FROM } from '../sim/lair.js';
+import { paintGround, paintWoods } from './mini-harita.js';
 import { RITE_S, ritualReady } from '../sim/rites.js';
 const titanIcon = (civ, type) => { const k = 'u-' + civ + '-' + type; return IMG_ICONS.has(k) ? ico(k) : ''; };
 // main menu drafts (?menu2 / ?menu3; index.html sets window.OTUKEN_MENU): their modules are imported only when the URL
@@ -86,8 +88,7 @@ const BUILD_DESC = {
 };
 const CAT_TR = { eco: tr('Ekonomi'), mil: tr('Askeri'), def: tr('Savunma') };
 const CAT_ICON = CAT_ICONS;
-const TILE_COL = [[79, 125, 58], [91, 74, 46], [201, 183, 122], [74, 163, 199], [31, 95, 150], [119, 115, 108], [47, 90, 44]];
-const MM = 220;
+const MM = 220, MMQ = 2;   // the minimap's side, and how many real pixels stand for one of it (sharp on every screen)
 // map climates (view only, src/render/renderer.js CLIMATES); 'random' is picked from the map seed
 const CLIMATE_OPTS = [['random', tr('Rastgele')], ['temperate', tr('Ilıman')], ['spring', tr('İlkbahar')], ['autumn', tr('Sonbahar')], ['winter', tr('Kış')], ['arid', tr('Kurak')], ['mediterranean', tr('Akdeniz')], ['nordic', tr('Kuzey')], ['steppe', tr('Bozkır')]];
 const SPEED_UI_OPTS = [[0.5, tr('Çok Yavaş')], [0.75, tr('Yavaş')], [1, tr('Normal')], [1.5, tr('Hızlı')], [2, tr('Çok Hızlı')]];   // (owner) gathering + production for everyone
@@ -286,7 +287,7 @@ export class UI {
     // minimap
     const mmWrap = el('div', 'minimap panel');
     this.mm = el('canvas');
-    this.mm.width = MM; this.mm.height = MM;
+    this.mm.width = this.mm.height = MM * MMQ;
     mmWrap.append(this.mm);
     // resources: idle villagers + population on top, then one row per resource (amount, income / min, workers)
     this.resPanel = el('div', 'respanel panel');
@@ -2293,6 +2294,11 @@ export class UI {
           put({ icon: c.icon, name: tr('İnşa: ') + c.name, desc: c.desc, run: () => { this.page = k; return true; } });
         }
       }
+      const men = ents.filter((e) => YILAN_FROM.has(e.type) && e.owner === this._me());   // (a taken cave's gift, src/sim/lair.js)
+      if (men.length && p.yilan > 0) put({
+        icon: ico('u-yilan') + `<em class="tek">${p.yilan}</em>`, name: tr('Yılan Askere Çevir'), desc: tr('Seçili köylüler hemen yılan askere dönüşür, geri dönemezler. Kalan izin: {0}. En güçlü atlıdan 1,5 kat sert vurur.', p.yilan),
+        check: () => (p.yilan > 0 ? { ok: true } : { ok: false, reason: tr('İzin kalmadı') }), run: () => !!safe(() => g.cmdYilan(men.map((e) => e.id)), 0),
+      }, 13);
       // stances for soldiers (owner): aggressive / defensive / hold ground; the active one is marked
       const fighters = ents.filter((e) => e.kind === 'unit' && UNITS[e.type] && UNITS[e.type].cls !== 'civil' && UNITS[e.type].atk > 0);
       if (fighters.length) {
@@ -2764,18 +2770,10 @@ export class UI {
     const g = this.game, map = g.map; if (!map) return;
     const N = map.size, ctx = this.mm.getContext('2d'), k = MM / N;
     const clim = this.app.renderer && this.app.renderer.climate, ckey = (this.app.renderer && this.app.renderer.climateKey) || '';
-    if (!this.mmTerrain || this.mmTerrain.width !== N || this._mmClimate !== ckey || this._mmGame !== g) {
-      this._mmClimate = ckey; this._mmGame = g;
-      const tcol = TILE_COL.slice(); if (clim && clim.mm) { tcol[0] = clim.mm[0]; tcol[6] = clim.mm[1]; }   // (grass and forest floor in the climate's colours)
-      const c = document.createElement('canvas'); c.width = N; c.height = N;
-      const cx = c.getContext('2d'), img = cx.createImageData(N, N);
-      for (let i = 0; i < N * N; i++) {
-        const col = tcol[map.tiles[i]] || tcol[0];
-        const sh = 0.9 + ((i * 2654435761 >>> 0) % 100) / 500;
-        img.data[i * 4] = col[0] * sh; img.data[i * 4 + 1] = col[1] * sh; img.data[i * 4 + 2] = col[2] * sh; img.data[i * 4 + 3] = 255;
-      }
-      cx.putImageData(img, 0, 0);
-      this.mmTerrain = c;
+    if (!this.mmTerrain || this._mmN !== N || this._mmClimate !== ckey || this._mmGame !== g) {
+      this._mmClimate = ckey; this._mmGame = g; this._mmN = N;
+      this.mmTerrain = paintGround(map, clim || {}, MM * MMQ);
+      const w = this.mmWoods = document.createElement('canvas'); w.width = w.height = MM * MMQ; this._mmWoodsT = -1e9; this._mmTrees = -1;
       this.mmFog = document.createElement('canvas'); this.mmFog.width = N; this.mmFog.height = N; this.mmFogVer = -1; this._mmFogImg = null; this._mmFogRef = null; this._mmPrev32 = null;
     }
     if (g.fog && this.mmFogVer !== g.fogVersion) {
@@ -2784,7 +2782,7 @@ export class UI {
       //  buffer four times a second)
       const fx = this.mmFog.getContext('2d'), NN = N * N;
       if (!this._mmFogImg || this._mmFogImg.width !== N) {
-        this._mmFogImg = fx.createImageData(N, N);
+        this._mmFogImg = fx.createImageData(N, N); new Uint32Array(this._mmFogImg.data.buffer).fill(0x1a100a);   // (night blue, its thickness follows)
         this._mmFogPrev = new Uint8Array(NN).fill(255);
         this._mmPrev32 = new Uint32Array(this._mmFogPrev.buffer, 0, NN >> 2);
         this._mmFogRef = null;
@@ -2802,19 +2800,25 @@ export class UI {
           const base = w << 2;
           for (let j = 0; j < 4; j++) {
             const i = base + j, f = fog[i];
-            if (f !== prev[i]) { prev[i] = f; d[i * 4 + 3] = f === 0 ? 255 : f === 1 ? 120 : 0; dirty = true; }
+            if (f !== prev[i]) { prev[i] = f; d[i * 4 + 3] = f === 0 ? 255 : f === 1 ? 105 : 0; dirty = true; }
           }
         }
         for (let i = f32.length << 2; i < NN; i++) {
-          const f = fog[i]; if (f !== prev[i]) { prev[i] = f; d[i * 4 + 3] = f === 0 ? 255 : f === 1 ? 120 : 0; dirty = true; }
+          const f = fog[i]; if (f !== prev[i]) { prev[i] = f; d[i * 4 + 3] = f === 0 ? 255 : f === 1 ? 105 : 0; dirty = true; }
         }
       } else {
-        for (let i = 0; i < NN; i++) { const f = fog[i]; if (f === prev[i]) continue; prev[i] = f; d[i * 4 + 3] = f === 0 ? 255 : f === 1 ? 120 : 0; dirty = true; }
+        for (let i = 0; i < NN; i++) { const f = fog[i]; if (f === prev[i]) continue; prev[i] = f; d[i * 4 + 3] = f === 0 ? 255 : f === 1 ? 105 : 0; dirty = true; }
       }
       if (dirty) fx.putImageData(img, 0, 0);
     }
-    ctx.imageSmoothingEnabled = false;
+    ctx.setTransform(MMQ, 0, 0, MMQ, 0, 0); ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.mmTerrain, 0, 0, MM, MM);
+    // the woods: looked over every ten seconds, painted again when some were felled
+    if (g.time - this._mmWoodsT > 10 || g.time < this._mmWoodsT) {
+      this._mmWoodsT = g.time; const tr = []; for (const e of g.entities.values()) if (e.kind === 'resource' && e.type === 'tree' && !e.dead) tr.push(e);
+      if (tr.length !== this._mmTrees) { this._mmTrees = tr.length; paintWoods(this.mmWoods, tr, clim || {}, N); }
+    }
+    ctx.drawImage(this.mmWoods, 0, 0, MM, MM);
     // resources (drawn under fog so unexplored ones stay hidden)
     if (!this._mmRes || this._mmResG !== g) {
       this._mmResG = g; this._mmRes = [];
@@ -2827,9 +2831,10 @@ export class UI {
         const e = res[i];
         if (e.dead || e.kind !== 'resource' || e.type === 'tree' || e.type === 'deer' || e.type === 'wolf' || e.type === 'bear') continue;
         res[w++] = e;
-        if (e.type === 'fish') { ctx.fillStyle = '#9fe4ff'; ctx.beginPath(); ctx.arc(e.x * k, e.z * k, 1.6, 0, Math.PI * 2); ctx.fill(); continue; }
+        if (e.type === 'fish') { ctx.fillStyle = '#9fe4ff'; ctx.beginPath(); ctx.arc(e.x * k, e.z * k, .95, 0, Math.PI * 2); ctx.fill(); continue; }
+        { const x = e.x * k, y = e.z * k; ctx.fillStyle = 'rgba(12,14,20,.8)'; ctx.beginPath(); ctx.moveTo(x, y - 2.7); ctx.lineTo(x + 2.7, y); ctx.lineTo(x, y + 2.7); ctx.lineTo(x - 2.7, y); ctx.fill(); }
         ctx.fillStyle = e.type === 'gold' ? '#ffd84a' : e.type === 'stone' ? '#c9cdd4' : e.type === 'bor' ? '#7fe8ff' : '#d86aa0';
-        ctx.fillRect(e.x * k - 1.5, e.z * k - 1.5, 3, 3);
+        { const x = e.x * k, y = e.z * k; ctx.beginPath(); ctx.moveTo(x, y - 1.8); ctx.lineTo(x + 1.8, y); ctx.lineTo(x, y + 1.8); ctx.lineTo(x - 1.8, y); ctx.fill(); }
       }
       res.length = w;
     }
@@ -2846,6 +2851,11 @@ export class UI {
       if (!e.dead && g.entities.get(id) === e) continue;
       if (!this._fogged(e)) { known.m.delete(id); continue; }
       const s = Math.max(3, (e.size || 1) * k); ctx.fillStyle = pHex(e.owner); ctx.fillRect(e.x * k - s / 2, e.z * k - s / 2, s, s);
+    }
+    ctx.fillStyle = 'rgba(8,10,16,.82)';
+    for (let i = 0; i < mmE.length; i++) {
+      const e = mmE[i]; if (e.dead || e.kind === 'resource' || e.aboard != null || e.garrisoned || (e.owner !== me && hasVis && !g.isEntityVisible(e))) continue;
+      const s = (e.kind === 'building' ? Math.max(3, (e.size || 1) * k) : e.naval || UNITS[e.type]?.naval ? 3.4 : 2.5) + 1.6; ctx.fillRect(e.x * k - s / 2, e.z * k - s / 2, s, s);
     }
     for (let i = 0; i < mmE.length; i++) {
       const e = mmE[i];

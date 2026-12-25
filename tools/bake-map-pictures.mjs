@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PREVIEW_TYPES } from '../src/ui/map-preview-data.js';
 
-const SIDE = 384, QUALITY = .8;
+const SIDE = 512, QUALITY = .8;
 const base = process.argv[2] || 'http://localhost:5188', exe = process.argv[3] || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const out = fileURLToPath(new URL('../assets/map-previews/', import.meta.url)), relief = fs.readFileSync(new URL('./map-relief.js', import.meta.url), 'utf8');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harita-')), port = 9800 + (process.pid % 150), sleep = (t) => new Promise((r) => setTimeout(r, t));

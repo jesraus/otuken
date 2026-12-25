@@ -131,9 +131,10 @@ def yuzler(P):
     D = [(0, 1, 1e-3)] + [(np.cos(e) * np.cos(a), np.sin(e), np.cos(e) * np.sin(a)) for e in (.3, .65, 1.05) for a in np.arange(8) * np.pi / 4 + e]
     for d in D:
         d = np.array(d, np.float32); d /= np.linalg.norm(d); x = np.cross((0, 1, 0), d); x /= np.linalg.norm(x); y = np.cross(d, x); B = np.stack([x, y, d], 1).astype(np.float32); t = T @ B; q = S @ B; yon = n @ d
-        A, E, F = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]; det = E[:, 0] * F[:, 1] - E[:, 1] * F[:, 0]; ok = np.abs(det) > 1e-6; lo, hi = t[ok, :, :2].min(1), t[ok, :, :2].max(1); ix = np.nonzero(ok)[0]; aday = np.nonzero(np.tile(np.abs(yon) > .06, 4))[0]; gor = np.zeros(len(S), bool)
-        for c in np.array_split(aday, max(1, len(aday) // 1500)):
-            k = c % N; g, u = np.nonzero((q[c, None, 0] >= lo[None, :, 0]) & (q[c, None, 0] <= hi[None, :, 0]) & (q[c, None, 1] >= lo[None, :, 1]) & (q[c, None, 1] <= hi[None, :, 1])); u = ix[u]; w = q[c[g]] - A[u]
+        A, E, F = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]; det = E[:, 0] * F[:, 1] - E[:, 1] * F[:, 0]; ok = np.abs(det) > 1e-6; lo, hi = t[ok, :, :2].min(1), t[ok, :, :2].max(1); ix = np.nonzero(ok)[0]; aday = np.nonzero(np.tile(np.abs(yon) > .06, 4))[0]; gor = np.zeros(len(S), bool); aday = aday[np.argsort(q[aday, 0])]
+        for c in np.array_split(aday, max(1, len(aday) // 400)):
+            if not len(c): continue
+            k = c % N; v = np.nonzero((lo[:, 0] <= q[c[-1], 0]) & (hi[:, 0] >= q[c[0], 0]))[0]; l, h = lo[v], hi[v]; g, u = np.nonzero((q[c, None, 0] >= l[None, :, 0]) & (q[c, None, 0] <= h[None, :, 0]) & (q[c, None, 1] >= l[None, :, 1]) & (q[c, None, 1] <= h[None, :, 1])); u = ix[v[u]]; w = q[c[g]] - A[u]
             a = (w[:, 0] * F[u, 1] - w[:, 1] * F[u, 0]) / det[u]; b = (E[u, 0] * w[:, 1] - E[u, 1] * w[:, 0]) / det[u]; ust = A[u, 2] + a * E[u, 2] + b * F[u, 2] - q[c[g], 2]
             # (hidden by what lies before it; its back also by a face lying on it that looks this way)
             kapa = (a > 0) & (b > 0) & (a + b < 1) & (u != k[g]) & ((ust > .004) | ((ust > -.004) & (yon[k[g]] < 0) & (yon[u] > 0))); kapali = np.zeros(len(c), bool); kapali[g[kapa]] = True; gor[c] = ~kapali

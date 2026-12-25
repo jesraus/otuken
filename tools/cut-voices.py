@@ -30,7 +30,7 @@ V = {
 # who speaks with which voice: role -> the new voices | what is used until they are there, and in English. "@0.93" = played lower
 CAST = {
   'erkek': ('e1 e2', 'vm1 vm2'), 'kadin': ('k1 k2', 'vf1 vf2'), 'yaya': ('ya', 'sd1'), 'agir': ('ya@0.92', 'sd2@0.95'), 'okcu': ('ok', 'sd3@1.05'),
-  'atli': ('at', 'sd1@1.07'), 'kusatma': ('ks', 'sd3@0.94'), 'sifaci': ('si', 'vf2@0.95'), 'saman': ('sa', 'sd2@0.9'), 'gemi': ('ge', 'sh1'),
+  'atli': ('at', 'sd1@1.07'), 'kusatma': ('ks', 'sd3@0.94'), 'sifaci': ('si', 'vf2@0.95'), 'saman': ('sa', 'sd2@0.9'), 'gemi': ('ge', 'sh1'), 'yilan': ('yi', 'yi'),
   'kuturk': ('kuturk', 'sd1@0.93'), 'kubizans': ('kubizans', 'sd2'), 'kucin': ('kucin', 'sd3'), 'kusasani': ('kusasani', 'sd2@1.07'), 'kuviking': ('kuviking', 'sd3@0.88'),
 }
 lines = lambda v: [(k, i + 1, t) for k, L in V[v][2].items() for i, t in enumerate(L)]

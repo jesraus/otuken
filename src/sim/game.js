@@ -1,7 +1,7 @@
 // Ötüken — headless simulation core (pure JS, no DOM/three)
 import { HERO, CIVS, POWERS, cleanPicks, aiPicks, ageName, kutFx, grantBoons, castPower, aiPowers, heroFall, heroTick, heroBoost, fliesFor } from './kut.js';
 import { TACTICS, castTactic, tacAtk, tacRate, tacSpeed, tacGuard, tacShape, tacSpots, tacMoveFire, aiTactics } from './tactics.js';
-import { SERPENTS, placeLairs, lairTick, aiLairs, lairOrder } from './lair.js';
+import { SERPENTS, placeLairs, lairTick, aiLairs, aiSnakes, lairOrder, toSnakes } from './lair.js';
 import { boardOrder, boardStep, unloadOrder, unloadStep } from './ferry.js';
 import { ritualBack, ritualFade, ritualOrder, ritualReady, ritualStep, ritualUse } from './rites.js';
 import { atHoard, denCost, hide, inDen, isSeaMap, krakenTick } from './kraken.js';
@@ -196,7 +196,7 @@ export function effectiveRange(kind, type, p) {
 // the range of building b itself: a tower's own upgrades (b.lv) reach further
 export const buildingRange = (b, p) => effectiveRange('building', b.type, p) + (b.lv ? TOWER_UP[b.lv].range : 0);
 // commands a client may send over the network (Game.execCommand); the app may wrap these on the instance
-export const CMD_METHODS = ['cmdMove', 'cmdAttack', 'cmdGather', 'cmdBuild', 'cmdRepair', 'cmdStop', 'cmdExplore', 'cmdBoard', 'cmdUnload', 'cmdLair', 'cmdRitual', 'cmdTowerUp', 'cmdReturn', 'placeBuilding', 'placeLine', 'train', 'research', 'ageUp', 'cmdPower', 'cmdTactic', 'cancelQueue', 'cmdQueueFront', 'cmdUnitQueue', 'setRally', 'trade', 'deleteEntity', 'cmdOpenGate', 'cmdTribute', 'cmdGroup', 'cmdStance', 'cmdFormation', 'cmdAttackMove', 'cmdPatrol', 'cmdRotateBuilding', 'cmdMoveBuilding', 'cmdTownBell', 'cmdSurrender'];
+export const CMD_METHODS = ['cmdMove', 'cmdAttack', 'cmdGather', 'cmdBuild', 'cmdRepair', 'cmdStop', 'cmdExplore', 'cmdBoard', 'cmdUnload', 'cmdLair', 'cmdYilan', 'cmdRitual', 'cmdTowerUp', 'cmdReturn', 'placeBuilding', 'placeLine', 'train', 'research', 'ageUp', 'cmdPower', 'cmdTactic', 'cancelQueue', 'cmdQueueFront', 'cmdUnitQueue', 'setRally', 'trade', 'deleteEntity', 'cmdOpenGate', 'cmdTribute', 'cmdGroup', 'cmdStance', 'cmdFormation', 'cmdAttackMove', 'cmdPatrol', 'cmdRotateBuilding', 'cmdMoveBuilding', 'cmdTownBell', 'cmdSurrender'];
 const CMD_SET = new Set(CMD_METHODS);
 // buildings turn in quarter turns (b.rot 0..3, view only: footprints are square), except these
 export const NO_ROTATE = new Set(['wall', 'gate', 'farm', 'tower', 'dock']);   // (the renderer never turns a tower or a dock)
@@ -426,7 +426,7 @@ export class Game {
       if (e.ritualMax) { mix(Math.round(e.ritual * 10)); mix(e.ritualBy || 0); }
       if (e.garrisoned) mix(e.garrisoned);
     }
-    for (const p of this.players) { mix(p.age); mix(p.pop); mix(p.defeated ? 1 : 0); mix(p.left ? 1 : 0); for (const k of ['food', 'wood', 'stone', 'gold', 'bor']) mix(Math.round((p.res[k] || 0) * 10)); }
+    for (const p of this.players) { mix(p.age); mix(p.pop); mix(p.defeated ? 1 : 0); mix(p.left ? 1 : 0); if (p.yilan) mix(p.yilan); for (const k of ['food', 'wood', 'stone', 'gold', 'bor']) mix(Math.round((p.res[k] || 0) * 10)); }
     for (const a of this.ais) mix(a.rs);
     return h >>> 0;
   }
@@ -466,6 +466,7 @@ export class Game {
         a[0] = ids(a[0]); if (!a[0].length) return false; break;
       case 'cmdLair': case 'cmdRitual': a[0] = ids(a[0]); if (!a[0].length || !Number.isInteger(a[1]) || (method === 'cmdRitual' && !own(a[1]))) return false; a[2] = !!a[2]; a.length = 3; break;
       case 'cmdTowerUp': if (!own(a[0])) return false; a.length = 1; break;
+      case 'cmdYilan': a[0] = ids(a[0]); if (!a[0].length) return false; a.length = 1; break;
       case 'cmdUnload': if (!own(a[0]) || !fin(a[1]) || !fin(a[2])) return false; if (Array.isArray(a[3])) { a[3] = a[3].filter(Number.isInteger).slice(0, 60); if (!a[3].length) return false; a.length = 4; } else a.length = 3; break;
       case 'train': if (!own(a[0]) || !key(UNITS, a[1])) return false; break;
       case 'research': if (!own(a[0]) || !key(TECHS, a[1])) return false; break;
@@ -2486,6 +2487,8 @@ export class Game {
   // to a serpent's cave: beat its guard or the enemy's outpost, then the commander raises his own (lair.js)
   cmdLair(ids, lairId, queue = false) { return lairOrder(this, ids, lairId, queue); }
   // a ritualist begins the ritual at the titan gate (rites.js)
+  // villagers -> snake soldiers, by the leave a taken cave gives (lair.js)
+  cmdYilan(ids) { return toSnakes(this, ids); }
   cmdRitual(ids, gateId, queue = false) { return ritualOrder(this, ids, gateId, queue); }
   // titans of owner alive or in a training queue (TITAN_MAX in all, owner 2026-12-22); with type, only that kind
   titanCount(owner, type = null) {
@@ -4770,7 +4773,7 @@ export class Game {
     this._fogT -= dt; if (this._fogT <= 0) { this._fogT = 0.25; this._updateFog(); }
     for (const ai of this.ais) { if (this.players[ai.playerId !== undefined ? ai.playerId : -1] && this.players[ai.playerId].defeated) continue; try { ai.update(dt); } catch (err) { if (!this._aiErr) { this._aiErr = true; console.error('AI update', err); } } }
     try { this.quests.update(dt); } catch (err) { if (!this._qErr) { this._qErr = true; console.error('Quest update', err); } }
-    this._winT -= dt; if (this._winT <= 0) { this._winT = 1; heroTick(this); lairTick(this); { const s5 = Math.floor(this.time); if (s5 % 5 === 0) aiPowers(this); if (s5 % 5 === 2) aiTactics(this); if (s5 % 20 === 9) aiLairs(this); } this._checkWin(); histTick(this); }
+    this._winT -= dt; if (this._winT <= 0) { this._winT = 1; heroTick(this); lairTick(this); { const s5 = Math.floor(this.time); if (s5 % 5 === 0) aiPowers(this); if (s5 % 5 === 2) aiTactics(this); if (s5 % 20 === 9) (aiLairs(this), aiSnakes(this)); } this._checkWin(); histTick(this); }
   }
   _separateUnits(dt, hasShips) {
     const units = this.units, uLen = units.length, sepN = this.map.size, sepN1 = sepN - 1;

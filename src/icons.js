@@ -32,7 +32,7 @@ export const IMG_ICONS = new Set([
   // (2026-12-22) painted portrait tiles for everything; the commander, the woman villager, the resources
   'u-kumandan', 'u-villagerk', 
   // (2026-12-23, owner: "köylüler resmi, titanların ufak görselleri, geyik kurt ayı meyve çalısı") one hand, one light
-  'u-borulu', 'u-alpatli', 'u-katafrakt', 'u-rumatesi', 'u-seriarbalet', 'u-atesmizrak', 'u-olumsuz', 'u-savasfili', 'u-berserker', 'u-huskarl',
+  'u-borulu', 'u-alpatli', 'u-katafrakt', 'u-rumatesi', 'u-seriarbalet', 'u-atesmizrak', 'u-olumsuz', 'u-savasfili', 'u-berserker', 'u-huskarl', 'u-yilan',
   'u-bizans-kumandan', 'u-cin-kumandan', 'u-sasani-kumandan', 'u-viking-kumandan',
   'u-cin-tepegoz', 'u-cin-tugrul', 'u-cin-evren', 'u-sasani-tepegoz', 'u-sasani-tugrul', 'u-sasani-evren', 'u-bizans-tepegoz', 'u-bizans-tugrul', 'u-viking-tepegoz', 'u-viking-tugrul', 'u-viking-evren',
   'm-deer', 'm-wolf', 'm-bear', 'm-berries', 'm-tree', 'm-stone', 'm-gold', 'm-bor', 'm-yutpa', 'x-kraken', 'x-hazine', 'u-bizans-evren',

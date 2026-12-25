@@ -360,6 +360,9 @@ export function makeFish(e) {
   Object.assign(root.userData, { g, rings, fish, backs, fishShoal: true });
   return root;
 }
+// ships near a shoal (view only): a fish does not leap where a hull is
+const HULLS = new Map(); let hullT = 0;
+function hullAt(x, z) { for (const [v, h] of HULLS) { if (hullT - h.t > .6 || v.vis === false) { if (hullT - h.t > 5) HULLS.delete(v); continue; } if (Math.hypot(v.x - x, v.z - z) < h.r) return true; } return false; }
 export function seaAnimFish(v, t) {
   const U = v.root.userData; if (!U.fishShoal) return;
   v.root.position.y = .02;
@@ -370,13 +373,14 @@ export function seaAnimFish(v, t) {
     const f = fish[i], F = f.userData, n = Math.floor((t + F.ph) / F.per), s = t + F.ph - n * F.per, q = s / LEAP, a = F.a + n * 1.9, sx = Math.sin(a), cx = Math.cos(a), L = .95, H = .62;
     // where it leaves the water and where it comes down, about the middle of the shoal
     const ox = -sx * L / 2 + cx * .22, oz = -cx * L / 2 - sx * .22;
-    f.visible = q < 1;
+    F.shy = HULLS.size > 0 && s < LEAP + .8 && hullAt(v.root.position.x, v.root.position.z);
+    f.visible = q < 1 && !F.shy;
     if (f.visible) {   // along the bow, the nose always where it is going; a quarter roll at the top
       f.position.set(ox + sx * L * q, 4 * H * q * (1 - q) - .10, oz + cx * L * q); f.rotation.order = 'YXZ';
       f.rotation.set(-Math.atan2(4 * H * (1 - 2 * q), L), a, .45 * Math.sin(q * PI) * (i & 1 ? 1 : -1)); F.tail.rotation.y = .55 * Math.sin(s * 26) * (1 - .4 * q);
     }
     for (let j = 0; j < 2; j++) {   // drops thrown up and falling back, the ring running out
-      const o = F.sp[j], k = (s - (j ? LEAP * .93 : LEAP * .05)) / .75; o.visible = k > 0 && k < 1; if (!o.visible) continue;
+      const o = F.sp[j], k = (s - (j ? LEAP * .93 : LEAP * .05)) / .75; o.visible = k > 0 && k < 1 && !F.shy; if (!o.visible) continue;
       o.position.set(ox + sx * L * (j ? .95 : .05), 0, oz + cx * L * (j ? .95 : .05)); const w = .5 + k * 1.1, u = Math.max(.02, 4 * k * (1 - k)) * (j ? 1.35 : 1); o.userData.d.scale.set(w, u, w); o.userData.d.position.y = -.10 * k; const r = .3 + k * 1.5; o.userData.r.scale.set(r, 1, r);
     }
   }
@@ -428,19 +432,25 @@ const FOAM_V = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true
 const FOAM_G = new Map();
 // where the soldiers it carries stand: along the rails, round the mast, on the stern and the bow
 const CREW = [[.5, .28, -.1, .2], [-.5, .28, .05, -.3], [1.0, .28, 1.1, .5], [-1.0, .28, 1.2, -.5], [0, .62, -2.2, 0], [.86, .28, 1.72, .3], [-.86, .28, 1.8, -.3], [-.62, .62, -2.35, -.2], [.55, .28, .62, .1], [-.55, .28, .55, .1]];
-const HULL_W = { fishboat: [1.62, .56], transport: [2.72, 1.3], galley: [3.05, .74], galleon: [3.7, 1.08], ironclad: [3.72, .94] };   // half length and half width on the water
+const LINE = {   // where the water meets each hull: [half width, z], stern to bow (printed by tools/make-ships.py)
+  fishboat: [[0, -1.6], [.03, -1.58], [.09, -1.52], [.17, -1.43], [.25, -1.3], [.33, -1.13], [.41, -.94], [.48, -.73], [.53, -.49], [.55, -.25], [.56, 0], [.55, .26], [.51, .51], [.46, .74], [.38, .96], [.3, 1.16], [.21, 1.33], [.14, 1.46], [.07, 1.56], [.02, 1.62], [0, 1.64]],
+  transport: [[0, -2.76], [.11, -2.73], [.27, -2.63], [.45, -2.46], [.64, -2.23], [.81, -1.95], [.96, -1.62], [1.06, -1.25], [1.11, -.85], [1.13, -.43], [1.14, 0], [1.13, .43], [1.1, .84], [1.03, 1.24], [.92, 1.6], [.76, 1.93], [.58, 2.21], [.4, 2.43], [.23, 2.59], [.09, 2.69], [0, 2.73]],
+  galley: [[0, -2.99], [.03, -2.95], [.1, -2.84], [.19, -2.66], [.3, -2.42], [.41, -2.11], [.53, -1.76], [.62, -1.36], [.68, -.92], [.71, -.47], [.72, 0], [.7, .49], [.66, .96], [.59, 1.41], [.49, 1.83], [.38, 2.2], [.27, 2.52], [.17, 2.77], [.08, 2.96], [.03, 3.08], [0, 3.11]],
+  galleon: [[0, -3.7], [.11, -3.66], [.23, -3.52], [.37, -3.3], [.49, -3], [.59, -2.62], [.66, -2.18], [.74, -1.68], [.91, -1.14], [.91, -.58], [.91, 0], [.9, .56], [.86, 1.1], [.78, 1.61], [.67, 2.09], [.52, 2.51], [.36, 2.87], [.23, 3.17], [.12, 3.38], [.04, 3.51], [0, 3.55]],
+  ironclad: [[0, -3.66], [.04, -3.62], [.13, -3.48], [.24, -3.26], [.38, -2.96], [.52, -2.59], [.65, -2.15], [.74, -1.66], [.81, -1.13], [.84, -.57], [.84, 0], [.83, .59], [.8, 1.16], [.72, 1.71], [.62, 2.21], [.49, 2.66], [.35, 3.04], [.22, 3.35], [.11, 3.57], [.04, 3.71], [0, 3.76]] };
+const HULL_W = Object.fromEntries(Object.entries(LINE).map(([k, l]) => [k, [(l[l.length - 1][1] - l[0][1]) / 2, Math.max(...l.map((q) => q[0]))]]));   // half length and half width on the water
 function flatGeo(key, make) {
   let g = FOAM_G.get(key); if (g) return g;
   const P = [], C = [], I = [], v = (x, z, a) => { P.push(x, 0, z); C.push(1, 1, 1, a); return P.length / 3 - 1; }, quad = (a, b, c, d) => I.push(a, b, c, a, c, d);
   make(v, quad); g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.setIndex(I); g.computeBoundingSphere(); FOAM_G.set(key, g); return g;
 }
-const foamGeo = (type) => flatGeo(type, (v, quad) => {
-  const [L, W] = HULL_W[type], N = 40; let p = null, f = null;
-  for (let i = 0; i <= N; i++) {
-    const a = i % N / N * PI * 2, s = Math.sin(a), c = Math.cos(a), x = Math.sign(s) * W * Math.abs(s) ** .8, z = L * c, q = 1 + .35 * Math.sin(i * 2.4) * Math.sin(i % N / N * PI);
-    const r = [v(x * .86, z * .97, .5), v(x + s * .05, z + c * .04, .55), v(x + s * .3 * q, z + c * .22 * q, 0)];
-    if (p) { quad(p[0], p[1], r[1], r[0]); quad(p[1], p[2], r[2], r[1]); } else f = r; p = r;
-  } void f;
+const foamGeo = (type) => flatGeo(type, (v, quad) => {   // it follows the planks; broken into curls of uneven width, fuller at the bow
+  const l = LINE[type], R = [...l.map(([x, z]) => [x, z]), ...l.slice(1, -1).reverse().map(([x, z]) => [-x, z])], N = R.length, rnd = (i) => { const q = Math.sin(i * 127.1) * 43758.5; return q - Math.floor(q); }; let p = null;
+  for (let i = 0; i <= N * 2; i++) {
+    const k = i % (N * 2), a = R[k >> 1], b = R[((k >> 1) + 1) % N], f = (k & 1) / 2, x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f, z0 = R[((k >> 1) + N - 1) % N], tx = b[0] - z0[0], tz = b[1] - z0[1], n = Math.hypot(tx, tz) || 1, nx = -tz / n, nz = tx / n, s = nx * x + nz * z < 0 ? -1 : 1;
+    const bow = Math.max(0, z / l[l.length - 1][1]) ** 3, w = (.05 + .17 * rnd(k) + .10 * bow) * (.7 + .3 * rnd(k + 90)), al = .30 + .34 * rnd(k + 40) + .2 * bow, at = (d, q) => v(x + nx * s * d, z + nz * s * d, q), r = [at(-.14, .7), at(.02, .62), at(.05 + w * .4, al), at(.09 + w, 0)];
+    if (p) for (let q = 0; q < 3; q++) quad(r[q], r[q + 1], p[q + 1], p[q]); p = r;
+  }
 });
 const wakeGeo = (type) => flatGeo(type + '~', (v, quad) => {
   const [L, W] = HULL_W[type], N = 14, E = L * 2.1;
@@ -520,6 +530,7 @@ export function seaAnimUnit(view, v, e, dt, t, gt, y) {
   const mx = P.lx == null ? 0 : v.x - P.lx, mz = P.lz == null ? 0 : v.z - P.lz;
   const moved = Math.sqrt(mx * mx + mz * mz); P.lx = v.x; P.lz = v.z;
   const speed = dt > 0 ? moved / dt : 0;
+  { let q = HULLS.get(v); if (!q) HULLS.set(v, q = { t: 0, r: (P.pd || 3) / 2 + 1.1 }); q.t = hullT = t; }
   // float at y=0; on shallow tiles where the shore terrain rises above the water, ride up so the hull is not buried
   const gy = Math.max(0, (+y || 0) - .2); P.sy = P.sy == null ? gy : P.sy + (gy - P.sy) * Math.min(1, dt * 4);
   y = P.sy; root.position.y = y;

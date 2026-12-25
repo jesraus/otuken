@@ -195,7 +195,7 @@ for (const [r, t] of Object.entries({
   agir: 'heavyinf yeniceri bayonet guardsman borulu olumsuz berserker huskarl',
   okcu: 'archer crossbow musketeer rifleman longbow sharpshooter seriarbalet atesmizrak rumatesi',
   atli: 'lightcav knight cuirassier atliokcu atliyeniceri alpatli katafrakt savasfili',
-  kusatma: 'ram catapult cannon artillery', saman: 'karakam baksi ayinci', sifaci: 'healer',
+  kusatma: 'ram catapult cannon artillery', saman: 'karakam baksi ayinci', sifaci: 'healer', yilan: 'yilan',
 })) for (const k of t.split(' ')) ROLE[k] = r;
 // the only sounds played while the tab is hidden (the game keeps running there): alerts, not the battle itself
 const BACKGROUND_SOUNDS = { invite: 1, alarm: 1, alarm2: 1, alarmDrum: 1, notify: 1, gameWon: 1, gameLost: 1, winDrum: 1, loseDrum: 1, warHorn: 1, warDrum: 1 };
@@ -864,6 +864,7 @@ export class AudioManager {
     if (target && target.kind === 'building') return 'bldHit';
     const soft = !target || SOFT_UNITS[target.type];
     const r = Math.random();
+    if (at === 'yilan') return r < 0.3 ? 'serpentHiss' : soft ? 'fleshHit' : r < 0.6 ? 'armorHit' : 'cavHit';   // the snake soldier: claws and teeth, no blade
     if (at === 'bozkurt') return r < 0.5 ? 'wolfSnarl' : soft ? 'fleshHit' : 'cavHit';   // the grey wolf bites
     if (CAV_UNITS[at]) {
       if (soft || r < 0.45) return 'cavHit';
@@ -974,6 +975,7 @@ export class AudioManager {
 
       on('serpent', ({ e }) => this._at('serpentHiss', e));   // the guard of a cave strikes, falls (src/sim/lair.js)
       on('serpentFall', ({ e }) => this._at(e.type === 'kraken' ? 'krakenDeath' : 'serpentDeath', e));
+      on('yilan', ({ e }) => this._at('serpentHiss', e));   // (a villager became a snake soldier)
       on('lairTry', ({ e }) => this._at(e.type === 'kraken' ? 'board' : 'serpentHiss', e, 0.6));
       on('krakenRise', ({ e }) => { this._at('krakenRise', e); this._at('krakenRoar', e); });
       on('krakenUp', ({ e }) => { this._at('krakenRise', e); this._at('krakenRoar', e); });

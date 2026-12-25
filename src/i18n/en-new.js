@@ -55,8 +55,6 @@ export default {
   'Batık hazine senin!': 'The sunken treasure is yours!', 'Batık hazineyi {0} aldı.': '{0} took the sunken treasure.', 'Kraken gemilerine saldırıyor!': 'The Kraken is attacking your ships!',
   'Kraken yenildi! Hazineyi almak için herhangi bir gemini batığın yanına gönder.': 'The Kraken is beaten! To take the treasure, send any of your ships to the wreck.', 'Kraken yenildi, hazine sahipsiz kaldı.': 'The Kraken is beaten, the treasure has no guard.',
   'Abra Mağarası': 'Cave of Abra', 'Yutpa Mağarası': 'Cave of Yutpa', 'Abra': 'Abra', 'Yutpa': 'Yutpa',
-  'Yeraltının dev yılanı Abra bu mağarayı bekler. 3. çağdan önce uyanmaz.': 'Abra, the giant serpent of the underworld, guards this cave. It does not wake before the 3rd age.',
-  'Yeraltının iki dev yılanından büyüğü Yutpa bu mağarayı bekler. 4. çağdan önce uyanmaz.': 'Yutpa, the greater of the two giant serpents of the underworld, guards this cave. It does not wake before the 4th age.',
   // blessings of the ages, divine powers
   'Bozkurt Sürüsü': 'Grey Wolf Pack', '2 Bozkurt hemen ordana katılır.': '2 Grey Wolves join your army at once.', 'Umay’ın Şifası': 'Healing of Umay', 'Umay Ana': 'Mother Umay',
   'Köylü canı +%8. Bir kez kullanılır güç: seçtiğin yerdeki askerlerini biraz iyileştirir.': 'Villager health +8%. One-use power: heals your soldiers a little at the spot you pick.',
@@ -280,4 +278,13 @@ export default {
   'En büyük ordu': 'Largest army',
   'En çok kaynak toplayan': 'Most resources gathered',
   'En çok düşman yenen': 'Most enemies beaten',
+  'Yılan Askere Çevir': 'Turn into Snake Soldiers',
+  'Seçili köylüler hemen yılan askere dönüşür, geri dönemezler. Kalan izin: {0}. En güçlü atlıdan 1,5 kat sert vurur.': 'The selected villagers become snake soldiers at once and cannot turn back. Left: {0}. Hits 1.5 times as hard as the strongest horseman.',
+  'İzin kalmadı': 'None left',
+  '{0} yılan asker izni': '{0} snake soldiers',
+  '{0} köylünü yılan askere çevirebilirsin: köylü seç, Yılan Askere Çevir düğmesine bas.': 'You can turn {0} of your villagers into snake soldiers: select villagers and press Turn into Snake Soldiers.',
+  'Yılan Asker': 'Snake Soldier',
+  'Belden aşağısı yılan, sürünerek ilerler. Silahsızdır: pençesi ve dişiyle saldırır. Ele geçirdiğin her yılan mağarası 10 köylüyü yılan askere çevirme izni verir. En güçlü atlıdan 1,5 kat sert vurur.': 'A snake from the waist down, it glides over the ground. It carries no weapon and attacks with claws and fangs. Every serpent cave you take lets you turn 10 villagers into snake soldiers. Hits 1.5 times as hard as the strongest horseman.',
+  'Yeraltının dev yılanı Abra bu mağarayı bekler. 3. çağdan önce uyanmaz. Mağarayı alan, 10 köylüsünü yılan askere çevirebilir.': 'Abra, the giant serpent of the underworld, guards this cave. It does not wake before the 3rd age. Whoever takes the cave can turn 10 villagers into snake soldiers.',
+  'Yeraltının iki dev yılanından büyüğü Yutpa bu mağarayı bekler. 4. çağdan önce uyanmaz. Mağarayı alan, 10 köylüsünü yılan askere çevirebilir.': 'Yutpa, the greater of the two giant serpents of the underworld, guards this cave. It does not wake before the 4th age. Whoever takes the cave can turn 10 villagers into snake soldiers.',
 };

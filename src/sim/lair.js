@@ -14,10 +14,11 @@ import { HOARD, KRAKEN, aiHoard, hoardShips, krakenSink, placeHoard } from './kr
 export const LAIR_MEN = 0, LAIR_HOLD = 10, LAIR_R = 8, LAIR_SIZE = 5, LAIR_GONE = 4;
 export const LAIRS = {
   abra: { id: 'abra', name: 'Abra Mağarası', guard: 'Abra', age: 2, first: { gold: 600, food: 300, bor: 150 },
-    desc: 'Yeraltının dev yılanı Abra bu mağarayı bekler. 3. çağdan önce uyanmaz.' },
+    desc: 'Yeraltının dev yılanı Abra bu mağarayı bekler. 3. çağdan önce uyanmaz. Mağarayı alan, 10 köylüsünü yılan askere çevirebilir.' },
   yutpa: { id: 'yutpa', name: 'Yutpa Mağarası', guard: 'Yutpa', age: 3, first: { gold: 1000, food: 500, bor: 250 },
-    desc: 'Yeraltının iki dev yılanından büyüğü Yutpa bu mağarayı bekler. 4. çağdan önce uyanmaz.' },
+    desc: 'Yeraltının iki dev yılanından büyüğü Yutpa bu mağarayı bekler. 4. çağdan önce uyanmaz. Mağarayı alan, 10 köylüsünü yılan askere çevirebilir.' },
 };
+for (const L of [LAIRS.abra, LAIRS.yutpa]) L.yilan = 10;   // (owner 2026-12-25) and the leave to turn this many villagers into snake soldiers
 export const LAIR_IDS = Object.keys(LAIRS);
 LAIRS.kraken = HOARD;   // (the sunken treasure of the 'kraken' map, taken by ships: src/sim/kraken.js)
 export const lairNeed = (e) => { const L = LAIRS[e.type]; return { men: L.men || LAIR_MEN, hold: L.hold || LAIR_HOLD, hero: !L.sea }; };
@@ -148,8 +149,25 @@ export function lairTick(g) {
     if (who < 0) { if (e.cap > 0) e.cap = Math.max(0, e.cap - 2); if (!e.cap) e.by = -1; continue; }   // (left alone: the work falls back)
     if (e.by !== who) { e.by = who; e.cap = 0; g.events.emit('lairTry', { e, owner: who }); }
     if (++e.cap < hold) continue;
-    e.holder = who; e.won = 1; e.goneT = g.time; e.cap = 0; e.by = -1; pay(g, g.players[who], L.first);
+    e.holder = who; e.won = 1; e.goneT = g.time; e.cap = 0; e.by = -1; pay(g, g.players[who], L.first); if (L.yilan) g.players[who].yilan = (g.players[who].yilan || 0) + L.yilan;
     g.events.emit('lair', { e, owner: who });
+  }
+}
+// villagers become snake soldiers where they stand, as many as the taken caves still allow; answers how many did
+export function toSnakes(g, ids) {
+  const us = g._live(ids).filter((u) => YILAN_FROM.has(u.type) && !u.aboard && !u.garrisoned); if (!us.length) return 0;
+  const p = g.players[us[0].owner], go = us.filter((u) => u.owner === p.id).slice(0, Math.max(0, p.yilan || 0)); if (!go.length) return 0;
+  g.cmdStop(go.map((u) => u.id)); const hp = g._uMaxHp(YILAN, p.id);
+  for (const u of go) { u.type = YILAN; u.maxHp = u.hp = hp; u.carry = null; u.attackT = -99; g.events.emit('yilan', { e: u, owner: p.id }); }
+  p.yilan -= go.length; return go.length;
+}
+export const YILAN = 'yilan', YILAN_FROM = new Set(['villager', 'oduncu', 'madenci']);
+// an AI turns two at a time while it has villagers enough for its work
+export function aiSnakes(g) {
+  for (const p of g.players) {
+    if (!p.isAI || p.defeated || !(p.yilan > 0)) continue;
+    const vs = g.units.filter((u) => u.owner === p.id && !u.dead && u.type === 'villager' && !u.aboard && !u.garrisoned); if (vs.length < 18) continue;
+    toSnakes(g, (vs.filter((u) => !u.order).concat(vs.filter((u) => u.order && u.order.type !== 'build'))).slice(0, 2).map((u) => u.id));
   }
 }
 // every so often: an AI whose army is at home sends it with the commander to a cave it may take

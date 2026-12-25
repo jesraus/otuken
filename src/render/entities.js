@@ -2323,6 +2323,7 @@ const KIT = {
   // Turkish myth / steppe units ; the Bozkurt has its own quadruped (makeBozkurt, rig 'deer')
   atliokcu: { cav: 1, weapon: 'bow', helm: 'steppe', coat: 0xc9a06a },
   // (owner 2026-12-22) the soldiers only one people has (src/sim/kut.js CIVS)
+  yilan: {},   // (its own body: tools/make-naga.py; this is the figure until it has arrived)
   borulu: { weapon: 'sword', shield: 1, helm: 'wolf', legs: 0x2f3540 },
   alpatli: { cav: 1, mount: 'zirhliat', armor: 1, weapon: 'spear', helm: 'sivri', plume: 1, tug: 1, coat: 0xb9b2a4 },
   katafrakt: { cav: 1, mount: 'zirhliat', armor: 1, weapon: 'spear', shield: 1, helm: 'sivri', plume: 1, coat: 0x8b8f98, barding: 1 },
@@ -2944,6 +2945,7 @@ function makeUnitRaw(type, color, age, gu) {
     return { root, inner, P, rig: 'wreck', h: 4.5, pw: 5, pd: 5 };
   }
   if (gu && gu.kind === 'snake') { const s = type === 'yutpa' ? 1.2 : 1; makeSerpent(inner, P, gu, skinMat(gu.id, color), s); return { root, inner, P, rig: 'myth', h: gu.h * s, pw: 2.6 * s, pd: 2.6 * s }; }   // (the guardians of the caves)
+  if (gu && gu.kind === 'naga') { const s = .72 * 1.24; makeSerpent(inner, P, gu, skinMat(gu.id, color), s); P.naga = 1; return { root, inner, P, rig: 'myth', h: gu.h * s, pw: 1, pd: 1 }; }   // (the snake soldier)
   const cloth = mat(color, .85, 0);
   const k = (type === 'ayinci' && gu && RITE[gu.id]) || KIT[type]; let big = k && k.big;
   if (k && !k.cav) {
@@ -4445,11 +4447,11 @@ export class EntityView {
       // (owner: "gemiler bir anda duramaz", "geri gitmesi mantıksız") view only: the hull trails its sim spot a
       // little and eases onto it, so a stop is a glide that only slows down, never passes the spot or backs up
       const ks = 1 - Math.exp(-3 * dt); v.x += dx * ks; v.z += dz * ks;
-    } else if (v.P && v.P.skin && !e.dead) { const ks = 1 - Math.exp(-4.5 * dt); v.x += dx * ks; v.z += dz * ks; }   // (a heavy flyer gathers way and loses it slowly)
+    } else if (v.P && v.P.skin && !v.P.naga && !e.dead) { const ks = 1 - Math.exp(-4.5 * dt); v.x += dx * ks; v.z += dz * ks; }   // (a heavy flyer gathers way and loses it slowly)
     else { v.x += dx * k; v.z += dz * k; }
     let dr = (e.rot || 0) - v.rot;
     while (dr > PI) dr -= PI * 2; while (dr < -PI) dr += PI * 2;
-    const turn = dr * (1 - Math.exp(-(v.P && v.P.ship ? 3.2 : v.P && (v.P.skin || v.P.kraken) ? 3.4 : 24) * dt)); v.rot += turn;   // (ships swing round slowly, like a heavy hull: view only)
+    const turn = dr * (1 - Math.exp(-(v.P && v.P.ship ? 3.2 : v.P && v.P.naga ? 9 : v.P && (v.P.skin || v.P.kraken) ? 3.4 : 24) * dt)); v.rot += turn;   // (ships swing round slowly, like a heavy hull: view only)
     let y = map.heightAt(v.x, v.z);
     // a flying titan: over the sea it keeps above the water (at 0), over trees a little higher, and it climbs and sinks gently
     if (!e.dead && e.kind === 'unit' && flies(e.type, v.P)) { const at = (v.z | 0) * map.size + (v.x | 0), up = Math.max(0, y) + (this.game.resAt && this.game.resAt[at] ? .9 : 0); y = v.airY = v.airY == null || snap ? up : v.airY + (up - v.airY) * (1 - Math.exp(-2.6 * dt)); }

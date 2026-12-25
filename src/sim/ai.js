@@ -28,23 +28,25 @@ const DIFF = {
     tcs: [1, 1, 2, 2, 2], fwd: 0.2, wallFrom: 18, wallSides: 1, wallTowers: 0, wallRmax: 20, wallChunk: 12, wallKeep: 120, wallBuilders: 1, wallGates2: false,
   },
   normal: {
-    // (owner: eased halfway towards easy for less punishing pressure while staying clearly above easy)
-    think: 1.9, vill: [14, 28, 40, 50, 56], army: [0.2, 0.42, 0.52, 0.6, 0.65], minArmy: [2, 4, 6, 8, 10],
-    ageVill: [12, 21, 28, 34], ageDelay: [80, 95, 110, 140], barracksAt: 12,
-    raidFrom: 14, pushFrom: 24, raidGap: 270, raidSize: 2, firstPush: 6, pushBase: 8, pushGrow: 3, pushGap: 270,
-    counter: 0.45, moves: 2, builds: 2, prodQ: 1, tcQ: 1, prod: [1, 3, 4, 6, 7], tc2Age: 2,
-    towers: [0, 1, 1, 2, 3], castle: true, techPar: 2, rescout: 240, idleChance: 0.15, floatMul: 1.7, slack: 2, banks: 2,
-    elastic: 0.8, tradeMul: 1.3, armyCap: [6, 20, 38, 56, 74], prodMax: [1, 4, 6, 9, 12], prodQmax: 3, towersX: 1,
-    tcs: [1, 2, 3, 3, 3], fwd: 0.35, wallFrom: 14, wallSides: 4, wallTowers: 1, wallRmax: 24, wallChunk: 16, wallKeep: 60, wallBuilders: 1, wallGates2: true,
+    // (owner 2026-12-25: "normal and hard are far too hard: normal must be normal, but play to win"): a player who builds a
+    // town and some soldiers in the first quarter of an hour holds the first raid; the pushes grow, so it does win against one who does not
+    think: 2.2, vill: [12, 24, 34, 43, 48], army: [0.14, 0.32, 0.42, 0.5, 0.56], minArmy: [2, 3, 5, 7, 8],
+    ageVill: [13, 22, 30, 36], ageDelay: [105, 105, 150, 150], barracksAt: 12,
+    raidFrom: 18, pushFrom: 27, raidGap: 340, raidSize: 2, firstPush: 6, pushBase: 8, pushGrow: 3, pushGap: 330,
+    counter: 0.35, moves: 2, builds: 2, prodQ: 1, tcQ: 1, prod: [1, 2, 3, 5, 6], tc2Age: 2,
+    towers: [0, 1, 1, 2, 2], castle: true, techPar: 1, rescout: 270, idleChance: 0.22, floatMul: 1.9, slack: 1, banks: 2,
+    elastic: 0.65, tradeMul: 1.5, armyCap: [5, 15, 30, 45, 60], prodMax: [1, 3, 4, 7, 9], prodQmax: 2, towersX: 1,
+    tcs: [1, 2, 2, 3, 3], fwd: 0.3, wallFrom: 16, wallSides: 2, wallTowers: 1, wallRmax: 22, wallChunk: 14, wallKeep: 80, wallBuilders: 1, wallGates2: true,
   },
   hard: {
-    think: 1.0, vill: [17, 33, 46, 60, 72], army: [0.25, 0.5, 0.6, 0.7, 0.8], minArmy: [2, 5, 8, 10, 12],
-    ageVill: [10, 18, 24, 30], ageDelay: [0, 0, 0, 0], barracksAt: 12,
-    raidFrom: 7, pushFrom: 12, raidGap: 130, raidSize: 4, firstPush: 8, pushBase: 12, pushGrow: 5, pushGap: 120,
-    counter: 1, moves: 3, builds: 3, prodQ: 2, tcQ: 2, prod: [1, 4, 6, 9, 11], tc2Age: 1,
-    towers: [0, 1, 2, 4, 5], castle: true, techPar: 3, rescout: 180, idleChance: 0, floatMul: 1.5, slack: 3, banks: 3,
-    elastic: 1, tradeMul: 1.1, armyCap: [12, 34, 62, 100, 140], prodMax: [1, 5, 8, 12, 16], prodQmax: 4, towersX: 2,
-    tcs: [1, 2, 3, 4, 4], fwd: 0.55, wallFrom: 12, wallSides: 4, wallTowers: 2, wallRmax: 26, wallChunk: 16, wallKeep: 40, wallBuilders: 1, wallGates2: true,
+    // (same day: hard stays really hard, but not over before the player has an army: the first raid came at 7 and the first push at 12 minutes)
+    think: 1.4, vill: [15, 30, 43, 55, 64], army: [0.22, 0.46, 0.56, 0.65, 0.72], minArmy: [2, 4, 7, 9, 11],
+    ageVill: [11, 19, 26, 32], ageDelay: [35, 40, 50, 60], barracksAt: 12,
+    raidFrom: 12, pushFrom: 19, raidGap: 210, raidSize: 3, firstPush: 8, pushBase: 11, pushGrow: 4, pushGap: 200,
+    counter: 0.7, moves: 3, builds: 2, prodQ: 2, tcQ: 1, prod: [1, 3, 5, 8, 9], tc2Age: 2,
+    towers: [0, 1, 2, 3, 4], castle: true, techPar: 2, rescout: 200, idleChance: 0.05, floatMul: 1.6, slack: 2, banks: 2,
+    elastic: 0.9, tradeMul: 1.2, armyCap: [8, 26, 48, 76, 105], prodMax: [1, 4, 7, 10, 14], prodQmax: 3, towersX: 1,
+    tcs: [1, 2, 3, 3, 4], fwd: 0.45, wallFrom: 13, wallSides: 4, wallTowers: 2, wallRmax: 26, wallChunk: 16, wallKeep: 50, wallBuilders: 1, wallGates2: true,
   },
 };
 
@@ -52,7 +54,7 @@ const RK = ['food', 'wood', 'gold', 'stone', 'bor'];   // (bor: wanted only thro
 const RES_OF = { tree: 'wood', stone: 'stone', gold: 'gold', bor: 'bor', berries: 'food', deer: 'food' };
 const NOMINAL = { food: 0.42, wood: 0.36, gold: 0.32, stone: 0.32, bor: 0.28 }; // per villager per second, before any history
 const TYPE_ROLE = { spearman: 'pike', swordsman: 'inf', heavyinf: 'inf', bayonet: 'pike', guardsman: 'inf', yeniceri: 'inf', atliyeniceri: 'cav', longbow: 'bow', sharpshooter: 'bow', musketeer: 'gun', rifleman: 'gun', archer: 'bow', crossbow: 'bow', lightcav: 'cav', knight: 'cav', cuirassier: 'cav', atliokcu: 'hcav', bozkurt: 'wolf', ram: 'siege', catapult: 'siege', cannon: 'siege', artillery: 'siege',
-  borulu: 'inf', olumsuz: 'inf', berserker: 'inf', huskarl: 'inf', atesmizrak: 'pike', seriarbalet: 'bow', rumatesi: 'bow', katafrakt: 'cav', alpatli: 'cav', savasfili: 'cav' };
+  yilan: 'inf', borulu: 'inf', olumsuz: 'inf', berserker: 'inf', huskarl: 'inf', atesmizrak: 'pike', seriarbalet: 'bow', rumatesi: 'bow', katafrakt: 'cav', alpatli: 'cav', savasfili: 'cav' };
 const ROLE_UNITS = { pike: ['bayonet', 'spearman'], inf: ['guardsman', 'yeniceri', 'heavyinf', 'swordsman'], gun: ['rifleman', 'musketeer'], bow: ['sharpshooter', 'longbow', 'crossbow', 'archer'], cav: ['cuirassier', 'atliyeniceri', 'knight', 'lightcav'], hcav: ['atliokcu'], wolf: ['bozkurt'], siege: ['artillery', 'cannon', 'catapult', 'ram'] };
 // hcav: the Atlı Okçu (stable), wolf: the Bozkurt (temple, see _trainMilitary); titans: _myth
 const ROLE_W = [

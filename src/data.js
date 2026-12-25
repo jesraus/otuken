@@ -80,6 +80,9 @@ export const UNITS = {
   savasfili: civU('sasani', U('savasfili', 'Savaş Fili', 'cavalry', 3, { food: 220, gold: 160 }, 45, 420, 26, 3, 2.3, 0, 2, 8, 3, { building: 2, infantry: 1.4 }, null, '🐘', 'Zırhlı dev fil. Yavaştır; askerleri ve binaları ezer, mızrakçılara karşı zayıftır.')),
   berserker: civU('viking', U('berserker', 'Berserker', 'infantry', 2, { food: 60, gold: 55 }, 26, 95, 17, 0, 2.6, 0, 1.3, 6, 1, { building: 1.4 }, null, '🪓', 'Ayı postlu, çift baltalı savaşçı. Zırhı yoktur ama çok sert vurur.')),
   huskarl: civU('viking', U('huskarl', 'Huskarl', 'infantry', 3, { food: 65, gold: 60 }, 26, 130, 14, 4, 2.25, 0, 1.4, 7, 1, { ranged: 1.6 }, null, '🛡️', 'Yuvarlak kalkanlı seçkin koruma. Oklara dayanır, okçulara karşı güçlü.')),
+  // (owner 2026-12-25) the snake soldier: trained nowhere; whoever takes a serpents' cave may turn 10 villagers into them (src/sim/lair.js). One and a half
+  // times as strong as the strongest rider (Seçkin Atlı: the same health and armour, 1.5 times his blow)
+  yilan: U('yilan', 'Yılan Asker', 'infantry', 2, {}, 0, 220, 24, 5, 3.0, 0, 1.5, 8, 1, { ranged: 1.4 }, null, '🐍', 'Belden aşağısı yılan, sürünerek ilerler. Silahsızdır: pençesi ve dişiyle saldırır. Ele geçirdiğin her yılan mağarası 10 köylüyü yılan askere çevirme izni verir. En güçlü atlıdan 1,5 kat sert vurur.'),
   // Turkish myth and steppe units : trained at the temple (Bozkurt, Tepegöz, Tuğrul) and the stable
   // (Atlı Okçu). Titans (titan: true) cost bor, take a lot of population and are capped at TITAN_MAX of each a player
 // (game.js); class bonuses do not apply to them, only bonus.titan (the Titansavar).

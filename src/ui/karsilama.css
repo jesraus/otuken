@@ -5,6 +5,7 @@
 /* ---------- loading: the greeting, then the logo ---------- */
 html #boot-splash, html.theme3 #boot-splash { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; align-items: center; gap: clamp(12px, 3.2vh, 36px); padding: 4vh 0; box-sizing: border-box; pointer-events: auto; background: radial-gradient(ellipse 60% 50% at 50% 46%, #14263c 0%, #0a1220 48%, #04070d 100%); }
 html #boot-splash::before, html #boot-splash::after { content: none; }
+body:has(#karsilama.oynuyor) #boot-splash:not(.out) { opacity: .99; }   /* (the film and the menu are drawn under the loading sign from here on: their first drawing, up to half a second on a small chip, is over when the sign goes) */
 html #boot-splash b.brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
 #boot-splash.bs-wait :is(.bs-selam, .bs-logo, .bs-yuk, .bs-uyari),
 #boot-splash.bs-wait .bs-yuk u::before { animation-play-state: paused; }

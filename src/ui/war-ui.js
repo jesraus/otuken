@@ -75,7 +75,7 @@ export function lairPanel(ui, e) {
     else out.push(line(!!mine.hero, mine.hero ? tr('Kumandan burada') : tr('Kumandanını mağaranın önüne getir')));
     out.push(line(why !== 'foe', why !== 'foe' ? tr('Çevrede düşman yok') : tr('Düşmanı uzaklaştır')), `<span class="lair-hint">${tr('Sonra {0} saniye bekle', q.hold)}</span>`);
   }
-  return { f: e.won ? 1 : e.cap / q.hold, text, html: `<div class="lair-gain"><span>${tr('Hazine')} ${goods(L.first)}</span></div>` + (out.length ? `<div class="lair-need">${out.join('')}</div>` : '') };
+  return { f: e.won ? 1 : e.cap / q.hold, text, html: `<div class="lair-gain"><span>${tr('Hazine')} ${goods(L.first)}</span>${L.yilan ? `<span>${ico('u-yilan')} <b>${tr('{0} yılan asker izni', L.yilan)}</b></span>` : ''}</div>` + (out.length ? `<div class="lair-need">${out.join('')}</div>` : '') };
 }
 // the messages of both; called once per match by UI (on: its own listener helper)
 export function bindWar(ui, on) {
@@ -90,8 +90,8 @@ export function bindWar(ui, on) {
     const L = LAIRS[e.type], n = tr(L.name), icon = L.sea ? CHEST : CAVE;
     if (owner !== me()) { ui.toast(tr('{0}: hazineyi {1} aldı.', n, nm(owner)), side(owner) ? 'good' : 'bad', e.x, e.z); return; }
     ui.toast(`${icon} ${tr('Hazine senin!')} ${Object.keys(L.first).map((k) => `${ico('r-' + k)} ${L.first[k]}`).join(' ')}`, 'good', e.x, e.z);
-    const box = document.createElement('div'); box.className = 'odul'; box.innerHTML = `<div class="odul-b">${icon}<b>${tr('Hazine senin!')}</b></div><div class="odul-k">${Object.keys(L.first).map((k) => `<span>${ico('r-' + k)}<b>+${L.first[k]}</b></span>`).join('')}</div><small>${tr('Kaynaklarına eklendi')}</small>`;
-    document.querySelectorAll('.odul').forEach((o) => o.remove()); document.getElementById('ui').append(box); setTimeout(() => box.remove(), 5200);
+    const box = document.createElement('div'); box.className = 'odul'; box.innerHTML = `<div class="odul-b">${icon}<b>${tr('Hazine senin!')}</b></div><div class="odul-k">${Object.keys(L.first).map((k) => `<span>${ico('r-' + k)}<b>+${L.first[k]}</b></span>`).join('')}</div><small>${tr('Kaynaklarına eklendi')}</small>${L.yilan ? `<div class="odul-y">${ico('u-yilan')}<span>${tr('{0} köylünü yılan askere çevirebilirsin: köylü seç, Yılan Askere Çevir düğmesine bas.', L.yilan)}</span></div>` : ''}`;
+    document.querySelectorAll('.odul').forEach((o) => o.remove()); document.getElementById('ui').append(box); setTimeout(() => box.remove(), L.yilan ? 8000 : 5200);
     for (const k in L.first) { const r = ui.resEls?.[k]?.closest?.('.res') || ui.resEls?.[k]; if (r?.classList) { r.classList.remove('kazanc'); void r.offsetWidth; r.classList.add('kazanc'); setTimeout(() => r.classList.remove('kazanc'), 2600); } }
   });
   let risen = -99;
