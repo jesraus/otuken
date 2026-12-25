@@ -13,7 +13,7 @@ const ok = (c, msg) => { if (c) passes++; else { fails++; console.error('FAIL', 
 const b64u = (b) => Buffer.from(b).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 
 // ---------- token verification ----------
-const PROJECT = 'otuken-8a54a';
+const PROJECT = 'otuken-oyunu';
 const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const other = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const pem = publicKey.export({ type: 'spki', format: 'pem' });
@@ -187,7 +187,7 @@ const UID = 'a'.repeat(32);
   ok((await idF.auth({ token: tok('fbLate') })).ident.uid === 'd'.repeat(32), 'uid store unreachable: the player still gets in');
   // end to end: the real service-account store (srv/firestore-sa.mjs createSaStore, as server.js wires it), with a
   // fake OAuth token endpoint and a fake Firestore uidOwners collection behind one fetch
-  const sa = { client_email: 'svc@otuken-8a54a.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }), project_id: PROJECT };
+  const sa = { client_email: 'svc@otuken-oyunu.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }), project_id: PROJECT };
   const uidDocs = new Map([['f'.repeat(32), 'fbOrig']]);
   let saTokens = 0, saBadAuth = 0;
   const saFetch = async (url, init = {}) => {
@@ -490,7 +490,7 @@ async function readSse(url, ms, until) {
     for (const p of ['/.gitignore', '/.git/config', '/server-error.log', '/server-error.log::$DATA', '/x/.env', '/GIT~1/config', '/SERVER~1.LOG', '/server-error.log.', '/index.html.']) ok((await fetch(base(port) + p)).status === 403, 'static: ' + p + ' refused');
     const idx = await fetch(base(port) + '/index.html');
     const csp = idx.headers.get('content-security-policy-report-only') || '';
-    ok(idx.status === 200 && /script-src [^;]*'sha256-[A-Za-z0-9+/=]+'/.test(csp) && csp.includes('https://cdn.jsdelivr.net') && csp.includes('otuken-8a54a.firebaseapp.com'), 'static: index.html carries a report-only CSP with the import map hash');
+    ok(idx.status === 200 && /script-src [^;]*'sha256-[A-Za-z0-9+/=]+'/.test(csp) && csp.includes('https://cdn.jsdelivr.net') && csp.includes('otuken-oyunu.firebaseapp.com'), 'static: index.html carries a report-only CSP with the import map hash');
     ok(/script-src [^;]*'wasm-unsafe-eval'/.test(csp) && !/'unsafe-eval'/.test(csp), 'static: the CSP allows WebAssembly (meshopt decoder), not eval');
     ok((await fetch(base(port) + '/style.css')).status === 200, 'static: normal files still served');
 

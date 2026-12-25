@@ -1,0 +1,27 @@
+// Ötüken - who may read and write what in Firestore (Firebase console > Firestore Database > Rules: publish this text).
+// The game server (srv/firestore-sa.mjs) signs in as a service account and is not bound by these rules.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com'; }
+
+    // an account's own data: profile, matches, saves, friends. Nobody else can open it
+    match /users/{uid}/{rest=**} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+    // a player name belongs to the first account that takes it
+    match /names/{name} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+    // the card other players see: name, portrait, match counts. No e-mail, ever
+    match /profiles/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'games', 'wins', 'avatar', 'pub', 'updated'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 20;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+  }
+}

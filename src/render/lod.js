@@ -161,11 +161,14 @@ function searchLod(P, uv, seg, skin, iArr, n, R, cx, cy, cz, want, useUv, hiMul,
   return bestLen;
 }
 
-// Builds [full, visLod, shLod] in one index buffer; null for small meshes (<200 tris).
-export function withLod(geo, visWant = 0.42, shWant = 0.25) {
+// The finely cast units (about 3300 triangles instead of 1700, 2026-12-25): a crowd and its shadows must not cost more than before,
+// so the light versions keep their old size and a middle one (the old full size) serves the usual height of the camera.
+const FINE_TRIS = 2400, OLD_TRIS = 1700;
+// Builds [full, visLod, shLod(, midLod)] in one index buffer; null for small meshes (<200 tris).
+export function withLod(geo, visWant = 0.42, shWant = 0.25, units = false) {
   let r = DONE.get(geo); if (r !== undefined) return r;
   const P = geo.attributes.position, idx = geo.index, n = idx ? idx.count : P ? P.count : 0;
-  r = null;
+  r = null; const fine = units && n > FINE_TRIS * 3, less = fine ? OLD_TRIS * 3 / n : 1;
   if (n > 600) {
     if (!geo.boundingSphere) geo.computeBoundingSphere();
     const bs = geo.boundingSphere, R = Math.max(bs.radius, 0.05);
@@ -175,13 +178,16 @@ export function withLod(geo, visWant = 0.42, shWant = 0.25) {
     const seg = geo.attributes.iSeg || null;
     const skin = geo.attributes.skinIndex || null;
     ensureIdx(n);
-    const vLen = searchLod(P, uv, seg, skin, iArr, n, R, cx, cy, cz, visWant, true, 0.35, _bestVis);
-    const sLen = searchLod(P, uv, seg, skin, iArr, n, R, cx, cy, cz, shWant, false, 0.55, _bestSh);
+    const vLen = searchLod(P, uv, seg, skin, iArr, n, R, cx, cy, cz, visWant * less, true, 0.35, _bestVis);
+    const sLen = searchLod(P, uv, seg, skin, iArr, n, R, cx, cy, cz, shWant * less, false, 0.55, _bestSh);
+    let mid = null; if (fine) { const b = new Uint32Array(n), l = searchLod(P, uv, seg, skin, iArr, n, R, cx, cy, cz, less, true, 0.35, b); if (l) mid = b.subarray(0, l); }
+    const mLen = mid ? mid.length : 0;
     if (vLen || sLen) {
-      const A = new (P.count > 65535 ? Uint32Array : Uint16Array)(n + vLen + sLen);
+      const A = new (P.count > 65535 ? Uint32Array : Uint16Array)(n + vLen + sLen + mLen);
       if (iArr) A.set(iArr.subarray(0, n)); else for (let i = 0; i < n; i++) A[i] = i;
       if (vLen) A.set(_bestVis.subarray(0, vLen), n);
       if (sLen) A.set(_bestSh.subarray(0, sLen), n + vLen);
+      if (mLen) A.set(mid, n + vLen + sLen);
       r = {
         index: new THREE.BufferAttribute(A, 1),
         full: n,
@@ -190,6 +196,7 @@ export function withLod(geo, visWant = 0.42, shWant = 0.25) {
         shStart: sLen ? n + vLen : (vLen ? n : 0),
         sh: sLen ? sLen : (vLen ? vLen : n),
         lod: sLen ? sLen : vLen,
+        midStart: n + vLen + sLen, mid: mLen,
         r: R,
       };
     }
@@ -206,12 +213,12 @@ export function useLod(mesh, L) {
   mesh.onBeforeShadow = () => g.setDrawRange(L.shStart, L.sh);
   mesh.onAfterShadow = () => {
     const far = mesh.userData.far;
-    g.setDrawRange(far ? L.visStart : 0, far ? L.vis : L.full);
+    g.setDrawRange(far === 1 ? L.midStart : far ? L.visStart : 0, far === 1 ? L.mid : far ? L.vis : L.full);
   };
 }
 
 export function pickLod(mesh, L, scale) {
-  const far = L.r * scale * LOD.px < LOD.near;
+  const px = L.r * scale * LOD.px, far = px < LOD.near ? 2 : L.mid && px < LOD.near * 2.2 ? 1 : 0;
   mesh.userData.far = far;
-  mesh.geometry.setDrawRange(far ? L.visStart : 0, far ? L.vis : L.full);
+  mesh.geometry.setDrawRange(far === 1 ? L.midStart : far ? L.visStart : 0, far === 1 ? L.mid : far ? L.vis : L.full);
 }

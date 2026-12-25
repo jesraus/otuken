@@ -190,22 +190,27 @@ function nightGate(ui) {
   box.append(brand);
   return box;
 }
-export function loginScreen(ui) {
+// opts.online: asked for on the way to a game with others (then: what goes on afterwards); playing alone needs no account
+export function loginScreen(ui, opts = {}) {
   if (LOCAL_PROFILE) return firstScreen(ui, () => ui._menuMain());
   const box = nightGate(ui);
   const card = h('div', 'gate-card');
-  card.append(h('h2', '', tr('Hoş Geldin, Komutan')));
-  if (!ui.app.cloud) card.append(h('div', 'mperr', tr('Hesap sistemi bu tarayıcıda başlatılamadı (çerezler / site verileri engellenmiş olabilir). Oynamak için giriş gerekli.')));
-  else card.append(googleBlock(ui, { wide: true }));
+  card.append(h('h2', '', opts.online ? tr('Çevrim içi oyna') : tr('Hoş Geldin, Komutan')));
+  if (opts.online) card.append(h('p', 'gate-text', tr('Başkalarıyla oynamak için Google hesabınla giriş yap. Böylece herkesin tek hesabı olur, hile yapan engellenebilir.')));
+  if (!ui.app.cloud) card.append(h('div', 'mperr', tr('Hesap sistemi bu tarayıcıda başlatılamadı (çerezler ya da site verileri engellenmiş olabilir). Tek başına oynayabilirsin.')));
+  else card.append(googleBlock(ui, { wide: true, done: opts.then ? () => opts.then() : undefined }));
+  const alone = h('button', 'mbtn gate-tek', opts.online ? tr('Geri dön') : tr('Giriş yapmadan tek başına oyna')); alone.type = 'button';
+  alone.onclick = () => { safe(() => ui._click()); safe(() => ui.app.audio?.resume()); if (safe(() => ui.app.getProfile(), null)) ui._menuMain(); else firstScreen(ui, () => ui._menuMain(), true); };
+  card.append(alone);
   // where the data lives, in three plain lines (owner 2026-12-23). It must stay true: src/ui/privacy-ui.js has the whole list
   const veri = h('ul', 'gate-veri');
-  for (const s of [tr('Hesabın ve kayıtların Google Firebase\'de, ayarların bu tarayıcıda durur.'), tr('Google parolanı görmeyiz. E-postanı oyunculara göstermeyiz.'), tr('Reklam ve izleme aracı yok, verilerini satmayız.')]) veri.append(h('li', '', s));
+  for (const s of [tr('Verilerin bizim sunucumuzda saklanmaz. Hesabın ve kayıtların Google altyapısında (Firebase), ayarların bu tarayıcıda durur.'), tr('Google parolanı görmeyiz. E-postanı oyunculara göstermeyiz.'), tr('Reklam ve izleme aracı yok, verilerini satmayız.')]) veri.append(h('li', '', s));
   card.append(veri);
   const more = h('details', 'gate-more');
   more.append(h('summary', '', tr('Hesabın neyi saklar?')),
-    h('p', 'gate-text', tr('Oynamak için Google hesabınla giriş yap. Her hesap tek bir oyuncudur: adın, avatarın, TP puanın, maç geçmişin ve kayıtların hesabına bağlı kalır ve her bilgisayarda seninle gelir.')),
+    h('p', 'gate-text', tr('Tek başına oynamak için hesap gerekmez, kayıtların bu tarayıcıda kalır. Google ile girersen adın, avatarın, puanın, maç geçmişin ve kayıtların hesabına bağlanır ve her bilgisayarda seninle gelir.')),
     h('p', 'gate-small', tr('Kullanıcı adını ilk girişte seçersin, sonra Profil ekranından değiştirebilirsin.')));
-  card.append(more);
+  if (!opts.online) card.append(more);   // (short enough for a small screen)
   box.append(card);   // (owner: no 'Nasıl Oynanır' link before signing in)
   // (owner) the privacy policy, one small line under the sign-in
   const pl = h('p', 'gate-small gate-priv');
@@ -218,7 +223,7 @@ export function loginScreen(ui) {
 // The answer picks the first portrait and stays in this browser; it is not part of the account.
 export const GENDER_KEY = 'otuken.cinsiyet';
 const FIRST_FACE = { e: ['crown', 'helm', 'bow', 'swords', 'horse'], k: ['ship'] };
-export function firstScreen(ui, done) {
+export function firstScreen(ui, done, alone = LOCAL_PROFILE) {   // alone: a name for this browser only, no account
   const cloud = ui.app.cloud, prof = safe(() => ui.app.getProfile(), null) || { name: '', uid: '' };
   const box = nightGate(ui), card = h('form', 'gate-card gate-ilk'); card.noValidate = true;
   card.append(h('h2', '', tr('Seni nasıl çağıralım?')));
@@ -237,16 +242,16 @@ export function firstScreen(ui, done) {
   const say = (t) => { msg.textContent = t; msg.className = t ? 'mperr' : 'mperr hidden'; };
   const ok = h('button', 'mbtn primary', tr('Tamam')); ok.type = 'submit';
   // signed out here before: one click goes on with the same name, points and saves
-  const old = LOCAL_PROFILE ? safe(() => lastGuest(localStorage), null) : null;
+  const old = alone ? safe(() => lastGuest(localStorage), null) : null;
   if (old) { const b = h('button', 'mbtn', tr('{0} olarak devam et', old.name)); b.type = 'button'; b.onclick = () => { safe(() => ui._click()); ui.app.replaceProfile(old); done(); }; card.append(b); }
-  card.append(lbl, set, msg, ok, h('p', 'gate-small', GUEST ? tr('Üyelik gerekmez. Adın, puanın ve kayıtların bu tarayıcıda kalır; odaya girersen adını odadakiler görür.') : LOCAL_PROFILE ? tr('Bu tarayıcıda Google girişi çalışmıyor. Tek başına oynayabilirsin, kayıtların bu bilgisayarda kalır.') : tr('Cinsiyetin yalnızca ilk portreni seçer ve bu tarayıcıda kalır.')));
+  card.append(lbl, set, msg, ok, h('p', 'gate-small', GUEST ? tr('Üyelik gerekmez. Adın, puanın ve kayıtların bu tarayıcıda kalır; odaya girersen adını odadakiler görür.') : LOCAL_PROFILE ? tr('Bu tarayıcıda Google girişi çalışmıyor. Tek başına oynayabilirsin, kayıtların bu bilgisayarda kalır.') : alone ? tr('Adın ve kayıtların yalnız bu tarayıcıda kalır, bize gönderilmez. Çevrim içi oynamak istersen sonra Google ile girebilirsin.') : tr('Cinsiyetin yalnızca ilk portreni seçer ve bu tarayıcıda kalır.')));
   card.onsubmit = async (ev) => {
     ev.preventDefault(); if (ok.disabled) return; safe(() => ui._click());
     const n = checkName(inp.value); if (!n.ok) { say(n.error); inp.focus(); return; }
     if (g === null) { say(tr('Bir cinsiyet seç ya da «Belirtmek istemiyorum» de.')); return; }
     ok.disabled = true;
     try {
-      if (LOCAL_PROFILE) { ui.app.createProfile(n.name); safe(() => localStorage.setItem(GENDER_KEY, g)); done(); return; }
+      if (alone) { ui.app.createProfile(n.name); safe(() => localStorage.setItem(GENDER_KEY, g)); done(); return; }
       if (n.name !== prof.name) { const r = await cloud.rename(n.name); if (!r.ok) { say(r.error); inp.focus(); return; } }
       safe(() => localStorage.setItem(GENDER_KEY, g));
       const L = FIRST_FACE[g]; if (L) await Promise.resolve(safe(() => cloud.setAvatar(L[parseInt(String(prof.uid).slice(0, 6) || '0', 16) % L.length]))).catch(() => {});   // (only a picture: a failure must not stop the way in)

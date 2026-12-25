@@ -141,7 +141,7 @@ const SOUNDS = {
 //   for a moment (loadRest), or at once when a match starts before that (attach);
 // - a sound that is asked for before its file is there starts that file's download and is skipped that one time.
 const MENU_SOUNDS = ['ui_click', 'ui_select', 'ui_command', 'ui_order', 'ui_error', 'ui_chat', 'invite', 'notify'];
-const REST_AFTER_MS = 3000;          // the menu's head start before the background loading begins
+const REST_AFTER_MS = 12000;          // wait until the opening and menu film settle before background audio loading
 const REST_PAR = 3, REST_PAR_NOW = 12;   // files at a time: in the background / when a match needs them
 
 // (wind removed: the owner did not want the constant wind bed - its crackle was the "gırç" too)

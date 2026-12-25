@@ -123,7 +123,7 @@ export async function confirmLogout(ui) {
   }))) return;
   if (ui.app.game && !ui.app.demo) safe(() => ui.app.toMenu());
   cloud.logout();
-  ui._menuMain(tr('Çıkış yapıldı.'));
+  ui._loginStart(tr('Çıkış yapıldı.'));
 }
 
 // Shared inline SVG glyphs (matte, cozy, no external fonts or dependencies)

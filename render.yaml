@@ -1,6 +1,6 @@
 # Render blueprint: one free web service that serves the game and the multiplayer relay.
 # (2026-12-14) Ötüken: the repo github.com/mrtdemissek/otuken (public: jsDelivr serves the code at the deployed commit,
-# index.html); Google sign-in on the Firebase project otuken-8a54a (srv/identity.mjs default, src/cloud/config.js).
+# index.html); Google sign-in on the Firebase project otuken-oyunu (srv/identity.mjs default, src/cloud/config.js).
 services:
   - type: web
     name: otuken

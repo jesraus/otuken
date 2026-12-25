@@ -4720,8 +4720,8 @@ export class Game {
         pr.splice(i, 1); const src = this.entities.get(p.srcId) || { owner: p.owner, dead: true, kind: 'unit', id: 0 };
         if (t && !t.dead && !t.garrisoned && !t.aboard) this._applyDamage(t, p.dmg, src, p.type);
         else this.events.emit('hit', { target: null, x: p.tx, y: p.ty, z: p.tz, dmg: 0, proj: p.type });
-        if (p.spl) { const R = p.spl, hit = []; this._near(p.tx, p.tz, R, e => { if (!e.dead && e !== t && (this.isEnemy(p.owner, e.owner) || (e.live && e.foe === p.srcId)) && dhypot(e.x - p.tx, e.z - p.tz) < R) hit.push(e); }); for (const e of hit) this._applyDamage(e, Math.max(1, Math.round(p.dmg * 0.5)), src, p.type); }
-        if (p.type === 'stone' || p.type === 'cannonball') { const hit = []; this._near(p.tx, p.tz, 1.6, e => { if (!e.dead && this.isEnemy(p.owner, e.owner) && e !== t && dhypot(e.x - p.tx, e.z - p.tz) < 1.6) hit.push(e); }); for (const e of hit) this._applyDamage(e, Math.max(1, Math.round(p.dmg * 0.4)), src, p.type); }
+        if (p.spl) { const R = p.spl, hit = this._hitBuf || (this._hitBuf = []); hit.length = 0; this._near(p.tx, p.tz, R, e => { if (!e.dead && e !== t && (this.isEnemy(p.owner, e.owner) || (e.live && e.foe === p.srcId)) && dhypot(e.x - p.tx, e.z - p.tz) < R) hit.push(e); }); for (let hi = 0; hi < hit.length; hi++) this._applyDamage(hit[hi], Math.max(1, Math.round(p.dmg * 0.5)), src, p.type); hit.length = 0; }
+        if (p.type === 'stone' || p.type === 'cannonball') { const hit = this._hitBuf || (this._hitBuf = []); hit.length = 0; this._near(p.tx, p.tz, 1.6, e => { if (!e.dead && this.isEnemy(p.owner, e.owner) && e !== t && dhypot(e.x - p.tx, e.z - p.tz) < 1.6) hit.push(e); }); for (let hi = 0; hi < hit.length; hi++) this._applyDamage(hit[hi], Math.max(1, Math.round(p.dmg * 0.4)), src, p.type); hit.length = 0; }
       }
     }
     // deer wander: track active gather target IDs once per tick so non-hunted deer skip _near completely (bit-identical)
@@ -4798,12 +4798,14 @@ export class Game {
     if (!this._sepList || this._sepList.length < sepTot) {
       const sz = sepTot * 2 + 64;
       this._sepList = new Array(sz); this._sepRad = new Float64Array(sz);
+      this._sepX = new Float64Array(sz); this._sepZ = new Float64Array(sz);
     }
-    const sepList = this._sepList, sepRad = this._sepRad;
+    const sepList = this._sepList, sepRad = this._sepRad, sepX = this._sepX, sepZ = this._sepZ;
     for (let i = 0; i < uLen; i++) {
       const c = sepCell[i]; if (c < 0) continue;
       const e = units[i], k = sepC[c]++;
       sepList[k] = e; sepRad[k] = UNIT_SEP_R[e.type] || SEP_R.other;
+      sepX[k] = e.x; sepZ[k] = e.z;
     }
     let shS = this._shS, shE = this._shE, shList = this._shList;
     const hc = this._hc, cells = this._cells, dirty = this._dirtyCells;
@@ -4874,10 +4876,11 @@ export class Game {
         const row = cj * sepN;
         for (let ci = fc0; ci <= fc1; ci++) {
           const a0 = sepS[row + ci], a1 = sepE[row + ci];
+          if (a0 === a1) continue;
           for (let k = a0; k < a1; k++) {
             const e = sepList[k];
             if (e === u) continue;
-            let dx = ux - e.x, dz = uz - e.z;
+            let dx = ux - sepX[k], dz = uz - sepZ[k];
             const sr = fixedSr || (war ? (ru + sepRad[k]) * FIGHT_SEP : ru + sepRad[k]);
             if (dx >= sr || dx <= -sr || dz >= sr || dz <= -sr) continue;
             const d2 = dx * dx + dz * dz;
@@ -4893,7 +4896,15 @@ export class Game {
         const nx = ux + px * dt * 1.2, nz = uz + pz * dt * 1.2;
         const flies = (u.type === 'evren' || u.type === 'tugrul') && this._flies(u);
         if (flies) this._airMode = true;
-        if (this._canStep(ux, uz, nx, nz, u.owner)) { u.x = nx; u.z = nz; }
+        if (this._canStep(ux, uz, nx, nz, u.owner)) {
+          u.x = nx; u.z = nz;
+          // Keep cached coordinates in sync for subsequent units in the same tick (bit-identical)
+          const cc = sepCell[i];
+          if (cc >= 0) {
+            const s0 = sepS[cc], s1 = sepE[cc];
+            for (let k = s0; k < s1; k++) if (sepList[k] === u) { sepX[k] = nx; sepZ[k] = nz; break; }
+          }
+        }
         if (flies) this._airMode = false;
       }
     }

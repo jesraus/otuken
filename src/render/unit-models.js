@@ -39,7 +39,7 @@ function prePump() {
   while (preActive < 2 && PRE_Q.length) {
     const id = PRE_Q.shift();
     if (GOT.has(id)) continue;
-    const delay = CORE_PRE.has(id) ? 35 : 80;
+    const delay = CORE_PRE.has(id) ? 35 : 450;   // (the rest one by one: each brings a picture the graphics card must take in)
     preActive++;
     load(id).finally(() => { preActive--; if (PRE_Q.length) setTimeout(prePump, delay); });
   }

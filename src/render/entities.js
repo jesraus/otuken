@@ -3559,7 +3559,7 @@ class IBatch {
     this.scene = scene; this.geo = geo; this.mat = mat; this.order = order; this.cast = cast; this.recv = recv; this.colors = !!colors;
     this.cap = 0; this.n = 0; this.idle = 0; this.disposed = false; this.mesh = null; this.arr = null; this.carr = null;
     this.pose = !!mat.userData.umat; this.ex = null; this.exB = null;
-    if (this.pose) { const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.index = geo.index; g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox; this.geo = g; this.srcGeo = geo; this.lod = withLod(geo); if (this.lod) { g.setIndex(this.lod.index); g.setDrawRange(0, this.lod.full); } }
+    if (this.pose) { const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.index = geo.index; g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox; this.geo = g; this.srcGeo = geo; this.lod = withLod(geo, .42, .25, true); if (this.lod) { g.setIndex(this.lod.index); g.setDrawRange(0, this.lod.full); } }
     this._grow();
   }
   _grow() {
@@ -4440,7 +4440,7 @@ export class EntityView {
     }
     else if (e.kind === 'lair' ? e.holder !== v.holder || (v.gv !== unitModelsVersion() && !v.P.m) : v.gv !== unitModelsVersion() && !v.P.m && (e.type === 'abra' || e.type === 'yutpa' || e.type === 'kraken' || (!v.P.gq && (e.type === 'deer' || e.type === 'wolf' || e.type === 'bear')))) this._buildUnitMesh(v, e, 0);
     if (v.pop > 0) this._pop(v, dt);
-    const map = this.game.map, k = 1 - Math.exp(-32 * dt);
+    const map = this.game.map, k = this._k32 || (1 - Math.exp(-32 * dt));
     const dx = e.x - v.x, dz = e.z - v.z, ox = v.x, oz = v.z, snap = dx * dx + dz * dz > 9;
     if (snap) { v.x = e.x; v.z = e.z; v.vx = 0; v.vz = 0; }
     else if (v.P && v.P.ship) {
@@ -4451,19 +4451,20 @@ export class EntityView {
     else { v.x += dx * k; v.z += dz * k; }
     let dr = (e.rot || 0) - v.rot;
     while (dr > PI) dr -= PI * 2; while (dr < -PI) dr += PI * 2;
-    const turn = dr * (1 - Math.exp(-(v.P && v.P.ship ? 3.2 : v.P && v.P.naga ? 9 : v.P && (v.P.skin || v.P.kraken) ? 3.4 : 24) * dt)); v.rot += turn;   // (ships swing round slowly, like a heavy hull: view only)
+    const turn = dr * (v.P && v.P.ship ? (1 - Math.exp(-3.2 * dt)) : v.P && v.P.naga ? (1 - Math.exp(-9 * dt)) : v.P && (v.P.skin || v.P.kraken) ? (1 - Math.exp(-3.4 * dt)) : (this._k24 || (1 - Math.exp(-24 * dt)))); v.rot += turn;   // (ships swing round slowly, like a heavy hull: view only)
     let y = map.heightAt(v.x, v.z);
     // a flying titan: over the sea it keeps above the water (at 0), over trees a little higher, and it climbs and sinks gently
     if (!e.dead && e.kind === 'unit' && flies(e.type, v.P)) { const at = (v.z | 0) * map.size + (v.x | 0), up = Math.max(0, y) + (this.game.resAt && this.game.resAt[at] ? .9 : 0); y = v.airY = v.airY == null || snap ? up : v.airY + (up - v.airY) * (1 - Math.exp(-2.6 * dt)); }
     const root = v.root, inner = v.inner, P = v.P, t = time + v.phase;
-    root.position.set(v.x, y, v.z); root.rotation.y = v.rot;
+    root.position.set(v.x, y, v.z);
+    if (v.gp && EntityView.gpuPose) root.rotation._y = v.rot; else root.rotation.y = v.rot;
     if (v.tossed) {   // thrown by a titan's blow: up, out, down again, and back to where he stands
       const q = v.tossed; q.t += dt; const h = q.up * q.t - 8.5 * q.t * q.t, T = q.up / 8.5;
       if (q.t > T + .5) v.tossed = null; else { const o = q.t < T ? q.t / T : Math.max(0, 1 - (q.t - T) / .5); root.position.x += q.x * o; root.position.z += q.z * o; root.position.y += Math.max(0, h); root.rotation.y += Math.sin(Math.min(1, q.t / T) * PI) * .7 * (e.id & 1 ? 1 : -1); }
     }
     if (v.rig === 'cav') {   // riders pass each other on the sword's side instead of meeting head to head
       const near = e.anim === 'attack' && !(UNITS[e.type].range > 0) ? 1 : 0; v.side = (v.side || 0) + (near - (v.side || 0)) * Math.min(1, dt * 5);
-      if (v.side > .01) { root.rotation.y += v.side * .6; root.position.x += Math.cos(v.rot) * v.side * .3; root.position.z -= Math.sin(v.rot) * v.side * .3; }
+      if (v.side > .01) { if (v.gp && EntityView.gpuPose) root.rotation._y += v.side * .6; else root.rotation.y += v.side * .6; root.position.x += Math.cos(v.rot) * v.side * .3; root.position.z -= Math.sin(v.rot) * v.side * .3; }
     }
     if (v.rig === 'wreck' && e.won) { root.position.y = 0; this._animLair(v, e, t, dt); return 0; }
     if (v.rig === 'wreck') { root.position.y = 0; inner.rotation.z = .02 * Math.sin(t * .5); return 0; }
@@ -4630,8 +4631,18 @@ export class EntityView {
   // rider's fixed legs), the pivots below them are posed by the shader from the angles _animHuman / _animHorse set
   _emitP(v) {
     const root = v.root, gp = v.gp, P = v.P;
-    root.updateMatrix();
-    root.matrixWorld.copy(root.matrix);
+    if (v.pop > 0) {
+      root.rotation.y = root.rotation._y;
+      root.updateMatrix();
+      root.matrixWorld.copy(root.matrix);
+    } else {
+      const rw = root.matrixWorld.elements, rp = root.position, ry = root.rotation._y;
+      const cy = Math.cos(ry), sy = Math.sin(ry);
+      rw[0] = cy; rw[1] = 0; rw[2] = -sy; rw[3] = 0;
+      rw[4] = 0; rw[5] = 1; rw[6] = 0; rw[7] = 0;
+      rw[8] = sy; rw[9] = 0; rw[10] = cy; rw[11] = 0;
+      rw[12] = rp.x; rw[13] = rp.y; rw[14] = rp.z; rw[15] = 1;
+    }
     const rch = root.children, inner = v.inner;
     for (let i = 0, l = rch.length; i < l; i++) if (rch[i] !== inner) updVisMat(rch[i], root.matrixWorld);
     if (!inner.visible) return this._emitExtra(v);
@@ -4809,7 +4820,10 @@ export class EntityView {
     let v = this.views.get(e.id);
     if (!v) v = this._create(e);
     v.e = e; v.seen = f;
-    const vis = !!this.game.isEntityVisible(e) && !e.aboard && !(e.garrisoned && e.garrisoned !== HERO_LIES);   // (a fainted commander lies in the open)
+    let vis;
+    if (e.hid || e.aboard || (e.garrisoned && e.garrisoned !== HERO_LIES)) vis = false;
+    else if (rev || spec || e.owner === meId) vis = true;
+    else vis = !!this.game.isEntityVisible(e);
     if (vis !== v.vis) { v.vis = vis; v.root.visible = vis; }
     const sel = this.selected.size > 0 && this.selected.has(e.id);
     let y, fogd = false;
@@ -4920,6 +4934,7 @@ export class EntityView {
     const game = this.game, map = game.map;
     if (!map) return;
     this.frame++; this.t += dt; FX_T.value = this.t % 3600;
+    this._k32 = 1 - Math.exp(-32 * dt); this._k24 = 1 - Math.exp(-24 * dt);
     const f = this.frame, gt = game.time || 0, tm = this.t;
     MINE_T.value = tm;
     const R = this.ctx.renderer, cam = R && R.camera;

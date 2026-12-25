@@ -93,7 +93,7 @@ const fields = (doc) => { const o = {}; for (const [k, v] of Object.entries((doc
 // uidStore: {claimUid(uid, fb) -> Promise<the fb that owns uid>} that outlives a restart (srv/firestore-sa.mjs), or none:
 // the owners are then remembered in memory only
 export function createIdentity(opts = {}) {
-  const projectId = opts.projectId || 'otuken-8a54a';   // (src/cloud/config.js; Ötüken's own project since 2026-12-14)
+  const projectId = opts.projectId || 'otuken-oyunu';   // (src/cloud/config.js; Ötüken's own project since 2026-12-25)
   const fetchFn = opts.fetch || globalThis.fetch;
   const now = opts.now || (() => Date.now());
   const keys = opts.keys || keysFromEnv().keys;

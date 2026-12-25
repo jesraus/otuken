@@ -362,8 +362,8 @@ const app = {
     if (app.net) { const s = app.net; app.net = null; try { s.close(); } catch (err) { console.warn(err); } }
     cloudSafe(c => c.startInbox());
     app.cancelPlacement();
-    startDemo();
     app.ui.showMenu();
+    startDemo();
   },
 
   // ---------- profile + match history (local only) ----------
@@ -606,7 +606,7 @@ function initCloud() {
   try {
     cloud = new CloudSync({
       fetch: (u, init) => fetch(u, init), apiKey: FIREBASE.apiKey, projectId: FIREBASE.projectId, ls: LS, authTimers: true,
-      guestless: !LOCAL_PROFILE,   // signing in is required: signing out leaves no local profile
+      guestless: false,   // (owner 2026-12-25) playing alone needs no account, playing with others does: signed out, this browser's own profile goes on
       // sign in with Google: the Firebase SDK is loaded from gstatic only when the button is used
       google: new GoogleSignIn({ config: FIREBASE, ss: (() => { try { return window.sessionStorage; } catch (err) { return null; } })() }),
       profile: { get: () => app.getProfile(), set: p => app.replaceProfile(p), create: n => app.createProfile(n), clear: () => app.clearProfile() },
@@ -651,7 +651,10 @@ function attachGame(game, demo) {
   app.lastAlert = null;
   acc = 0; autosaveT = 0; warmDone = null;
   app.input?.reset();
-  if (!demo) try { app.input?.restoreGroups?.(game); } catch (err) { console.warn('[groups]', err); }   // control groups saved with the game
+  if (!demo) {
+    preloadIcons();
+    try { app.input?.restoreGroups?.(game); } catch (err) { console.warn('[groups]', err); }
+  }   // control groups saved with the game
   app.renderer.setGame(game);
   // (owner: hitches in the first seconds of a match) build every shader of the new world now, inside the
   // start freeze the player already sits through, instead of one by one in the first frames of play
@@ -710,8 +713,13 @@ function noRenderer() {
 const noGLText = () => tr('Bu bilgisayarda 3B çizim (WebGL) açılamadı. Menüler çalışır ama maç başlamaz. Tarayıcı ayarlarından "Donanım hızlandırma" seçeneğini aç, ekran kartı sürücünü güncelle ve tarayıcıyı yeniden başlat.');
 const noGLNote = () => setTimeout(() => app.ui._menuMain(noGLText()), 0);
 function startDemo(first) {
-  // (the welcome film covers the menu: when the page opens, a weak computer does not build a village nobody sees)
-  if (first && (app.noGL || OLD_BROWSER || app.renderer.tier === 'low')) { app.demo = true; app.game = null; app.selection = []; return; }
+  // (the welcome film covers the menu: never build a hidden 3D village or download its models while the film is up)
+  if (welcomeOn() || (first && (app.noGL || OLD_BROWSER || app.renderer.tier === 'low'))) {
+    app.demo = true; app.game = null; app.selection = [];
+    if (app.audio) { app.audio.demo = true; app.audio.setMenuMusic?.(true); }
+    if (!first && app.renderer && app.renderer.game) app.renderer.setGame(null);
+    return;
+  }
   try {
     const cfg = {
       mapSize: 96, enemies: 1, difficulty: 'normal', startRes: 'high',
@@ -762,8 +770,14 @@ async function checkResumeSave(data, at) {
   try { h = Game.deserialize(structuredClone(data), { me: 0 }).hash() >>> 0; } catch (err) { console.warn('[resume check]', err); return tr('Kurucunun gönderdiği kayıt açılamadı.'); }
   return h === (rec.hash >>> 0) ? null : tr('Kurucunun gönderdiği kayıt, bu maçın sendeki kaydıyla aynı değil.');
 }
-// (prefetch: the transport modules too, so the first Oda Kur / Katıl does not wait for them)
-import('./net/session.js').then(m => { m.NetSession.checkResume = checkResumeSave; m.NetSession.prefetch(); }).catch(err => console.warn('[resume check]', err));
+// (prefetch: the transport modules after boot/splash so they never compete with the opening and menu film)
+let netPrefetched = false;
+function warmNet() {
+  if (netPrefetched) return;
+  netPrefetched = true;
+  import('./net/session.js').then(m => { m.NetSession.checkResume = checkResumeSave; m.NetSession.prefetch(); }).catch(err => console.warn('[resume check]', err));
+}
+setTimeout(warmNet, 15000);   // (whatever happened to the opening)
 
 // the frames before an autosave: at most 1 ms per frame prepares the resources' save text (Game.saveWarm), so the
 // save itself has little left to write. Reads the game only; a save without it is the same save, just slower.
@@ -1003,7 +1017,7 @@ function hideSplash() {
   splashGoing = true;
   Promise.all([fontsReady(), welcomeOn() ? Promise.race([welcomeShow(), new Promise((r) => setTimeout(r, MODEL_WAIT_MS))]) : villageReady(), greeted()]).then(() => {
     el.classList.add('out');   // (a short fade, then gone)
-    setTimeout(() => el.remove(), 300);
+    setTimeout(() => { el.remove(); preloadIcons(); warmNet(); }, 300);
   });
 }
 
@@ -1024,9 +1038,9 @@ function boot() {
     document.body.append(n);
   });
 
-  startDemo(true);
   app.ui.showMenu();
-  setTimeout(preloadIcons, 1200);   // every picture icon into the cache before the first match (icons.js)
+  startDemo(true);
+  // (icons and multiplayer transports warm after the opening finishes, or at once when a match starts)
   // ?gizlilik (or ?privacy) opens the privacy policy right away: the address to give as the policy link
   if (/[?&](gizlilik|privacy)(=|&|$)/.test(location.search)) import('./ui/privacy-ui.js').then((m) => { let n = 0; const go = () => { if (document.querySelector('.m3-root, .acc-gate, .menu-box.main') || ++n > 40) setTimeout(() => m.openPrivacy(app.ui), 600); else setTimeout(go, 250); }; go(); }).catch((e) => console.warn('[privacy]', e));
   startBeat();

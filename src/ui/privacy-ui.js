@@ -5,7 +5,7 @@
 import { LANG, tr } from '../i18n.js';
 
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; };
-export const PRIVACY_DATE = '2026-12-24';
+export const PRIVACY_DATE = '2026-12-25';
 
 // [heading, [paragraph or [list items]]]
 const TR = [
@@ -14,6 +14,7 @@ const TR = [
     'Bu metin 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) ve Avrupa Birliği Genel Veri Koruma Tüzüğü (GDPR) kapsamında aydınlatma amacıyla hazırlanmıştır. Veri sorumlusu, oyunu geliştiren kişidir.',
   ]],
   ['Hangi verileri topluyoruz', [
+    'Tek başına oynamak için hesap gerekmez: adın ve kayıtların yalnız kendi tarayıcında durur. Başkalarıyla oynamak için Google ile giriş gerekir. Hesap verileri bizim bilgisayarımızda ya da oyun sunucusunda değil, Google\'ın altyapısında (Firebase) saklanır; geliştirici bu projeye yalnızca aşağıda yazan işler için erişir.',
     ['Hesap: Google ile giriş yaptığında Google\'dan hesap kimliğin, e-posta adresin ve görünen adın gelir. E-posta adresin yalnızca giriş için kullanılır, diğer oyunculara gösterilmez ve oyun sunucusunda saklanmaz. Görünen adın sadece oyuncu adı önermek için kullanılır.',
      'Oyuncu bilgilerin: seçtiğin oyuncu adı ve avatar, TP puanın, rank puanın ve seviyen, oynadığın, dereceli ve kazandığın maç sayısı, maç geçmişin (maçtaki oyuncuların adları, takımlar ve sonuç), bulut kayıtların ve arkadaş listen.',
      'Rank doğrulaması: kötüye kullanımı önlemek için sunucu, yalnızca maç sırasında ve yalnızca bellekte, rakiplerin aynı cihazı (tarayıcı kimliği) veya aynı ağı (IP adresi) kullanıp kullanmadığını karşılaştırır; bu karşılaştırmaya ait hiçbir bilgi saklanmaz.',
@@ -69,6 +70,7 @@ const EN = [
     'This notice is written under the Turkish Personal Data Protection Law No. 6698 (KVKK) and the EU General Data Protection Regulation (GDPR). The data controller is the person who develops the game.',
   ]],
   ['What we collect', [
+    'Playing alone needs no account: your name and saves stay in your own browser. Playing with others needs a Google sign-in. Account data is not kept on our computers or on the game server but in Google\'s infrastructure (Firebase); the developer opens that project only for the purposes written below.',
     ['Account: when you sign in with Google we receive your account id, e-mail address and display name. Your e-mail is used only to sign in; it is never shown to other players and not stored on the game server. Your display name is only used to suggest a player name.',
      'Player data: the player name and avatar you choose, your TP, rank rating and level, the number of matches and rated matches you played and won, your match history (the names of the players in a match, teams and result), your cloud saves and your friends list.',
      'Rank verification: to prevent abuse, the server compares, only during a match and only in memory, whether opponents use the same device (browser id) or network (IP address); none of this is stored.',

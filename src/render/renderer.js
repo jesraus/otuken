@@ -448,7 +448,7 @@ export class Renderer {
   // ---------------------------------------------------------------- world build
   setGame(game) {
     this._disposeWorld();
-    this.game = game; this._far = null; this._farMat = null; loadNature();
+    this.game = game; this._far = null; this._farMat = null;
     this._ghostSpec = null;
     this._routePreview = null;
     this._warnedEV = false; this._warnedOL = false;
@@ -456,6 +456,7 @@ export class Renderer {
     this._atmoAge = -1; this._sunBoost = 0; this._celebrate = [];
     this._arAvg = null; this._arT = performance.now() + 8000;   // (a world being built stutters: no measure of the machine)
     if (!game) return;
+    loadNature();
     const map = game.map, N = (this.N = map.size);
     this._heights = coastSmooth(map); this._crest = raiseMountains(map, this._heights);   // (view only: the sim keeps map.heights)
     this.climateKey = climateOf(game.cfg); this.climate = CLIMATES[this.climateKey];
@@ -560,7 +561,7 @@ export class Renderer {
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     t.needsUpdate = true;
     this.shared.uFow.value = t;
-    this._fowVer = -1; this._fowFirst = true;
+    this._fowVer = -1; this._fowFirst = true; this._fowAcc = 0;
   }
 
   _updateFow(dt) {
@@ -571,6 +572,7 @@ export class Renderer {
     if (this._fowFirst) {
       this._fowFirst = false;
       this._fowVer = g.fogVersion;
+      this._fowAcc = 0;
       for (let i = 0; i < n; i++) {
         const f = fog ? fog[i] : 2;
         const target = f === 2 ? 255 : f === 1 ? 38 : 0;   // (owner: explored-but-unseen ground darker, 112 felt like an open map)
@@ -610,8 +612,12 @@ export class Renderer {
         }
       }
     }
-    if (actN === 0) { this._fowActN = 0; return; }
-    const step = dt * 520;
+    if (actN === 0) { this._fowActN = 0; this._fowAcc = 0; return; }
+    // Upload softened FOW texture at ~20 Hz instead of every 60-144 Hz frame (cuts texSubImage2D + SoftFog pass 3x).
+    this._fowAcc += dt;
+    if (this._fowAcc < 0.05) { this._fowActN = actN; return; }
+    const fdt = this._fowAcc; this._fowAcc = 0;
+    const step = fdt * 520;
     const sparse = actN < (n >> 4);
     let changed = false;
     for (let k = actN - 1; k >= 0; k--) {

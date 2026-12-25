@@ -601,7 +601,12 @@ export class UI {
     parent.append(b); return b;
   }
   // signed in with Google (required to play) and the account's profile is here
-  _signedIn() { if (TEST_MODE) return true; if (LOCAL_PROFILE) return !!safe(() => this.app.getProfile(), false); return !!safe(() => this.app.cloud && this.app.cloud.loggedIn && this.app.getProfile(), false); }
+  // has a name: may play alone (owner 2026-12-25: "Google ile giriş ... online oynayabilmek için, tek kişilikte sıkıntı yok")
+  _signedIn() { return TEST_MODE || !!safe(() => this.app.getProfile(), false); }
+  // may play with others: a Google account (or the friends-test server, whose players only give a name)
+  _online() { return TEST_MODE || !!safe(() => (GUEST || (this.app.cloud && this.app.cloud.loggedIn)) && this.app.getProfile(), false); }
+  _loginStart(note) { loginScreen(this); if (note) this._menuNote(note); }
+  _loginOnline(then) { loginScreen(this, { online: true, then }); }
   _menuMain(note) { this.app.audio?.menuVoice?.(null);
     this._closeLobby();
     if (draftMain) return draftMain(this, note);
@@ -1226,11 +1231,17 @@ export class UI {
   _attackAlert(x, z) {
     const g = this.game, me = this._me();
     let what = null, best = 9;
-    for (const e of g.entities.values()) {   // (once per 10 s at most)
-      if (e.owner !== me || e.dead) continue;
-      const d = Math.hypot(e.x - x, e.z - z) - (e.kind === 'building' ? (e.size || 1) / 2 : 0);
-      if (d < best) { best = d; what = e; }
-    }
+    const scan = (arr) => {
+      if (!arr) return;
+      for (let i = 0; i < arr.length; i++) {
+        const e = arr[i];
+        if (e.owner !== me || e.dead) continue;
+        const d = Math.hypot(e.x - x, e.z - z) - (e.kind === 'building' ? (e.size || 1) / 2 : 0);
+        if (d < best) { best = d; what = e; }
+      }
+    };
+    scan(g.units);
+    scan(g.buildings);
     const nm = what ? stripIcons(this._def(what)?.name || '') : '';
     const tc = safe(() => g.buildingsOf(me).find((b) => b.type === 'towncenter' && b.done), null);
     let where = '';
@@ -1247,7 +1258,8 @@ export class UI {
     const b = this.attackEl;
     b._at = { x, z };
     b.innerHTML = `<b>${ico('x-atk')} ${tr('Saldırı altındasın!')}</b><span>${esc([nm, where].filter(Boolean).join(' · ') || tr('Mini haritadaki kırmızı işarete bak.'))}</span><small>${tr('Tıkla ya da Boşluk: oraya git')}</small>`;
-    b.classList.remove('hidden', 'show'); void b.offsetWidth; b.classList.add('show');
+    b.classList.remove('hidden', 'show');
+    requestAnimationFrame(() => { if (b.isConnected && !b.classList.contains('hidden')) b.classList.add('show'); });
     // (no red screen-edge flash any more: "make it plainer" - the banner, the minimap ping and one horn)
     clearTimeout(this._attackT);
     this._attackT = setTimeout(() => { b.classList.remove('show'); b.classList.add('hidden'); this.flashEl.classList.remove('on'); }, ATTACK_MS);
@@ -1735,7 +1747,7 @@ export class UI {
       safe(() => this._syncPauseMenu());
       if (this.game.over && !this.gameOverShown) this.showGameOver(!!this.game.over.won);
     }
-    if (this.mmAcc >= 0.1 && (all || !part)) { this.mmAcc = 0; safe(() => this._drawMinimap()); }
+    if (this.mmAcc >= 0.15 && (all || !part)) { this.mmAcc = 0; safe(() => this._drawMinimap()); }
   }
 
   _qprog(q) {
@@ -2774,6 +2786,7 @@ export class UI {
       this._mmClimate = ckey; this._mmGame = g; this._mmN = N;
       this.mmTerrain = paintGround(map, clim || {}, MM * MMQ);
       const w = this.mmWoods = document.createElement('canvas'); w.width = w.height = MM * MMQ; this._mmWoodsT = -1e9; this._mmTrees = -1;
+      const rc = this.mmResC = document.createElement('canvas'); rc.width = rc.height = MM * MMQ; this._mmResN = -1;
       this.mmFog = document.createElement('canvas'); this.mmFog.width = N; this.mmFog.height = N; this.mmFogVer = -1; this._mmFogImg = null; this._mmFogRef = null; this._mmPrev32 = null;
     }
     if (g.fog && this.mmFogVer !== g.fogVersion) {
@@ -2819,9 +2832,9 @@ export class UI {
       if (tr.length !== this._mmTrees) { this._mmTrees = tr.length; paintWoods(this.mmWoods, tr, clim || {}, N); }
     }
     ctx.drawImage(this.mmWoods, 0, 0, MM, MM);
-    // resources (drawn under fog so unexplored ones stay hidden)
+    // resources (drawn under fog so unexplored ones stay hidden; cached on offscreen canvas until count changes)
     if (!this._mmRes || this._mmResG !== g) {
-      this._mmResG = g; this._mmRes = [];
+      this._mmResG = g; this._mmRes = []; this._mmResN = -1;
       for (const e of g.entities.values()) if (e.kind === 'resource' && e.type !== 'tree' && e.type !== 'deer' && e.type !== 'wolf' && e.type !== 'bear' && !serpentDef(e.type)) this._mmRes.push(e);
     }
     {
@@ -2831,12 +2844,23 @@ export class UI {
         const e = res[i];
         if (e.dead || e.kind !== 'resource' || e.type === 'tree' || e.type === 'deer' || e.type === 'wolf' || e.type === 'bear') continue;
         res[w++] = e;
-        if (e.type === 'fish') { ctx.fillStyle = '#9fe4ff'; ctx.beginPath(); ctx.arc(e.x * k, e.z * k, .95, 0, Math.PI * 2); ctx.fill(); continue; }
-        { const x = e.x * k, y = e.z * k; ctx.fillStyle = 'rgba(12,14,20,.8)'; ctx.beginPath(); ctx.moveTo(x, y - 2.7); ctx.lineTo(x + 2.7, y); ctx.lineTo(x, y + 2.7); ctx.lineTo(x - 2.7, y); ctx.fill(); }
-        ctx.fillStyle = e.type === 'gold' ? '#ffd84a' : e.type === 'stone' ? '#c9cdd4' : e.type === 'bor' ? '#7fe8ff' : '#d86aa0';
-        { const x = e.x * k, y = e.z * k; ctx.beginPath(); ctx.moveTo(x, y - 1.8); ctx.lineTo(x + 1.8, y); ctx.lineTo(x, y + 1.8); ctx.lineTo(x - 1.8, y); ctx.fill(); }
       }
       res.length = w;
+      if (w !== this._mmResN) {
+        this._mmResN = w;
+        const rctx = this.mmResC.getContext('2d');
+        rctx.setTransform(1, 0, 0, 1, 0, 0); rctx.clearRect(0, 0, this.mmResC.width, this.mmResC.height);
+        rctx.setTransform(MMQ, 0, 0, MMQ, 0, 0);
+        for (let i = 0; i < w; i++) {
+          const e = res[i];
+          if (e.type === 'fish') { rctx.fillStyle = '#9fe4ff'; rctx.beginPath(); rctx.arc(e.x * k, e.z * k, .95, 0, Math.PI * 2); rctx.fill(); continue; }
+          const x = e.x * k, y = e.z * k;
+          rctx.fillStyle = 'rgba(12,14,20,.8)'; rctx.beginPath(); rctx.moveTo(x, y - 2.7); rctx.lineTo(x + 2.7, y); rctx.lineTo(x, y + 2.7); rctx.lineTo(x - 2.7, y); rctx.fill();
+          rctx.fillStyle = e.type === 'gold' ? '#ffd84a' : e.type === 'stone' ? '#c9cdd4' : e.type === 'bor' ? '#7fe8ff' : '#d86aa0';
+          rctx.beginPath(); rctx.moveTo(x, y - 1.8); rctx.lineTo(x + 1.8, y); rctx.lineTo(x, y + 1.8); rctx.lineTo(x - 1.8, y); rctx.fill();
+        }
+      }
+      ctx.drawImage(this.mmResC, 0, 0, MM, MM);
     }
     if (g.fog) { ctx.imageSmoothingEnabled = true; ctx.drawImage(this.mmFog, 0, 0, MM, MM); }
     const me = this._me(), hasVis = typeof g.isEntityVisible === 'function';
@@ -3386,6 +3410,7 @@ export class UI {
   }
   _menuMulti(errText) {
     if (!this._signedIn()) { this._menuMain(); return; }
+    if (!this._online()) { this._loginOnline(() => this._menuMulti()); return; }
     this._mpWarm();
     const box = this._menuBox(GUEST ? tr('<h2>Çok Oyunculu</h2><div class="mpnote">Bir oda kur, beş harfli kodu arkadaşına gönder. Kodu yazan ya da odanı listede gören herkes katılabilir. Aynı takımda ya da karşı takımlarda oynayın, yapay zekâ rakipleri istediğin takıma ekle.</div>') : tr('<h2>Çok Oyunculu</h2><div class="mpnote">Bir oda kur, sağdaki listeden çevrimiçi oyuncuları davet et; daveti kabul eden lobine girer. Aynı takımda ya da karşı takımlarda oynayın, yapay zekâ rakipleri istediğin takıma ekle.</div>'));
     const p = safe(() => this.app.getProfile(), null);

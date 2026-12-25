@@ -337,29 +337,12 @@ function detectChimneys(geo) {
   if (!out.length && cl.length) out.push(cl[0].sx / cl[0].n, H + .03, cl[0].sz / cl[0].n);
   return out.length ? out : null;
 }
-let _maskCv = null, _maskCx = null;
 function prepMask(geo, map) {
   const r = { geo, hasImg: false, img: null, blue: null, map: null };
   if (map && map.image) {
-    // texture: scan once on a shared scratch canvas; keep pixel copy only if team-blue pixels exist
-    const im = map.image, w = im.width, h = im.height;
-    if (!_maskCv) { _maskCv = document.createElement('canvas'); _maskCx = _maskCv.getContext('2d', { willReadFrequently: true }); }
-    if (_maskCv.width !== w || _maskCv.height !== h) { _maskCv.width = w; _maskCv.height = h; }
-    else _maskCx.clearRect(0, 0, w, h);
-    _maskCx.drawImage(im, 0, 0);
-    const data = _maskCx.getImageData(0, 0, w, h), px = data.data, idx = [], total = w * h;
-    // inlined team-blue test (sat > .55, mx > .45, B == mx, 200 < hue < 245)
-    for (let i = 0, j = 0; i < total; i++, j += 4) {
-      const R = px[j], G = px[j + 1], B = px[j + 2];
-      if (B < R || B < G || B <= 114) continue;
-      const mn = R < G ? R : G, d = B - mn;
-      if (d <= B * .55) continue;
-      const rg = R - G;
-      if (rg * 3 > -2 * d && rg * 12 < d) idx.push(i);
-    }
+    // Team-blue recolouring runs in the fragment shader (teamMat in look()), so all players share the
+    // single decoded GPU texture without CPU getImageData readbacks or per-player CanvasTexture copies.
     r.hasImg = true;
-    r.img = idx.length ? data : null;
-    r.blue = idx.length ? Int32Array.from(idx) : null;
     r.map = map; r.flipY = map.flipY;
   } else if (geo.attributes.color) {
     // untextured (vertex-coloured) file: mark the team-colour vertices
@@ -601,31 +584,39 @@ export function glbPlanned(type, era) {
 // geometry + material for one model in one player's colour (cached per model and colour)
 const VC_GEO = new Map();
 const _paintCol = new THREE.Color();
-let _paintImg = null;
+const TEAM_FRAG = `#ifdef USE_MAP
+  vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+  vec3 _tbS = mix(sampledDiffuseColor.rgb * 12.92, pow(max(sampledDiffuseColor.rgb, vec3(0.0)), vec3(1.0 / 2.4)) * 1.055 - 0.055, step(vec3(0.0031308), sampledDiffuseColor.rgb));
+  float _tbMn = min(_tbS.r, _tbS.g), _tbD = _tbS.b - _tbMn, _tbRg = _tbS.r - _tbS.g;
+  if (_tbS.b >= _tbS.r && _tbS.b >= _tbS.g && _tbS.b > 0.447 && _tbD > _tbS.b * 0.55 && _tbRg * 3.0 > -2.0 * _tbD && _tbRg * 12.0 < _tbD) {
+    float _tbL = clamp((_tbS.r + _tbS.g + _tbS.b) * (255.0 / 420.0), 0.55, 1.3);
+    vec3 _tbC = min(vec3(1.0), uGlbTeam * _tbL);
+    sampledDiffuseColor.rgb = mix(_tbC / 12.92, pow((_tbC + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), _tbC));
+  }
+  diffuseColor *= sampledDiffuseColor;
+#endif`;
+function teamMat(m, color) {
+  const tc = _paintCol.setHex(color).convertLinearToSRGB();
+  const uTeam = { value: new THREE.Vector3(tc.r, tc.g, tc.b) };
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey && m.customProgramCacheKey.call(m);
+  m.onBeforeCompile = (sh, rr) => {
+    if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(m, sh, rr);
+    sh.uniforms.uGlbTeam = uTeam;
+    sh.fragmentShader = 'uniform vec3 uGlbTeam;\n' + sh.fragmentShader.replace('#include <map_fragment>', TEAM_FRAG);
+  };
+  m.customProgramCacheKey = () => (prevKey || '') + '|glbt1';
+  return m;
+}
 function look(key, color) {
   const base = GEO.get(key), k = (base.sk || key) + '|' + color;
   if (base.hasImg) {
     let m = MATS.get(k);
     if (!m) {
-      let tex = base.map;
-      if (base.blue) {
-        const { width: w, height: h } = base.img;
-        if (!_paintImg || _paintImg.width !== w || _paintImg.height !== h) _paintImg = new ImageData(w, h);
-        const px = _paintImg.data; px.set(base.img.data);
-        const tc = _paintCol.setHex(color).convertLinearToSRGB(), bi = base.blue;
-        const tr = tc.r * 255, tg = tc.g * 255, tb = tc.b * 255;
-        for (let idx = 0; idx < bi.length; idx++) {
-          const o = bi[idx] << 2;
-          const l = Math.max(.55, Math.min(1.3, (px[o] + px[o + 1] + px[o + 2]) * (1 / 420)));   // keep the cloth's shading
-          const r0 = tr * l, g0 = tg * l, b0 = tb * l;
-          px[o] = r0 > 255 ? 255 : r0; px[o + 1] = g0 > 255 ? 255 : g0; px[o + 2] = b0 > 255 ? 255 : b0;
-        }
-        const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').putImageData(_paintImg, 0, 0);
-        tex = new THREE.CanvasTexture(cv);
-        tex.flipY = base.flipY; tex.colorSpace = THREE.SRGBColorSpace;
-      }
+      const tex = base.map;
       if (tex && tex.anisotropy < 8) { tex.anisotropy = 8; tex.needsUpdate = true; }
-      m = fowMat(new THREE.MeshStandardMaterial({ map: tex, roughness: .9, metalness: 0, vertexColors: !!base.geo.attributes.color }));   // (the ships carry their own soft shade in the corners)
+      m = new THREE.MeshStandardMaterial({ map: tex, roughness: .9, metalness: 0, vertexColors: !!base.geo.attributes.color });   // (the ships carry their own soft shade in the corners)
+      if (color !== 0xffffff) teamMat(m, color);
+      fowMat(m);
       if (base.geo.attributes.sal) fxSal(m);
       MATS.set(k, m);
     }

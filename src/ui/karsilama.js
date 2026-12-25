@@ -101,7 +101,7 @@ export function welcomeShow(ui) {
   films().then((l) => { if (S === me) { list = l; start(); } });
   // (owner 2026-12-24: "it must open on an old PC without a graphics card too") a computer that keeps losing pictures gets a lighter
   // film, at last the still picture. Only when the page itself runs well: a busy moment of the whole computer is not the film's fault.
-  let seen = null, slow = 0, beats = 0; const raf = () => { if (S !== me) return; beats++; requestAnimationFrame(raf); }; requestAnimationFrame(raf);
+  let seen = null, slow = 0, beats = 0; const raf = () => { if (S !== me) return; beats++; requestAnimationFrame(raf); }; if (typeof requestAnimationFrame === 'function') raf();
   const smooth = (rest) => {
     const v = me.v; if (rest || !v || v.paused || !v.isConnected || coming || !v.getVideoPlaybackQuality || document.getElementById('boot-splash')) { seen = null; return; }
     const q = v.getVideoPlaybackQuality(), c = { all: q.totalVideoFrames, lost: q.droppedVideoFrames, t: performance.now(), b: beats }; if (!seen) { seen = c; return; } if (c.t - seen.t < 3000) return;

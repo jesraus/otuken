@@ -16,3 +16,9 @@ ffmpeg -loglevel error -y -i "$W/ham.mkv" -filter_complex "$FC,scale=1600:900:fl
 ffmpeg -loglevel error -y -i "$W/ham.mkv" -filter_complex "$FC,scale=960:540:flags=lanczos,fps=30,format=yuv420p" $X -b:v 1500k -maxrate 2500k -bufsize 3000k $BT "$W/kucuk.mp4"
 ffmpeg -loglevel error -y -i "$W/ham-dik.mkv" -filter_complex "$FC,fps=30,format=yuv420p" $X -b:v 2400k -maxrate 4000k -bufsize 5000k $BT "$W/dik.mp4"
 ls -la "$W"/*.webm "$W"/*.mp4
+# (2026-12-25) what the page plays now are parts of four fragmented mp4s, sent one after another without a gap (src/ui/karsilama.js):
+#   net72    the same scene shot at 72 pictures a second (ham72.mkv), AV1 10 bit, 11000k, -g 144: for 144 Hz screens
+#   net60    film-net.webm, hafif60  film.webm: both only repacked with -c copy
+#   h264-60  libx264 high, 8500k, -g 120, for browsers without AV1
+#   all with: -movflags +frag_keyframe+empty_moov+default_base_moof ; then: python tools/karsilama-film/bol.py <their folder>
+# film30.webm is no longer used; film.mp4 stays for browsers without MediaSource, kucuk.mp4 and dik.mp4 for phones

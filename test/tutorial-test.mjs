@@ -17,7 +17,7 @@ const DT = 1 / 30;
   ok(g.ais.length === 1 && !(g.quests instanceof TutorialSystem) && g.quests.list.length === 0, 'normal game: AI, no quests');
   ok(g.hash() === 3387283848, 'normal game: initial hash unchanged ' + g.hash());   // (re-pinned 2026-12-23: the serpents' caves and the new rules; 2026-12-22: the commander in place of the first spearman; bor deposits and the bor resource; forest at most 12% of the land; pine 300 wood, round tree 200; seeded landforms and rolling land in map gen; hunting (deer alive + hp) and predators; again: predators spawn >= 36 tiles from the starts, more tries; again: naval rework, fish shoals 1500 food; again: fish shoals keep a 2-tile water margin off the shore)
   for (let i = 0; i < 3600; i++) g.update(DT);
-  ok(g.hash() === 1613455846, 'normal game: hash after 2 min unchanged ' + g.hash());   // (re-pinned 2026-12-23: the same; 2026-12-22: the commander; bor; DIFF.normal eased in src/sim/ai.js)
+  ok(g.hash() === 3644816148, 'normal game: hash after 2 min unchanged ' + g.hash());   // (re-pinned 2026-12-25: normal AI attacks later, src/sim/ai.js DIFF; 2026-12-23: the same; 2026-12-22: the commander; bor; DIFF.normal eased in src/sim/ai.js)
   const m = new Game({ mapSize: 96, seed: 3, mp: true, me: 0, tutorial: true, players: [{ kind: 'human', team: 1 }, { kind: 'ai', team: 2 }] });
   ok(!('tutorial' in m.cfg) && m.ais.length === 1 && m.quests.list.length === 0, 'multiplayer forces the tutorial off');
 }

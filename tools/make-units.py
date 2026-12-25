@@ -15,6 +15,11 @@ BASE = dict(neck=.53, hem=.165, sh=(.17, .50), arm=(.138, .3), low=.2, turn=24, 
 # mode: man (default), snake (no legs: what is under the hem stands still, `base`), beast (snake without arms),
 # quad (the picture shows it from the side, facing right: hbody, hhead and four legs hl0..3 of the horse's rig)
 MODE = dict(snake=dict(hem=.3, tris=(900, 480, 160, 0)), beast=dict(hem=.3, neck=.68, tris=(1100, 700, 0, 0), headw=9), quad=dict(H=1.12, tris=(700, 420, 0, 110), hip=.42, head=(.62, .2)))
+# FINE=1.9: that many times the triangles, a picture twice as wide and thinner folds kept (owner 2026-12-25: "mevcut askerlerin modellenmesini detaylandır")
+FINE = float(os.environ.get('FINE', 1))
+if FINE > 1:
+    BASE.update(tex=512, vox=BASE['vox'] * .72)
+    for m in [BASE, *MODE.values()]: m['tris'] = tuple(int(n * FINE) for n in m['tris']) if 'tris' in m else tuple(int(n * FINE) for n in BASE['tris'])
 UNITS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'make-units.json'), encoding='utf8'))
 
 def load(path):
@@ -167,6 +172,32 @@ def decimate(V, F, target, keep=None, shut=False):
     a = np.array([p.co[:] for p in d.vertices], np.float32).reshape(-1, 3); t = np.array([p.vertices[:] for p in d.loop_triangles], np.int32).reshape(-1, 3)
     ev.to_mesh_clear(); bpy.data.objects.remove(o); return a / SC, t
 
+# what the cut between arm and coat left hanging in the air: loose shreds far smaller than the part they are in
+# the skin nobody can see (the inner side of a hollow shape): it ate half the triangles and its corners came out through the outside
+def outer(V, F):
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    p = V[F]; n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]; c = p.mean(1) + n * .002
+    tree = BVHTree.FromPolygons(V.tolist(), F.tolist()); k = np.arange(26) + .5; ph = np.arccos(1 - 2 * k / 26); th = np.pi * (1 + 5 ** .5) * k; D = np.stack([np.cos(th) * np.sin(ph), np.cos(ph), np.sin(th) * np.sin(ph)], 1); DV = [Vector(d) for d in D]
+    see = np.zeros(len(F), bool); step = max(1, len(F) // 60000); at = np.arange(0, len(F), step); W = np.argsort(-(n[at] @ D.T), axis=1)
+    for j, i in enumerate(at):
+        o = Vector(c[i])
+        for q in W[j, :12]:
+            if tree.ray_cast(o, DV[q])[0] is None: see[i] = True; break
+    vis = np.zeros(len(V), bool); vis[F[see].ravel()] = True
+    for _ in range(4 + step): vis[F[vis[F].any(1)].ravel()] = True   # (a few rings wider: folds and armpits stay closed)
+    keep = vis[F].all(1); print('  hidden skin', int((~keep).sum()), 'of', len(F)); F = F[keep]; use, f = np.unique(F, return_inverse=True); return V[use], f.reshape(-1, 3).astype(F.dtype)
+
+def tidy(v, t, share=.035):
+    q = np.round(v * 4000).astype(np.int64); _, w = np.unique(q, axis=0, return_inverse=True); w = w.ravel(); p = np.arange(w.max() + 1)
+    def top(i):
+        while p[i] != i: p[i] = p[p[i]]; i = p[i]
+        return i
+    for a, b, c in w[t]:
+        a, b, c = top(a), top(b), top(c); p[b] = a; p[top(c)] = a
+    r = np.array([top(i) for i in w[t[:, 0]]]); ar = np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1); ids, inv = np.unique(r, return_inverse=True); big = np.bincount(inv, ar); keep = (big > ar.sum() * share)[inv]
+    t = t[keep]; use, t2 = np.unique(t, return_inverse=True); return v[use], t2.reshape(-1, 3).astype(np.int32)
+
 def write(path, parts, meta):
     # u32 header length, JSON { parts:[{n,p:[pivot],v,t}], s, ... }, then per part: i16 xyz (/s), i8 normal, (pad) u16 uv (/65535), u16 index
     head = dict(meta, s=16000, parts=[dict(n=n, p=[round(float(x), 4) for x in p], v=len(v), t=len(t)) for n, p, v, nn, uv, t in parts]); blob = b''
@@ -228,7 +259,9 @@ for uid in IDS or list(UNITS):
     front = None if k.get('noproj') or o.get('noproj') or mode == 'quad' else Front(V, F, os.path.join(PIC, uid + '.png'), False)
     if mode == 'quad': V[:, 2] -= (V[:, 2].min() + V[:, 2].max()) / 2; V[:, 0] -= (V[:, 0].min() + V[:, 0].max()) / 2
     src = (V, F, UV, TX)
-    V, F = skin(V, F, o.get('vox', k['vox'])); N = normals(V, F)
+    V, F = skin(V, F, o.get('vox', k['vox']))
+    if FINE > 1: V, F = outer(V, F)
+    N = normals(V, F)
     if mode == 'man': k.update(measure(V))
     k.update(o)
     c = V[F].mean(1); x, y = c[:, 0], c[:, 1]; ax = abs(x); a0, b0 = k['arm']; m = .012
@@ -240,7 +273,8 @@ for uid in IDS or list(UNITS):
         z = c[:, 2]; hy, hz = k['head']; hip = k['hip']; hd = lambda e: (y > hy - e) & (z > hz - e); lg = lambda e: (y < hip + e) & ~hd(0) & (abs(z) < k.get('tail', 9)); zm = k.get('mid', 0)
         lz = [(y < hip * .6) & (z > zm), (y < hip * .6) & (z <= zm)]; at = [(z[q].mean() if q.any() else 0) for q in lz]
         lw = lambda e: (np.minimum(abs(z - at[0]), abs(z - at[1])) < k.get('legw', .13) + e) & (ax < k.get('legx', 9) + e)   # (what hangs under the hip line between the legs is belly)
-        sel = dict(hbody=~(lg(-m * 3) & lw(-m * 3)) & ~hd(-m * 2), hhead=hd(m))
+        nk = 3 if FINE > 1 else 1   # (the neck: head and body overlap more, or the mane shows a slit when the head nods)
+        sel = dict(hbody=~(lg(-m * 3) & lw(-m * 3)) & ~hd(-m * 2 * nk), hhead=hd(m * nk))
         for i in range(4): sel['hl%d' % i] = lg(m) & ((x > 0) == bool(i & 1)) & ((z > zm) != bool(i & 2)) & (abs(z - at[i >> 1]) < k.get('legw', .13)) & (ax < k.get('legx', 9))
         pivs = dict(hbody=(0, 0, 0), hhead=(0, hy + .02, hz + .02)); [pivs.__setitem__('hl%d' % i, ((1 if i & 1 else -1) * .08, hip, at[i >> 1])) for i in range(4)]
         order = [('hl%d' % i, 3) for i in range(4)] + [('hbody', 0), ('hhead', 1)]
@@ -255,6 +289,9 @@ for uid in IDS or list(UNITS):
     if mode != 'quad': pivs = dict(head=(0, k['neck'], k.get('headz', 0)), torso=(0, .38 / H, 0), armL=(shx, shy, 0), armR=(-shx, shy, 0), legL=(.085, hip, 0), legR=(-.085, hip, 0), base=(0, 0, 0))
     for n, tr in order:
         v, t = decimate(V, F[sel[n]], k['tris'][tr], (lambda p: (abs(p[:, 0]) < fx) & (p[:, 1] > fy0) & (p[:, 1] < fy1) & (p[:, 2] > 0)) if n == 'head' and mode in ('man', 'snake') else None, mode == 'man')
+        if FINE > 1 and n not in ('head', 'hhead'): v, t = tidy(v, t)
+        if FINE > 1 and mode == 'quad':   # a triangle that spans a fold (its middle hangs clear of the skin) is a flap
+            q = v[t]; far = np.array([max(kd.find((a + b) / 2)[2] for a, b in ((x[0], x[1]), (x[1], x[2]), (x[2], x[0]))) for x in q]); print('  ', n, 'flaps', int((far > .03).sum()), 'of', len(t)); t = t[far <= .03]
         nn = N[np.array([[i for _, i, _ in kd.find_n(p, 5)] for p in v])].mean(1); nn /= np.maximum(np.linalg.norm(nn, axis=1), 1e-9)[:, None]; low.append((n, v.astype(np.float64), t, nn, k.get('headtex', 1.45) if n in ('head', 'hhead') else 1.))
     uv, im = paint(low, k['tex'], src, front); parts = []; at = 0; hand = None
     for n, v, t, nn, _ in low:

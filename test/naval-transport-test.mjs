@@ -1,6 +1,6 @@
 // Transport + AI navy test: node test/naval-transport-test.mjs [--min 30]
 //  A) on an islands map, soldiers + villagers board a transport, it crosses the water and unloads on the enemy island
-//  B) AI vs AI (normal) on islands: docks, warships and a transport landing within N minutes
+//  B) AI vs AI (hard: normal attacks later since 2026-12-25) on islands: docks, warships and a transport landing within N minutes
 import { Game } from '../src/sim/game.js';
 import { AIController } from '../src/sim/ai.js';
 
@@ -51,11 +51,11 @@ ok(v2.dead, 'cargo dies when the transport sinks');
 // ---- B) AI navy on islands ----
 // Scripted islands need connected shores and dock sites within 25 tiles of both starts.
 // Use the smallest lobby size and the high-resource preset for the timed navy exercise.
-console.log('B) AI navy, islands, normal vs normal, up to', MIN, 'min');
+console.log('B) AI navy, islands, hard vs hard, up to', MIN, 'min');
 const seedB = 20;
-const gb = new Game({ mapSize: 192, startRes: 'high', enemies: 1, difficulty: 'normal', seed: seedB, sandbox: false, mapType: 'islands' });
+const gb = new Game({ mapSize: 192, startRes: 'high', enemies: 1, difficulty: 'hard', seed: seedB, sandbox: false, mapType: 'islands' });
 gb.quests = { list: [], update() {}, serialize() { return null; }, load() {} };
-const ais = [new AIController(gb, 0, 'normal'), new AIController(gb, 1, 'normal')];
+const ais = [new AIController(gb, 0, 'hard'), new AIController(gb, 1, 'hard')];
 gb.ais.length = 0; gb.ais.push(...ais);
 let landedAt = null, warAt = null, tpAt = null, dockAt = null;
 gb.events.on('unload', p => { if (landedAt == null && p.transport && p.units && p.units.length) landedAt = gb.time; });

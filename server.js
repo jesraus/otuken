@@ -1765,7 +1765,7 @@
       } catch { /* no hashes */ }
     }
     const host = /^[A-Za-z0-9.:[\]-]{1,255}$/.test(String(req.headers.host || '')) ? String(req.headers.host) : '';
-    const g = 'https://www.gstatic.com https://apis.google.com https://accounts.google.com https://otuken-8a54a.firebaseapp.com';   // (the auth domain of src/cloud/config.js)
+    const g = 'https://www.gstatic.com https://apis.google.com https://accounts.google.com https://otuken-oyunu.firebaseapp.com';   // (the auth domain of src/cloud/config.js)
     return [
       "default-src 'self'",
       // 'wasm-unsafe-eval': three's MeshoptDecoder compiles WebAssembly (it allows WebAssembly only, not eval)

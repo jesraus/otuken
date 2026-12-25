@@ -44,7 +44,7 @@ function row(card, { online, actions = [], sub, ui }) {
 export function menuFriends(ui, note) {
   askNotify();
   const cloud = ui.app.cloud;
-  if (!cloud || !cloud.loggedIn) { ui._menuMain(); return; }
+  if (!cloud || !cloud.loggedIn) { ui._loginOnline(() => menuFriends(ui)); return; }
   const box = ui._menuBox('');
   box.classList.add('friends');
   // (owner: the back button sits in the top-left corner, above the two scrolling lists, not at the bottom)

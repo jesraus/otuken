@@ -201,13 +201,22 @@ export function animPeople(v, e, t, gt, dt, ox, oz, riding, rof) {
 function put(v, k, kLeg, riding, dead) {
   const P = v.P, p = v.pose, b = v.bn;
   for (let i = 0; i < N; i++) p[i] += (T[i] - p[i]) * (i < 4 ? kLeg : k);
+  const gp = !!v.gp;
   if (!riding) {
-    P.legL.rotation.x = p[LL]; P.legR.rotation.x = p[LR];
-    const hip = P.legL.position.y, ex = (a, n) => .52 * cos(a) + .48 * cos(a + n), y = (max(ex(p[LL], p[KL]), ex(p[LR], p[KR])) - 1) * hip * (dead ? .8 : 1) + p[UP];
+    if (gp) { P.legL.rotation._x = p[LL]; P.legR.rotation._x = p[LR]; }
+    else { P.legL.rotation.x = p[LL]; P.legR.rotation.x = p[LR]; }
+    const hip = P.legL.position.y;
+    const eL = .52 * cos(p[LL]) + .48 * cos(p[LL] + p[KL]), eR = .52 * cos(p[LR]) + .48 * cos(p[LR] + p[KR]);
+    const y = ((eL > eR ? eL : eR) - 1) * hip * (dead ? .8 : 1) + p[UP];
     v.inner.position.y = y * v.inner.scale.y; P.torso.position.y = v.ty0;
   } else P.torso.position.y = v.ty0 + p[UP];
   const box = !P.gu;   // (the plain box figure, until its model is there, has no elbows or knees: the whole limb goes along)
-  P.armL.rotation.x = box ? p[AL] - p[EL] * .75 : p[AL]; P.armR.rotation.x = box ? p[AR] - p[ER] * .75 : p[AR]; P.torso.rotation.x = p[LEAN]; P.head.rotation.y = p[LOOK] - p[TW] * .75;
+  const aL = box ? p[AL] - p[EL] * .75 : p[AL], aR = box ? p[AR] - p[ER] * .75 : p[AR], hY = p[LOOK] - p[TW] * .75;
+  if (gp) {
+    P.armL.rotation._x = aL; P.armR.rotation._x = aR; P.torso.rotation._x = p[LEAN]; P.head.rotation._y = hY;
+  } else {
+    P.armL.rotation.x = aL; P.armR.rotation.x = aR; P.torso.rotation.x = p[LEAN]; P.head.rotation.y = hY;
+  }
   b[0] = p[KL]; b[1] = p[KR]; b[2] = p[EL]; b[3] = p[ER]; b[4] = p[TW]; b[5] = p[WR];
 }
 

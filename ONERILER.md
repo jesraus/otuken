@@ -16,6 +16,37 @@ Diğerleri:
 - **Köylü işlerini tek yerden dağıt:** "Oduna 8, yiyeceğe 10" gibi sayıyı artı ve eksiyle değiştirmek. Yeni oyuncuyu en çok rahatlatacak şey. İş: orta.
 - **Maç sonu özeti kartı:** Bayrak, puan ve en iyi an tek resimde; indirip paylaşmak için. İş: az.
 
+## Antigravity'nin fikirleri (25 Aralık 2026)
+En iyi üçü:
+1. **Sürekli üretim düğmesi:** Kışlada seçilen birlik, kaynak yettikçe kendiliğinden basılsın. Savaşırken geri dönüp düğmeye basmak gerekmez. İş: az.
+2. **Dizilişi sürükleyerek çizme:** Askerler seçiliyken sağ tuşla çizilen çizgiye dizilsinler; mızrakçı öne, okçu arkaya. İş: orta.
+3. **Ticaret kervanı:** İki pazar arasında altın taşıyan kağnılar. Madenler bitince oyun kilitlenmez, yol kesmek de anlam kazanır. İş: orta.
+
+Diğerleri (hepsi az iş):
+- **Menzil halkası:** Kule, kale ya da mancınık seçilince atış menzili yerde ince halka olarak görünsün.
+- **Onarım nöbeti:** Boştaki köylüler yakındaki yaralı duvar ve kuleyi kendiliğinden onarsın.
+- **Kumandana toplanma:** Kışladan çıkan asker doğrudan kumandanın yanına yürüsün.
+- **Titan töreni uyarısı:** Rakip törene başlayınca davul çalsın, haritada yönü görünsün; bir dakikalık baskın fırsatı olur.
+- **Hızlı yapı çarkı:** Köylü seçiliyken tek tuşla imlecin çevresinde en çok kurulan altı yapı açılsın.
+- **Gözcü ateşi:** Ucuz, silahsız kule; düşman yaklaşınca duman kaldırsın.
+- **Açılış yolu:** Maç başında seçilen kısa hedef listesi, yeni oyuncu ilk üç dakikada kaybolmasın.
+
+## Hileye karşı plan (25 Aralık 2026, Claude)
+**Şu an çalışan korumalar**
+- Kaynak, can, asker hilesi: Her bilgisayar maçı kendisi hesaplar ve durum özetleri sürekli karşılaştırılır. Birinin durumu ayrılırsa çoğunluğa bakılıp ayrılan oyuncu bulunur, kayda geçer.
+- Başkasının adıyla girme: Kimliği Google doğrular, bileti oyun sunucusu imzalar. Puan defteri de imzalıdır, elle değiştirilemez.
+- Puan kasma: Aynı cihaz ya da aynı ağ, 5 dakikadan kısa maç, aynı iki kişinin günde ikiden çok maçı puan vermez. Rank 10 maç ve 3 günden sonra açılır.
+- Kural çiğneyen hesap yasaklanabilir.
+
+**Sırayla eklenecekler**
+1. Maç kaydı: Yalnız emirler saklanır (küçük dosya). Şikâyet gelen maç baştan izlenir. Aşağıdaki iki maddenin de temeli. İş: orta.
+2. "Şikâyet et" düğmesi: Maç sonunda, maç kaydıyla birlikte gider. İş: az.
+3. Sık ayrılan hesap: Üç maçta üst üste durumu ayrılan hesap otomatik olarak puansız maçlara alınır, sen karar verene kadar yasaklanmaz. İş: az.
+4. İki kişilik maçta itiraz: İki sonuç farklıysa kimin haklı olduğu maç kaydı sunucuda yeniden oynatılarak bulunur. İş: orta-çok, sunucuya yük bindirir; ücretsiz sunucuda yalnız itirazda çalışmalı.
+
+**Tam engellenemeyen**
+- Sisin arkasını görme: Maç her bilgisayarda hesaplandığı için bilgi orada durur. Tam çözümü maçı sunucuda hesaplamaktır, bu da ücretli ve güçlü sunucu ister. Şimdilik kayıt izleyip göremeyeceği yere sürekli isabetli giden oyuncuyu bulmak yeterli.
+
 ## Ad önerileri
 1. **Ötüken: Zincirlenmiş Dev** (karşılama ekranına en çok yakışan)
 2. Ötüken: Kutlu Sancak
