@@ -3870,6 +3870,7 @@ export class EntityView {
       const ms = [];
       u.root.traverse(o => { if (o.isMesh && o.userData && o.userData.glb) ms.push(o); });
       const wakeSet = new Set(u.P.wakeR || []);
+      for (const w of [u.P.foam, u.P.wake, ...(u.P.fishR || [])]) if (w && w.isMesh) wakeSet.add(w);
       for (const w of wakeSet) if (w && w.isMesh) ms.push(w);
       if (ms.length) {
         v.slots = [];
@@ -3879,10 +3880,7 @@ export class EntityView {
           const p = new THREE.Object3D();
           p.position.copy(o.position); p.rotation.copy(o.rotation); p.scale.copy(o.scale); p.visible = o.visible;
           par.remove(o); par.add(p);
-          if (wakeSet.has(o)) {
-            const wi = u.P.wakeR.indexOf(o);
-            if (wi >= 0) u.P.wakeR[wi] = p;
-          }
+          for (const k in u.P) { const q = u.P[k]; if (q === o) u.P[k] = p; else if (Array.isArray(q)) { const i = q.indexOf(o); if (i >= 0) q[i] = p; } }   // (what the animation moves is the slot's node)
           v.slots.push({ p, g: o.geometry, m: o.material, k: o.geometry.uuid + '|' + o.material.uuid, cast: !!o.castShadow, recv: !!o.receiveShadow, order: o.renderOrder || 0 });
         }
         u.root.matrixWorldAutoUpdate = false;

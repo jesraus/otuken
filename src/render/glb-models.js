@@ -625,7 +625,7 @@ function look(key, color) {
         tex.flipY = base.flipY; tex.colorSpace = THREE.SRGBColorSpace;
       }
       if (tex && tex.anisotropy < 8) { tex.anisotropy = 8; tex.needsUpdate = true; }
-      m = fowMat(new THREE.MeshStandardMaterial({ map: tex, roughness: .9, metalness: 0 }));
+      m = fowMat(new THREE.MeshStandardMaterial({ map: tex, roughness: .9, metalness: 0, vertexColors: !!base.geo.attributes.color }));   // (the ships carry their own soft shade in the corners)
       if (base.geo.attributes.sal) fxSal(m);
       MATS.set(k, m);
     }
@@ -757,7 +757,7 @@ export function addCrest(parent, civ, era, x, y, z, h, lean = 0) {
 // ---------- ships and docks ----------
 // the ships and the harbour, laid by hand (tools/make-ships.py, make-houses.py): one file each, loaded the first time one is drawn;
 // until then the procedural model is drawn and the view rebuilds it once the file is in (glbVersion()). Ships look to +z, y = 0 is the water.
-const SHIPS = ['fishboat', 'transport', 'galley', 'galleon', 'ironclad'], SHIP_SIDE = 7;   // (order and size of the meshes ev7_0 .. ev7_4)
+const SHIPS = ['fishboat', 'transport', 'galley', 'galleon', 'ironclad', 'galley+', 'ironclad+', 'er', 'net'], SHIP_SIDE = 7;   // (order and size of the meshes ev7_0 .. ev7_8; +: its oars and rowers, a mesh of their own; er: a soldier aboard, net: the cast net)
 let seaStarted = false;
 export function loadSea() {
   if (seaStarted || !enabled()) return;
@@ -767,18 +767,25 @@ export function loadSea() {
   loadGlb('yapi/gemi.glb', (gltf) => {
     let base = null, i = 0;
     const next = () => {
-      if (i >= SHIPS.length) return; const n = i++, key = 's|' + SHIPS[n];
+      if (i >= SHIPS.length) return; const n = (i++ + 5) % SHIPS.length, key = 's|' + SHIPS[n];   // (the oars first: a ship is built with them)
       prepLater(() => { try { prepare(gltf.scene, false, key, (r) => { if (r) { r.sk = 'yapi|gemi'; if (!base) base = r; r.geo.computeBoundingBox(); GEO.set(key, r); version++; queueWarm(key, r); } next(); }, ownMesh(gltf.scene, n), base); } catch (err) { console.warn('[glb] ship prepare failed', SHIPS[n], err); next(); } });
     };
     next();
   }, (err) => console.warn('[glb] ships load failed', err && err.message));
+}
+export function addShipPart(parent, name, color, x, y, z, turn = 0) {   // a soldier aboard, the cast net
+  const key = 's|' + name; if (!GEO.has(key)) return null;
+  const L = look(key, color), m = new THREE.Mesh(L.geo, L.mat); m.scale.setScalar(SHIP_SIDE); m.position.set(x, y, z); m.rotation.y = turn;
+  m.castShadow = m.receiveShadow = true; m.userData.glb = true; parent.add(m); return m;
 }
 // a ship at its own size; returns [mesh, height of its top over the water] (null: not loaded)
 export function addShip(parent, type, color) {
   const key = 's|' + type; if (!GEO.has(key)) return null;
   const L = look(key, color), m = new THREE.Mesh(L.geo, L.mat); m.scale.setScalar(SHIP_SIDE);
   m.castShadow = true; m.receiveShadow = true; m.userData.glb = true; parent.add(m);
-  return [m, L.geo.boundingBox.max.y * SHIP_SIDE];
+  let row = null;
+  if (GEO.has(key + '+')) { const R = look(key + '+', color); row = new THREE.Mesh(R.geo, R.mat); row.scale.setScalar(SHIP_SIDE); row.receiveShadow = true; row.userData.glb = true; parent.add(row); }
+  return [m, L.geo.boundingBox.max.y * SHIP_SIDE, row];
 }
 // the harbour: one file (yapi/dock.glb) with a mesh for every age, its pier to +z
 function loadDock() {

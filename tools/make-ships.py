@@ -1,7 +1,7 @@
 # Ötüken - the ships laid by hand, with the shapes and pieces of make-houses.py.
 #   python tools/make-ships.py <root dir of the drawings> <out dir>            (numpy + Pillow)
 # Writes <out>/gemi.glb: one picture and one mesh per ship (ev7_0 .. ev7_4: fishing boat, transport, galley, galleon,
-# dragon ship; src/render/glb-models.js loadSea). Units are tiles, the water is y = 0, the bow looks to +z.
+# dragon ship; ev7_5, ev7_6: the oars and rowers of the galley and the dragon ship, which the game moves; src/render/glb-models.js loadSea). Units are tiles, the water is y = 0, the bow looks to +z.
 import importlib.util, os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -34,39 +34,6 @@ def netting(A, name, w=120, h=110, n=9):   # a knotted net, folded on itself so 
         for i in range(-n * 2, n * 3): D_.line([(i * s + o, 0), (i * s + o + h * k, h * k)], fill=c, width=t); D_.line([(i * s + o, h * k), (i * s + o + h * k, 0)], fill=c, width=t)
     A.items.append((name, im.resize((w, h), Image.LANCZOS)))
 
-class Hull:      # t -1 stern .. 1 bow; w(t) half width, s(t) sheer, k(t) keel
-    def __init__(h, m, L, W, H, K, out, deck='kalas', dk=.3, up=(.5, .5), full=(2.6, 3.4), n=14, rail='kalas', wale=None, inn=None):
-        h.m, h.L, h.W, h.dk = m, L, W, dk; z = lambda t: t * L / 2
-        h.w = w = lambda t: W * max(.0, 1 - abs(t) ** (full[1] if t < 0 else full[0])) ** .8 + .05; h.s = s = lambda t: H + (up[0] if t < 0 else up[1]) * abs(t) ** 2.6; k = lambda t: -K + (K + .12) * abs(t) ** 5
-        T = [-1 + 2 * i / n for i in range(n + 1)]; T = [np.sign(t) * abs(t) ** .85 for t in T]; inn = inn or out
-        P = lambda t: [(w(t), s(t), z(t)), (w(t) * 1.0, s(t) * .52 + .02, z(t) * .985), (w(t) * .84, .0 * s(t) + .02 + .16 * abs(t) ** 4, z(t) * .955), (.0, k(t), z(t) * .9)]; h.z = z
-        for i, (a, b) in enumerate(zip(T, T[1:])):
-            A_, B = P(a), P(b); u0, u1 = (.0, .5) if i % 2 == 0 else (.5, 1.)
-            for sd in (1, -1):
-                f = lambda p, o=0.: (sd * (p[0] + o), p[1], p[2]); Q = lambda q, name, v0, v1: m.quad(q if sd > 0 else [q[1], q[0], q[3], q[2]], name, [(u1, v0), (u0, v0), (u0, v1), (u1, v1)] if sd > 0 else [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
-                for j in range(3): Q([f(B[j]), f(A_[j]), f(A_[j + 1], (.035, .025, 0)[j]), f(B[j + 1], (.035, .025, 0)[j])], out, j / 3, (j + 1) / 3)       # (each strake laps over the next one)
-                ia, ib = (max(0, A_[0][0] - .09), A_[0][1], A_[0][2] * .985), (max(0, B[0][0] - .09), B[0][1], B[0][2] * .985); da, db = (max(0, w(a) * .93 - .09), dk, ia[2]), (max(0, w(b) * .93 - .09), dk, ib[2])
-                Q([f(ia), f(ib), f(db), f(da)], inn, .1, .6)       # the inner side, then the rail
-                e = .05; Q([f(B[0], e), f(A_[0], e), (sd * (A_[0][0] + e), A_[0][1] - .1, A_[0][2]), (sd * (B[0][0] + e), B[0][1] - .1, B[0][2])], rail, .1, .45); Q([f(ib, -.03), f(ia, -.03), f(A_[0], e), f(B[0], e)], rail, .5, .95); Q([f(ia, -.03), f(ib, -.03), (sd * max(0, ib[0] - .03), ib[1] - .1, ib[2]), (sd * max(0, ia[0] - .03), ia[1] - .1, ia[2])], rail, .1, .4)
-                if wale: y0, y1 = wale[1:]; g = lambda t, y, o: (sd * (w(t) + o), s(t) * y + .02, z(t) * .99); Q([g(b, y1, .012), g(a, y1, .012), g(a, y1 - .03, .06), g(b, y1 - .03, .06)], wale[0], 0, .2); Q([g(b, y1 - .03, .06), g(a, y1 - .03, .06), g(a, y0, .05), g(b, y0, .05)], wale[0], .2, 1)
-            xa, xb = max(0, w(a) * .93 - .09), max(0, w(b) * .93 - .09); m.quad([(-xa, dk, z(a) * .985), (xa, dk, z(a) * .985), (xb, dk, z(b) * .985), (-xb, dk, z(b) * .985)], deck, [(u0, 0), (u0, 1), (u1, 1), (u1, 0)])
-    def post(h, end, top, lean, r, name, curl=0.):   # the stem or the stern post, curving up from the keel
-        z0 = h.z(end); q = np.linspace(0, 1, 6); y0 = -.12; Y = y0 + (h.s(end) + top - y0) * q; Z = z0 * .93 + end * (lean * q ** 1.6 + .07 * h.L / 2 * q) - end * curl * np.clip(q - .7, 0, 1) ** 1.5 * 6; P = [(0, y, z) for y, z in zip(Y, Z)]
-        for i, (a, b) in enumerate(zip(P, P[1:])): pole(h.m, a, b, r * (1 - .1 * i), name, 5, r1=r * (1 - .1 * (i + 1)), along='u', caps='b' if i == 4 else '', cap='kesit' if i == 4 else None)
-        return P[-1]
-    def shields(h, t0, t1, n, r, name='kalkan2', y=.02):
-        for t in np.linspace(t0, t1, n):
-            for sd in (1, -1): c = np.array((sd * (h.w(t) + .1), h.s(t) - r * .35 + y, h.z(t))); disc(h.m, tuple(c), (sd, .12, 0), r, name, 9, .5); pole(h.m, tuple(c - (sd * .06, 0, 0)), tuple(c), r, 'kenar', 9, turn0=.5); lathe_x(h.m, *sorted((c[0], c[0] + sd * .07)), c[1], c[2], r * .24, 'altinr') if 0 else pole(h.m, tuple(c), tuple(c + (sd * .07, 0, 0)), r * .26, 'altinr', 6, caps='b' if sd else '', cap='altinr', r1=r * .12)
-    def oars(h, t0, t1, n, L=2.0, name='kurek'):
-        for t in np.linspace(t0, t1, n):
-            for sd in (1, -1):
-                a = np.array((sd * (h.w(t) - .12), h.s(t) + .1, h.z(t) + .12)); b = np.array((sd * (h.w(t) + L * .82), -.1, h.z(t) - .5)); pole(h.m, tuple(a), tuple(b), .032, name, 4); d = (b - a) / np.linalg.norm(b - a); e = b + d * .5; n_ = np.array((0, .02, .11)); q = [tuple(b + n_), tuple(e + n_), tuple(e - n_), tuple(b - n_)]; h.m.quad(q, name)
-def yelken(m, z, y0, y1, w, name, deep=.42, mast=(0, 0), r=.075, foot=1., wood_='kalas', x=0., wind=.15):   # the mast, its yard and a square sail full of wind, its lower corners held by ropes
-    pole(m, (x, mast[0], z), (x, mast[1], z), r, wood_, 6, r1=r * .7, caps='b', cap='kesit'); pole(m, (x - w * .55, y1, z + .1), (x + w * .55, y1, z + .1), r * .62, wood_, 5, caps='ab', cap='kesit', along='u'); lathe(m, x, z, [(.0, mast[1] + .26), (.07, mast[1] + .14), (.03, mast[1] + .02), (.08, mast[1] - .02)], 6, 'altinr', lambda i, j, e: ((i % 2 + e) / 2, j / 3))
-    P = lambda u, v: (x + (u - .5) * w * (1 - .1 * np.sin(np.pi * v) + (foot - 1) * v), y1 + (y0 - y1) * (v - .05 * np.sin(np.pi * u) * v), z + .14 + deep * np.sin(np.pi * min(1, v * .86 + .02)) * (1 - (2 * u - 1) ** 2 * .72)); nu, nv = 5, 5; old = m.w; m.w = lambda p: wind * min(1., max(0., (y1 - p[1]) / (y1 - y0)) * 1.5)
-    for i in range(nu):
-        for j in range(nv): q = [P(i / nu, j / nv), P((i + 1) / nu, j / nv), P((i + 1) / nu, (j + 1) / nv), P(i / nu, (j + 1) / nv)]; t = [(i / nu, j / nv), ((i + 1) / nu, j / nv), ((i + 1) / nu, (j + 1) / nv), (i / nu, (j + 1) / nv)]; m.quad(q, name, t)      # (one face; save() gives a sheet that shows both sides its second one)
-    m.w = old; return [P(0, 1), P(1, 1)]
 def ip(m, a, b, r=.018): pole(m, tuple(a), tuple(b), r, 'halat', 3)
 def flandra(m, x, y, z, L, h, name='mavi', d=-1):   # a long pennant with two tails
     old = m.w; m.w = lambda p: .2 * min(1., abs(p[2] - z) / L); n = 4; e = lambda t: h * (1 - .45 * t)
@@ -75,8 +42,103 @@ def flandra(m, x, y, z, L, h, name='mavi', d=-1):   # a long pennant with two ta
         if i == n - 1: q = [q[0], q[1], (x, y - e(a) / 2 - .05 * a, z + d * L * a), (x, y - e(a) / 2 - .05 * a, z + d * L * a)]; r_ = [(x, y - e(a) / 2 - .05 * a, z + d * L * a), (x, y - e(b) - .05 * b, z + d * L * b), (x, y - e(a) - .05 * a, z + d * L * a)]; m.tri(q[:3], name, t[:3]); m.tri(r_, name, [(a, .5), (b, 1), (a, 1)]); break
         m.quad(q, name, t)
     m.w = old
-def dumen(m, h, t=-.86, name='kalas'):   # the steering oar at the stern
-    a = (h.w(t) + .12, h.s(t) + .5, h.z(t) - .1); b = (h.w(t) + .3, -.35, h.z(t) - .55); pole(m, a, b, .05, name, 4); q = [(b[0], .35, b[2] + .24), (b[0], .35, b[2] - .16), (b[0], -.4, b[2] - .26), (b[0], -.4, b[2] + .16)]; m.quad(q, name)
+class Hull:      # t -1 stern .. 1 bow; w(t) half width at the rail, s(t) the rail's height, D depth under water; rake: how much shorter the ends are at the keel
+    """A clinker-built hull: bent strakes lapping over each other, a rail, ribs inside, decks at one or more heights that follow its shape."""
+    def __init__(h, m, L, W, s, D, wood_, decks, paint=(), fine=(2.4, 2.8), blunt=(.72, .72), rake=(.80, .84), N=20, J=6, inn=None, floor='guverte', ribs=1, rail='kenar'):
+        h.m, h.L, h.D, h.s, h.decks = m, L, D, s, decks; inn = inn or wood_; pw = lambda t, i: max(0., 1 - abs(t) ** fine[i]) ** blunt[i]
+        h.w = lambda t: W * pw(t, 0 if t < 0 else 1); top = max(s(-1), s(1))
+        h.y = lambda t, q: -D * (1 - abs(t) ** 6) * (1 - q) + s(t) * q - .30 * abs(t) ** 6 * (1 - q)
+        h.k = lambda y, e: rake[0 if e < 0 else 1] + (1 - rake[0 if e < 0 else 1]) * np.clip((y + D) / (top + D), 0, 1) ** .62
+        h.x = lambda t, q: h.w(t) * (1 - (1 - q) ** 2.6) ** .75
+        h.p = lambda t, q, o=0.: np.array((h.x(t, q) + o, h.y(t, q), t * L / 2 * h.k(h.y(t, q), t)))
+        h.z = lambda t: h.p(t, 1)[2]; h.at = lambda t, y: min(1., max(0., (y - h.y(t, 0)) / (h.y(t, 1) - h.y(t, 0)))); h.half = lambda t, y: h.x(t, h.at(t, y))
+        T = [np.sin(np.pi / 2 * (-1 + 2 * i / N)) * .55 + (-1 + 2 * i / N) * .45 for i in range(N + 1)]; q0 = max(.1, h.at(0, -.22)); Q = [q0 + (1 - q0) * j / J for j in range(J + 1)]; paint = dict(paint)
+        mir = lambda p, sd: (sd * p[0], p[1], p[2])
+        def strip(A_, B, a, b, sd, name, uv): c = [mir(p, sd) for p in (B, A_, a, b)]; (u0, v0, u1, v1) = uv; m.quad(c if sd > 0 else [c[1], c[0], c[3], c[2]], name, [(u1, v0), (u0, v0), (u0, v1), (u1, v1)] if sd > 0 else [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+        for i, (a, b) in enumerate(zip(T, T[1:])):
+            u = (i % 3) / 3, (i % 3 + 1) / 3
+            for sd in (1, -1):
+                for j in range(J):       # each strake stands out a little at its lower edge, over the one below
+                    n = paint.get(J - 1 - j, wood_); o = lambda t: (.034 if j else 0.) * (1 - abs(t) ** 7); V = (j % 6) / 6
+                    strip(h.p(a, Q[j + 1]), h.p(b, Q[j + 1]), h.p(a, Q[j], o(a)), h.p(b, Q[j], o(b)), sd, n, (u[0], V + .012, u[1], V + .155) if n == wood_ else (u[0], .1, u[1], .9))
+                ya, yb = [max(y for t0, t1, y in decks if t0 - 1e-6 <= (a + b) / 2 <= t1 + 1e-6)] * 2; th = .07
+                ia, ib = h.p(a, 1, -th), h.p(b, 1, -th); da, db = np.array((max(0, h.half(a, ya) - th), ya, a * L / 2 * h.k(ya, a))), np.array((max(0, h.half(b, yb) - th), yb, b * L / 2 * h.k(yb, b)))
+                ia[0], ib[0] = max(0, ia[0]), max(0, ib[0]); strip(ib, ia, db, da, sd, inn, (u[0], .02, u[1], .48))      # the inner side
+                r0, r1 = .045, .075; A0, B0 = h.p(a, 1), h.p(b, 1); up = lambda p, o, y: np.array((max(0, p[0] + o), p[1] + y, p[2]))      # the rail
+                strip(up(A0, r0, .05), up(B0, r0, .05), up(A0, r0, -.07), up(B0, r0, -.07), sd, rail, (u[0], .1, u[1], .5)); strip(up(A0, -r1, .05), up(B0, -r1, .05), up(A0, r0, .05), up(B0, r0, .05), sd, rail, (u[0], .5, u[1], .95)); strip(up(B0, -r1, .05), up(A0, -r1, .05), up(B0, -r1, -.05), up(A0, -r1, -.05), sd, rail, (u[0], .1, u[1], .5))
+                if ribs and 1 < i < N - 1 and i % 2 == 0 and da[0] > .15: q = np.array((-.05, 0, 0)); e = np.array((0, 0, .045)); c = [ia + q - e, ia + q + e, da + q * .6 + e, da + q * .6 - e]; c = [mir(p, sd) for p in c]; m.quad(c, inn, [(0, .5), (0, .7), (1, .7), (1, .5)])
+            zb = lambda t, y: t * L / 2 * h.k(y, t); xa, xb = max(0, h.half(a, ya) - .06), max(0, h.half(b, yb) - .06); m.quad([(-xa, ya, zb(a, ya)), (xa, ya, zb(a, ya)), (xb, yb, zb(b, yb)), (-xb, yb, zb(b, yb))], floor, [((i % 4) / 4, 0), ((i % 4) / 4, 1), ((i % 4 + 1) / 4, 1), ((i % 4 + 1) / 4, 0)])
+        for (a0, a1, ya), (b0, b1, yb) in zip(decks, decks[1:]):      # the wall between two decks
+            t = min(T, key=lambda q: abs(q - a1)); lo, hi = sorted((ya, yb)); z = zb(t, hi); x0, x1 = h.half(t, lo) - .06, h.half(t, hi) - .06; m.quad([(-x1, hi, z), (x1, hi, z), (x0, lo, z), (-x0, lo, z)], inn, [(0, 0), (1, 0), (1, 1), (0, 1)]); beam(m, -x1, x1, hi - .06, hi + .03, z - .05, z + .06, rail, skip='')
+        h.T = T
+    def stem(h, e, r, name, over=()):   # the curved timber the strakes end in; over: how it goes on above the rail [(y, z beyond the end)]
+        y1 = h.s(e); P = [np.array((0, y, e * h.L / 2 * h.k(y, e))) for y in np.linspace(-.25, y1, 5)] + [np.array((0, y1 + y, e * (h.L / 2 + z))) for y, z in over]; n = len(P) - 1
+        for i, (a, b) in enumerate(zip(P, P[1:])): d = (b - a) / np.linalg.norm(b - a) * .012; pole(h.m, a - d, b + d, r * (1.12 - .3 * i / n), name, 5, r1=r * (1.12 - .3 * (i + 1) / n), along='u', caps='b' if i == n - 1 else '', cap='kesit' if i == n - 1 else None)
+        return P[-1]
+    def shields(h, t0, t1, n, r, name='kalkan2', y=.0):
+        for t in np.linspace(t0, t1, n):
+            for sd in (1, -1): c = np.array((sd * (h.w(t) + .09), h.s(t) - r * .3 + y, h.z(t))); disc(h.m, tuple(c), (sd, .16, 0), r, name, 9, .5); pole(h.m, tuple(c - (sd * .05, 0, 0)), tuple(c), r, 'kenar', 9, turn0=.5); pole(h.m, tuple(c), tuple(c + (sd * .06, .01, 0)), r * .26, 'altinr', 6, caps='b', cap='altinr', r1=r * .12)
+
+def man(m, x, y, z, face=0., k=1., coat='mavi', hat='keceham', sit=0, hands=None):   # a sailor: felt cap, belted coat; face: turns; hands: the two places he holds
+    c, s_ = np.cos(face * 2 * np.pi), np.sin(face * 2 * np.pi); W = lambda a, b, d: (x + (a * c + d * s_) * k, y + b * k, z + (-a * s_ + d * c) * k); b0 = .18 if sit else .40; lean = .06 if sit else .02
+    pole(m, W(0, b0 - .14, 0), W(0, b0 + .02, 0), .15 * k, coat, 6, r1=.115 * k); pole(m, W(0, b0 + .02, 0), W(0, b0 + .34, lean), .115 * k, coat, 6, r1=.13 * k, caps='b', cap=coat); pole(m, W(0, b0 - .01, 0), W(0, b0 + .05, .003), .127 * k, 'kapi', 6)
+    q = W(0, b0 + .45, lean + .02); ball(m, *q, .088 * k, 'ten', 6, 3); a, b = W(0, b0 + .47, lean + .012), W(0, b0 + .66, lean - .03); pole(m, a, b, .102 * k, hat, 6, r1=.012 * k); pole(m, W(0, b0 + .455, lean + .014), W(0, b0 + .50, lean + .01), .112 * k, 'kapi', 6)
+    for sd in (1, -1):
+        h_ = hands[0 if sd > 0 else 1] if hands else W(sd * .2, b0 + .08, .1); sh = W(sd * .13, b0 + .29, lean); e = (np.array(sh) + np.array(h_)) / 2 + np.array(W(sd * .05, -.05, -.02)) - np.array((x, y, z)); pole(m, sh, e, .046 * k, coat, 4); pole(m, e, h_, .04 * k, coat, 4, r1=.034 * k)
+        if sit: pole(m, W(sd * .07, b0 - .08, .02), W(sd * .09, b0 - .06, .27), .062 * k, 'koyug', 4); pole(m, W(sd * .09, b0 - .06, .27), W(sd * .09, b0 - .3, .3), .055 * k, 'kapi', 4)
+        else: pole(m, W(sd * .07, .28, 0), W(sd * .085, .0, .01), .062 * k, 'koyug', 4, r1=.055 * k)
+
+def crewed_oars(m, h, t0, t1, n, L, name='kurek', men=1):   # the two banks of oars and the men on the thwarts: a mesh of its own, the game swings it
+    for i, t in enumerate(np.linspace(t0, t1, n)):
+        for sd in (1, -1):
+            z = h.z(t); x = h.w(t); y = h.s(t) + .02; inb = np.array((sd * (x - .42), y + .12, z + .1)); por = np.array((sd * (x + .02), y + .01, z)); out = np.array((sd * (x + L * .84), -.06, z - .34)); pole(m, inb, por, .028, name, 4); pole(m, por, out, .03, name, 4, r1=.024); d = (out - por) / np.linalg.norm(out - por); e = out + d * .46; w = np.array((0, .02, .085)); m.quad([tuple(out + w * .4), tuple(e + w), tuple(e - w), tuple(out - w * .4)], name)
+            if men: man(m, sd * (x - .42), h.decks[0][2] + .12, z + .34, .5, .92, 'mavi' if (i + (sd > 0)) % 3 else 'ceket', 'keceham' if i % 2 else 'koyug', 1, (tuple(inb + (0, .01, .02)), tuple(inb + (sd * .1, .0, .0))))
+def thwarts(m, h, t0, t1, n): [beam(m, -h.half(t, h.decks[0][2] + .2) + .05, h.half(t, h.decks[0][2] + .2) - .05, h.decks[0][2] + .17, h.decks[0][2] + .23, h.z(t) + .24, h.z(t) + .44, 'acik') for t in np.linspace(t0, t1, n)]
+
+def sail(m, h, z, foot, y0, y1, w0, w1, name, k, deep=.5, r=.085, nu=7, nv=6, wind=.16, wood_='kalas', shroud=(.0, .9), rungs=5, back=None, fore=None, basket=0, pen=1.2):   # the mast with its rigging and a square sail full of wind
+    top = (0, k, z); pole(m, (0, foot, z), (0, foot + (k - foot) * .55, z), r, wood_, 7, r1=r * .86); pole(m, (0, foot + (k - foot) * .55, z), top, r * .86, wood_, 6, r1=r * .6, caps='b', cap='kesit'); [pole(m, (0, y, z), (0, y + .07, z), r * 1.22, 'altinr', 7, caps='b', cap='altinr') for y in (foot + .32, y1 + .12)]; alem(m, 0, k - .02, z, .62)
+    B = lambda s: (s * w1 * .56, y1 - .05 * s * s, z + .11); [pole(m, B(a), B(b), r * .62 * (1 - .28 * abs(a)), wood_, 5, r1=r * .62 * (1 - .28 * abs(b)), along='u', caps='b' if b == 1 else 'a' if a == -1 else '', cap='kesit') for a, b in ((-1, -.34), (-.34, .34), (.34, 1))]      # the yard, bent a little by the pull
+    P = lambda u, v: ((u - .5) * ((w1 + (w0 - w1) * v) * (1 - .055 * np.sin(np.pi * v))), y1 - .03 - .05 * (2 * u - 1) ** 2 + (y0 - y1) * (v - .075 * np.sin(np.pi * u) * v ** 3), z + .15 + deep * (np.sin(np.pi * min(1, .06 + v * .80)) ** .8) * (1 - .82 * (2 * u - 1) ** 4 - .1 * (2 * u - 1) ** 2))
+    old = m.w; m.w = lambda p: wind * min(1., max(0., (y1 - p[1]) / (y1 - y0)) * 1.4)
+    for i in range(nu):
+        for j in range(nv): m.quad([P(i / nu, j / nv), P((i + 1) / nu, j / nv), P((i + 1) / nu, (j + 1) / nv), P(i / nu, (j + 1) / nv)], name, [(i / nu, j / nv), ((i + 1) / nu, j / nv), ((i + 1) / nu, (j + 1) / nv), (i / nu, (j + 1) / nv)])
+    m.w = old; [ip(m, (0, k - .12, z), (s * w1 * .53, y1 + .02, z + .1), .014) for s in (1, -1)]; [pole(m, (u, y1 + .045, z + .13), (u, y1 - .10, z + .15), .05, 'halat', 4) for u in np.linspace(-.44, .44, 5) * w1]      # lifts, and the lashings of the sail
+    tz = lambda zz: min(np.linspace(-.97, .97, 98), key=lambda t: abs(h.z(t) - zz)); hd = np.array((0, y1 + .22, z))
+    for s in (1, -1):
+        F = [np.array((s * (h.w(tz(z - q)) + .02), h.s(tz(z - q)) + .03, z - q)) for q in np.linspace(*shroud, 3)]; [ip(m, f, hd, .017) for f in F]
+        for a in np.linspace(.12, .66, rungs): p = [f + (hd - f) * a for f in (F[0], F[2])]; ip(m, *p, .011)
+        t = tz(z - 1.5); ip(m, P(.5 + s * .5, 1), (s * h.w(t), h.s(t) + .04, h.z(t)), .013)
+    if fore is not None: ip(m, (0, k - .1, z), fore, .016)
+    if back is not None: ip(m, (0, k - .1, z), back, .016)
+    if basket: y = y1 + .5; lathe(m, 0, z, [(.33, y + .34), (.30, y + .30), (.21, y)], 9, 'sepet', lambda i, j, e: ((i % 3 + e) / 3, (0, .1, 1)[j])); disc(m, (0, y + .2, z), (0, 1, 0), .28, 'koyu', 9)
+    flandra(m, 0, k - .03, z - .05, pen, .3)
+def dumen(m, h, t=-.80, side=1, name='kalas', L=1.0):   # the steering oar on the quarter, its tiller inboard; gives back where the helmsman holds it
+    a = np.array((side * (h.w(t) + .1), h.s(t) + .42, h.z(t) + .12)); b = np.array((side * (h.w(t) + .2), -.1, h.z(t) - .5)); pole(m, a, b, .05, name, 5, caps='a', cap='kesit'); d = (b - a) / np.linalg.norm(b - a); q = lambda y, w: tuple(b + d * y + np.array((0, .05, .2)) * w); m.quad([q(-.25, .5), q(.35, 1), q(.35, -1), q(-.25, -.5)], name); pole(m, a - d * .04, a + np.array((-side * .42, .04, .02)), .028, name, 4, caps='b'); e = (h.w(t) + .05, h.s(t) + .06, h.z(t) - .02); lathe_ring = pole(m, (side * (e[0] - .04), e[1], e[2]), (side * (e[0] + .1), e[1], e[2]), .075, 'halat', 6, caps='ab'); return a + np.array((-side * .4, .04, .02))
+def railing(m, h, t0, t1, H, n, name='kalas'):   # a light rail on posts along both sides
+    T = np.linspace(t0, t1, n)
+    for s in (1, -1):
+        Q = [np.array((s * (h.w(t) - .02), h.s(t) + .04, h.z(t))) for t in T]; [pole(m, q, q + (0, H, 0), .028, name, 4) for q in Q]; [pole(m, a + (0, H, 0), b + (0, H, 0), .034, name, 4, along='u') for a, b in zip(Q, Q[1:])]
+    return [(h.w(t0), h.s(t0) + H, h.z(t0))]
+def tilt(m, h, x, y, z0, z1, rise, name='mavi', n=3, bows=1, post=None):   # a cloth stretched over bent bows
+    X = lambda z: min(x, h.w(min(h.T, key=lambda t: abs(h.z(t) - z))) - .09); A = lambda u, z: (X(z) * np.cos(np.pi * u), y + rise * np.sin(np.pi * u) ** .8); nu = 8; old = m.w; m.w = lambda p: .05
+    for j in range(n):
+        for i in range(nu): u0, u1 = z0 + (z1 - z0) * j / n, z0 + (z1 - z0) * (j + 1) / n; m.quad([(*A((i + 1) / nu, u0), u0), (*A(i / nu, u0), u0), (*A(i / nu, u1), u1), (*A((i + 1) / nu, u1), u1)], name, [((i + 1) / nu, j / n), (i / nu, j / n), (i / nu, (j + 1) / n), ((i + 1) / nu, (j + 1) / n)])
+    m.w = old
+    for z in np.linspace(z0 + .04, z1 - .04, n + 1 if bows else 2):
+        P = [np.array((A(i / 6, z)[0] * .985, A(i / 6, z)[1] - .025, z)) for i in range(7)]; [pole(m, a, b, .024, 'kalas', 4) for a, b in zip(P, P[1:])]
+        if post is not None: [pole(m, (s * X(z) * .985, post, z), (s * X(z) * .985, y, z), .035, 'kalas', 4) for s in (1, -1)]
+
+def shade(m, others=(), dirs=56, cell=.07):   # how much of the sky every corner sees: soft shade under decks, benches and rails (cloth does not count)
+    P = np.array(m.P, np.float32); T = P.reshape(-1, 3, 3); w = np.array(m.S, np.float32).reshape(-1, 3).max(1); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); area = np.linalg.norm(n, axis=1) / 2; n = n / (2 * area[:, None] + 1e-9); O = [T[w == 0]] + [np.array(o.P, np.float32).reshape(-1, 3, 3) for o in others]; g = np.random.default_rng(1); S = []
+    for q in O:
+        a = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) / 2; c = np.maximum(3, (a / (cell * cell) * 3).astype(int)); q = np.repeat(q, c, 0); u, v = g.random((2, len(q), 1)); f = (u + v) > 1; u = np.where(f, 1 - u, u); v = np.where(f, 1 - v, v); S.append(q[:, 0] + (q[:, 1] - q[:, 0]) * u + (q[:, 2] - q[:, 0]) * v)
+    S = np.concatenate(S); N_ = np.repeat(n, 3, 0); C0 = np.repeat(T.mean(1), 3, 0); V = P + (C0 - P) * .12; see = np.zeros(len(P)); tot = np.zeros(len(P))
+    for i in range(dirs):
+        y = (i + .5) / dirs * .97 + .03; a = i * 2.39996; r = np.sqrt(1 - y * y); d = np.array((r * np.cos(a), y, r * np.sin(a))); x = np.cross((0, 0, 1.), d); x /= np.linalg.norm(x); e = np.cross(d, x); B = np.stack([x, e, d], 1); s, v = S @ B, V @ B; lo = np.minimum(s[:, :2].min(0), v[:, :2].min(0)) - cell; ij = ((s[:, :2] - lo) / cell).astype(int); vi = ((v[:, :2] - lo) / cell).astype(int); sh = np.maximum(ij.max(0), vi.max(0)) + 2; M = np.full(sh[0] * sh[1], -99., np.float32); np.maximum.at(M, ij[:, 0] * sh[1] + ij[:, 1], s[:, 2].astype(np.float32))
+        nd = np.abs(N_ @ d) * .8 + .2; free = M[vi[:, 0] * sh[1] + vi[:, 1]] < v[:, 2] + .13; see += free * nd; tot += nd
+    c = see / tot; K = np.round(P / .02).astype(int); K = np.concatenate([K, np.round(N_ * 1.5).astype(int)], 1); _, I = np.unique(K, axis=0, return_inverse=True); I = I.reshape(-1); c = (np.bincount(I, c) / np.bincount(I))[I]      # (corners that meet share their shade)
+    c = .60 + .40 * np.clip((c - .06) / .62, 0, 1) ** .75; low = np.clip((P[:, 1] + .05) / .3, 0, 1); c = c * (.72 + .28 * low); c[np.repeat(w, 3) > 0] = 1.; m.C = c      # (wet and dark at the water)
+
 def yurt(m, x, y, z, r):   # a felt tent with a band in the player's colour
     old = m.w; m.w = lambda p: .05 * np.sin(np.pi * min(1., max(0., (p[1] - y) / (r * 1.35)))); lathe(m, x, z, [(.18 * r, y + 1.32 * r), (.62 * r, y + 1.08 * r), (.98 * r, y + .72 * r)], 12, 'keceham', lambda i, j, e: ((i % 3 + e) / 3, j / 3)); lathe(m, x, z, [(1.0 * r, y + .74 * r), (1.02 * r, y + .54 * r)], 12, 'mavi', lambda i, j, e: ((i % 2 + e) / 2, j)); lathe(m, x, z, [(.98 * r, y + .56 * r), (.96 * r, y)], 12, 'keceham', lambda i, j, e: ((i % 3 + e) / 3, .4 + .6 * j)); m.w = old
     lathe(m, x, z, [(.0, y + 1.36 * r), (.17 * r, y + 1.42 * r), (.22 * r, y + 1.3 * r)], 8, 'kalas', lambda i, j, e: ((i % 2 + e) / 2, j / 2)); w = .27 * r; f = z + .97 * r; beam(m, x - w, x + w, y, y + .52 * r, f - .1, f + .03, 'kapi', skip='bu'); beam(m, x - w * 1.25, x + w * 1.25, y + .52 * r, y + .62 * r, f - .1, f + .07, 'kalas', skip='bu')
@@ -92,56 +154,63 @@ def horn(m, P, r, name='boynuz', n=5): [pole(m, a, b, r * (1 - i / (len(P) - 1))
 
 def ships():
     A = Atlas(SRC, size=(1024, 512)); kit(A); A.items = [i for i in A.items if i[0] in ('kalas', 'tahta', 'kesit', 'keceham', 'sepet', 'altinr', 'demirr', 'koyu', 'odun', 'kabuk')]
-    wood(A, 'acik', (186, 140, 92), 170, 78, 6, 21); wood(A, 'orta', (140, 92, 58), 170, 78, 6, 22); wood(A, 'koyug', (102, 70, 50), 170, 78, 6, 23); wood(A, 'karag', (72, 50, 42), 170, 78, 6, 24); wood(A, 'guverte', (172, 132, 92), 90, 110, 8, 25); A.items[-1] = ('guverte', A.items[-1][1]); wood(A, 'kurek', (164, 122, 80), 40, 20, 1, 26)
-    plain(A, 'mavi', TEAM, 60, 40, 10, 3); plain(A, 'halat', (150, 122, 86), 16, 16, 6, 4); plain(A, 'balik', (150, 168, 176), 30, 30, 14, 6); netting(A, 'ag'); plain(A, 'saman', (206, 170, 92), 40, 40, 26, 7); plain(A, 'kenar', (92, 62, 42), 20, 12, 8, 5); plain(A, 'tunc', (176, 122, 60), 30, 30, 12, 8); plain(A, 'boynuz', (222, 190, 128), 40, 14, 14, 9); plain(A, 'agizi', (120, 34, 30), 20, 20, 8, 2); plain(A, 'dis', (238, 228, 204), 10, 10, 4, 2); plain(A, 'tas', (142, 138, 130), 30, 30, 18, 3)
+    wood(A, 'acik', (186, 140, 92), 170, 78, 6, 21); wood(A, 'orta', (172, 118, 76), 170, 78, 6, 22); wood(A, 'koyug', (144, 98, 66), 170, 78, 6, 23); wood(A, 'karag', (104, 72, 58), 170, 78, 6, 24); wood(A, 'guverte', (172, 132, 92), 90, 110, 8, 25); A.items[-1] = ('guverte', A.items[-1][1]); wood(A, 'kurek', (164, 122, 80), 40, 20, 1, 26)
+    plain(A, 'mavi', TEAM, 60, 40, 10, 3); plain(A, 'ten', (206, 150, 112), 16, 16, 6, 4); plain(A, 'celik', (176, 184, 192), 12, 12, 8, 3); plain(A, 'ceket', (150, 104, 70), 40, 30, 12, 6); plain(A, 'halat', (150, 122, 86), 16, 16, 6, 4); plain(A, 'balik', (150, 168, 176), 30, 30, 14, 6); netting(A, 'ag'); plain(A, 'saman', (206, 170, 92), 40, 40, 26, 7); plain(A, 'kenar', (92, 62, 42), 20, 12, 8, 5); plain(A, 'tunc', (176, 122, 60), 30, 30, 12, 8); plain(A, 'boynuz', (222, 190, 128), 40, 14, 14, 9); plain(A, 'agizi', (120, 34, 30), 20, 20, 8, 2); plain(A, 'dis', (238, 228, 204), 10, 10, 4, 2); plain(A, 'tas', (142, 138, 130), 30, 30, 18, 3)
     CR = (222, 205, 168); RU = (150, 78, 50); sailcloth(A, 'yelkenb', CR, ((.62, .86, TEAM),), 130, 110, 1); sailcloth(A, 'yelkenk', TEAM, ((.0, .1, CR), (.3, .42, CR), (.62, .74, CR), (.92, 1.1, CR)), 170, 150, 2); sailcloth(A, 'yelkeny', CR, ((.1, .15, RU), (.34, .66, TEAM), (.85, .9, RU)), 170, 150, 3); sailcloth(A, 'yelkene', (146, 48, 36), ((.05, .1, (206, 156, 70)), (.9, .95, (206, 156, 70))), 200, 170, 4, serpent)
     scales(A, 'pul', (158, 66, 42), (92, 34, 28)); scales(A, 'pulk', (196, 142, 72), (138, 88, 44), 60, 60, 5)
     def shield(name, a, b, size=64):   # a round shield seen from the front: coloured, an iron rim, rivets
         y, x = np.mgrid[0:size, 0:size] - size / 2 + .5; r = np.hypot(x, y) / (size * .47); t = np.arctan2(y, x); o = np.where((((t / np.pi * 2 + 4.5) % 2) < 1)[..., None], np.array(a, float), np.array(b, float)); o = o * (1.06 - .16 * r[..., None] ** 2); o[r > .82] = (120, 84, 52); o[(r > .86) & (np.abs((t / np.pi * 6 + 12) % 1 - .5) < .14)] = (214, 178, 104); A.items.append((name, Image.fromarray(o.clip(0, 255).astype('uint8'))))
     shield('kalkan2', TEAM, CR); shield('kalkana', (212, 164, 72), (186, 134, 54)); x = np.zeros((70, 60, 3)) + (112, 72, 46); x[:, ::15] = (74, 46, 30); x[8:14] = x[56:62] = (196, 150, 72); A.items.append(('kapi', Image.fromarray(x.astype('uint8')))); im = A.pack(); ev = {}
 
-    # the fishing boat: a pale little boat, one sail, baskets of fish, a net over the side
-    m = ev[0] = Mesh(A); h = Hull(m, 3.6, .6, .42, .3, 'acik', 'guverte', .16, (.3, .42), n=10); h.post(1, .22, .16, .07, 'acik'); h.post(-1, .14, .1, .07, 'acik'); c = yelken(m, .25, 1.05, 2.3, 1.55, 'yelkenb', .3, (.1, 2.62), .055, wind=.05); [ip(m, p, (np.sign(p[0]) * h.w(-.35), h.s(-.35), h.z(-.35))) for p in c]; ip(m, (0, 2.55, .25), (0, h.s(.95), h.z(.95))); ip(m, (0, 2.55, .25), (0, h.s(-.95), h.z(-.95))); flandra(m, 0, 2.6, .2, .7, .2)
-    for t in (-.42, .5): pole(m, (-h.w(t) + .03, .34, h.z(t)), (h.w(t) - .03, .34, h.z(t)), .07, 'kalas', 4, along='u')
-    [kupa(m, x, .16, z, .17, .24, 'sepet', 'balik', 7) for x, z in ((-.24, -1.05), (.2, -1.12), (.0, 1.05))]; halat(m, .22, .16, -.35, .15); h.oars(-.62, -.62, 1, .9)
-    n = 5; T = [-.3 + .5 * i / n for i in range(n + 1)]; R = [(-.26, -.06), (-.05, .09), (.05, .07), (.1, -.12), (.13, -.36)]      # the net laid over the side to dry, its cork floats along the edge
-    P = lambda i, j: (-h.w(T[i]) - R[j][0], h.s(T[i]) + R[j][1] - (.05 * np.sin(np.pi * i / n * 2.) ** 2 if j == 4 else 0), h.z(T[i]))
+
+    # the fishing boat: a pale little boat with one sail, a man at the net, another at the helm, baskets of fish
+    m = ev[0] = Mesh(A); h = Hull(m, 3.6, .66, lambda t: .40 + (.34 if t < 0 else .46) * abs(t) ** 2.4, .3, 'acik', [(-1, 1, .13)], ((0, 'mavi'),), (2.4, 2.2), (.75, .8), N=14, J=4); h.stem(1, .055, 'orta', [(.12, .03), (.26, .1)]); h.stem(-1, .055, 'orta', [(.12, .02)])
+    sail(m, h, .35, .12, 1.05, 2.15, 1.5, 1.35, 'yelkenb', 2.6, .34, .05, 5, 5, .05, shroud=(.1, .5), rungs=0, fore=(0, h.s(1) + .1, h.z(1)), back=(0, h.s(-1) + .06, h.z(-1)), pen=.7); [beam(m, -h.half(t, .32) + .04, h.half(t, .32) - .04, .3, .36, h.z(t) - .1, h.z(t) + .1, 'orta') for t in (-.6, -.12, .55)]
+    e = dumen(m, h, -.72); man(m, .1, .16, -1.12, .02, .86, 'ceket', 'koyug', 1, (tuple(e), (.0, .5, -.9))); man(m, -.12, .13, -.42, -.25, .86, 'mavi', 'keceham', 0, ((-.5, .62, -.35), (-.5, .60, -.62)))
+    [(kupa(m, x, .13, z, .16, .24, 'sepet', 'koyu', 8), [pole(m, (x + .13 * np.cos(a), .34, z + .13 * np.sin(a)), (x - .12 * np.cos(a), .39 + .015 * a, z - .12 * np.sin(a)), .02, 'balik', 5, r1=.048, caps='b', cap='balik') for a in (.3, 1.4, 2.5, 3.9)]) for x, z in ((.26, -.42), (.24, .72), (-.18, .92))]; halat(m, -.2, .13, 1.1, .14); n = 6; T = [-.42 + .5 * i / n for i in range(n + 1)]; R = [(-.24, -.05), (-.04, .08), (.05, .06), (.1, -.13), (.13, -.36)]
+    P = lambda i, j: (-h.w(T[i]) - R[j][0], h.s(T[i]) + R[j][1] - (.05 * np.sin(np.pi * i / n * 2.) ** 2 if j == 4 else 0), h.z(T[i]))      # the net over the side, cork floats along its edge
     for i in range(n):
         for j in range(4): q = [P(a, b) for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]; m.quad(q, 'ag', [(i / n, j / 4), ((i + 1) / n, j / 4), ((i + 1) / n, (j + 1) / 4), (i / n, (j + 1) / 4)])
     for i in range(n + 1): x, y, z = P(i, 4); pole(m, (x - .03, y, z - .05), (x - .03, y, z + .05), .045, 'acik', 5, caps='ab')
 
-    # the transport: broad and low, two felt tents for the men, hay and chests, a mast with its sail rolled up
-    m = ev[1] = Mesh(A); h = Hull(m, 6.0, 1.3, .62, .42, 'orta', 'guverte', .3, (.38, .5), (3., 4.), 12, wale=('kenar', .42, .6)); h.post(1, .3, .22, .11, 'orta'); h.post(-1, .24, .14, .11, 'orta'); yurt(m, 0, .3, -1.62, .82); yurt(m, 0, .3, 1.5, .82); dumen(m, h)
-    pole(m, (0, .3, -.1), (0, 3.3, -.1), .085, 'kalas', 6, r1=.06); alem(m, 0, 3.28, -.1, .6); pole(m, (-1.25, 2.75, 0), (1.25, 2.75, 0), .05, 'kalas', 5, caps='ab', cap='kesit', along='u'); [pole(m, (a, 2.66 - .05 * (a * a < .7), .02), (b, 2.66 - .05 * (b * b < .7), .02), .12, 'keceham', 6, caps='ab', along='u') for a, b in ((-1.15, -.4), (-.4, .4), (.4, 1.15))]; [pole(m, (x - .03, 2.67, .02), (x + .03, 2.67, .02), .14, 'halat', 6, caps='ab') for x in (-.78, 0, .78)]
-    [ip(m, (0, 3.15, -.1), (s * h.w(q), h.s(q), h.z(q))) for s in (1, -1) for q in (-.3, .22)]; flandra(m, 0, 3.24, -.15, 1.2, .32)
-    [(beam(m, x - .26, x + .26, .3, .3 + e, z - .22, z + .22, n, skip='u')) for x, z, e, n in ((-.85, -.35, .42, 'saman'), (-.85, .15, .42, 'saman'), (.85, .1, .36, 'tahta'), (.82, -.42, .3, 'tahta'))]; kupa(m, .45, .3, 2.42, .17, .34, 'kalas'); cuval(m, -.42, .3, 2.45, .2); [pole(m, (s * (h.w(t) - .06), h.s(t), h.z(t)), (s * (h.w(t) - .06), h.s(t) + .42, h.z(t)), .035, 'kalas', 4, caps='b') for s in (1, -1) for t in (-.55, -.18, .18, .55)]; [pole(m, (s * (h.w(a) - .06), h.s(a) + .36, h.z(a)), (s * (h.w(b) - .06), h.s(b) + .36, h.z(b)), .025, 'halat', 3) for s in (1, -1) for a, b in ((-.55, -.18), (-.18, .18), (.18, .55))]
+    # the transport: broad and round, a high stern with the helm, a felt tent and a tilt of cloth for the men, a big plain sail
+    m = ev[1] = Mesh(A); h = Hull(m, 6.0, 1.42, lambda t: .66 + (.62 if t < 0 else .56) * abs(t) ** 2.8, .42, 'orta', [(-1, -.62, .62), (-.62, .7, .28), (.7, 1, .58)], ((0, 'kenar'), (1, 'mavi')), (3.4, 2.9), (.62, .66), (.86, .84), N=20, J=6); f = h.stem(1, .1, 'orta', [(.18, .05), (.4, .18), (.5, .34)]); h.stem(-1, .1, 'orta', [(.2, .04), (.42, .02)])
+    sail(m, h, .25, .28, 1.75, 3.45, 2.7, 2.5, 'yelkenb', 4.0, .52, .1, fore=f, back=(0, h.s(-1) + .4, h.z(-1)), shroud=(.1, .9), pen=1.2); yurt(m, 0, .28, 1.32, .74); tilt(m, h, .86, .78, -1.62, -.42, .56, 'keceham', 4, post=.28)
+    e = dumen(m, h, -.8); man(m, .62, .62, h.z(-.8) - .1, -.05, 1., 'mavi', 'koyug', 0, (tuple(e), tuple(e + (-.2, .02, .0)))); man(m, -.35, .58, 2.35, .0, 1., 'ceket', 'keceham'); [beam(m, x - .24, x + .24, .28, .28 + q, z - .2, z + .2, n, skip='u') for x, z, q, n in ((-1.0, .3, .4, 'tahta'), (-.98, -.12, .3, 'saman'), (1.02, .22, .34, 'saman'))]; kupa(m, 1.0, .28, -.2, .17, .34, 'kalas'); kupa(m, .98, .28, .62, .16, .32, 'kalas'); cuval(m, -1.0, .28, .72, .18); cuval(m, .35, .62, -2.4, .17); h.shields(-.34, .4, 5, .2); railing(m, h, -.92, -.62, .34, 4)
 
-    # the galley: long and lean, a row of oars and shields, the striped sail in the player's colour, a bronze ram
-    m = ev[2] = Mesh(A); h = Hull(m, 6.9, .82, .56, .4, 'orta', 'guverte', .26, (.85, .75), (2.2, 2.8), 14, wale=('mavi', .5, .68)); e = h.post(1, .85, .5, .12, 'orta', .12); f = h.post(-1, 1.0, .42, .12, 'orta', -.16); [lathe(m, 0, p[2], [(0, p[1] + .2), (.13, p[1] + .08), (.05, p[1] - .06)], 6, 'altinr', lambda i, j, e: ((i % 2 + e) / 2, j / 2)) for p in (e, f)]
-    c = yelken(m, .2, 1.5, 3.5, 2.7, 'yelkenk', .55, (.2, 4.0), .08); [ip(m, p, (np.sign(p[0]) * h.w(-.25), h.s(-.25), h.z(-.25))) for p in c]; ip(m, (0, 3.9, .2), (0, h.s(.97), h.z(.97))); ip(m, (0, 3.9, .2), (0, h.s(-.97), h.z(-.97))); flandra(m, 0, 3.95, .14, 1.3, .32)
-    h.oars(-.62, .58, 8, 1.7); h.shields(-.56, .52, 8, .22); dumen(m, h); horn(m, [(0, .06, 3.05), (0, .04, 3.5), (0, .02, 3.95)], .17, 'tunc', 6)
-    [pole(m, (-h.w(t) + .1, .36, h.z(t)), (h.w(t) - .1, .36, h.z(t)), .06, 'kalas', 4, along='u') for t in (-.5, -.32, -.14, .24, .42)]; x = h.w(-.72) - .08; [pole(m, (s * x, .4, z), (s * x, 1.5, z), .035, 'kalas', 4) for s in (1, -1) for z in (-2.9, -2.1)]; cloth(m, lambda u, v: ((2 * u - 1) * (x + .08), 1.74 - .26 * (2 * u - 1) ** 2, -3.0 + 1.02 * v), 4, 2, 'mavi', hem=.12)
+    # the galley: long and lean, two banks of oars, shields on the rail, a striped sail, a bronze ram, both ends curling up
+    sheer = lambda t: .54 + (.92 if t < 0 else .62) * abs(t) ** 3.2; m = ev[2] = Mesh(A); h = Hull(m, 6.8, .86, sheer, .4, 'orta', [(-1, -.66, .5), (-.66, .74, .2), (.74, 1, .5)], ((0, 'kenar'), (1, 'mavi')), (2.5, 2.1), (.74, .8), (.80, .86), N=22, J=6)
+    curl = [(.22, .08), (.5, .1), (.78, .04), (.98, -.12), (1.02, -.3), (.9, -.42), (.76, -.36)]; f = h.stem(1, .1, 'orta', curl); b = h.stem(-1, .1, 'orta', [(y * 1.12, z * 1.1) for y, z in curl]); [ball(m, 0, p[1], p[2], .085, 'altinr', 7, 4) for p in (f, b)]
+    sail(m, h, .35, .2, 1.6, 3.45, 2.7, 2.5, 'yelkenk', 4.0, .55, .09, fore=(0, h.s(1) + .4, h.z(1)), back=(0, h.s(-1) + .4, h.z(-1)), pen=1.4); horn(m, [(0, .08, 2.9), (0, .05, 3.45), (0, .03, 4.0)], .17, 'tunc', 6); pole(m, (0, .07, 3.12), (0, .06, 3.24), .175, 'altinr', 6)
+    h.shields(-.52, .54, 8, .21); thwarts(m, h, -.5, .52, 8); e = dumen(m, h, -.76); man(m, .28, .5, h.z(-.76) - .06, -.04, 1., 'mavi', 'koyug', 0, (tuple(e), tuple(e + (-.18, .03, 0)))); tilt(m, h, .56, 1.42, -3.05, -2.3, .42, 'mavi', 2, post=.6); man(m, .0, .5, 2.72, .0, 1., 'ceket', 'koyug'); K1 = ev[5] = Mesh(A); crewed_oars(K1, h, -.5, .52, 8, 1.7)
 
-    # the galleon: tall dark hull, two masts, a castle at the stern under its tent, an engine on the deck
-    m = ev[3] = Mesh(A); h = Hull(m, 8.4, 1.12, 1.0, .5, 'koyug', 'guverte', .62, (.75, .7), (2.4, 3.6), 14, wale=('tunc', .3, .37)); h.post(1, .7, .55, .16, 'koyug', .1); h.post(-1, .5, .2, .15, 'koyug')
-    for z, y1, w, k in ((1.9, 4.0, 2.9, 4.5), (-.75, 4.5, 3.3, 5.1)): c = yelken(m, z, y1 - 2.15, y1, w, 'yelkeny', .55, (.5, k), .1); [ip(m, p, (np.sign(p[0]) * h.w((z - 1.1) / 4.2), h.s((z - 1.1) / 4.2), z - 1.1)) for p in c]; flandra(m, 0, k - .04, z - .06, 1.3, .34); [ip(m, (0, k - .2, z), (s * h.w(z / 4.2 - .1), h.s(z / 4.2 - .1), z - .42)) for s in (1, -1)]
-    ip(m, (0, 4.35, 1.9), (0, h.s(.97), h.z(.97))); h.shields(-.38, .62, 8, .24); dumen(m, h, -.9); zc = -2.95; w = .92; y = 1.62      # the castle
-    pbox(m, -w, w, .62, y, zc - .75, zc + .75, 'koyug', 1.6, 1.0, skip='u', top='guverte', ttw=1.2, tth=1.4); pbox(m, -w - .08, w + .08, y - .02, y + .1, zc - .83, zc + .83, 'tunc', 2., .2, skip=''); [beam(m, *sorted((s * (w - .02), s * (w + .08))), y + .1, y + .42, zc - .8, zc + .8, 'tahta', skip='u') for s in (1, -1)]; beam(m, -w, w, y + .1, y + .42, zc - .83, zc - .74, 'tahta', skip='u'); beam(m, -.2, .2, .62, 1.4, zc + .74, zc + .79, 'kapi', skip='bu')
-    [pole(m, (s * (w - .06), y + .1, zc + q * .7), (s * (w - .06), y + 1.15, zc + q * .7), .05, 'kalas', 4) for s in (1, -1) for q in (1, -1)]; pole(m, (0, y + 1.66, zc - .95), (0, y + 1.66, zc + .95), .045, 'kalas', 4, caps='ab', cap='kesit', along='u')
-    for s in (1, -1): cloth(m, lambda u, v, s=s: (s * (w + .22) * v, y + 1.72 - .62 * v - .07 * np.sin(np.pi * v), zc + s * (.98 - 1.96 * u)), 3, 3, 'mavi', hem=.1)
-    z = .55; [(pole(m, (s * .34, .62, z + .62), (s * .34, 1.6, z), .055, 'kalas', 4), pole(m, (s * .34, .62, z - .5), (s * .34, 1.6, z), .055, 'kalas', 4)) for s in (1, -1)]; pole(m, (-.42, 1.58, z), (.42, 1.58, z), .06, 'kalas', 5, caps='ab', cap='kesit', along='u'); pole(m, (0, 1.95, z + .5), (0, .95, z - .85), .05, 'kalas', 4, caps='ab'); beam(m, -.2, .2, 1.72, 2.12, z + .42, z + .74, 'tas'); lathe(m, 0, z - .9, [(0, 1.14), (.15, 1.04), (.17, .92), (.0, .82)], 7, 'tas', lambda i, j, e: ((i % 2 + e) / 2, j / 3))
-    [lathe(m, x, z_, [(0, .62 + 2 * r), (r * .8, .62 + 1.6 * r), (r, .62 + r), (r * .7, .62)], 6, 'tas', lambda i, j, e: ((i % 2 + e) / 2, j / 3)) for x, z_, r in ((.62, .1, .13), (.66, .42, .13), (-.64, .2, .13))]; [pole(m, (x, h.s(.75), 3.0), (x * 1.15, h.s(.75) + 1.3, 3.05), .03, 'kurek', 4) for x in ()]
+    # the galleon: a tall hull whose stern rises in a castle of the same strakes, two masts, a thrower on the deck
+    rise = lambda t, a, b: np.clip((a - t) / (a - b), 0, 1) ** 2 * (3 - 2 * np.clip((a - t) / (a - b), 0, 1)); sheer = lambda t: 1.02 + .50 * max(0, t) ** 2.6 + .82 * rise(t, -.44, -.56) + .34 * max(0, -t - .5) ** 1.4 + .34 * rise(-t, -.70, -.80)
+    m = ev[3] = Mesh(A); h = Hull(m, 8.0, 1.24, sheer, .5, 'koyug', [(-1, -.5, 1.52), (-.5, .75, .62), (.75, 1, 1.06)], ((0, 'kenar'), (2, 'tunc')), (4.2, 2.3), (.55, .74), (.88, .82), N=26, J=8); f = h.stem(1, .13, 'koyug', [(.2, .06), (.42, .2), (.55, .42)]); ball(m, 0, f[1], f[2], .12, 'altinr', 7, 4); h.stem(-1, .13, 'koyug', [(.16, .02)])
+    pole(m, (0, h.s(1) - .02, h.z(.9)), (0, h.s(1) + .75, h.z(1) + 1.05), .07, 'kalas', 6, r1=.045, caps='b', cap='kesit'); jib = (0, h.s(1) + .74, h.z(1) + 1.0)
+    sail(m, h, 1.75, .62, 2.05, 4.1, 2.9, 2.7, 'yelkeny', 4.75, .55, .1, fore=jib, shroud=(.1, .9), pen=1.2); sail(m, h, -.95, .62, 2.35, 4.75, 3.3, 3.0, 'yelkeny', 5.5, .6, .115, back=(0, h.s(-1) + .1, h.z(-1)), fore=(0, 2.6, 1.6), basket=1, pen=1.6)
+    h.shields(-.36, .60, 8, .23); railing(m, h, -.98, -.56, .34, 6); railing(m, h, .78, .95, .3, 3); tilt(m, h, .92, 2.62, -3.72, -2.72, .5, 'mavi', 3, post=1.7); e = dumen(m, h, -.86, 1); man(m, .5, 1.52, h.z(-.86) + .1, -.04, 1., 'mavi', 'koyug', 0, (tuple(e), tuple(e + (-.2, .0, 0)))); man(m, -.45, 1.52, -2.4, .0, 1., 'ceket', 'keceham'); man(m, .3, 1.06, 3.2, .0, 1., 'mavi', 'keceham'); man(m, -.62, .62, 1.1, .3, 1., 'ceket', 'koyug'); man(m, .66, .62, -.1, .55, 1., 'mavi', 'keceham')
+    zf = h.z(min(h.T, key=lambda q: abs(q + .5))); beam(m, -.2, .2, .62, 1.36, zf + .0, zf + .07, 'kapi', skip='bu'); [beam(m, s * .62 - .13, s * .62 + .13, .92, 1.2, zf, zf + .06, 'koyu', skip='bu') for s in (1, -1)]; zs = h.z(-1) - .02      # the door, two shutters; a lantern at the stern
+    pole(m, (0, h.s(-1) + .1, zs), (0, h.s(-1) + .55, zs - .12), .03, 'tunc', 4); lathe(m, 0, zs - .12, [(0, h.s(-1) + 1.0), (.12, h.s(-1) + .86), (.1, h.s(-1) + .82), (.1, h.s(-1) + .6), (.04, h.s(-1) + .52)], 6, 'altinr', lambda i, j, q: ((i % 2 + q) / 2, j / 4))
+    z = .45; [(pole(m, (s * .34, .62, z + .62), (s * .34, 1.6, z), .055, 'kalas', 4), pole(m, (s * .34, .62, z - .5), (s * .34, 1.6, z), .055, 'kalas', 4), beam(m, s * .34 - .06, s * .34 + .06, .62, .74, z - .75, z + .8, 'kalas', skip='u')) for s in (1, -1)]; pole(m, (-.42, 1.58, z), (.42, 1.58, z), .06, 'kalas', 5, caps='ab', cap='kesit', along='u'); pole(m, (0, 1.95, z + .5), (0, .95, z - .85), .05, 'kalas', 4, caps='ab'); beam(m, -.2, .2, 1.72, 2.12, z + .42, z + .74, 'tas'); lathe(m, 0, z - .9, [(0, 1.14), (.15, 1.04), (.17, .92), (.0, .82)], 7, 'tas', lambda i, j, e: ((i % 2 + e) / 2, j / 3))
+    [lathe(m, x, z_, [(0, .62 + 2 * r), (r * .8, .62 + 1.6 * r), (r, .62 + r), (r * .7, .62)], 6, 'tas', lambda i, j, e: ((i % 2 + e) / 2, j / 3)) for x, z_, r in ((.72, .5, .13), (.76, .8, .13), (.62, .68, .12), (-.74, .1, .13))]; halat(m, -.7, .62, 2.2, .18); kupa(m, .72, .62, 1.75, .17, .34, 'kalas')
 
-    # the dragon ship: black hull, red sails with the golden dragon, a carved dragon rising out of the bow
-    m = ev[4] = Mesh(A); L = 9.3; h = Hull(m, 8.2, 1.05, .86, .48, 'karag', 'guverte', .5, (.7, .8), (2.3, 2.9), 14, rail='kenar', wale=('mavi', .46, .64))
-    for z, y1, w, k in ((1.45, 3.9, 2.8, 4.35), (-1.35, 4.35, 3.2, 4.85)): c = yelken(m, z, y1 - 2.2, y1, w, 'yelkene', .6, (.4, k), .1); [ip(m, p, (np.sign(p[0]) * h.w((z - 1.) / 4.1), h.s((z - 1.) / 4.1), z - 1.)) for p in c]; flandra(m, 0, k - .04, z - .06, 1.4, .36); [ip(m, (0, k - .2, z), (s * h.w(z / 4.1 - .1), h.s(z / 4.1 - .1), z - .41)) for s in (1, -1)]
-    h.oars(-.6, .56, 8, 1.8); h.shields(-.55, .55, 9, .23, 'kalkana'); dumen(m, h, -.84)
+    # the dragon ship: black hull, red sails with the golden dragon, oars, a carved dragon rising out of the bow
+    sheer = lambda t: .82 + (.86 if t < 0 else .74) * abs(t) ** 3.; m = ev[4] = Mesh(A); h = Hull(m, 8.2, 1.08, sheer, .48, 'karag', [(-1, -.66, .92), (-.66, .74, .42), (.74, 1, .86)], ((0, 'altinr'), (1, 'mavi')), (2.7, 2.4), (.72, .76), (.82, .86), N=24, J=7); h.stem(1, .12, 'karag'); h.stem(-1, .12, 'karag')
+    sail(m, h, 1.35, .42, 1.95, 3.95, 2.7, 2.5, 'yelkene', 4.55, .55, .1, fore=(0, 2.9, 3.6), pen=1.4); sail(m, h, -1.25, .42, 2.1, 4.5, 3.1, 2.9, 'yelkene', 5.15, .6, .11, back=(0, 2.4, -4.0), fore=(0, 2.4, 1.2), pen=1.6)
+    h.shields(-.54, .54, 9, .23, 'kalkana'); thwarts(m, h, -.52, .52, 8); e = dumen(m, h, -.78); man(m, .4, .92, h.z(-.78) - .04, -.04, 1.04, 'mavi', 'koyug', 0, (tuple(e), tuple(e + (-.2, .02, 0)))); man(m, -.3, .92, -2.95, .1, 1.04, 'yelkene', 'koyug'); man(m, 0, .86, 3.0, .0, 1.04, 'mavi', 'koyug'); K2 = ev[6] = Mesh(A); crewed_oars(K2, h, -.52, .52, 8, 1.9)
     N_ = [(.0, 3.35, .3, .34), (.62, 3.85, .29, .32), (1.25, 4.0, .25, .29), (1.8, 3.92, .22, .27), (2.25, 3.88, .23, .27), (2.55, 4.0, .25, .27)]; loft(m, N_, 'pul', 8, (0, 0)); n2 = [(y, z + .22, w * .72, w * .32) for y, z, w, _ in N_[:-1]]; loft(m, n2, 'pulk', 6, (0, 0), 1)      # the neck, its paler throat
     loft(m, [(2.52, 3.86, .2, .22), (2.66, 4.08, .3, .27), (2.64, 4.36, .27, .22), (2.57, 4.66, .19, .15), (2.56, 4.92, .165, .135), (2.53, 5.06, .1, .08)], 'pul', 8); loft(m, [(2.36, 4.05, .2, .1), (2.2, 4.38, .17, .08), (2.12, 4.72, .13, .065), (2.13, 4.9, .07, .04)], 'pul', 6, k0=.2); m.quad([(-.16, 2.4, 4.1), (.16, 2.4, 4.1), (.1, 2.18, 4.76), (-.1, 2.18, 4.76)], 'agizi')
     for s in (1, -1):
         horn(m, [(s * .15, 2.82, 4.05), (s * .25, 3.08, 3.8), (s * .33, 3.2, 3.45), (s * .36, 3.45, 3.2)], .075); horn(m, [(s * .26, 2.62, 4.0), (s * .42, 2.66, 3.78), (s * .5, 2.8, 3.58)], .05); lathe(m, s * .2, 4.3, [(0, 2.88), (.05, 2.85), (.06, 2.79), (.03, 2.74)], 6, 'altinr', lambda i, j, e: (.5, .5)); pole(m, (s * .12, 2.92, 4.14), (s * .27, 2.86, 4.42), .045, 'pul', 4, caps='ab')
         [m.tri([(s * x, 2.45, z - .05), (s * x, 2.45, z + .05), (s * x, 2.3, z)], 'dis', [(0, 0), (1, 0), (.5, 1)]) for x, z in ((.17, 4.5), (.155, 4.7), (.13, 4.88))]; horn(m, [(s * .12, 2.5, 4.95), (s * .3, 2.3, 5.1), (s * .36, 2.05, 5.0)], .02, 'altinr', 3)
     C = [(.95, 3.72), (1.45, 3.7), (1.9, 3.62), (2.32, 3.62), (2.72, 3.78)]; [m.tri([(0, y - .2, z + .06), (0, y + .2, z - .34), (0, y + .2, z + .06)], 'altinr', [(0, 1), (.5, 0), (1, 1)]) for y, z in C]      # the crest
-    loft(m, [(.5, -3.7, .26, .26), (1.05, -4.15, .2, .22), (1.7, -4.3, .15, .17), (2.25, -4.12, .11, .12), (2.6, -3.8, .06, .07), (2.72, -3.5, .02, .02)], 'pul', 7); m.tri([(0, 2.62, -3.8), (0, 3.1, -3.25), (0, 2.6, -3.4)], 'altinr', [(0, 1), (.5, 0), (1, 1)])
+    loft(m, [(1.2, -3.86, .22, .24), (1.75, -4.2, .19, .21), (2.3, -4.26, .15, .17), (2.75, -4.02, .11, .12), (2.98, -3.68, .07, .08), (2.98, -3.36, .03, .03)], 'pul', 7); m.tri([(0, 2.95, -3.5), (0, 3.4, -2.95), (0, 2.85, -3.1)], 'altinr', [(0, 1), (.5, 0), (1, 1)])
+    # a soldier aboard (he stands with spear and round shield) and the cast net: a ring of cork floats with the net sagging inside, two lines to the boat
+    q = ev[7] = Mesh(A); man(q, 0, 0, 0, 0, 1.0, 'mavi', 'celik', 0, ((.24, .62, .12), (-.2, .6, .14))); pole(q, (.24, .02, .12), (.24, 1.5, .1), .02, 'kalas', 4); pole(q, (.24, 1.5, .1), (.24, 1.72, .1), .045, 'celik', 4, r1=.004); disc(q, (-.26, .55, .19), (-.3, .05, 1), .2, 'kalkan2', 9); pole(q, (-.25, .55, .15), (-.26, .55, .19), .2, 'kenar', 9)
+    q = ev[8] = Mesh(A); R = lambda i, k=1.: (k * .72 * np.cos(i / 14 * 2 * np.pi), .03 - .1 * (1 - k), k * .95 * np.sin(i / 14 * 2 * np.pi)); [ball(q, *R(i), .07, 'acik', 5, 3) for i in range(14)]
+    for i in range(14): ip(q, R(i), R(i + 1), .02); q.quad([R(i + 1), R(i), R(i, .45), R(i + 1, .45)], 'ag', [(1, 0), (0, 0), (0, 1), (1, 1)]); q.tri([R(i + 1, .45), R(i, .45), (0, -.06, 0)], 'ag', [(1, 0), (0, 0), (.5, 1)])
+    [ip(q, R(k), (1.12, .42, z), .014) for k, z in ((1.6, .35), (12.4, -.35))]
+    shade(ev[7]); shade(ev[8]); shade(ev[2], [K1]); shade(ev[4], [K2]); shade(K1, [ev[2]]); shade(K2, [ev[4]]); [shade(ev[i]) for i in (0, 1, 3)]
     return im, {'ev7_%d' % i: q for i, q in ev.items()}
 if __name__ == '__main__': os.makedirs(OUT, exist_ok=True); im, M = ships(); save(OUT, 'gemi', im, M, 1, 0); [print(n, 'tris', len(q.P) // 3) for n, q in M.items()]

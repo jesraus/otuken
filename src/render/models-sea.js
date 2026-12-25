@@ -3,7 +3,7 @@
 // Builders follow entities.js conventions: buildings add meshes to c.body / c.roof (baked later),
 // animated parts go to c.live (left unbaked, attached to the root as userData.live).
 import * as THREE from 'three';
-import { loadSea, hasSea, addShip } from './glb-models.js';
+import { addShipPart, loadSea, hasSea, addShip } from './glb-models.js';
 import { unitModel } from './unit-models.js';
 
 const PI = Math.PI;
@@ -422,6 +422,32 @@ function dragonProw(hull, z, y, k) {
   for (const [yy, zz, h] of [[.5, -.04, .12], [.38, -.06, .12], [.24, -.08, .11], [.1, -.13, .1]]) cn(d, DRAGON_D, .028, h, 0, yy, zz).rotation.x = -1.0;   // the crest down its neck
   return d;
 }
+// foam: a thin broken line where the hull meets the water, and the wake: two arms spreading from the bow with churned water between
+// them behind the stern. One flat mesh each, white with its transparency in the corners; the wake grows with the speed.
+const FOAM_V = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, depthWrite: false });
+const FOAM_G = new Map();
+// where the soldiers it carries stand: along the rails, round the mast, on the stern and the bow
+const CREW = [[.5, .28, -.1, .2], [-.5, .28, .05, -.3], [1.0, .28, 1.1, .5], [-1.0, .28, 1.2, -.5], [0, .62, -2.2, 0], [.86, .28, 1.72, .3], [-.86, .28, 1.8, -.3], [-.62, .62, -2.35, -.2], [.55, .28, .62, .1], [-.55, .28, .55, .1]];
+const HULL_W = { fishboat: [1.62, .56], transport: [2.72, 1.3], galley: [3.05, .74], galleon: [3.7, 1.08], ironclad: [3.72, .94] };   // half length and half width on the water
+function flatGeo(key, make) {
+  let g = FOAM_G.get(key); if (g) return g;
+  const P = [], C = [], I = [], v = (x, z, a) => { P.push(x, 0, z); C.push(1, 1, 1, a); return P.length / 3 - 1; }, quad = (a, b, c, d) => I.push(a, b, c, a, c, d);
+  make(v, quad); g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.setIndex(I); g.computeBoundingSphere(); FOAM_G.set(key, g); return g;
+}
+const foamGeo = (type) => flatGeo(type, (v, quad) => {
+  const [L, W] = HULL_W[type], N = 40; let p = null, f = null;
+  for (let i = 0; i <= N; i++) {
+    const a = i % N / N * PI * 2, s = Math.sin(a), c = Math.cos(a), x = Math.sign(s) * W * Math.abs(s) ** .8, z = L * c, q = 1 + .35 * Math.sin(i * 2.4) * Math.sin(i % N / N * PI);
+    const r = [v(x * .86, z * .97, .5), v(x + s * .05, z + c * .04, .55), v(x + s * .3 * q, z + c * .22 * q, 0)];
+    if (p) { quad(p[0], p[1], r[1], r[0]); quad(p[1], p[2], r[2], r[1]); } else f = r; p = r;
+  } void f;
+});
+const wakeGeo = (type) => flatGeo(type + '~', (v, quad) => {
+  const [L, W] = HULL_W[type], N = 14, E = L * 2.1;
+  for (const s of [-1, 1]) { let p = null; for (let i = 0; i <= N; i++) { const t = i / N, z = L * .86 - t * (L + E) * .92, x = s * (W * .25 + (W * .9 + L * .34) * t ** .8), w = .1 + .3 * t, a = .62 * Math.min(1, t * 7) * (1 - t) ** 1.2 * (i & 1 ? 1 : .7), r = [v(x - s * w, z, 0), v(x, z, a), v(x + s * w * .5, z, 0)]; if (p) { quad(p[0], p[1], r[1], r[0]); quad(p[1], p[2], r[2], r[1]); } p = r; } }
+  let p = null; for (let i = 0; i <= N; i++) { const t = i / N, z = -L * .8 - t * E, w = W * (.62 + .5 * t), a = .5 * (1 - t) ** 1.4 * (i & 1 ? 1 : .72), r = [v(-w, z, 0), v(-w * .35, z, a), v(w * .35, z, a * .8), v(w, z, 0)]; if (p) for (let k = 0; k < 3; k++) quad(p[k], p[k + 1], r[k + 1], r[k]); p = r; }
+});
+function foamMesh(root, geo, y) { const m = new THREE.Mesh(geo, FOAM_V); m.position.y = y; m.renderOrder = 1; root.add(m); return m; }
 export const shipModelReady = (type) => hasSea(type);   // (entities.js: a ship built before its file came is rebuilt then)
 // builds into `inner` (already in root); returns dims pre-USCALE (entities.js multiplies by USCALE)
 export function makeSeaUnit(type, color, A, root, inner, P) {
@@ -435,13 +461,11 @@ export function makeSeaUnit(type, color, A, root, inner, P) {
   const GL = SHIP_GLB[type], S = GL && addShip(hull, type, color);
   if (S) {
     // laid by hand (tools/make-ships.py), at its own size: the hull with its sails and gear; wake, splashes and dying as the procedural ship
-    P.glb = true;
+    P.glb = true; P.row = S[2];
     if (type === 'fishboat') {   // the net it casts while fishing: a ring of cork floats on the water beside it, held by two lines
-      P.net = piv(root, 1.75, .03, .1); P.netGlb = true; P.net.visible = false;
-      for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2; sp(P.net, M.lwood, .06, Math.cos(a) * .72, 0, Math.sin(a) * .95); }
-      for (const z of [-.5, .5]) { const l = bx(P.net, M.net, 1.0, .025, .025, -.95, .2, z); l.rotation.z = -.42; }
+      P.net = addShipPart(root, 'net', color, -1.75, .03, -.35) || piv(root, 0, 0, 0); P.netGlb = true; P.net.visible = false; P.netK = P.net.scale.x;
     }
-    if (type === 'transport') { P.figs = []; P.nfig = 0; for (let i = 0; i < 10; i++) { const f = sailor(hull, color, i & 1 ? .98 : -.98, .3, -1.7 + (i >> 1) * .85, 2.1); f.visible = false; P.figs.push(f); } }
+    if (type === 'transport') { P.figs = []; P.nfig = 0; for (const [x, y, z, a] of CREW) { const f = addShipPart(hull, 'er', color, x, y, z, a); if (f) { f.visible = false; P.figs.push(f); } } }
     h = Math.max(.8, S[1] * .8); pw = GL[0] * .4; pd = GL[0]; P.ringE = GL[1];
   } else if (type === 'fishboat') {
     if (A === 0) { const b = cyzC(hull, M.log, .16, 1.1, 0, .05, 0); b.scale.x = 1.3; bx(hull, M.dwood, .22, .04, .9, 0, .14, 0); }
@@ -475,10 +499,11 @@ export function makeSeaUnit(type, color, A, root, inner, P) {
     sailor(hull, color, 0, .25, -.8, 1);
     h = 1.8 * big; pw = .7 * big; pd = 2.2 * big; P.ringE = [1.3 * big, 2.6 * big];
   }
+  if (S) { P.foam = foamMesh(root, foamGeo(type), .03); P.wake = foamMesh(root, wakeGeo(type), .025); P.wake.visible = false; }
   // wake (root-level, unscaled): two foam rings behind the stern
-  const wake = P.wake = piv(root, 0, .02, 0); wake.visible = false;
+  const wake = P.wake || (P.wake = piv(root, 0, .02, 0)); wake.visible = false;
   P.wakeR = [];
-  for (let i = 0; i < 3; i++) { const r = mk(G.ring, wake, FOAM, 1, 1, 1, 0, 0, -pd * .45); r.castShadow = false; r.receiveShadow = false; P.wakeR.push(r); }
+  if (!S) for (let i = 0; i < 3; i++) { const r = mk(G.ring, wake, FOAM, 1, 1, 1, 0, 0, -pd * .45); r.castShadow = false; r.receiveShadow = false; P.wakeR.push(r); }
   if (type === 'fishboat') {
     const fr = P.fishRing = piv(root, 0, .03, 0); fr.visible = false;
     P.fishR = [];
@@ -502,6 +527,7 @@ export function seaAnimUnit(view, v, e, dt, t, gt, y) {
     const d = Math.max(0, gt - (e.deathTime == null ? gt : e.deathTime)), p = Math.min(1, d / 4);
     P.hull.rotation.z = p * .7; P.hull.rotation.x = -p * .35; inner.position.y = -p * p * (v.h + .6);
     if (P.wake) P.wake.visible = false;
+    if (P.foam) P.foam.visible = false;
     if (P.fishRing) P.fishRing.visible = false;
     if (P.net && P.netGlb) P.net.visible = false;
     return y;
@@ -524,7 +550,12 @@ export function seaAnimUnit(view, v, e, dt, t, gt, y) {
   P.hull.rotation.z = fishing ? .14 + Math.sin(t * 2.8) * .09 : (Math.sin(t * .55 + ph) * .045 + Math.sin(t * 1.3 + ph) * .012) * sw + P.heel;
   P.hull.rotation.x = fishing ? Math.sin(t * 2.2 + 1) * .04 : Math.sin(t * .7 + ph + 1) * .028 * sw + P.trim;
   const moving = speed > .25 || e.anim === 'walk';
-  if (P.wake) {
+  if (P.foam) {   // (the foam line breathes with the swell; the wake spreads and fades in with the speed)
+    const q = 1 + Math.sin(t * 1.3 + ph) * .012; P.foam.visible = v.vis !== false; P.foam.scale.set(q + .02, 1, q);
+    const k = Math.min(1, (P.sp || 0) / 2.2); P.wake.visible = k > .08 && v.vis !== false; P.wake.scale.set(.8 + .2 * k + Math.sin(t * 2.1 + ph) * .02, 1, .35 + .65 * k);
+    // the rowers: reach forward with the blades out of the water, then pull through it
+    if (P.row) { const go = moving ? 1 : 0; P.rk = (P.rk || 0) + (go - (P.rk || 0)) * Math.min(1, dt * 2); const a = t * 3.1 + ph; P.row.position.z = Math.sin(a) * .2 * P.rk; P.row.position.y = (Math.max(-.35, Math.cos(a)) * .13 + .02) * P.rk; }
+  } else if (P.wake) {
     P.wake.visible = moving && v.vis !== false;
     if (P.wake.visible) for (let i = 0; i < P.wakeR.length; i++) {
       const k = (t * .9 + i / P.wakeR.length) % 1, s = (.4 + k * 1.3) * (.7 + Math.min(.8, (P.sp || 0) * .12));
@@ -535,7 +566,7 @@ export function seaAnimUnit(view, v, e, dt, t, gt, y) {
   if (P.flags) for (let i = 0; i < P.flags.length; i++) P.flags[i].rotation.y = Math.sin(t * 3 + i) * .25;
   if (P.net) {
     if (P.netGlb) P.net.visible = fishing && v.vis !== false;
-    if (P.netGlb) { const q = 1 + Math.sin(t * 1.1) * .08; P.net.scale.set(q, 1, q); P.net.position.y = .03 + Math.sin(t * 2.2) * .015; }
+    if (P.netGlb) { const q = 1 + Math.sin(t * 1.1) * .08; P.net.scale.set(q * P.netK, P.netK, q * P.netK); P.net.position.y = .03 + Math.sin(t * 2.2) * .015; }
     else { P.net.rotation.z = fishing ? -.45 + Math.sin(t * 3.0) * .35 : 0; P.net.rotation.x = fishing ? .2 + Math.cos(t * 3.0) * .18 : 0; }
   }
   if (P.fishRing) {
