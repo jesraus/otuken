@@ -638,6 +638,8 @@ const _paintCol = new THREE.Color();
 const TEAM_FRAG = `#ifdef USE_MAP
   vec4 sampledDiffuseColor = texture2D( map, vMapUv );
   vec3 _tbS = mix(sampledDiffuseColor.rgb * 12.92, pow(max(sampledDiffuseColor.rgb, vec3(0.0)), vec3(1.0 / 2.4)) * 1.055 - 0.055, step(vec3(0.0031308), sampledDiffuseColor.rgb));
+  // Calm harsh neon team colours into natural woven dye (owner 2026-12-28: "göz yorucu renkleri al")
+  vec3 _tmSoft = mix(vec3(dot(uGlbTeam, vec3(0.299, 0.587, 0.114))), uGlbTeam, 0.78);
   float _tbMn = min(_tbS.r, _tbS.g), _tbMx = max(_tbS.r, _tbS.g), _tbD = _tbS.b - _tbMn;
   float _tbBlue = smoothstep(0.035, 0.11, _tbS.b - _tbMx);
   float _tbSat = smoothstep(0.26, 0.46, _tbD / max(_tbS.b, 0.001));
@@ -648,17 +650,18 @@ const TEAM_FRAG = `#ifdef USE_MAP
     float _rtGB = min(_tbS.g, _tbS.b) - _tbS.r;
     float _rtW = smoothstep(0.012, 0.055, _rtGB) * smoothstep(0.18, 0.30, _tbS.b) * smoothstep(0.70, 0.86, _tbS.b / max(_tbS.g, 0.001)) * (1.0 - _tbW);
     if (_rtW > 0.001) {
-      float _rtLum = dot(_tbS, vec3(0.299, 0.587, 0.114));
-      vec3 _rtNeu = vec3(_rtLum * 0.98, _rtLum * 0.96, _rtLum * 0.93);
-      vec3 _rtTint = clamp(uGlbTeam * (_rtLum * 1.15), vec3(0.0), vec3(1.0));
-      vec3 _rtS = mix(_rtNeu, _rtTint, 0.30);
+      // Compress busy blotchy contrast on 5th-age roofs into calm matte architectural slate tinted by country colour
+      float _rtLum = mix(0.49, dot(_tbS, vec3(0.299, 0.587, 0.114)), 0.60);
+      vec3 _rtNeu = vec3(_rtLum * 0.98, _rtLum * 0.96, _rtLum * 0.92);
+      vec3 _rtTint = clamp(_tmSoft * (_rtLum * 1.12), vec3(0.0), vec3(1.0));
+      vec3 _rtS = mix(_rtNeu, _rtTint, 0.26);
       vec3 _rtLin = mix(_rtS / 12.92, pow((_rtS + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), _rtS));
       sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, _rtLin, _rtW);
     }
   }
   if (_tbW > 0.001) {
-    float _tbL = clamp((_tbS.r * 0.22 + _tbS.g * 0.35 + _tbS.b * 0.78) * 1.45, 0.22, 1.28);
-    vec3 _tbC = min(vec3(1.0), uGlbTeam * _tbL);
+    float _tbL = clamp((_tbS.r * 0.22 + _tbS.g * 0.35 + _tbS.b * 0.78) * 1.38, 0.24, 1.12);
+    vec3 _tbC = min(vec3(1.0), _tmSoft * _tbL);
     vec3 _tbLin = mix(_tbC / 12.92, pow((_tbC + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), _tbC));
     sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, _tbLin, _tbW);
   }

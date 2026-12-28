@@ -112,19 +112,27 @@ html, body { margin: 0; background: #04070d; }
   try { if (sessionStorage.getItem('otuken-selam')) document.documentElement.classList.add('bs-kisa'); sessionStorage.setItem('otuken-selam', '1'); } catch (e) { /* no storage: the full length */ }
   window.otukenGreeting = new Promise(resolve => {
     const splash = document.getElementById('boot-splash');
+    const css = document.getElementById('karsilama-css');
+    let cssOk = !css || css.tagName !== 'LINK' || !!css.sheet, audioOk = false;
     const show = () => {
-      if (!splash.classList.contains('bs-wait')) return;
+      if (!splash || !splash.classList.contains('bs-wait')) return;
       splash.classList.remove('bs-wait');
       window.otukenGreetingAt = performance.now();
       resolve(window.otukenGreetingAt);
     };
-    splash.addEventListener('otuken-ready', show, { once: true });
-    setTimeout(show, 1500);
+    const tryShow = () => { if (cssOk && audioOk) show(); };
+    if (!cssOk) {
+      css.addEventListener('load', () => { cssOk = true; tryShow(); }, { once: true });
+      css.addEventListener('error', () => { cssOk = true; tryShow(); }, { once: true });
+    }
+    splash.addEventListener('otuken-ready', () => { audioOk = true; tryShow(); }, { once: true });
+    setTimeout(() => { audioOk = true; tryShow(); }, 1500);
+    setTimeout(show, 2800);
   });
   // Start the music with the inscription, without waiting for the renderer or the menu.
 </script>
 <script type="module">if (!window.OTUKEN_ESKI) import((window.OTUKEN_CODE || './') + 'src/audio.js').then(m => m.openingAudio()).catch(() => {});</script>
-<script>/* the loading line: what the camp is busy with, a new word every second and a half */ (function () { var e = document.getElementById('bs-yuk'), n = 0, L = window.OTUKEN_EN ? ['Saddling the horses…', 'Raising the balbals…', 'Chaining the giant…', 'Pitching the tents…', 'Unfurling the banners…'] : ['Atlar eyerleniyor…', 'Balballar dikiliyor…', 'Tepegöz zincirleniyor…', 'Çadırlar kuruluyor…', 'Sancaklar açılıyor…']; e.textContent = L[0]; var t = setInterval(function () { if (!e.isConnected) return clearInterval(t); if (!window.otukenGreetingAt || performance.now() - window.otukenGreetingAt < 7600) return; n = Math.min(n + 1, L.length - 1); e.textContent = L[n]; }, 1100); })();</script>
+<script>/* the loading line: what the camp is busy with, synced to both full and short (.bs-kisa) splash timings */ (function () { var e = document.getElementById('bs-yuk'), n = 0, short = document.documentElement.classList.contains('bs-kisa'), start = short ? 2900 : 7100, step = short ? 600 : 1050, L = window.OTUKEN_EN ? ['Saddling the horses…', 'Raising the balbals…', 'Chaining the giant…', 'Pitching the tents…', 'Unfurling the banners…'] : ['Atlar eyerleniyor…', 'Balballar dikiliyor…', 'Tepegöz zincirleniyor…', 'Çadırlar kuruluyor…', 'Sancaklar açılıyor…']; e.textContent = L[0]; var t = setInterval(function () { if (!e.isConnected) return clearInterval(t); if (!window.otukenGreetingAt || performance.now() - window.otukenGreetingAt < start) return; n = Math.min(n + 1, L.length - 1); e.textContent = L[n]; }, step); })();</script>
 <script>/* (the greeting in the player's language: window.OTUKEN_EN is set in <head>) */ if (window.OTUKEN_EN) { document.getElementById('bs-sound').textContent = '♪ Enable music'; document.getElementById('bs-selam').textContent = 'With respect and gratitude to our great ancestors'; document.getElementById('bs-anlam').textContent = 'Lords and people of the Turks and Oghuz, hear this: if the sky above did not collapse and the earth below did not give way, who could destroy your state and your laws, O Turkish people?'; document.getElementById('bs-uyari').textContent = 'This game is not meant to belittle, mock or insult any religion, belief or holy person.'; }</script>
 <script>
 /* the game's entry module (its imports load from the same place); if it or any module it imports cannot be fetched

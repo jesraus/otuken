@@ -96,15 +96,16 @@ export function showLoading(text, card) {
   veil.append(pic, box);
   if (card.src && card.src.width) { const t = mk('div', 'yk-harita'), k = mk('canvas'); k.width = k.height = 480; const x = k.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(card.src, 0, 0, 480, 480); t.append(k); veil.append(t); }
   document.body.classList.remove('otk-hudin'); document.body.classList.add('otk-intro'); document.body.appendChild(veil);
+  veil._at = performance.now();
   void veil.offsetWidth; veil.classList.add('on');
 }
-// ready(): the match behind it has its models; the screen stays up until then (never longer than `most` ms), so the first thing seen is
-// the finished village and not one that is still putting itself together
+// ready(): the match behind it has its models; the screen stays up until then (never longer than `most` ms, and at least 450 ms so it never flashes half-shown)
 export function hideLoading(ready, most = 6000) {
   if (!veil || !veil.isConnected) return;
-  const v = veil, t0 = performance.now();
+  const v = veil, t0 = performance.now(), shownAt = v._at || t0;
   const go = () => {
-    if (ready && performance.now() - t0 < most && !quiet(ready)) { setTimeout(go, 80); return; }
+    const elapsed = performance.now() - t0;
+    if (performance.now() - shownAt < 450 || (ready && elapsed < most && !quiet(ready))) { setTimeout(go, 80); return; }
     requestAnimationFrame(() => requestAnimationFrame(() => { v.classList.add('done');
       setTimeout(() => { const b = document.body; b.classList.add('otk-hudin'); b.classList.remove('otk-intro'); }, 350);   // (the game's bars fade in after the world)
       setTimeout(() => { v.remove(); document.body.classList.remove('otk-hudin'); }, 1300); }));

@@ -1001,7 +1001,7 @@ function fontsReady() {
   return Promise.race([all, new Promise((r) => setTimeout(r, FONT_WAIT_MS))]);
 }
 // the greeting on the loading sign (the words of the Kül Tigin stele, index.html) is read to its end every time the page opens; a click or a key goes on at once
-const GREET_MIN_MS = 3500, GREET_MS = 12000, GREET_AGAIN_MS = 6000;   // (owner 2026-12-23: a longer opening that looks like a loading screen, src/ui/karsilama.css; the notice under it can be read)
+const GREET_MIN_MS = 3500, GREET_MS = 12300, GREET_AGAIN_MS = 6400;   // (owner 2026-12-23 & 2026-12-28: full bar fill + brief settle so loading never cuts off early)
 function greeted() {
   let at0 = 0;
   return new Promise((done) => {
