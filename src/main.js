@@ -1001,22 +1001,35 @@ function fontsReady() {
   return Promise.race([all, new Promise((r) => setTimeout(r, FONT_WAIT_MS))]);
 }
 // the greeting on the loading sign (the words of the Kül Tigin stele, index.html) is read to its end every time the page opens; a click or a key goes on at once
-const GREET_MIN_MS = 3500, GREET_MS = 12300, GREET_AGAIN_MS = 6400;   // (owner 2026-12-23 & 2026-12-28: full bar fill + brief settle so loading never cuts off early)
+const GREET_MIN_MS = 3500, GREET_MS = 12600, GREET_AGAIN_MS = 6600;   // (owner 2026-12-23 & 2026-12-28: always wait for the loading bar animation to finish cleanly)
 function greeted() {
-  let at0 = 0;
+  let at0 = 0, doneCalled = false;
   return new Promise((done) => {
+    const finish = () => { if (doneCalled) return; doneCalled = true; removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); done(); };
     const go = (event) => {
       // A first tap to enable the music should not skip the inscription.
       if (event && event.target && event.target.closest && event.target.closest('#acilis-ses')) return;   // (turning the sound down is not "go on")
       if (event && (event.target?.id === 'bs-sound' || document.getElementById('bs-sound')?.hidden === false)) return;
-      // (owner 2026-12-24: "it sometimes does not come when the page is refreshed": F5 held a moment too long, or the click on
-      // the browser's button, reached the new page and skipped it. The sign always stands for its first seconds, and only a
-      // fresh click, Enter, Space or Escape goes on.)
-      if (event && (!at0 || performance.now() - at0 < GREET_MIN_MS || event.repeat || (event.type === 'keydown' && !['Enter', ' ', 'Escape'].includes(event.key)))) return;
-      removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); done();
+      // Do not allow an early click to skip before the loading bar phase has had time to appear
+      const minMs = document.documentElement.classList.contains('bs-kisa') ? 4200 : 8400;
+      if (event && (!at0 || performance.now() - at0 < minMs || event.repeat || (event.type === 'keydown' && !['Enter', ' ', 'Escape'].includes(event.key)))) return;
+      finish();
     };
     addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
-    Promise.resolve(window.otukenGreeting).then(at => { at0 = at || performance.now(); setTimeout(go, Math.max(0, at0 + (document.documentElement.classList.contains('bs-kisa') ? GREET_AGAIN_MS : GREET_MS) - performance.now())); });
+    Promise.resolve(window.otukenGreeting).then(at => {
+      at0 = at || performance.now();
+      const short = document.documentElement.classList.contains('bs-kisa');
+      const dur = short ? GREET_AGAIN_MS : GREET_MS;
+      // Wait for the actual CSS loading bar animation (ks-dol) to finish so heavy JS parsing never cuts it off halfway
+      const bar = document.querySelector('#boot-splash .bs-yuk u');
+      const anims = bar && bar.getAnimations ? bar.getAnimations({ subtree: true }).filter(a => a.animationName === 'ks-dol') : [];
+      if (anims.length) {
+        Promise.all(anims.map(a => a.finished.catch(() => null))).then(() => setTimeout(finish, 260));
+        setTimeout(finish, Math.max(2500, at0 + dur + 3500 - performance.now()));
+      } else {
+        setTimeout(finish, Math.max(0, at0 + dur - performance.now()));
+      }
+    });
   });
 }
 let splashGoing = false;

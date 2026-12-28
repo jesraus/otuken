@@ -54,26 +54,53 @@ const KNOB = new THREE.SphereGeometry(.5, 8, 6);
 const CLOTH = (() => { const g = new THREE.PlaneGeometry(1, 1, 5, 4), p = g.attributes.position, s = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const d = .5 - p.getY(i); s[i] = d * .05; p.setZ(i, d * .06); } g.setAttribute('sal', new THREE.BufferAttribute(s, 1)); return g; })();
 const WOOD = new THREE.MeshStandardMaterial({ color: 0x5b3d22, roughness: .9 }), GOLD = new THREE.MeshStandardMaterial({ color: 0xc99c4a, roughness: .42, metalness: .45 });
 
-// Role-identifying weathered hanging banners so every functional building is recognizable at a glance in every age
-// (owner 2026-12-28: "yapı birimlerinin ne olduğu hiç bir çağda çok belli değil ... bayrak/branda yapısı eklemelisin").
-// [bg hex, trim hex, pole height, width, x-share, z-share] — calm, muted earthy dyes, never neon.
+// Role-identifying weathered hanging banners AND pitched awnings/brandas so every functional building is unmistakable
+// from RTS camera height in EVERY age (owner 2026-12-28: "yapı birimlerinin ne olduğu hiç bir çağda çok belli değil ...
+// çatı ya da branda ya da bayrak yapısı duruma göre yapıya göre eklemelisin").
+// [bg hex, trim hex, pole height, banner width, x-share, z-share, awningStyle (0: none, 1: solid canopy, 2: striped canopy)]
 const ROLE = {
-  barracks:   ['#7a342e', '#d9c298', 1.48, .50, -.46, .46],
-  archery:    ['#3d5e3f', '#d9c99e', 1.45, .50, -.46, .46],
-  stable:     ['#855a34', '#e0cca4', 1.45, .50, -.46, .46],
-  blacksmith: ['#3d3835', '#d9964e', 1.42, .48, -.46, .46],
-  market:     ['#8b473b', '#e2d0a8', 1.48, .52, -.46, .46],
-  temple:     ['#917e57', '#efe2be', 1.52, .50, -.46, .46],
-  university: ['#384f68', '#d9c79b', 1.52, .50, -.46, .46],
-  academy:    ['#5c3e55', '#dcc7a0', 1.48, .50, -.46, .46],
-  siege:      ['#664a32', '#d9c095', 1.45, .50, -.46, .46],
-  bank:       ['#7d6836', '#edd9a3', 1.48, .50, -.46, .46],
-  storage:    ['#7d6b48', '#e2d2ae', 1.28, .44, -.46, .46],
-  lumbercamp: ['#5a452f', '#d8c59e', 1.25, .44, -.46, .46],
-  minecamp:   ['#4e555c', '#d5d0c4', 1.25, .44, -.46, .46],
-  pasture:    ['#616d4e', '#e3d9be', 1.28, .44, -.46, .46],
-  dock:       ['#35586b', '#d9d0bc', 1.42, .48, -.46, .46],
+  barracks:   ['#783630', '#dfd0ad', 2.25, .86, -.46, .46, 1],
+  archery:    ['#3f5e41', '#dfd3ad', 2.20, .86, -.46, .46, 1],
+  stable:     ['#825b37', '#e3d3b0', 2.20, .86, -.46, .46, 1],
+  blacksmith: ['#3e3a37', '#d89b56', 2.15, .84, -.46, .46, 1],
+  market:     ['#86493e', '#e2d2ae', 2.25, .88, -.46, .46, 2],
+  temple:     ['#8e7c58', '#efe4c4', 2.30, .88, -.46, .46, 0],
+  university: ['#3a5068', '#dfd0a8', 2.30, .88, -.46, .46, 0],
+  academy:    ['#5c4056', '#dfd0ae', 2.25, .86, -.46, .46, 1],
+  siege:      ['#664c35', '#dfd0ac', 2.20, .86, -.46, .46, 1],
+  bank:       ['#7b673a', '#eddba8', 2.25, .86, -.46, .46, 2],
+  storage:    ['#7a6949', '#e4d6b4', 1.88, .76, -.46, .46, 1],
+  lumbercamp: ['#5c4732', '#ddd0ad', 1.85, .76, -.46, .46, 0],
+  minecamp:   ['#4f565d', '#dbd6ca', 1.85, .76, -.46, .46, 0],
+  pasture:    ['#616c4f', '#e5dcc2', 1.88, .76, -.46, .46, 0],
+  dock:       ['#38586a', '#ded6c4', 2.10, .82, -.46, .46, 1],
 };
+// Sloped fabric canopy (branda) geometry: 1x1x1 unit, sloping forward-down with scalloped front valance
+const AWNING = (() => {
+  const g = new THREE.PlaneGeometry(1, 1, 2, 2);
+  g.rotateX(-Math.PI / 2 + 0.32);
+  return g;
+})();
+const AWNING_MATS = new Map();
+function awningMat(type) {
+  let m = AWNING_MATS.get(type); if (m) return m;
+  const spec = ROLE[type], cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+  const g = cv.getContext('2d');
+  g.fillStyle = spec[0]; g.fillRect(0, 0, 128, 128);
+  if (spec[6] === 2) {
+    g.fillStyle = '#cfc09e';
+    for (let x = 16; x < 128; x += 32) g.fillRect(x, 0, 14, 128);
+  } else {
+    g.fillStyle = 'rgba(255,255,255,0.06)';
+    for (let x = 0; x < 128; x += 24) g.fillRect(x, 0, 6, 128);
+  }
+  // trim hem along the front edge
+  g.fillStyle = spec[1]; g.fillRect(0, 114, 128, 8);
+  g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 122, 128, 6);
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+  m = new THREE.MeshStandardMaterial({ map: tx, roughness: .92, metalness: 0, side: THREE.DoubleSide });
+  AWNING_MATS.set(type, m); return m;
+}
 const ROLE_MATS = new Map();
 function roleMat(type) {
   let m = ROLE_MATS.get(type); if (m) return m;
@@ -180,11 +207,19 @@ export function addSancak(parent, type, size, hex, civ, age = 0) {
   for (const p of HANG[type] || []) add(CLOTH, sancakMat(hex, civ, true), size * p[3], size * p[3] / 1.5, 1, size * p[0], size * p[1], size * p[2]).rotation.x = p[4];
   let out = null;
   if (role) {
-    const rh = role[2], rw = role[3], rht = rw * 1.38, rx = size * role[4], rz = size * role[5], rr = .022;
+    const rh = role[2], rw = role[3], rht = rw * 1.32, rx = size * role[4], rz = size * role[5], rr = .028;
     add(POLE, WOOD, rr * 2, rh, rr * 2, rx, 0, rz);
-    add(BAR, WOOD, rw * 1.12, rr * 1.8, rr * 1.8, rx, rh - .05, rz);
-    add(KNOB, GOLD, rr * 3.6, rr * 4.2, rr * 3.6, rx, rh, rz);
-    out = add(CLOTH, roleMat(type), rw, rht, 1, rx, rh - .05 - rht * .5, rz + rr * 1.1);
+    add(BAR, WOOD, rw * 1.12, rr * 2, rr * 2, rx, rh - .06, rz);
+    add(KNOB, GOLD, rr * 3.8, rr * 4.4, rr * 3.8, rx, rh, rz);
+    out = add(CLOTH, roleMat(type), rw, rht, 1, rx, rh - .06 - rht * .5, rz + rr * 1.2);
+    // Distinct sloped fabric awning (branda) on craft, military and trade buildings so they read from far zoom
+    if (role[6]) {
+      const aw = Math.min(1.55, size * 0.44), ad = Math.min(0.88, size * 0.25), ah = 0.96;
+      const ax = size * 0.14, az = size * 0.44;
+      add(AWNING, awningMat(type), aw, 1, ad, ax, ah, az);
+      add(POLE, WOOD, .042, ah - .12, .042, ax - aw * .44, 0, az + ad * .42);
+      add(POLE, WOOD, .042, ah - .12, .042, ax + aw * .44, 0, az + ad * .42);
+    }
   }
   if (!s) return out;
   const h = s[2], fh = .38 + h * .06, x = size * s[0], z = size * s[1], r = .026;

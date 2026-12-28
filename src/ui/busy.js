@@ -105,7 +105,7 @@ export function hideLoading(ready, most = 6000) {
   const v = veil, t0 = performance.now(), shownAt = v._at || t0;
   const go = () => {
     const elapsed = performance.now() - t0;
-    if (performance.now() - shownAt < 450 || (ready && elapsed < most && !quiet(ready))) { setTimeout(go, 80); return; }
+    if (performance.now() - shownAt < 750 || (ready && elapsed < most && !quiet(ready))) { setTimeout(go, 80); return; }
     requestAnimationFrame(() => requestAnimationFrame(() => { v.classList.add('done');
       setTimeout(() => { const b = document.body; b.classList.add('otk-hudin'); b.classList.remove('otk-intro'); }, 350);   // (the game's bars fade in after the world)
       setTimeout(() => { v.remove(); document.body.classList.remove('otk-hudin'); }, 1300); }));
