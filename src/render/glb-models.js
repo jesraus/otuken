@@ -660,7 +660,9 @@ const TEAM_FRAG = `#ifdef USE_MAP
     }
   }
   if (_tbW > 0.001) {
-    float _tbL = clamp((_tbS.r * 0.22 + _tbS.g * 0.35 + _tbS.b * 0.78) * 1.24, 0.24, 0.96);
+    float _tbRaw = clamp((_tbS.r * 0.22 + _tbS.g * 0.35 + _tbS.b * 0.78) * 1.24, 0.24, 0.96);
+    // Smooth out low-res blurry dark smudges inside the 5th-age blue roof cloth/banners so they read as clean woven fabric
+    float _tbL = uEra4 > 0.5 ? mix(0.76, _tbRaw, 0.22) : mix(0.74, _tbRaw, 0.48);
     vec3 _tbC = min(vec3(1.0), _tmSoft * _tbL);
     vec3 _tbLin = mix(_tbC / 12.92, pow((_tbC + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), _tbC));
     sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, _tbLin, _tbW);
