@@ -54,26 +54,22 @@ const KNOB = new THREE.SphereGeometry(.5, 8, 6);
 const CLOTH = (() => { const g = new THREE.PlaneGeometry(1, 1, 5, 4), p = g.attributes.position, s = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const d = .5 - p.getY(i); s[i] = d * .05; p.setZ(i, d * .06); } g.setAttribute('sal', new THREE.BufferAttribute(s, 1)); return g; })();
 const WOOD = new THREE.MeshStandardMaterial({ color: 0x5b3d22, roughness: .9 }), GOLD = new THREE.MeshStandardMaterial({ color: 0xc99c4a, roughness: .42, metalness: .45 });
 
-// Role-identifying weathered hanging banners AND pitched awnings/brandas so every functional building is unmistakable
-// from RTS camera height in EVERY age (owner 2026-12-28: "yapı birimlerinin ne olduğu hiç bir çağda çok belli değil ...
-// çatı ya da branda ya da bayrak yapısı duruma göre yapıya göre eklemelisin").
-// [bg hex, trim hex, pole height, banner width, x-share, z-share, awningStyle (0: none, 1: solid canopy, 2: striped canopy)]
+// Role-identifying banners ONLY on military buildings, and clean sloped awnings (brandas) without flags on craft/trade
+// buildings (owner 2026-12-28: "her yapının önünde bayrak olsun demedim sadece askeri yapıların bayrağı olsun").
+// [bg hex, trim hex, pole height, banner width, x-share, z-share, awningStyle (0: none, 1: solid, 2: striped), hasFlag (0/1)]
 const ROLE = {
-  barracks:   ['#783630', '#dfd0ad', 2.25, .86, -.46, .46, 1],
-  archery:    ['#3f5e41', '#dfd3ad', 2.20, .86, -.46, .46, 1],
-  stable:     ['#825b37', '#e3d3b0', 2.20, .86, -.46, .46, 1],
-  blacksmith: ['#3e3a37', '#d89b56', 2.15, .84, -.46, .46, 1],
-  market:     ['#86493e', '#e2d2ae', 2.25, .88, -.46, .46, 2],
-  temple:     ['#8e7c58', '#efe4c4', 2.30, .88, -.46, .46, 0],
-  university: ['#3a5068', '#dfd0a8', 2.30, .88, -.46, .46, 0],
-  academy:    ['#5c4056', '#dfd0ae', 2.25, .86, -.46, .46, 1],
-  siege:      ['#664c35', '#dfd0ac', 2.20, .86, -.46, .46, 1],
-  bank:       ['#7b673a', '#eddba8', 2.25, .86, -.46, .46, 2],
-  storage:    ['#7a6949', '#e4d6b4', 1.88, .76, -.46, .46, 1],
-  lumbercamp: ['#5c4732', '#ddd0ad', 1.85, .76, -.46, .46, 0],
-  minecamp:   ['#4f565d', '#dbd6ca', 1.85, .76, -.46, .46, 0],
-  pasture:    ['#616c4f', '#e5dcc2', 1.88, .76, -.46, .46, 0],
-  dock:       ['#38586a', '#ded6c4', 2.10, .82, -.46, .46, 1],
+  // Military buildings: role banner + matching awning
+  barracks:   ['#783630', '#dfd0ad', 2.25, .86, -.46, .46, 1, 1],
+  archery:    ['#3f5e41', '#dfd3ad', 2.20, .86, -.46, .46, 1, 1],
+  stable:     ['#825b37', '#e3d3b0', 2.20, .86, -.46, .46, 1, 1],
+  academy:    ['#5c4056', '#dfd0ae', 2.25, .86, -.46, .46, 1, 1],
+  siege:      ['#664c35', '#dfd0ac', 2.20, .86, -.46, .46, 1, 1],
+  // Non-military craft/trade buildings: awning (branda) ONLY, no role flag
+  blacksmith: ['#3e3a37', '#d89b56', 0, 0, 0, 0, 1, 0],
+  market:     ['#86493e', '#e2d2ae', 0, 0, 0, 0, 2, 0],
+  bank:       ['#7b673a', '#eddba8', 0, 0, 0, 0, 2, 0],
+  storage:    ['#7a6949', '#e4d6b4', 0, 0, 0, 0, 1, 0],
+  dock:       ['#38586a', '#ded6c4', 0, 0, 0, 0, 1, 0],
 };
 // Sloped fabric canopy (branda) geometry: 1x1x1 unit, sloping forward-down with scalloped front valance
 const AWNING = (() => {
@@ -207,11 +203,13 @@ export function addSancak(parent, type, size, hex, civ, age = 0) {
   for (const p of HANG[type] || []) add(CLOTH, sancakMat(hex, civ, true), size * p[3], size * p[3] / 1.5, 1, size * p[0], size * p[1], size * p[2]).rotation.x = p[4];
   let out = null;
   if (role) {
-    const rh = role[2], rw = role[3], rht = rw * 1.32, rx = size * role[4], rz = size * role[5], rr = .028;
-    add(POLE, WOOD, rr * 2, rh, rr * 2, rx, 0, rz);
-    add(BAR, WOOD, rw * 1.12, rr * 2, rr * 2, rx, rh - .06, rz);
-    add(KNOB, GOLD, rr * 3.8, rr * 4.4, rr * 3.8, rx, rh, rz);
-    out = add(CLOTH, roleMat(type), rw, rht, 1, rx, rh - .06 - rht * .5, rz + rr * 1.2);
+    if (role[7]) {
+      const rh = role[2], rw = role[3], rht = rw * 1.32, rx = size * role[4], rz = size * role[5], rr = .028;
+      add(POLE, WOOD, rr * 2, rh, rr * 2, rx, 0, rz);
+      add(BAR, WOOD, rw * 1.12, rr * 2, rr * 2, rx, rh - .06, rz);
+      add(KNOB, GOLD, rr * 3.8, rr * 4.4, rr * 3.8, rx, rh, rz);
+      out = add(CLOTH, roleMat(type), rw, rht, 1, rx, rh - .06 - rht * .5, rz + rr * 1.2);
+    }
     // Distinct sloped fabric awning (branda) on craft, military and trade buildings so they read from far zoom
     if (role[6]) {
       const aw = Math.min(1.55, size * 0.44), ad = Math.min(0.88, size * 0.25), ah = 0.96;

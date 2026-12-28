@@ -664,7 +664,16 @@ export class AudioManager {
   _voRole(u) { return isWorker(u.type) ? (u.id & 1 ? 'kadin' : 'erkek') : u.type === 'kumandan' ? this._voHero(u.owner) : u.naval ? 'gemi' : u.type === 'ayinci' && this._civ(u.owner) === 'viking' ? 'sifaci' : ROLE[u.type] || 'yaya'; }   // (odd = a woman: isWoman in render/unit-bodies.js; the Völva is one too)
   // a creature's sounds: its kind, changed by its people's own giant (Talos, Kimera, Simurg ...)
   _creature(u) { const c = CREATURE[u.type]; return c && Object.assign({}, c, (c.civ || {})[this._civ(u.owner)]); }
-  _call(e, vol, at) { const c = this._creature(e), p = at || e; if (this._audible(p.x, p.z, p)) this.play(c.call, { x: p.x, z: p.z, vol, rate: c.rate }); }
+  _call(e, vol, at) {
+    const c = this._creature(e), p = at || e;
+    if (!c || !this._audible(p.x, p.z, p)) return;
+    // Shared per-creature cooldown so select/order/combat calls never layer on top of each other (e.g. Nine-Tailed Fox)
+    const now = this.ctx ? this.ctx.currentTime : 0, key = c.call || e.type;
+    const prev = (this._crGate && this._crGate[key]) || 0;
+    if (now && now - prev < 2.6) return;
+    (this._crGate || (this._crGate = {}))[key] = now;
+    this.play(c.call, { x: p.x, z: p.z, vol, rate: c.rate });
+  }
   _voFor(u) {
     const list = VO_CAST[LANG === 'en' ? 'en' : 'tr'][this._voRole(u)];
     if (!list || !list.length) return null;
@@ -682,6 +691,10 @@ export class AudioManager {
       // a wolf or a titan does not talk: its own call (rate-limited by the sound's minGap)
       const cr = this._creature(u);
       if (cr) {
+        const now = ctx.currentTime, key = cr.call || u.type;
+        const gate = this._crGate || (this._crGate = {});
+        if (now - (gate[key] || 0) < 2.2) return;
+        gate[key] = now;
         // Tepegöz growls when first clicked and when sent to fight; clicked again or sent off he says his only sentence
         const say = cr.say && LANG !== 'en' && kind !== 'attack' && (kind !== 'select' || this._crLast === u.id);
         this._crLast = u.id;
@@ -950,7 +963,12 @@ export class AudioManager {
         if (attacker.kind === 'unit' && CREATURE[t] && t !== 'bozkurt') {
           if (Math.random() < 0.3) this._call(attacker, 0.8);
           if (t === 'evren') { this._at('evrenFire', target || attacker); return; }
-          if (t === 'tugrul') { this._at('tugrulBolt', attacker); return; }
+          if (t === 'tugrul') {
+            const civ = this._civ(attacker.owner);
+            // Nine-Tailed Fox (cin) and Chimera (bizans) breathe fire instead of eagle lightning shriek
+            this._at(civ === 'cin' || civ === 'bizans' ? 'evrenFire' : 'tugrulBolt', target || attacker);
+            return;
+          }
         }
         if (t === 'genckraken') { this._at('krakenHit', target || attacker, 0.8); return; }
         if (ranged) {
