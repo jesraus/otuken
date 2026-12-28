@@ -48,7 +48,7 @@ export class DamageNumbers {
     document.body.appendChild(this.root);
     for (let i = 0; i < MAX; i++) {
       const node = document.createElement('div'); this.root.appendChild(node);
-      this.free.push({ node, id: 0, x: 0, y: 0, z: 0, t: 0, sum: 0, shown: false, side: 0 });
+      this.free.push({ node, id: 0, x: 0, y: 0, z: 0, t: 0, sum: 0, shown: false, side: 0, op: -1 });
     }
     return true;
   }
@@ -59,14 +59,16 @@ export class DamageNumbers {
     const v = vec.set(x, y, z).project(this.camera);
     if (v.z < -1 || v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || !this._ensure()) return;
     const f = this.free.pop(); if (!f) return;   // (all in use: this blow goes without one)
-    f.id = id; f.x = x; f.y = y; f.z = z; f.t = 0; f.sum = dmg; f.side = this.live.length % 3 - 1;
+    f.id = id; f.x = x; f.y = y; f.z = z; f.t = 0; f.sum = dmg; f.side = this.live.length % 3 - 1; f.op = -1;
     f.node.className = 'dmgnum' + (mine ? ' mine' : ''); f.node.textContent = this._txt(dmg);
     this.live.push(f);
   }
   _txt(n) { return String(Math.max(1, Math.round(n))); }
   update(dt, vec) {
     if (!this.live.length) return;
-    const w = window.innerWidth, h = window.innerHeight, uz = parseFloat(document.documentElement.style.getPropertyValue('--uiz')) || 1;
+    const w = window.innerWidth, h = window.innerHeight;
+    const uzS = document.documentElement.style.getPropertyValue('--uiz');
+    const uz = uzS === this._uzS ? this._uz : (this._uzS = uzS, this._uz = parseFloat(uzS) || 1);
     for (let i = this.live.length - 1; i >= 0; i--) {
       const f = this.live[i]; f.t += dt;
       const v = f.t < LIFE && this.on ? vec.set(f.x, f.y, f.z).project(this.camera) : null;
@@ -74,8 +76,9 @@ export class DamageNumbers {
       if (v.z < -1 || v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { this._hide(f); continue; }
       const k = f.t / LIFE, o = 1 - (1 - k) * (1 - k), big = 1 + Math.min(0.6, f.sum / 250), s = (k < 0.15 ? 1.3 - 2 * k : 1) * big * uz;
       if (!f.shown) { f.shown = true; f.node.style.display = 'block'; }
-      f.node.style.transform = `translate(${((v.x * 0.5 + 0.5) * w + f.side * 12 * o).toFixed(1)}px, ${((-v.y * 0.5 + 0.5) * h - 30 * o).toFixed(1)}px) translate(-50%, -100%) scale(${s.toFixed(3)})`;
-      f.node.style.opacity = (k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1).toFixed(3);
+      f.node.style.transform = `translate3d(${((v.x * 0.5 + 0.5) * w + f.side * 12 * o).toFixed(1)}px,${((-v.y * 0.5 + 0.5) * h - 30 * o).toFixed(1)}px,0) translate(-50%,-100%) scale(${s.toFixed(3)})`;
+      const op = k > 0.6 ? Math.round((1 - (k - 0.6) / 0.4) * 100) : 100;
+      if (op !== f.op) { f.op = op; f.node.style.opacity = (op * 0.01).toFixed(2); }
     }
   }
   _hide(f) { if (f.shown) { f.shown = false; f.node.style.display = 'none'; } }

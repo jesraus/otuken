@@ -19,7 +19,7 @@ import { FX_ON, FX_T, fxFire, fxLava, fxWater, fxFlag, FLAG_GEO } from './fx-sha
 import { addSancak } from './sancak.js';
 import { LOD, withLod, useLod, pickLod } from './lod.js';
 import { unitModelId, unitModel, unitModelsVersion, preloadUnitModels } from './unit-models.js';
-import { setFowPatch, loadGlbModels, loadEra, glbVersion, hasGlb, glbPlanned, eraSettled, STONE_WALLS, hasSur, addSurPiece, addGlbBuilding, addGlbPiece, glbChimneys, cropGeo, loadSea, hasSea, dockFile, addSeaModel, shipPart, SHIP_SIDE, glbWarmColors, wallEra } from './glb-models.js';
+import { setFowPatch, loadGlbModels, loadEra, glbVersion, hasGlb, glbPlanned, eraSettled, STONE_WALLS, addGlbBuilding, addGlbOwn, hasOwnT, setGlbCiv, glbChimneys, cropGeo, loadSea, hasSea, dockFile, addSeaModel, shipPart, SHIP_SIDE, glbWarmColors, updateGlbLod } from './glb-models.js';
 
 const PI = Math.PI;
 
@@ -1870,100 +1870,49 @@ function bigScale(type, mask) {
 }
 // generated wall pieces (see makeBuilding). Sizes are before bigScale stretches walls / gates WALL_H x upward.
 const glbKey = (type) => type === 'wall' ? 'wallseg' : type === 'gate' ? 'gatehouse' : type === 'farm' ? 'farmmill' : type;
-// the age's own wall set (glb-models.js SUR). A bay of it is two tiles long: which half a tile takes comes from its place
-// on the map (mask bits 4096: tx odd, 8192: tz odd). Corners, junctions and ends carry a slim tower; along a slanted
-// (stepped) line only every sixth corner does (bit 16384: a plain corner).
-function surWall(c, type, era, color) {
-  const b = c.body, put = (n, x, z, r, k, kx) => addSurPiece(b, n, era, color, x, z, r, k, kx);
-  if (type === 'gate') {
-    if (c.mask & 512) return; const z = gateAlongZ(c.mask), gL = c.mask & (z ? 128 : 256), gR = c.mask & (z ? 32 : 64);
-    put('kapi', 0, 0, z ? PI / 2 : 0, 1, gL && gR ? 1 : .36); return;
-  }
-  const m0 = c.mask & 15, px = c.mask & 4096 ? 1 : 0, pz = c.mask & 8192 ? 1 : 0; let m = m0; if (!m) m = 10; else if (m === 1 || m === 4) m = 5; else if (m === 2 || m === 8) m = 10;
-  const one = m0 && !(m0 & (m0 - 1)), straight = (m === 5 || m === 10) && !one;
-  if (straight) { if (m === 5) put('duz' + pz, 0, 0, -PI / 2); else put('duz' + px, 0, 0, 0); return; }
-  if (one) m = m0;
-  for (let i = 0; i < 4; i++) if (m & (1 << i)) { const d = WDIR[i]; if (d[0]) put('kol' + px + (d[0] > 0 ? '+' : '-'), 0, 0, 0); else put('kol' + pz + (d[1] > 0 ? '+' : '-'), 0, 0, -PI / 2); }
-  if (!(c.mask & 16384)) put('kose', 0, 0, 0);
+// the ages' own wall models, made tile by tile: a straight tile, a half arm, a corner tower, a gatehouse three tiles wide. Drawn as they
+// are but slimmer across the line (WX: a unit walking along a wall stays clear of it). Along a slanted (stepped) line only every
+// sixth corner carries its tower (mask bit 16384: a plain corner, no higher than the wall).
+const WX = { seg: .84, post: .8, gate: .82 };
+const CORNER = { stone: mat(0x8f887c, .9, 0), wood: mat(0x5d4129, .9, 0) };
+function ownPiece(c, type, era, color, x, z, rot, sx = 1, sy = 1, sz = 1, plain = false) {
+  const m = addGlbOwn(c.body, type, era, color, x, z, rot, 0, plain); if (m) m.scale.set(sx, sy, sz); return m;
 }
-// the archer tower on its 3x3 plot, with a tile of wall from its foot to every linked wall
-function surTower(c, era, color) {
-  const big = !!(c.mask & 16), k = big ? 1 / 3 : .62, m = c.mask & 15, px = c.mask & 4096 ? 0 : 1, pz = c.mask & 8192 ? 0 : 1;   // (the tile beside the middle one: the other half of a bay)
-  const lv = (c.mask >> 15) & 3;   // (its own upgrades, e.lv: a fighting gallery round the shaft for each)
-  addSurPiece(c.body, 'okcu' + (lv || ''), era, color, 0, 0, 0, k); c.towerH = (8.4 + .35 * lv) * k;
-  if (big) for (let i = 0; i < 4; i++) if (m & (1 << i)) { const d = WDIR[i]; addSurPiece(c.body, 'duz' + (d[0] ? px : pz), era, color, d[0] * k, d[1] * k, d[0] ? 0 : -PI / 2, k); }
-}
-function glbWall(c, type, era, color) {
-  const H = .95, D = .6 * WALL_T;   // the procedural masonry wall's body height and thickness
+function ownWall(c, type, era, color) {
   if (type === 'gate') {
-    const alongZ = gateAlongZ(c.mask);
-    if (c.mask & 512) return;   // an end piece of a 3-wide gate: the middle piece draws the whole gatehouse
-    const gL = !!(c.mask & (alongZ ? 128 : 256)), gR = !!(c.mask & (alongZ ? 32 : 64));
-    // (depth: bigScale stretches a gate WALL_T * .6 / .7 across the line, so D / that = exactly the wall's thickness)
-    // (owner: the gatehouse sat oddly in its wall. Its towers narrow above their foot, so at their full width
-    //  of three tiles they stood a little apart from the walls: it is drawn a bit wider, the towers' sides running into
-    //  the wall ends, and a bit deeper, the towers standing proud of the wall faces like a real gatehouse)
-    // (the Bronze Age gate keeps its first fit: the owner liked it as it was)
-    const k = wallEra(era) >= 2 ? 1 : 0;   // (the fit of the file it is drawn from, see glb-models.js PALISADE)
-    addGlbPiece(c.body, 'gatehouse', era, color, (gL && gR) ? (k ? 3.22 : 3.02) : (k ? 1.1 : 1.02), 1.5, (k ? 1.2 : 1) * D / (WALL_T * .6 / .7), 0, 0, alongZ ? PI / 2 : 0);
+    if (c.mask & 512) return;   // (an end piece: the middle one draws the whole gatehouse)
+    const alongZ = gateAlongZ(c.mask), three = (c.mask & (alongZ ? 128 : 256)) && (c.mask & (alongZ ? 32 : 64));
+    ownPiece(c, 'gatehouse', era, color, 0, 0, alongZ ? PI / 2 : 0, three ? 1 : .36, three ? 1 : .8, WX.gate);
     return;
   }
   const m0 = c.mask & 15; let m = m0; if (!m) m = 10; else if (m === 1 || m === 4) m = 5; else if (m === 2 || m === 8) m = 10;
   const straight = m === 5 || m === 10, post = !straight || (m0 && !(m0 & (m0 - 1)));
-  // (pieces overlap their neighbours a little: the models' ends are not perfectly flat, so butted pieces left slits)
-  if (!post) { addGlbPiece(c.body, 'wallseg', era, color, 1.08, H, D, 0, 0, m === 5 ? PI / 2 : 0); return; }
-  for (let i = 0; i < 4; i++) {
-    if (!(m & (1 << i))) continue; const d = WDIR[i];
-    addGlbPiece(c.body, 'wallseg', era, color, .58, H, D, d[0] * .25, d[1] * .25, d[0] ? 0 : PI / 2);
+  if (!post) { ownPiece(c, 'wallseg', era, color, 0, 0, m === 5 ? PI / 2 : 0, 1, 1, WX.seg); return; }
+  let arm = null; for (let i = 0; i < 4; i++) if (m & (1 << i)) arm = ownPiece(c, 'wallhalf', era, color, 0, 0, [PI / 2, 0, -PI / 2, PI][i], 1, 1, WX.seg);
+  const top = ownPiece(c, 'wallpost', era, color, 0, 0, 0, WX.post, 1, WX.post, !!(c.mask & 16384));
+  if (top && arm && c.mask & 16384) {
+    const h = arm.geometry.boundingBox.max.y, w = 1.3 * WX.post; top.scale.y = Math.min(1, h / top.geometry.boundingBox.max.y);
+    if (era > 2) bx(c.body, era > 3 ? CORNER.stone : CORNER.wood, w, .12, w, 0, 1.42 * 2.25 * Math.min(1, h / (1.54 * 2.25)), 0);   // (a floor where the roof was)
   }
-  const P = Math.min(.98, .74 * WALL_T);
-  addGlbPiece(c.body, 'wallpost', era, color, P, H + .3, P, 0, 0, 0);
 }
-// a generated tower: scaled evenly to the Bronze Age tower's height (owner: the Middle and Gunpowder Age
-// towers came out huge; a squat model is still stretched up to it), with a wall piece from its foot to the edge of
-// its plot toward every linked wall (owner: a tower next to a wall stood apart from it). False if a piece is missing.
-const TOWER_FIT = { 1: 1, 4: 1 };   // (owner: a model fills its plot, no more)
-const TOWER_GROW = 1.85;   // (owner: see glbTower)
-const TOWER_WIDE = 2.0;   // the wide-footed Bronze / Industrial models: width only
-function glbTower(c, era, size, color, H) {
-  // (.62: about the Bronze Age tower's girth. The Bronze and Industrial models have a wide foot and a shaft under half
-  // their width, so they came out toothpick-thin (owner): they fill the plot instead, squashed to the height)
-  // (owner: towers looked small) every other building grew about 1.4x after 0.9.0 (town center 6 -> 9,
-  // barracks 5 -> 7) but the tower kept its 3x3 plot, which walls meet in the middle. The plot stays; the model is drawn
-  // 1.4x wider and taller over it
-  if (hasSur(era)) { surTower(c, era, color); return true; }
-  const T = TOWER_FIT[wallEra(era)], K = TOWER_GROW;
-  if (T) addGlbBuilding(c.body, 'tower', era, size * TOWER_WIDE, color, T, H * K, 'exact');   // (owner: the Bronze and Industrial shafts as wide as the Middle / Gunpowder ones, same height)
-  else addGlbBuilding(c.body, 'tower', era, size * K, color, .62, H * K, true);
-  const m = c.mask & 15, u = c.mask & 16 ? 1 / 3 : 1;   // u = one tile in tower units (a 3x3 tower is drawn at 3x)
-  let ok = true;
-  for (let i = 0; i < 4; i++) {
-    if (!(m & (1 << i))) continue; const d = WDIR[i], a0 = .16, a1 = .5 + .02 * u, L = a1 - a0, ca = (a0 + a1) / 2;
-    ok = addGlbPiece(c.body, 'wallseg', era, color, L, .95 * WALL_H * u, .6 * WALL_T * u, d[0] * ca, d[1] * ca, d[0] ? 0 : PI / 2) && ok;
-  }
-  return ok;
+// the archer tower on its 3x3 plot, with a tile of wall from its foot to every linked wall; its own upgrades (e.lv) make it taller
+function ownTower(c, era, color) {
+  const u = c.mask & 16 ? 1 / 3 : .5, lv = (c.mask >> 15) & 3, m = ownPiece(c, 'tower', era, color, 0, 0, 0, u, u * (1 + .07 * lv), u);   // (one tile in tower units: a 3x3 tower is drawn at 3x)
+  if (m) c.towerH = m.geometry.boundingBox.max.y * m.scale.y;
+  for (let i = 0; i < 4; i++) if (c.mask & (1 << i)) { const d = WDIR[i]; ownPiece(c, 'wallseg', era, color, d[0] * u, d[1] * u, d[0] ? 0 : PI / 2, u, u, u * WX.seg); }
 }
 // generated building models fill their footprint exactly (owner: the foundation, the selection square and
 // the building must match). The models keep the size they had on (drawn 1.44x the old footprints, the
 // stable 2.16x): the footprints grew to them instead (BUILDING_SIZES, src/data.js), the bank's smaller look is its 5x5.
 const glbFit = () => 1;
-// height of the procedural 3x3 Bronze Age tower (without its banner), measured once (glb towers take this height)
-let TOWER_H1 = 0;
-function towerH1() {
-  if (!TOWER_H1) {
-    const r = makeBuilding('tower', (BUILDINGS.tower && BUILDINGS.tower.baseSize) || 1, 1, 0xffffff, 16, 0, true);
-    TOWER_H1 = r.userData.towerH || 2;
-    disposeBaked(r);
-  }
-  return TOWER_H1;
-}
 // the dock model laid on its shore (models-sea.js dockPose); k: the plot over the design size
 function dockPush(map, e, U, size, k = 1) {
   const P = dockPose(map, e.x, e.z, e.tx, e.tz, size * k), m = U.dockM; U.dockRy = P.ry;   // (the model keeps its design size whatever the plot)
   if (P.k !== SEA_K) m.scale.multiplyScalar(P.k / SEA_K);
   m.rotation.set(0, P.ry, 0); m.position.x += Math.sin(P.ry) * P.off / k; m.position.z += Math.cos(P.ry) * P.off / k;
 }
-function makeBuilding(type, size, age, color, mask, seed, noGlb) {
+function makeBuilding(type, size, age, color, mask, seed, noGlb, civ) {
+  setGlbCiv(civ);
   const root = new THREE.Group();
   const era = Math.max(0, Math.min(4, age | 0));
   const t = era <= 1 ? 0 : era - 1;
@@ -1998,9 +1947,11 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
     // the granary with sacks and barrels by its doors
     // the farm's middle building is the mill (owner: the mill's upgrades live here; its look too):
     // the same model the mill building has in this era, sails/wheel turning, with sacks and a hay bale by it
-    if (!noGlb && hasGlb('farmmill', era)) { addGlbBuilding(c.body, 'farmmill', era, P * 1.08, color); U.glb = true; }   // (owner: the mill keeps its big look)   // (generated granary / mill, glb-models.js)
+    const ownMill = !noGlb && hasOwnT('farmmill', era) && addGlbOwn(c.body, 'farmmill', era, color);   // (its sacks and tools are on the model)
+    if (ownMill) U.glb = true;
+    else if (!noGlb && hasGlb('farmmill', era)) { addGlbBuilding(c.body, 'farmmill', era, P * .82 * 1.5, color); U.glb = true; }   // (owner: the mill keeps its big look)   // (generated granary / mill, glb-models.js)
     else BUILD.mill(c);
-    bx(c.body, MT.hay, .5, .28, .5, 1.35, 0, -1.35); bx(c.body, MT.canvas, .26, .2, .2, -1.4, 0, 1.3); bx(c.body, MT.canvas, .22, .18, .2, -1.15, 0, 1.45);
+    if (!ownMill) { bx(c.body, MT.hay, .5, .28, .5, 1.35, 0, -1.35); bx(c.body, MT.canvas, .26, .2, .2, -1.4, 0, 1.3); bx(c.body, MT.canvas, .22, .18, .2, -1.15, 0, 1.45); }
     const crops = new THREE.InstancedMesh(TUFT, CROP_MAT, FARM_CELLS_R.length * FROWS * FPER);
     crops.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .4, 0), size * .75 + 1);
     crops.castShadow = true; crops.receiveShadow = true; crops.frustumCulled = true; crops.count = 0;
@@ -2049,17 +2000,17 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
     // gate is one gatehouse drawn by its middle piece (the two end pieces stay empty, a lone gate gets a short one)
     if (!noGlb && (type === 'wall' || type === 'gate') && hasGlb(glbKey(type), era)) {
       body.clear(); roof.clear(); c.chim.length = 0; c.spin = null;
-      if (type === 'gate' && wallEra(era) >= 2) slab.clear();   // (its plate showed under the open arch, owner)
-      if (hasSur(era)) { slab.clear(); surWall(c, type, era, color); U.sur = true; } else glbWall(c, type, era, color);
+      slab.clear(); ownWall(c, type, era, color); U.ownW = true;
       U.glb = true;
     }
     // the dock's generated model (glb-models.js, sea set), its pier turned to the water like the procedural one
     if (type === 'dock' && !noGlb) {
-      try { loadSea(); } catch (err) { /* procedural dock */ }
-      if (hasSea(dockFile(era))) {
+      const mine = hasOwnT('dock', era) && hasGlb('dock', era);   // (the harbour of the later ages)
+      if (!mine) try { loadSea(); } catch (err) { /* procedural dock */ }
+      if (mine || hasSea(dockFile(era))) {
         body.clear(); roof.clear(); slab.clear(); c.chim.length = 0; c.spin = null;
         let d = 2; for (let i = 0; i < 4; i++) if ((mask & 15) === 1 << i) d = i;
-        const ry = [Math.PI, Math.PI / 2, 0, -Math.PI / 2][d], dm = addSeaModel(body, dockFile(era), color, size * 1.15 * SEA_K, -.35, ry);
+        const ry = [Math.PI, Math.PI / 2, 0, -Math.PI / 2][d], dm = mine ? addGlbOwn(body, 'dock', era, color, 0, 0, ry, -.35) : addSeaModel(body, dockFile(era), color, size * 1.15 * SEA_K, -.35, ry);
         // (owner: "biraz daha suya doğru") the model is pushed out over the water side
         // (owner, open sea: a dock mostly on water floated out) how far depends on the land in its footprint,
         // set by EntityView (dockPush) once the map is known; U.dockM / U.dockRy carry the mesh and its turn
@@ -2070,14 +2021,10 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
     // a generated 3D model for this type and era (glb-models.js): it replaces the procedural body, roof and pad
     // (the model stands on its own grass base); chimney smoke and spinning parts belong to the old model
     else if (!noGlb && hasGlb(type, era)) {
-      // towers keep the procedural tower's height in every age (owner: the models came out short):
-      // the model is stretched upward to it
-      // (owner: the Bronze Age tower's height is right; the later procedural towers grow too tall, so every
-      // age's tower model takes the Bronze Age one's height)
-      const tall = type === 'tower' && !hasSur(era) ? towerH1() : 0;
       body.clear(); roof.clear(); slab.clear(); c.chim.length = 0; c.spin = null;
-      if (type === 'tower') U.glb = glbTower(c, era, size, color, tall);
-      else { addGlbBuilding(body, type, era, size, color, glbFit(type), tall); U.glb = true; const ch = glbChimneys(type, era, size, glbFit(type)); if (ch) c.chim.push(...ch); }
+      U.glb = true;
+      if (type === 'tower') ownTower(c, era, color);
+      else { addGlbBuilding(body, type, era, size, color, glbFit(type)); const ch = glbChimneys(type, era, size, glbFit(type)); if (ch) c.chim.push(...ch); }
     }
     const hs = size * .46;
     if (type === 'wall') { wallScaf(c, scaf); U.wallScaf = true; }
@@ -2096,7 +2043,7 @@ function makeBuilding(type, size, age, color, mask, seed, noGlb) {
   // walls and gates stand 3x taller (bigScale). Baked into the geometry, so animations that set the
   // group scales (construction rise, finish bounce) are unaffected.
   const big = bigScale(type, mask);
-  if (big) for (const g of U.sur ? [scaf] : [body, roof, scaf]) g.scale.set(big[0], big[1], big[2]);   // (the wall sets are made at their own size)
+  if (big) for (const g of U.ownW ? [scaf] : [body, roof, scaf]) g.scale.set(big[0], big[1], big[2]);   // (the wall sets are made at their own size)
   // (painted-in light, see shadeGeo; skip full 10k-tri Box3 scan when every mesh is a GLB skipped by bake)
   let SH = null;
   const allGlb = U.glb && !slab.children.length && !roof.children.length && body.children.length > 0 && body.children.every(o => o.userData.glb);
@@ -3924,7 +3871,7 @@ export class EntityView {
     // the model is built at its design size and scaled to the footprint (data.js BUILDING_SIZES)
     const bs = (BUILDINGS[e.type] && BUILDINGS[e.type].baseSize) || e.size || 1;
     v.bs = bs; v.k = (e.size || bs) / bs;
-    v.root = makeBuilding(e.type, bs, v.age, this._color(e.owner), v.mask | 0, (e.tx | 0) * 92821 + (e.tz | 0) * 68917);   // (seed: wall logs vary per tile)
+    v.root = makeBuilding(e.type, bs, v.age, this._color(e.owner), v.mask | 0, (e.tx | 0) * 92821 + (e.tz | 0) * 68917, false, this._civ(e.owner));   // (seed: wall logs vary per tile)
     if (v.root.userData.roof) addSancak(v.root.userData.roof, e.type, bs, this._color(e.owner), this._civ(e.owner), v.age);   // (the banner of the owner's people)
     if (v.k !== 1) {
       v.root.scale.setScalar(v.k);
@@ -4353,13 +4300,19 @@ export class EntityView {
       m.wL.rotation.y = -(m.wR.rotation.y = -k * .12 * on);
     }
     const T = P.tail, n = T.length;
+    // Continuous accumulated tail & walk phases prevent phase-jumps when speed blend k changes (Hydra 12-bone tail).
+    v.tph = ((v.tph || 0) + dt * (1.0 + k * .85)) % (PI * 200);
+    v.bph = ((v.bph || 0) + dt * (2.6 + k * 2.2)) % (PI * 200);
     if (snake) {   // lying: a coil round itself; moving: a wave that runs down the body
       const c = (1 - k) * on * .40, w = k * on * .52;
       for (let i = 0; i < n; i++) m[T[i]].rotation.y = c * (i < 2 ? .5 : 1) + w * Math.sin(t * 5.2 - i * .72) + (1 - k) * on * .025 * Math.sin(t * .9 - i * .6);
       m.chest.rotation.y = w * .3 * Math.sin(t * 5.2 + .7);
-    } else for (let i = 0; i < n; i++) { const r = m[T[i]].rotation, z = r0[T[i]]; r.y = z[1] + on * (.05 + .05 * k) * Math.sin(t * (1.1 + k) - i * .5); r.x = z[0] + on * .035 * Math.sin(t * 1.3 - i * .55); }
+    } else {
+      const sc = Math.min(1, 5 / Math.max(1, n));   // long multi-segment tails (Hydra: 12 bones) bend gently per joint so the tip never whips
+      for (let i = 0; i < n; i++) { const r = m[T[i]].rotation, z = r0[T[i]]; r.y = z[1] + on * (.035 + .04 * k) * sc * Math.sin(v.tph - i * .42); r.x = z[0] + on * .02 * sc * Math.sin(v.tph * 1.1 - i * .45); }
+    }
     const body = m.chest || m.body;
-    if (!P.fly && !snake) { body.rotation.z = k * .05 * Math.sin(t * 5); body.rotation.y = k * .09 * Math.sin(t * 5 + 1); body.position.y = (v.by0 === undefined ? (v.by0 = body.position.y) : v.by0) + k * .025 * Math.abs(Math.cos(t * 5)); }
+    if (!P.fly && !snake) { body.rotation.z = k * .025 * Math.sin(v.bph); body.rotation.y = k * .045 * Math.sin(v.bph + 1); body.position.y = (v.by0 === undefined ? (v.by0 = body.position.y) : v.by0) + k * .015 * Math.abs(Math.cos(v.bph)); }
     if (m.fan) { m.fan.rotation.x = r0.fan[0] + .1 * Math.sin(t * 1.4) * on - hit * .3; }
     for (let h = 0; h < P.neck.length; h++) {
       const N = P.neck[h], s = P.neck.length > 1 ? String.fromCharCode(97 + h) : '', o = h * 1.9, H = m['head' + s], J = m['jaw' + s];
@@ -4909,7 +4862,7 @@ export class EntityView {
     this._rbT0 = performance.now(); this._rbCount = 0; this._rbLoading = !!(R && this._rbT0 < (R.loadingTo || 0));
     if (cam) { const me = cam.matrixWorld.elements; this._rx = me[0]; this._ry = me[1]; this._rz = me[2]; } else { this._rx = 1; this._ry = 0; this._rz = 0; }
     this._camQ = cam ? cam.quaternion : _hq;
-    if (cam && R._c) { LOD.px = R._h * R.renderer.getPixelRatio() * .5 / Math.tan(cam.fov * Math.PI / 360) / Math.max(6, R._c.dist); LOD.near = R.tier === 'high' ? 22 : R.tier === 'low' ? 40 : 28; LOD.low = R.tier === 'low'; }
+    if (cam && R._c) { LOD.px = R._h * R.renderer.getPixelRatio() * .5 / Math.tan(cam.fov * Math.PI / 360) / Math.max(6, R._c.dist); LOD.near = R.tier === 'high' ? 22 : R.tier === 'low' ? 40 : 28; LOD.low = R.tier === 'low'; updateGlbLod(R._c.dist); }
     const fr = camFr || (cam ? this._frustum.setFromProjectionMatrix(_fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)) : null);
     if (shFr === undefined && R && R.sun && R.sun.castShadow && R.renderer && R.renderer.shadowMap.enabled) {
       R.sun.updateMatrixWorld(); R.sun.shadow.updateMatrices(R.sun); shFr = R.sun.shadow.getFrustum();
@@ -5088,7 +5041,7 @@ export class EntityView {
       if ((L && L.get(k1) === e.owner) || (extra && extra.has(k1))) m |= 2;
       if ((L && L.get(k2) === e.owner) || (extra && extra.has(k2))) m |= 4;
       if ((L && L.get(k3) === e.owner) || (extra && extra.has(k3))) m |= 8;
-      return m | ((e.tx + h) & 1 ? 4096 : 0) | ((e.tz + h) & 1 ? 8192 : 0) | (e.lv | 0) << 15;
+      return m | (e.lv | 0) << 15;
     }
     const N = this.game.map.size, L = this._links; let m = 0;
     const gateAt = (gx, gz, owner, rot) => {
@@ -5127,8 +5080,8 @@ export class EntityView {
         if (sameAxis && gateAt(x, z, e.owner, e.rot | 0)) m |= 32 << i;
       }
     }
-    if (e.type === 'wall') {   // (its half of a bay, and which corners of a stepped line go without a tower: see surWall)
-      m |= (e.tx & 1 ? 4096 : 0) | (e.tz & 1 ? 8192 : 0); const c = m & 15;
+    if (e.type === 'wall') {   // (which corners of a stepped line go without a tower: see ownWall)
+      const c = m & 15;
       if (c === 3 || c === 6 || c === 9 || c === 12) {
         const on = (x, z) => { const k = z * N + x; return !!((L && L.get(k) === e.owner) || (extra && extra.has(k))); }, bend = (x, z) => { const a = on(x, z - 1), b = on(x + 1, z), d = on(x, z + 1), f = on(x - 1, z); return a !== d && b !== f; };
         let near = 0; for (let i = 0; i < 4; i++) if (c & (1 << i) && bend(e.tx + WDIR[i][0], e.tz + WDIR[i][1])) near++;
@@ -5176,11 +5129,11 @@ export class EntityView {
       const def = BUILDINGS && BUILDINGS[sp.type];
       const size = sp.size || (def && def.size) || cur[sp.type] || 2, bs = (def && def.baseSize) || size;
       const mask = extra ? this._maskOf({ type: sp.type, tx: sp.tx, tz: sp.tz, size, owner: meId }, extra) : 0;
-      const glb = sp.type === 'dock' ? (hasSea(dockFile(age)) ? 1 : 0) : (hasGlb(glbKey(sp.type), age) ? 1 : 0);
+      const glb = sp.type === 'dock' ? (hasGlb('dock', age) || hasSea(dockFile(age)) ? 1 : 0) : (hasGlb(glbKey(sp.type), age) ? 1 : 0);
       const fl = free.get(sp.type + '|' + age + '|' + mask + '|' + glb);
       let g = pool[i] = fl && fl.length ? fl.pop() : null;
       if (!g) {
-        const root = makeBuilding(sp.type, bs, age, this._color(meId), mask);
+        const root = makeBuilding(sp.type, bs, age, this._color(meId), mask, 0, false, this._civ(meId));
         if (size !== bs) {
           root.scale.setScalar(size / bs);   // (the model at its design size, scaled to the footprint)
           if (root.userData.dockM) { root.userData.dockM.scale.divideScalar(size / bs); root.userData.dockM.position.y /= size / bs; }
@@ -5225,7 +5178,7 @@ export class EntityView {
     pool.length = used;
     let spare = 0;
     for (const l of free.values()) for (const g of l) {
-      const stale = !g.glb && (g.type === 'dock' ? hasSea(dockFile(age)) : hasGlb(glbKey(g.type), age));
+      const stale = !g.glb && (g.type === 'dock' ? hasGlb('dock', age) || hasSea(dockFile(age)) : hasGlb(glbKey(g.type), age));
       if (!stale && (!used || (MASKED[g.type] && g.age === age)) && spare < GHOST_SPARE) { spare++; g.root.visible = false; pool.push(g); }
       else { this.scene.remove(g.root); disposeBaked(g.root); }
     }

@@ -163,7 +163,7 @@ export class TitanFx {
   // the shot of a flying titan on its way from the mouth to the target
   breath(role, civ, x0, y0, z0, x1, y1, z1, dur) {
     if (!this.fx.enabled) return;
-    const L = lookOf(civ), T = Math.max(.18, dur), vx = (x1 - x0) / T, vy = (y1 - y0) / T, vz = (z1 - z0) / T, fire = role === 'evren', n = (fire ? 26 : 14) >> (this.few ? 1 : 0);
+    const L = lookOf(civ), T = Math.max(.18, dur), vx = (x1 - x0) / T, vy = (y1 - y0) / T, vz = (z1 - z0) / T, fire = role === 'evren' || (role === 'tugrul' && (civ === 'bizans' || civ === 'cin')), n = (fire ? 22 : 14) >> (this.few ? 1 : 0);
     for (let i = 0; i < n; i++) {
       const k = i / n * .5, s = 1 - k * .35, j = fire ? 1.1 : .5, X = x0 + vx * T * k * .5, Y = y0 + vy * T * k * .5, Z = z0 + vz * T * k * .5;
       if (fire) this._flame(X, Y, Z, vx * s + R(-j, j), vy * s + R(-j, j) * .6, vz * s + R(-j, j), L.f, R(.35, .7), T * R(.8, 1.25));

@@ -28,7 +28,7 @@ export class Floaters {
       const ic = document.createElement('span'), txt = document.createElement('b');
       node.append(txt, ic);
       this.root.appendChild(node);
-      this.free.push({ node, ic, txt, res: '', key: null, x: 0, y: 0, z: 0, t: 0, amount: 0, shown: false });
+      this.free.push({ node, ic, txt, res: '', key: null, x: 0, y: 0, z: 0, t: 0, amount: 0, shown: false, op: -1 });
     }
     return true;
   }
@@ -46,7 +46,7 @@ export class Floaters {
     const f = this.free.pop() || this.live.shift();   // (pool empty: reuse the oldest)
     if (!f) return;
     if (f.res !== res) { f.res = res; f.node.className = 'floater ' + res; f.ic.innerHTML = RES_ICONS[res] || ''; }
-    f.key = key; f.x = x; f.y = y; f.z = z; f.t = 0; f.amount = amount;
+    f.key = key; f.x = x; f.y = y; f.z = z; f.t = 0; f.amount = amount; f.op = -1;
     f.txt.textContent = '+' + Math.round(amount);
     this.live.push(f);
   }
@@ -54,7 +54,8 @@ export class Floaters {
   update(dt, vec) {
     if (!this.live.length) return;
     const w = window.innerWidth, h = window.innerHeight;
-    const uz = parseFloat(document.documentElement.style.getPropertyValue('--uiz')) || 1;   // (the interface size, UI._applyUiZoom)
+    const uzS = document.documentElement.style.getPropertyValue('--uiz');
+    const uz = uzS === this._uzS ? this._uz : (this._uzS = uzS, this._uz = parseFloat(uzS) || 1);   // (the interface size, UI._applyUiZoom)
     for (let i = this.live.length - 1; i >= 0; i--) {
       const f = this.live[i];
       f.t += dt;
@@ -65,8 +66,9 @@ export class Floaters {
       const a = k < 0.12 ? k / 0.12 : k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1;
       const s = k < 0.12 ? 0.85 + 0.15 * (k / 0.12) : 1;
       if (!f.shown) { f.shown = true; f.node.style.display = 'flex'; }
-      f.node.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%) scale(${(s * uz).toFixed(3)})`;
-      f.node.style.opacity = a.toFixed(3);
+      f.node.style.transform = `translate3d(${sx.toFixed(1)}px,${sy.toFixed(1)}px,0) translate(-50%,-100%) scale(${(s * uz).toFixed(3)})`;
+      const op = Math.round(a * 100);
+      if (op !== f.op) { f.op = op; f.node.style.opacity = (op * 0.01).toFixed(2); }
     }
   }
 

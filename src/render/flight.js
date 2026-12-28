@@ -87,11 +87,12 @@ export function animFlyer(v, P, t, dt, q, left, sp, yaw, on) {
     if (N.jaw) N.jaw.rotation.x = .04 + .04 * sin(t * .9 + o) + (bird ? .3 : .55) * late + limp * .3;
   }
   // the tail: hangs and curls up again at its end, streams out in flight, swings out late in a turn
+  F.tph = ((F.tph || 0) + dt * mix(1, 1.8, go)) % (PI * 200);
   const T = P.tail, tn = T.length;
   for (let i = 0; i < tn; i++) {
     const u = tn > 1 ? i / (tn - 1) : 1;
     m[T[i]].rotation.set((-pitch * mix(-.1, .62, u) * 2 / max(2, tn) * 1.6 + (bird ? .05 : .075) * sin(p - 1.3 - i * .75) * B + .03 * sin(t * 1.05 - i * .6)) * on - limp * .1,
-      (-F.y[min(9, i + 2)] * .85 / max(3, tn) + (bird ? .015 : mix(.09, .05, go)) * sin(t * mix(1, 1.9, go) - i * .62)) * on, bird ? (F.low - F.bank) * .4 : 0);
+      (-F.y[min(9, i + 2)] * .85 / max(3, tn) + (bird ? .015 : mix(.09, .05, go)) * sin(F.tph - i * .62)) * on, bird ? (F.low - F.bank) * .4 : 0);
   }
   // legs: tucked along the belly on the way, hanging under it when it stands in the air, claws first when a bird strikes
   const l = hang * on + limp * .7, sw = .07 * sin(p - 1.6) * B;

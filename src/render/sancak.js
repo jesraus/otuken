@@ -10,15 +10,16 @@ import { addCrest } from './glb-models.js';
 
 export const BAYRAK = ['turk', 'bizans', 'cin', 'sasani', 'viking', 'random'];
 const SHEET = 'ui/bayrak.webp', COLS = 3, ROWS = 2, W = 480, H = 320;
-// type: [x, z, pole height] in shares of the building's size (the front corner, clear of the door)
-const SPOTS = { towncenter: [.47, .47, .62], barracks: [.46, .46, .75], castle: [.5, .5, .8], archery: [.46, .46, .75], stable: [.46, .46, .7], otuken: [.48, .48, .7], temple: [.46, .46, .75], university: [.46, .46, .7] };
+// type: [x, z in shares of the building's size (the front corner, clear of the door), height of the pole]. Few and of one size (owner
+// 2026-12-28: "bayrakları dengele"): where a people is led, trains its men and prays; the other buildings show the owner by their blue cloth.
+const SPOTS = { towncenter: [.47, .47, 2.1], castle: [.5, .5, 2.5], barracks: [.46, .46, 1.7], temple: [.46, .46, 1.7] };
 
 // (owner 2026-12-23: "seçilen ülkeye göre kurt yerine ... direkt bayrağı gelsin hoş bir şekilde") the same standard also hangs flat on a
 // building: type: [[x, y, z, width, lean back], ...] in shares of the building's size
-const HANG = { castle: [[0, .478, .3795, .17, 0], [.3985, .298, .305, .058, -.078], [-.3985, .298, .305, .058, -.078]], otuken: [[0, .79, -.255, .19, -.04]] };
+const HANG = { otuken: [[0, .79, -.255, .19, -.04]] };
 
 // the carved sign of the people over the town centre's door, per age: [height of its middle, how far to the front, its size] in tiles of its 9 x 9 plan
-const SIGN = [[2.88, 2.8, 1.3], [3.24, 3.28, 1.35], [3.02, 4.42, 1.3], [3.12, 3.16, 1.3], [4.95, 1.5, 1.5]];
+const SIGN = [[2.88, 2.8, 1.3], [2.6, 3.92, 1.2], [2.6, 3.92, 1.2], [2.65, 3.98, 1.2], [3.2, 2.15, 1.3]];
 
 let sheet = null, sheetP = null;
 const load = () => sheetP || (sheetP = new Promise((res) => {
@@ -53,12 +54,13 @@ const CLOTH = (() => { const g = new THREE.PlaneGeometry(1, 1, 5, 4), p = g.attr
 const WOOD = new THREE.MeshStandardMaterial({ color: 0x5b3d22, roughness: .9 }), GOLD = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: .4, metalness: .5 });
 // adds the standard to a building's model; k: the scale the building is drawn at (the banner keeps its own size)
 export function addSancak(parent, type, size, hex, civ, age = 0) {
-  const s = SPOTS[type]; if (!s || BAYRAK.indexOf(civ) < 0) return null;
-  const h = size * s[2] * .82, fh = h * .27, x = size * s[0], z = size * s[1], r = h * .016;
+  const s = SPOTS[type]; if (!(s || HANG[type]) || BAYRAK.indexOf(civ) < 0) return null;
   const add = (geo, mat, sx, sy, sz, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(px, py, pz); m.castShadow = true; m.userData.glb = true; parent.add(m); return m; };
-  add(POLE, WOOD, r * 2, h, r * 2, x, 0, z);
-  add(KNOB, GOLD, r * 4.4, r * 5.4, r * 4.4, x, h, z);
   if (type === 'towncenter') { const q = SIGN[Math.max(0, Math.min(4, age | 0))], u = size / 9; addCrest(parent, civ, age | 0, 0, q[0] * u, q[1] * u, q[2] * u, .2); }
   for (const p of HANG[type] || []) add(CLOTH, sancakMat(hex, civ, true), size * p[3], size * p[3] / 1.5, 1, size * p[0], size * p[1], size * p[2]).rotation.x = p[4];
+  if (!s) return null;
+  const h = s[2], fh = .38 + h * .06, x = size * s[0], z = size * s[1], r = .026;
+  add(POLE, WOOD, r * 2, h, r * 2, x, 0, z);
+  add(KNOB, GOLD, r * 4.2, r * 5, r * 4.2, x, h, z);
   return add(FLAG_GEO, sancakMat(hex, civ), fh * 1.5, fh, 1, x + r, h - fh * .62, z);
 }

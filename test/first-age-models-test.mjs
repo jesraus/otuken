@@ -28,7 +28,7 @@ for (const [type, size] of Object.entries(OWN0)) {
   if (kind === 'VP8 ') tw = img.readUInt16LE(26) & 0x3fff;
   else if (kind === 'VP8L') tw = (img.readUInt32LE(21) & 0x3fff) + 1;
   else if (kind === 'VP8X') tw = 1 + img.readUIntLE(24, 3);
-  ok(tw > 0 && tw <= 512, `${type}: texture ${tw}px (512 at most: one copy per player colour)`);
+  ok(tw > 0 && tw <= 1024, `${type}: texture ${tw}px (1024 at most: the owner's colour is laid on in the shader, all players share one copy)`);
 }
 console.log(fails ? `\n${fails} FAIL` : '\nALL OK');
 process.exit(fails ? 1 : 0);

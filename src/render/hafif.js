@@ -90,7 +90,7 @@ void main() { float a = 0.0;
 // ---- drawing tiers
 // pr: highest pixel ratio, min: how far it may drop, shadow: side of the shadow map (0: none), aa: smoothed edges, fx: edges smoothed afterwards (cheap)
 export const TIERS = {
-  high: { pr: 2, min: .75, shadow: 2048, soft: true, aa: true, fx: true, grass: 1 },
+  high: { pr: 2, min: 1, shadow: 2048, soft: true, aa: true, fx: true, grass: 1 },
   mid: { pr: 1.25, min: .75, shadow: 1024, soft: false, aa: false, fx: true, grass: 1 },
   low: { pr: 1, min: .55, shadow: 0, soft: false, aa: false, grass: 0 },
 };

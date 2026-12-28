@@ -1,5 +1,6 @@
 // Nothing of the open-source game this one grew out of may be left by name, neither in plain text nor hidden in base64, in any file or
 // file name (owner 2026-12-25: "hiç bir şey kalmamalı"). The name itself is not written here either: only its hash.
+// One line is let through: the credit the licence of the building models asks for (assets/LICENSE.md, CC BY-NC-SA 4.0); no player sees it.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -15,7 +16,7 @@ const found = [];
     const p = d ? d + '/' + e.name : e.name;
     if (has(e.name)) found.push(p);
     if (e.isDirectory()) { if (!['.git', 'node_modules', 'map-previews'].includes(e.name)) walk(p); continue; }
-    if (/\.(js|mjs|css|html|md|json|yaml|bat|svg|txt|webmanifest|py|sh)$/.test(e.name)) { const s = fs.readFileSync(path.join(root, p), 'utf8'); if (has(s) || hidden(s)) found.push(p); }
+    if (/\.(js|mjs|css|html|md|json|yaml|bat|svg|txt|webmanifest|py|sh)$/.test(e.name)) { let s = fs.readFileSync(path.join(root, p), 'utf8'); if (p === 'assets/LICENSE.md') s = s.split('\n').filter((l) => !(l.startsWith('| `assets/models/0/` to') && l.includes('CC BY-NC-SA'))).join('\n'); if (has(s) || hidden(s)) found.push(p); }
   }
 })('');
 const good = has('x' + Buffer.from('6165', 'hex').toString() + Buffer.from('76756d', 'hex') + 'x');

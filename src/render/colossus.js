@@ -91,7 +91,18 @@ export function animColossus(v, P, t, dt, q, left, sp, yaw, on, ground, rise, st
     m.head.rotation.set(-cX * .45 + .14 * w - .16 * hit - .25 * roar + .03 * sin(t * 1.1 - .6) * on + .25 * dn, C.y * .12 + .16 * sin(t * .45 - .4 + (v.phase || 0)) * idle * (left < 8 ? 0 : 1), .04 * sin(t * .7) * idle);
     if (m.goat) m.goat.rotation.set(.05 * sin(t * 1.2 + 1) * on, .16 * sin(t * .6 + 2) * on - .5 * hit, .22 * hit - .15 * w + .06 * sin(p2 * 2) * act); if (m.goat2) m.goat2.rotation.set(0, .12 * sin(t * .9) * on, .18 * hit);
     const many = P.tails.length > 1;
-    for (let j = 0; j < P.tails.length; j++) { const T = P.tails[j], u = many ? j / (P.tails.length - 1) - .5 : 0; for (let i = 0; i < T.length; i++) m[T[i]].rotation.set((many ? .07 : .06) * sin(t * (1.15 + go * 1.6) - i * .8 + j * 1.3) * on + (many ? .10 * w - .14 * hit : (i < 2 ? .10 : -.05) * w + .16 * hit) + .10 * go * (many ? -1 : 0) + .14 * dn, (many ? .06 : .10) * sin(t * (.9 + go * 1.4) - i * .7 + j * .9) * on - C.y2 * (.10 + .04 * i) + (many ? u * (.30 * w - .22 * go) : 0), many ? u * (.10 * w - .10 * go) : 0); }
+    // Continuous accumulated tail phases avoid violent phase-jumps when go changes (Chimera snake tail).
+    C.tpx = ((C.tpx || 0) + dt * (1.05 + go * 1.1)) % (PI * 200);
+    C.tpy = ((C.tpy || 0) + dt * (0.85 + go * 0.95)) % (PI * 200);
+    const cy = lim(C.y2, 1.2);
+    for (let j = 0; j < P.tails.length; j++) {
+      const T = P.tails[j], u = many ? j / (P.tails.length - 1) - .5 : 0;
+      for (let i = 0; i < T.length; i++) {
+        const px = (many ? .06 : .042) * sin(C.tpx - i * .65 + j * 1.3) * on + (many ? .10 * w - .14 * hit : (i < 2 ? .06 : -.03) * w + (i < 2 ? .08 : -.04) * hit) + .08 * go * (many ? -1 : 0) + .12 * dn;
+        const py = (many ? .055 : .06) * sin(C.tpy - i * .6 + j * .9) * on - cy * (many ? .08 + .03 * i : .045 + .015 * i) + (many ? u * (.30 * w - .22 * go) : 0);
+        m[T[i]].rotation.set(px, py, many ? u * (.10 * w - .10 * go) : 0);
+      }
+    }
   }
 
   // legs last: the feet stay where they stand whatever the hips do

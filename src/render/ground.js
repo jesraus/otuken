@@ -3,7 +3,8 @@
 // pictured from straight above under the game's own sun: tools/make-ground.py, tools/pack-ground.py. The pictures hold
 // light and shade only (linear mean 0.25), the colours come from the climate. How much of each lies at a map vertex is
 // decided once by GroundPaint; the shader breaks the seams up with noise. The pictures only tint the climate's colours
-// lightly (owner 2026-12-23: soft and friendly, not photo-like). Costs three texture reads a pixel, five on cliffs.
+// (owner 2026-12-23: soft and friendly, not photo-like; 2026-12-28: "doku kalitesini uygun yap haritaya", so the tufts, pebbles and
+// ripples show a good deal more than they did). Costs three texture reads a pixel, five on cliffs.
 import * as THREE from 'three';
 import { assetUrls } from '../cdn.js';
 
@@ -52,10 +53,14 @@ const FRAG = `
     vec4 w = clamp(vLay, 0.0, 1.0);
     vec4 e = w + 4.0 * w * (1.0 - w) * (edge + vec4(-0.12, -0.12, -0.06, -0.08) * (gA.r - 1.0));
     e = smoothstep(0.28, 0.72, e);
-    vec3 gc = vColor * mix(1.0, gA.r, 0.20) * (0.90 + 0.20 * wide);
-    gc = mix(gc, uLitter * mix(1.0, gB.r * 4.0, 0.25) * (0.9 + 0.2 * wide), e.z * 0.7);
-    gc = mix(gc, uEarth * mix(1.0, gA.g, 0.2) * (0.88 + 0.24 * wide), e.x);
-    gc = mix(gc, uSand * mix(1.0, gB.g * 4.0, 0.2) * (0.94 + 0.12 * wide), e.w);
+    float _gd = 1.0 - smoothstep(30.0, 58.0, distance(cameraPosition, vGP));
+    float _gs = mix(0.34, 0.62, _gd);
+    vec3 gc = vColor * mix(1.0, gA.r, _gs) * (0.88 + 0.24 * wide);
+    float dab = smoothstep(0.42, 0.58, gB.b * 0.55 + wide * 0.45 + (gA.r - 1.0) * 0.16);   // (dabs of drier and of juicier grass, their rims broken by the tufts)
+    gc *= mix(vec3(0.90, 0.98, 0.94), vec3(1.10, 1.04, 0.90), dab);
+    gc = mix(gc, uLitter * mix(1.0, gB.r * 4.0, mix(0.24, 0.42, _gd)) * (0.9 + 0.2 * wide), e.z * 0.7);
+    gc = mix(gc, uEarth * mix(1.0, gA.g, mix(0.34, 0.60, _gd)) * (0.88 + 0.24 * wide), e.x);
+    gc = mix(gc, uSand * mix(1.0, gB.g * 4.0, mix(0.26, 0.45, _gd)) * (0.94 + 0.12 * wide), e.w);
     if (e.y > 0.01) {
       float rk = gA.b; vec3 n = abs(vGN);
       vec3 dx = dFdx(vGP), dy = dFdy(vGP);
@@ -69,14 +74,15 @@ const FRAG = `
     }
     float sn = vSnow + 4.0 * vSnow * (1.0 - vSnow) * (edge * 0.9 - 0.18 * (gA.b - 1.0));
     sn = smoothstep(0.40, 0.58, sn);
-    gc = mix(gc, uSnow * (0.72 + 0.28 * gB.g * 4.0) * (0.92 + 0.14 * wide), sn);
+    vec3 snCol = uSnow * mix(vec3(0.84, 0.89, 0.96), vec3(1.0), clamp(0.45 + 0.55 * gB.g * 3.4, 0.0, 1.0)) * (0.91 + 0.14 * wide);
+    gc = mix(gc, snCol, sn);
     gc *= mix(0.60, 1.0, smoothstep(-0.05, 0.24, vGP.y + (gB.b - 0.5) * 0.18));   // (wet along the water)
     diffuseColor.rgb = gc;
   }
 `;
 
 // what a climate's ground is made of (missing: these)
-const EARTH = 0x7d6446, ROCK = 0x8c8478, LITTER = 0x5d4c33, SAND = 0xc6ad7c, SNOW = 0xe9eef3;
+const EARTH = 0x7d6446, ROCK = 0x8c8478, LITTER = 0x5d4c33, SAND = 0xc6ad7c, SNOW = 0xdbe4ec;
 export function groundMaterial(K) {
   const [a, b] = groundTextures(), C = (h) => ({ value: new THREE.Color(h) }), mid = (h, q, t) => ({ value: new THREE.Color(h).lerp(new THREE.Color(q), t) });
   const U = { uGA: { value: a }, uGB: { value: b }, uEarth: mid(K.earth || EARTH, K.dry, .34), uRock: C(K.rock || ROCK), uLitter: mid(K.litter || LITTER, K.forest, .45), uSand: C(K.shore || K.sand || SAND), uSnow: C(SNOW) };

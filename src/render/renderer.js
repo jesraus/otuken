@@ -37,9 +37,9 @@ export const CLIMATES = {
     leaf: [0xd4762c, 0xc4482a, 0xe2a83a, 0xb86a2a], pine: [0x34613a, 0x3d6a40, 0x2c5636, 0x4a7446], blade: [0xa8a048, 0xc0a850, 0x8c9440, 0xd0b058],
     atmo: { h: 0xe8d2b4, z: 0x5a86b8, s: 0xffd6a2, mix: 0.55 }, fog: 1.1,
     deep: 0x204b63, shallow: 0x66a2a0, mm: [[128, 128, 60], [96, 92, 48]] },
-  winter: { name: 'Kış', grass: 0xe6edf1, forest: 0xc9d5d8, grass2: 0xf5f9fc, grass3: 0xd2dde2, dry: 0xb8c4bc, sand: 0xb9b2a2, snowy: true, earth: 0x6b5f50, litter: 0x5c5648, bare: .4,
-    leaf: [0xc8d2cf, 0xa9b5ad, 0xdbe3e0, 0x8f9a8c], pine: [0x2f5844, 0x3a6650, 0x2a4e3e, 0x46705a], blade: [0xb9c6c2, 0xcfd9d6, 0xa4b2aa, 0xe2e9e8],
-    atmo: { h: 0xe2eaf0, z: 0x6f93bd, s: 0xeef4ff, mix: 0.7 }, fog: 1.35,
+  winter: { name: 'Kış', grass: 0xd6e1e8, forest: 0xbac8ce, grass2: 0xe3ecf2, grass3: 0xc2d0da, dry: 0xaebbb4, sand: 0xb4ada0, snowy: true, earth: 0x6b5f50, litter: 0x5c5648, bare: .4,
+    leaf: [0xc2ccca, 0xa3b0a8, 0xd4ddda, 0x899487], pine: [0x2f5844, 0x3a6650, 0x2a4e3e, 0x46705a], blade: [0xb2c0bc, 0xc8d2cf, 0x9eaba4, 0xd8e0df],
+    atmo: { h: 0xd8e3ec, z: 0x658bb6, s: 0xeaf2ff, mix: 0.7 }, fog: 1.35, hemi: [0xb8cfe2, 0x6a7888], hemiI: 1.02, sunK: 0.85,
     deep: 0x2b566e, shallow: 0x8dbcc4, mm: [[214, 222, 228], [178, 192, 196]] },
   arid: { name: 'Kurak', sandy: true, grass: 0xc7ad6a, forest: 0x9a8c4e, grass2: 0xd8c17e, grass3: 0xa89a58, dry: 0xd2b066, sand: 0xcfb27c, earth: 0xab8555, rock: 0xa78a67, litter: 0x8a7146, bare: .85,
     leaf: [0x8a9a4a, 0x9fa856, 0x76863e, 0xb0aa5c], pine: [0x5c6e3a, 0x667840, 0x52643a, 0x748048], blade: [0xc4b468, 0xd6c278, 0xa89c56, 0xe0cc84],
@@ -171,7 +171,8 @@ void main(){
   vec3 col = mix(uShallow, uDeep, dk) * (0.90 + 0.22 * n1.b);
   col = mix(col, uSky, clamp(fres * 0.55 + 0.03, 0.0, 1.0));
   vec3 hv = normalize(uSunDir + v);
-  col += vec3(1.0, 0.95, 0.82) * pow(max(dot(n, hv), 0.0), 90.0) * 0.55;
+  float d = distance(cameraPosition, vWorld);
+  col += vec3(1.0, 0.95, 0.82) * pow(max(dot(n, hv), 0.0), 90.0) * 0.55 * (1.0 - 0.45 * smoothstep(32.0, 56.0, d));
   // foam: a torn line along the shore, and thin crests that run in and break up
   float lap = depth * 26.0 + n1.b * 5.0 - t * 0.9;
   float foam = smoothstep(0.085, 0.0, depth + (n2.b - 0.5) * 0.10) * smoothstep(0.25, 0.7, n1.b + n2.r);
@@ -180,12 +181,12 @@ void main(){
   col = mix(col, vec3(0.93, 0.96, 0.95), foam * 0.8);
   float alpha = clamp(max(mix(0.30, 0.95, dk), foam * 0.8) + fres * 0.2, 0.0, 1.0);
   vec2 fo = max(-uv, uv - 1.0);
-  float fws = texture2D(uFowS, clamp(uv, 0.0, 1.0)).r + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.02;
+  float _f0 = texture2D(uFowS, clamp(uv, 0.0, 1.0)).r;
+  float fws = _f0 + (fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) - 0.375) * 0.04 * _f0 * (1.0 - _f0);
   float fw = fws;
   if (uEdge > 0.5 && max(fo.x, fo.y) > 0.0) { float sp = (2.0 + max(fo.x, fo.y) * uMapSize) / uMapSize; float a = 0.0; for (int k = -4; k <= 4; k++) for (int q = -4; q <= 4; q++) a += texture2D(uFow, clamp(uv + vec2(float(k), float(q)) * sp * 0.25, 0.0, 1.0)).r; fw = a / 81.0 * (1.0 - smoothstep(0.0, 3.0, max(fo.x, fo.y) * uMapSize)); }   // outside the map: daylight within a few tiles, like the border hills
   fw = mix(fw, 1.0, (1.0 - uEdge) * smoothstep(0.5, 7.0, (length(max(fo * uMapSize + 24.0, 0.0)) - 24.0)));
   col *= mix(0.26, 1.0, fw);
-  float d = distance(cameraPosition, vWorld);
   float ff = 1.0 - exp(-uFogDensity * uFogDensity * d * d);
   col = mix(col, uFogColor, ff);
   col *= mix(1.0, 1.0 - 0.96 * smoothstep(-3.0, 10.0, (length(max(fo * uMapSize + 24.0, 0.0)) - 24.0)), uEdge);
@@ -436,7 +437,7 @@ export class Renderer {
           '#ifdef USE_FOG\ngl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, (1.0 - uEdge) * 0.3 * smoothstep(6.0, 90.0, fd));\n#endif\n' +
           // (owner, as 0 A.D. does it: on script maps the world past the edge sinks into darkness within ~10 tiles)
           'gl_FragColor.rgb *= mix(1.0, 1.0 - 0.96 * smoothstep(-3.0, 10.0, fd), uEdge);\n'   // (owner: dark, but the land out there still shows)
-        : 'float fws = texture2D(uFowS, clamp(vFowUv, 0.0, 1.0)).r + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.02;\n' +
+        : 'float _f0 = texture2D(uFowS, clamp(vFowUv, 0.0, 1.0)).r; float fws = _f0 + (fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) - 0.375) * 0.04 * _f0 * (1.0 - _f0);\n' +
           'gl_FragColor.rgb *= mix(0.26, 1.0, fws);\n';   // (owner: sight edges soft and natural, no tile steps)
       sh.fragmentShader = 'uniform sampler2D uFow;\nuniform sampler2D uFowS;\nuniform float uMapSize;\nuniform float uEdge;\nvarying vec2 vFowUv;\n' +
         sh.fragmentShader.replace('#include <dithering_fragment>', fowLine + '#include <dithering_fragment>');
@@ -2015,14 +2016,16 @@ export class Renderer {
       this.renderer.shadowMap.autoUpdate = this.renderer.shadowMap.needsUpdate = false; if (this._shLast) this._shLast.x = 1e9;
       this.sun.shadow.matrix.set(0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1);
     } else if (this.renderer.shadowMap.enabled && this.sun.castShadow) {
-      // (2026-12-24) the shadows cost about as much as the picture itself: below the top tier they are drawn anew every other
-      // frame only. In between the old map stays with the old light matrix, so nothing slides; a camera jump draws them at once
-      const sm = this.renderer.shadowMap, sp = this.sun.target.position, L = this._shLast || (this._shLast = { x: 1e9, z: 0, d: 0, n: 0 }), d = this._c ? this._c.dist : 0;
-      const now = this.tier === 'high' || ++L.n > 1 || Math.abs(sp.x - L.x) + Math.abs(sp.z - L.z) > 1.5 || Math.abs(d - L.d) > 1.5;
+      // Shadows cost nearly as much as the main pass: cap shadow redraws by time (45 Hz high, 30 Hz mid) while always
+      // redrawing immediately when the camera pans or zooms so shadows never lag behind.
+      const sm = this.renderer.shadowMap, sp = this.sun.target.position, L = this._shLast || (this._shLast = { x: 1e9, z: 0, d: 0, t: 0 }), d = this._c ? this._c.dist : 0;
+      const shGap = this.tier === 'high' ? 0.022 : 0.033;
+      L.t += dt;
+      const now = L.t >= shGap || Math.abs(sp.x - L.x) + Math.abs(sp.z - L.z) > 1.0 || Math.abs(d - L.d) > 1.0;
       sm.autoUpdate = false;
       if (now) {
         this.sun.updateMatrixWorld(); this.sun.shadow.updateMatrices(this.sun);
-        sm.needsUpdate = true; L.n = 0; L.x = sp.x; L.z = sp.z; L.d = d;
+        sm.needsUpdate = true; L.t = 0; L.x = sp.x; L.z = sp.z; L.d = d;
       }
       shFr = this.sun.shadow.getFrustum();
     }

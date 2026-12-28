@@ -140,7 +140,7 @@ function topsAt(grp, pts, gridN, hs) {
   const hasGrid = gridN > 0 && hs > 0, inv = hasGrid ? gridN / (hs * 2) : 0;
   grp.traverse(o => {
     if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
-    const pa = rootPos(o), arr = pa.arr, ix = o.geometry.index, cnt = ix ? ix.count : o.geometry.attributes.position.count;
+    const pa = rootPos(o), arr = pa.arr, ix = o.geometry.index, L = o.geometry.userData.lod, cnt = L ? L.full : ix ? ix.count : o.geometry.attributes.position.count;   // (L: the far copy behind the full one is not looked at)
     for (let t = 0; t + 2 < cnt; t += 3) {
       const a = ix ? ix.getX(t) : t, b = ix ? ix.getX(t + 1) : t + 1, c = ix ? ix.getX(t + 2) : t + 2;
       let x0, y0, z0, x1, y1, z1, x2, y2, z2;

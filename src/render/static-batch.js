@@ -76,12 +76,12 @@ function sig(o) {
 function mergeWorld(list) {
   const first = list[0].geometry, names = Object.keys(first.attributes);
   let total = 0;
-  for (const o of list) { const g = o.geometry; total += g.index ? g.index.count : g.attributes.position.count; }
+  for (const o of list) { const g = o.geometry; total += g.userData && g.userData.lod ? g.userData.lod.full : (g.index ? g.index.count : g.attributes.position.count); }
   const out = {};
   for (const k of names) { const a = first.attributes[k]; out[k] = new a.array.constructor(total * a.itemSize); }
   let base = 0;
   for (const o of list) {
-    const g = o.geometry, idx = g.index, n = idx ? idx.count : g.attributes.position.count, mw = o.matrixWorld;
+    const g = o.geometry, idx = g.index, n = g.userData && g.userData.lod ? g.userData.lod.full : (idx ? idx.count : g.attributes.position.count), mw = o.matrixWorld;
     _nm.getNormalMatrix(mw);
     for (const k of names) {
       const a = g.attributes[k], src = a.array, is = a.itemSize, dst = out[k];
@@ -114,39 +114,51 @@ function mergeWorld(list) {
   return geo;
 }
 
-// position-only, indexed twin of a non-indexed geometry for the shadow pass: vertices with the very same position
+// position-only, indexed twin of a geometry for the shadow pass: vertices with the very same position
 // bits are shared, triangles keep their order and winding (those with two identical corners cover nothing and are
-// left out). Cached per geometry; null when the geometry is not a plain float triangle soup.
+// left out). A building's own list of what the sun can see (userData.lod.sh) is used where it has one.
 const SHADOW_GEO = new WeakMap();
 export function shadowGeo(geo) {
   const have = SHADOW_GEO.get(geo);
   if (have !== undefined) return have;
   SHADOW_GEO.set(geo, null);
   const P = geo.attributes.position;
-  if (geo.index || !P || P.isInterleavedBufferAttribute || P.itemSize !== 3 || !(P.array instanceof Float32Array) || P.count % 3 || geo.morphAttributes.position) return null;
-  if (geo.drawRange && (geo.drawRange.start !== 0 || geo.drawRange.count < P.count)) return null;
-  const f = P.array, n = P.count, u = new Uint32Array(f.buffer, f.byteOffset, n * 3);
-  let cap = 1024; while (cap < n * 2) cap *= 2;
-  const mask = cap - 1, table = new Int32Array(cap).fill(-1), ou = new Uint32Array(n * 3), id = new Uint32Array(n);
-  let nv = 0;
-  for (let i = 0; i < n; i++) {
-    const a = u[i * 3], b = u[i * 3 + 1], c = u[i * 3 + 2];
-    let h = (Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791)) & mask, v;
+  if (!P || P.isInterleavedBufferAttribute || P.itemSize !== 3 || !(P.array instanceof Float32Array) || geo.morphAttributes.position) return null;
+  const lod = geo.userData && geo.userData.lod;
+  const srcIdx = geo.index ? geo.index.array : null;
+  let start = 0, n = srcIdx ? geo.index.count : P.count;
+  if (lod && lod.sh > 0 && srcIdx) {
+    start = lod.shStart; n = lod.sh;
+  } else if (geo.drawRange && (geo.drawRange.start !== 0 || geo.drawRange.count < n)) {
+    return null;
+  }
+  if (!n || n % 3) return null;
+  const f = P.array, pv = P.count, u = new Uint32Array(f.buffer, f.byteOffset, pv * 3);
+  let cap = 1024; while (cap < Math.min(pv, n) * 2) cap *= 2;
+  const mask = cap - 1, table = new Int32Array(cap).fill(-1), ou = new Uint32Array(Math.min(pv, n) * 3), vMap = new Int32Array(pv).fill(-1);
+  const idx = n > 65535 ? new Uint32Array(n) : new Uint16Array(n);
+  let nv = 0, k = 0;
+  const mapVert = (vi) => {
+    let v = vMap[vi];
+    if (v !== -1) return v;
+    const a = u[vi * 3], b = u[vi * 3 + 1], c = u[vi * 3 + 2];
+    let h = (Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791)) & mask;
     while ((v = table[h]) !== -1 && (ou[v * 3] !== a || ou[v * 3 + 1] !== b || ou[v * 3 + 2] !== c)) h = (h + 1) & mask;
     if (v === -1) { v = nv++; table[h] = v; ou[v * 3] = a; ou[v * 3 + 1] = b; ou[v * 3 + 2] = c; }
-    id[i] = v;
-  }
-  const idx = nv > 65535 ? new Uint32Array(n) : new Uint16Array(n);
-  let k = 0;
+    vMap[vi] = v;
+    return v;
+  };
   for (let i = 0; i < n; i += 3) {
-    const a = id[i], b = id[i + 1], c = id[i + 2];
+    const a = mapVert(srcIdx ? srcIdx[start + i] : start + i);
+    const b = mapVert(srcIdx ? srcIdx[start + i + 1] : start + i + 1);
+    const c = mapVert(srcIdx ? srcIdx[start + i + 2] : start + i + 2);
     if (a === b || b === c || a === c) continue;
     idx[k++] = a; idx[k++] = b; idx[k++] = c;
   }
   if (!k) return null;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ou.buffer, 0, nv * 3).slice(), 3));
-  g.setIndex(new THREE.BufferAttribute(idx.slice(0, k), 1));
+  g.setIndex(new THREE.BufferAttribute(nv > 65535 ? idx.slice(0, k) : (idx instanceof Uint16Array ? idx.slice(0, k) : Uint16Array.from(idx.subarray(0, k))), 1));
   SHADOW_GEO.set(geo, g);
   if (typeof geo.addEventListener === 'function') {
     const onDispose = () => { geo.removeEventListener('dispose', onDispose); if (SHADOW_GEO.get(geo) === g) { SHADOW_GEO.delete(geo); g.dispose(); } };
@@ -393,7 +405,7 @@ export class StaticBatches {
       s.onBeforeRender = () => { s.count = 0; };
       s.onAfterRender = () => { s.count = b.n; };
       s.count = b.n; s.visible = b.n > 0;
-      m.castShadow = false;
+      m.castShadow = false; m.visible = b.nCam > 0;
       this.scene.add(s);
       b.shMesh = s;
     }
@@ -415,7 +427,8 @@ export class StaticBatches {
     for (let i = 0; i < meshes.length; i++) {
       const o = meshes[i], g = o.geometry;
       // (a material with its own shader code may read modelMatrix as the world transform: those stay merged)
-      if ((g.index ? g.index.count : g.attributes.position.count) >= INST_MIN && o.material.onBeforeCompile === DEFAULT_OBC) iMeshes.push(o);
+      const vc = g.userData && g.userData.lod ? g.userData.lod.full : (g.index ? g.index.count : g.attributes.position.count);
+      if (vc >= INST_MIN && (o.material.onBeforeCompile === DEFAULT_OBC || o.material.userData.many)) iMeshes.push(o);
       else mMeshes.push(o);
     }
     const p = root.position;
@@ -702,7 +715,7 @@ export class StaticBatches {
       const b = dirtyBatches[i], m = b.mesh;
       b.dirty = false;
       m.count = b.nCam;
-      m.visible = b.n > 0;
+      m.visible = b.shMesh ? b.nCam > 0 : b.n > 0;
       if (b.shMesh) { b.shMesh.count = b.n; b.shMesh.visible = b.n > 0; }
       if (b.n > 0) {
         if (m.instanceMatrix.clearUpdateRanges) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, b.n * 16); }

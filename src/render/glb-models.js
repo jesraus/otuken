@@ -1,5 +1,5 @@
-// Ötüken - the game's own 3D building models, drawn from GLB files (assets/models/yapi and sur, made by tools/make-houses.py and
-// make-walls.py) instead of the procedural models. View only: nothing here touches the simulation.
+// Ötüken - the game's own 3D building models, drawn from GLB files (assets/models/<age> of the first Ötüken, taken in by
+// tools/import-models.mjs, and assets/models/yapi of this one) instead of the procedural models. View only: nothing here touches the simulation.
 // An era's files load in the background the first time a building of that era is drawn; until a model is ready (or if
 // it fails) the procedural model is drawn, and EntityView rebuilds the building once it arrives (glbVersion()).
 // Team colour: the models carry a blue banner / roof cloth; texture pixels of that saturated blue are repainted per
@@ -10,45 +10,45 @@ import { fxSal } from './fx-shaders.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { assetUrls, cdnFailed } from '../cdn.js';
 
-// (owner 2026-12-16: "surları da taştan yapalım tahta sur beğenmedim") while the wall set of an age is not in yet, walls, gates and
+// (owner 2026-12-16: "surları da taştan yapalım tahta sur beğenmedim") while the walls of an age are not in yet, walls, gates and
 // towers are drawn procedurally in stone (entities.js wallStyle)
 export const STONE_WALLS = true;
-// (owner 2026-12-21, the first age's own models: "şu denemelik yaptığımız modelleri canlıya alsak") Ötüken's own
-// Creation Age camp (otuken-denemeler/cag1, Blender): the felt yurts and huts of the seven first-age buildings are
-// models in that age; the later ages keep the procedural steppe camps. Each file is made at the game's scale (its
-// footprint in the building's baseSize below, ground at y = 0, nothing under it): drawn as it is, not refitted.
+// (owner 2026-12-27: "bina modellerini esinlendiğimiz github reposundaki ötükenin güncellenmiş modelleri ile değiştir") the buildings of
+// the first Ötüken, their own file in every age (assets/models/<age>/<type>.glb), all made at one scale: 1 tile = .4444 file units.
+// OWN, the buildings on a plot: type -> the width (file units) that stands for the plot; brought to width 1 on load, their own
+// centre and ground kept, then scaled by the plot (addGlbBuilding).
 const OWN0 = { towncenter: 4, house: 2, barracks: 3, storage: 2, lumbercamp: 2, minecamp: 2, temple: 3 };
-const own0 = (era, type) => (era | 0) === 0 && Object.prototype.hasOwnProperty.call(OWN0, type);
-// (owner 2026-12-22: "yapıları sil baştan değiştir türk yöresine uygun") Ötüken's own buildings (tools/make-buildings.py:
-// ~5000 triangles and one small baked picture each), the same file in every age it is built in. It is read and prepared
-// once and shared by the ages. Its ground is y = 0. YAPI: type -> file.
-// (owner 2026-12-23: "dökümhane çok büyük modellenmiş ... çok göz yoruyor ... beğenmediğin tüm modellemeleri tekrar yap")
-// every type has its own file now, made with calm pictures by tools/make-houses.py; early ones change with every age.
-// YAPI: type -> the first age it is drawn in.
-const YAPI = { towncenter: 0, house: 0, barracks: 0, storage: 0, lumbercamp: 0, minecamp: 0, temple: 0, pasture: 0, archery: 1, stable: 1, blacksmith: 1, market: 1, farmmill: 1,
-  university: 2, castle: 2, siege: 2, academy: 2, otuken: 2, bank: 3 };
+const OWN1 = { ...OWN0, archery: 3, stable: 3, blacksmith: 3, market: 3 };
+const OWN2 = { ...OWN1, university: 3, castle: 4, siege: 3, kazik: 2, pasture: 3, academy: 3 };   // (the stake is as wide as its 2 tile plot; the pen: the sheep walk in its middle)
+const OWN3 = { ...OWN2, bank: 3 };
+const OWN = [OWN0, OWN1, OWN2, OWN3, OWN3];
+const own = (era, type) => Object.prototype.hasOwnProperty.call(OWN[era | 0] || {}, type);
+// OWNT, the pieces drawn as large as their file is, in tiles (addGlbOwn): walls, gates, towers and the yards whose size is not a plot's
+const WALL_SET = ['tower', 'wallseg', 'wallhalf', 'wallpost', 'gatehouse'], LATE = new Set([...WALL_SET, 'dock', 'farmmill']);
+const OWNT = [null, new Set(WALL_SET), LATE, LATE, LATE];
+const TILES = 2.25;          // tiles per file unit
+export const hasOwnT = (type, era) => !!OWNT[era | 0] && OWNT[era | 0].has(type);
+// LEGACY: files of no fixed scale, refitted on load, their own grass base sunk into the ground
+const LEGACY = [['pasture'], ['pasture', 'farmmill'], [], [], []];
+// YAPI, this game's own (tools/make-buildings.py, make-houses.py; the same file in every age): type -> the first age it is drawn in. The
+// titans' gate is one great stone gate here, as the owner had it made.
+const YAPI = { otuken: 2 };
 const isYapi = (type) => Object.prototype.hasOwnProperty.call(YAPI, type);
-// (owner 2026-12-23: "okçu kuleleri uzun olmalı duvarlarla tam uyumlu olmalı duvarlar çağa göre değişmeli", "kuleler
-// duvarlardan bile uzun ... uzun ince") the walls, corner towers, gates and archer towers of an age come from one set
-// (tools/make-walls.py), from the poorest to the best: rough stakes, a timber palisade on a stone foot, rammed earth, high cut stone. One file and one picture
-// per set; its pieces are drawn at their own size (surPiece). SUR: era -> set.
-const SUR = [null, 'cit', 'kazik', 'toprak', 'tas'], SUR_AS = { wallseg: 'duz0', gatehouse: 'kapi', tower: 'okcu' };
+// what an age draws from files
+const FILES = [0, 1, 2, 3, 4].map((k) => [...Object.keys(OWN[k]), ...(OWNT[k] || []), ...LEGACY[k], ...Object.keys(YAPI).filter((t) => YAPI[t] <= k)]);
+// the people whose building is being made (entities.js makeBuilding): the wolf heads of the files are drawn for the Turks only
+let CIV = 'turk';
+export function setGlbCiv(civ) { CIV = civ || 'turk'; }
 const SHARED = new Map();     // file -> { r, wait: [fn] | null }
-// what an age draws from files: every building it has, and its walls
-const FILES = [0, 1, 2, 3, 4].map((k) => Object.keys(YAPI).filter((t) => YAPI[t] <= k).concat(SUR[k] ? ['sur'] : []));
-// The era whose files a wall piece / tower of this era is fitted by (entities.js).
-export const wallEra = (era) => Math.min(era | 0, 1);
-const PIECE = { wallseg: 1, wallpost: 1, gatehouse: 1 };
-// which horizontal axis of a piece's file runs along the wall line ('z': turned a quarter round on load);
-// default: the longer one (a gatehouse); per-file overrides where the piece is about as long as it is thick
-const RUN_Z = {};
 // (the host's free monthly bandwidth ran out, the models were most of it) on the live site the models come
-// from jsDelivr, pinned to the asset commit (src/cdn.js ASSET_PIN); a file the CDN cannot give comes from the host.
+// from Cloudflare Pages on the live site (src/cdn.js); a file that cannot be had there comes from the host.
 function loadGlb(rel, ok, fail) {
   const urls = assetUrls('models/' + rel);
   if (urls.length < 2) { loader.load(urls[0], ok, undefined, fail); return; }
   loader.load(urls[0], ok, undefined, () => { cdnFailed(); loader.load(urls[1], ok, undefined, fail); });
 }
+// blacksmith smoke, where detectChimneys picks a post or a roof ornament instead of the furnace (width 1)
+const CHIM = { 1: [-.193, .403, -.167], 3: [-.207, .546, -.173] };
 const ERA_STARTED = new Set(), ERA_DONE = new Set(), WANTED = new Set();   // (WANTED: eras a building asked for)
 let loader = null;
 
@@ -136,8 +136,7 @@ function plainGeo(mesh) {
   return g;
 }
 
-// one geometry per file: footprint centred on the origin, base on y = 0, longest side 1 (scaled at use);
-// wall pieces become a unit box with the wall line along x
+// one geometry per file, shaped by its kind (OWN, OWNT, LEGACY; a mesh named ev<footprint>: prepOwn)
 // (in three steps, each its own task through prepLater: copy, shape, team mask; done(result or null))
 // the mesh of a building's file for an age: ev<footprint> (every age) or ev<footprint>_<age it starts in>
 function ownMesh(scene, era) {
@@ -145,85 +144,122 @@ function ownMesh(scene, era) {
   scene.traverse((o) => { const q = o.isMesh && /^ev(\d+)(?:_(\d+))?$/.exec(o.name || ''); if (!q) return; const a = q[2] ? +q[2] : -1; if (a <= era && a > b) { b = a; best = o; } if (a < l) { l = a; low = o; } });
   return best || low;
 }
-function prepare(scene, piece, key, done, pick = null, base = null) {
+function prepare(scene, key, done, pick = null, base = null) {
   let mesh = pick; if (!mesh) scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; });   // (the shrunk files hold one primitive)
   if (!mesh) return done(null);
   const geo = plainGeo(mesh), map = mesh.material && mesh.material.map;
-  const own = /^ev(\d+)/.exec(mesh.name || ''), W = own && mesh.geometry.attributes._sal;
+  const hand = /^ev(\d+)/.exec(mesh.name || ''), wolf = (mesh.userData.kurt | 0) * 3, W = hand && mesh.geometry.attributes._sal;
   if (W) { const ix = mesh.geometry.index, n = ix ? ix.count : W.count, s = new Float32Array(n); for (let i = 0; i < n; i++) s[i] = W.getX(ix ? ix.getX(i) : i); geo.setAttribute('sal', new THREE.BufferAttribute(s, 1)); }
   prepLater(() => {
-    try { if (own) prepOwn(geo, +own[1]); else prepShape(geo, piece, key); } catch (err) { console.warn('[glb] prepare failed', key, err); return done(null); }
-    prepLater(() => {
+    try { const D = mesh.userData.doku; if (D) dokuUv(geo, D); if (hand) prepOwn(geo, +hand[1]); else prepShape(geo, key); if (wolf) geo.userData.wolf = wolf; if (mesh.userData.cati) geo.userData.cati = mesh.userData.cati * 3; } catch (err) { console.warn('[glb] prepare failed', key, err); return done(null); }
+    const next = () => prepLater(() => {
       try { done(base ? Object.assign({}, base, { geo }) : prepMask(geo, map)); } catch (err) { console.warn('[glb] prepare failed', key, err); done(null); }
     }, true);
+    if (!hand && mesh.userData.uzak && !geo.index) {
+      prepLater(() => { try { weldLod(geo, mesh.userData.uzak, mesh.userData.golge, mesh.userData.kurt | 0, mesh.userData.cati | 0); } catch (err) { console.warn('[glb] weldLod failed', key, err); } next(); }, true);
+    } else next();
   }, true);
 }
-// a wall piece's file can stand a few degrees turned (the Middle Age gatehouse: its left tower sat a fifth of a tile in
-// front of the wall line and its right one behind it, owner): turn it so its footprint's bounding box is the
-// smallest (its sides then run along the axes) before it is stretched to the wall's box
-function footArea(p, a) {
-  const c = Math.cos(a), s = Math.sin(a);
-  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  for (let i = 0; i < p.length; i += 3) {
-    const x = p[i] * c + p[i + 2] * s, z = -p[i] * s + p[i + 2] * c;
-    if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z;
+
+// Buildings from afar and their shadows (owner 2026-12-28: "FPS istediğim gibi değil"): only the triangles that a camera, or the sun,
+// can see at all, marked in the file by tools/pack-models.py. No corner is moved, so the look stays. All three share one set of corners:
+// the index holds the whole building, then what is seen from afar, then what throws the shadow. Made in a frame slice of its own.
+const GLB_FAR_IN = 37, GLB_FAR_OUT = 31;   // camera distance: farther than the first one the far copy, nearer than the second one the whole building again
+let glbFar = false;
+const LOD_GEOS = [];
+
+export function updateGlbLod(dist) {
+  const next = glbFar ? dist >= GLB_FAR_OUT : dist > GLB_FAR_IN;
+  if (next === glbFar) return;
+  glbFar = next;
+  for (let i = 0; i < LOD_GEOS.length; i++) {
+    const g = LOD_GEOS[i], L = g.userData.lod;
+    if (L) g.setDrawRange(glbFar ? L.farStart : 0, glbFar ? L.far : L.full);
   }
-  return (x1 - x0) * (z1 - z0);
 }
-function deskew(geo) {
-  const p = geo.attributes.position.array, D = Math.PI / 180;
-  let best = 0, bestA = footArea(p, 0);
-  for (let d = -15; d <= 15; d++) { const A = footArea(p, d * D); if (A < bestA - 1e-9) { bestA = A; best = d * D; } }
-  const c0 = best;
-  for (let d = -10; d <= 10; d++) { const a = c0 + d * .1 * D, A = footArea(p, a); if (A < bestA - 1e-9) { bestA = A; best = a; } }
-  if (Math.abs(best) > .3 * D) geo.rotateY(best);   // (a fraction of a degree: left as it is)
-  return best;
-}
-// shear a unit-box piece along axis a (by axis b) so its extent along a is the smallest, then fit it to the unit box again
-function unshear(geo, a, b) {
-  const p = geo.attributes.position.array;
-  const ext = (k) => { let lo = Infinity, hi = -Infinity; for (let i = 0; i < p.length; i += 3) { const v = p[i + a] - k * p[i + b]; if (v < lo) lo = v; if (v > hi) hi = v; } return hi - lo; };
-  let best = 0, bestE = ext(0);
-  for (let k = -.4; k <= .4001; k += .02) { const e = ext(k); if (e < bestE - 1e-9) { bestE = e; best = k; } }
-  const c0 = best;
-  for (let k = c0 - .02; k <= c0 + .0201; k += .002) { const e = ext(k); if (e < bestE - 1e-9) { bestE = e; best = k; } }
-  if (Math.abs(best) < .01) return;   // (square enough: left as it is)
-  let lo = Infinity, hi = -Infinity;
-  for (let i = 0; i < p.length; i += 3) { const v = p[i + a] - best * p[i + b]; p[i + a] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
-  const s = 1 / (hi - lo || 1), m = (lo + hi) / 2;
-  for (let i = 0; i < p.length; i += 3) p[i + a] = (p[i + a] - m) * s;
-  geo.attributes.position.needsUpdate = true;
-}
-// a unit-box piece whose front (or back) edge runs at a slant along the line: fit a line to the edge of its feet
-// (lowest third, outer parts only: a gatehouse's towers, a wall's ends) and stretch the depth so that edge is straight
-function untaper(geo) {
-  const p = geo.attributes.position.array, NB = 20;
-  for (const sg of [1, -1]) {
-    const edge = new Array(NB).fill(-Infinity);
-    for (let i = 0; i < p.length; i += 3) {
-      if (p[i + 1] > .33 || Math.abs(p[i]) < .2) continue;
-      const b = Math.min(NB - 1, Math.max(0, Math.floor((p[i] + .5) * NB))), z = sg * p[i + 2];
-      if (z > edge[b]) edge[b] = z;
-    }
-    // least squares edge(x) = a + b x over the filled bins
-    let n = 0, sx = 0, sz = 0, sxx = 0, sxz = 0;
-    for (let b = 0; b < NB; b++) { if (!(edge[b] > .1)) continue; const x = (b + .5) / NB - .5, z = edge[b]; n++; sx += x; sz += z; sxx += x * x; sxz += x * z; }
-    if (n < 4) continue;
-    const den = n * sxx - sx * sx; if (Math.abs(den) < 1e-9) continue;
-    const bb = (n * sxz - sx * sz) / den, aa = (sz - bb * sx) / n;
-    if (Math.abs(bb) * .5 < .015) continue;   // (the edge is level within ~1.5 %: left as it is)
-    for (let i = 0; i < p.length; i += 3) {
-      const z = sg * p[i + 2]; if (z <= 0) continue;
-      const L = aa + bb * p[i], f = Math.min(1.4, Math.max(.7, .5 / (L > .05 ? L : .05)));
-      p[i + 2] = sg * z * f;
-    }
+
+// Reusable scratch hash table for weldLod (avoids per-GLB GC pressure during era loads)
+let _wHtCap = 0, _wGen = 0, _wLo = null, _wHi = null, _wVal = null, _wMark = null;
+function ensureWeldTable(n) {
+  let cap = 4096; while (cap < n * 2) cap <<= 1;
+  if (cap > _wHtCap) {
+    _wHtCap = cap; _wGen = 0;
+    _wLo = new Int32Array(cap); _wHi = new Int32Array(cap); _wVal = new Int32Array(cap); _wMark = new Uint32Array(cap);
   }
-  // fit the box again
-  let lo = Infinity, hi = -Infinity;
-  for (let i = 2; i < p.length; i += 3) { if (p[i] < lo) lo = p[i]; if (p[i] > hi) hi = p[i]; }
-  const s = 1 / (hi - lo || 1), m = (lo + hi) / 2;
-  for (let i = 2; i < p.length; i += 3) p[i] = (p[i] - m) * s;
-  geo.attributes.position.needsUpdate = true;
+  if (++_wGen === 0) { _wMark.fill(0); _wGen = 1; }
+  return cap - 1;
+}
+
+const markBits = (b64) => { const t = atob(b64), a = new Uint8Array(t.length); for (let i = 0; i < a.length; i++) a[i] = t.charCodeAt(i); return a; };
+function weldLod(geo, uzak, golge, wolf, cati) {   // (wolf, cati: how many triangles at the end are wolf heads, a loose roof: left out for some, see forCiv)
+  const Pa = geo.attributes.position, Na = geo.attributes.normal, Ua = geo.attributes.uv, Da = geo.attributes.doku;
+  if (!Pa || !Na || geo.index) return;
+  const total = Pa.count, tris = total / 3, B = [markBits(uzak), markBits(golge)];
+  if (B[0].length !== Math.ceil(tris / 8) || B[1].length !== B[0].length) return;
+  const mask = ensureWeldTable(total), gen = _wGen, htLo = _wLo, htHi = _wHi, htVal = _wVal, htMark = _wMark;
+
+  const P0 = Pa.array, N0 = Na.array, U0 = Ua ? Ua.array : null, D0 = Da ? Da.array : null, C0 = geo.attributes.color ? geo.attributes.color.array : null;
+  const idx = new Uint32Array(total), origOf = new Uint32Array(total);
+  const pBits = new Uint32Array(P0.buffer, P0.byteOffset, total * 3);
+  const uBits = U0 ? new Uint32Array(U0.buffer, U0.byteOffset, total * 2) : null;
+  const nKey = new Int32Array(total), dKey = D0 ? new Int32Array(total) : null;
+  let nv = 0;
+  for (let i = 0; i < total; i++) {
+    const o3 = i * 3, o2 = i * 2;
+    const nk = ((Math.round(N0[o3] * 24) + 32) & 63) | (((Math.round(N0[o3 + 1] * 24) + 32) & 63) << 6) | (((Math.round(N0[o3 + 2] * 24) + 32) & 63) << 12);
+    nKey[i] = nk;
+    let dk = 0;
+    if (D0) {
+      dk = ((Math.round(D0[o2] * 16) & 0xffff) | ((Math.round(D0[o2 + 1] * 16) & 0xffff) << 16));
+      dKey[i] = dk;
+    }
+    let h1 = Math.imul(pBits[o3], 73856093) ^ Math.imul(pBits[o3 + 1], 19349663) ^ Math.imul(pBits[o3 + 2], 83492791);
+    let h2 = Math.imul(nk, 2654435761) ^ Math.imul(dk, 1597334677);
+    if (uBits) h1 ^= Math.imul(uBits[o2], 668265263) ^ Math.imul(uBits[o2 + 1], 374761393);
+    let s = (h1 ^ Math.imul(h2, 16777619)) & mask, v = -1;
+    for (;;) {
+      if (htMark[s] !== gen) {
+        v = nv++; htMark[s] = gen; htLo[s] = h1; htHi[s] = h2; htVal[s] = v; origOf[v] = i; break;
+      }
+      if (htLo[s] === h1 && htHi[s] === h2) {
+        const cand = origOf[htVal[s]], c3 = cand * 3, c2 = cand * 2;
+        if (pBits[c3] === pBits[o3] && pBits[c3 + 1] === pBits[o3 + 1] && pBits[c3 + 2] === pBits[o3 + 2] &&
+            nKey[cand] === nk &&
+            (!uBits || (uBits[c2] === uBits[o2] && uBits[c2 + 1] === uBits[o2 + 1])) &&
+            (!dKey || dKey[cand] === dk)) {
+          v = htVal[s]; break;
+        }
+      }
+      s = (s + 1) & mask;
+    }
+    idx[i] = v;
+  }
+
+  const Pw = new Float32Array(nv * 3), Nw = new Float32Array(nv * 3);
+  const Uw = U0 ? new Float32Array(nv * 2) : null, Dw = D0 ? new Float32Array(nv * 2) : null, Cw = C0 ? new Float32Array(nv * 3) : null;
+  for (let v = 0; v < nv; v++) {
+    const src = origOf[v], s3 = src * 3, s2 = src * 2, d3 = v * 3, d2 = v * 2;
+    Pw[d3] = P0[s3]; Pw[d3 + 1] = P0[s3 + 1]; Pw[d3 + 2] = P0[s3 + 2];
+    Nw[d3] = N0[s3]; Nw[d3 + 1] = N0[s3 + 1]; Nw[d3 + 2] = N0[s3 + 2];
+    if (Uw) { Uw[d2] = U0[s2]; Uw[d2 + 1] = U0[s2 + 1]; }
+    if (Dw) { Dw[d2] = D0[s2]; Dw[d2 + 1] = D0[s2 + 1]; }
+    if (Cw) { Cw[d3] = C0[s3]; Cw[d3 + 1] = C0[s3 + 1]; Cw[d3 + 2] = C0[s3 + 2]; }
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(Pw, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(Nw, 3));
+  if (Uw) geo.setAttribute('uv', new THREE.BufferAttribute(Uw, 2));
+  if (Dw) geo.setAttribute('doku', new THREE.BufferAttribute(Dw, 2));
+  if (Cw) geo.setAttribute('color', new THREE.BufferAttribute(Cw, 3));
+
+  // the marked triangles behind the whole building; tail: how many of them are among the last `wolf` / `cati` triangles
+  const n = [0, 0], cut = [[0, 0], [0, 0]], W0 = tris - wolf, C0t = tris - cati;
+  for (let k = 0; k < 2; k++) for (let t = 0; t < tris; t++) if (B[k][t >> 3] >> (t & 7) & 1) { n[k] += 3; if (t >= W0) cut[k][0] += 3; if (t >= C0t) cut[k][1] += 3; }
+  const all = new (nv > 65535 ? Uint32Array : Uint16Array)(total + n[0] + n[1]); all.set(idx);
+  for (let k = 0, at = total; k < 2; k++) for (let t = 0; t < tris; t++) if (B[k][t >> 3] >> (t & 7) & 1) { all[at++] = idx[t * 3]; all[at++] = idx[t * 3 + 1]; all[at++] = idx[t * 3 + 2]; }
+  geo.setIndex(new THREE.BufferAttribute(all, 1));
+  geo.userData.lod = { full: total, farStart: total, far: n[0], shStart: total + n[0], sh: n[1], cut };
+  geo.setDrawRange(glbFar ? total : 0, glbFar ? n[0] : total);
+  LOD_GEOS.push(geo);
 }
 // (owner 2026-12-23: "bina modellerinin hepsi birbirine benziyor ve net değil") a building laid by hand from its own
 // drawing (tools/make-houses.py, mesh name ev<footprint>): made at the game's scale, its place and ground kept. Edges stay
@@ -276,33 +312,57 @@ function prepOwn(geo, side) {
   }
   geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.computeBoundingBox();
 }
-function prepShape(geo, piece, key) {
-  // (gatehouses from the Middle Age on only: the Bronze Age gate and every wall piece were fine as they were, owner)
-  const square = piece && /^[2-9]\|gatehouse$/.test(key);
-  const [e0, t0] = key.split('|');
-  if (own0(+e0, t0)) {   // (made at the game's scale: only brought to footprint 1, its own centre and ground kept)
-    const k = 1 / OWN0[t0];
-    geo.scale(k, k, k); geo.computeVertexNormals(); geo.computeBoundingBox();
-    return;
+// the brushed grain of stone, wood and cloth (assets/textures/doku.webp, tools/make-detail.py) over the small pictures of the buildings
+// (owner 2026-12-28: "doku kalitesini uygun yap haritaya"): where on the tile a corner lies, laid along the longer side of its face so
+// that wood runs with the plank, stone and cloth lie level round the building; what it is made of rides in u (64 to a kind). D: how many triangles of each kind come first in the file
+const DOKU_N = 1.15;   // tiles of grain per file unit (2.25 map tiles)
+function dokuUv(geo, D) {
+  const p = geo.attributes.position.array, n = p.length / 9, out = new Float32Array(n * 6), E = [0, 0, 0], end = [D[0], D[0] + D[1], D[0] + D[1] + D[2], D[0] + D[1] + D[2] + D[3]];
+  for (let t = 0; t < n; t++) {
+    const a = t * 9, q = t < end[0] ? 0 : t < end[1] ? 1 : t < end[2] ? 2 : t < end[3] ? 3 : 1;
+    for (let e = 0; e < 3; e++) { const i = a + e * 3, j = a + ((e + 1) % 3) * 3; E[e] = (p[j] - p[i]) ** 2 + (p[j + 1] - p[i + 1]) ** 2 + (p[j + 2] - p[i + 2]) ** 2; }
+    // (the longest edge of half a rectangle is its diagonal, the next one its long side)
+    const m = E[0] > E[1] ? (E[0] > E[2] ? (E[1] > E[2] ? 1 : 2) : 0) : (E[1] > E[2] ? (E[0] > E[2] ? 0 : 2) : 1), i = a + m * 3, j = a + ((m + 1) % 3) * 3;
+    let dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], dz = p[j + 2] - p[i + 2]; const dl = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, sg = (Math.abs(dx) > 1e-4 * dl ? dx : Math.abs(dy) > 1e-4 * dl ? dy : dz) < 0 ? -1 : 1; dx *= sg / dl; dy *= sg / dl; dz *= sg / dl;
+    const ux = p[a + 3] - p[a], uy = p[a + 4] - p[a + 1], uz = p[a + 5] - p[a + 2], vx = p[a + 6] - p[a], vy = p[a + 7] - p[a + 1], vz = p[a + 8] - p[a + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+    if (q !== 1) { if (Math.abs(ny) > .94) { dx = 1; dy = 0; dz = 0; } else { const h = Math.sqrt(nx * nx + nz * nz); dx = nz / h; dy = 0; dz = -nx / h; } }
+    const bx = ny * dz - nz * dy, by = nz * dx - nx * dz, bz = nx * dy - ny * dx;
+    for (let c = 0; c < 3; c++) { const k = a + c * 3, x = p[k], y = p[k + 1], z = p[k + 2]; out[(t * 3 + c) * 2] = (x * dx + y * dy + z * dz) * DOKU_N + q * 64; out[(t * 3 + c) * 2 + 1] = (x * bx + y * by + z * bz) * DOKU_N; }
   }
-  if (square) deskew(geo);
-  geo.computeBoundingBox();
-  const b = geo.boundingBox, side = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) || 1;
-  geo.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
-  geo.scale(1 / side, 1 / side, 1 / side);
-  if (piece) {
+  geo.setAttribute('doku', new THREE.BufferAttribute(out, 2));
+}
+const DOKU = { value: null };
+function dokuMat(m) {
+  if (!DOKU.value) {
+    const one = DOKU.value = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); one.needsUpdate = true;
+    new THREE.TextureLoader().load(assetUrls('textures/doku.webp')[0], (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; DOKU.value = t; }, undefined, () => { /* smooth surfaces */ });
+  }
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey && m.customProgramCacheKey.call(m);
+  m.onBeforeCompile = (sh, rr) => {
+    if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(m, sh, rr);
+    sh.uniforms.uDoku = DOKU;
+    sh.vertexShader = 'attribute vec2 doku;\nvarying vec2 vDoku;\nvarying float vDokuY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDoku = doku;\nvDokuY = position.y;');
+    sh.fragmentShader = 'uniform sampler2D uDoku;\nvarying vec2 vDoku;\nvarying float vDokuY;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  { vec3 _d = texture2D(uDoku, vDoku).rgb; float _k = floor((vDoku.x + 32.0) / 64.0), _df = 1.0 - smoothstep(26.0, 48.0, length(vViewPosition)), _g = (_k < 0.5 ? (_d.r - 0.502) * 0.75 : _k < 1.5 ? (_d.g - 0.502) * 0.8 : _k < 2.5 ? (_d.b - 0.502) * 0.42 : 0.0) * _df; diffuseColor.rgb *= (1.0 + _g) * mix(0.85, 1.0, smoothstep(0.0, 0.16, vDokuY)); }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  { float _rk = floor((vDoku.x + 32.0) / 64.0); roughnessFactor = _rk < 0.5 ? 0.88 : _rk < 1.5 ? 0.80 : _rk < 2.5 ? 0.92 : 0.36; }`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+  { float _mk = floor((vDoku.x + 32.0) / 64.0); metalnessFactor = _mk >= 2.5 ? 0.45 : 0.0; }`);
+  };
+  m.customProgramCacheKey = () => (prevKey || '') + '|doku2';
+  return m;
+}
+function prepShape(geo, key) {
+  const [era, type] = key.split('|');
+  if (hasOwnT(type, era)) geo.scale(TILES, TILES, TILES);   // (no centring or turning: the file's origin is its place)
+  else if (own(era, type)) { const k = 1 / OWN[era][type]; geo.scale(k, k, k); }
+  else {
     geo.computeBoundingBox();
-    const bb = geo.boundingBox, runZ = key in RUN_Z ? RUN_Z[key] : (bb.max.z - bb.min.z) > (bb.max.x - bb.min.x);
-    if (runZ) geo.rotateY(Math.PI / 2);
-    geo.computeBoundingBox();
-    const q = geo.boundingBox;
-    geo.scale(1 / (q.max.x - q.min.x || 1), 1 / (q.max.y - q.min.y || 1), 1 / (q.max.z - q.min.z || 1));
-    // (and slanted: the Middle Age gatehouse's front stood ~.2 tiles to the side of its back, a parallelogram no turn
-    //  straightens, owner: one tower stood proud of the wall, the other left a gap. Shear it square)
-    if (square) { unshear(geo, 0, 2); unshear(geo, 2, 0); }
-    // (and tapered: the Gunpowder Age gatehouse's right tower is shallower than its left one, so it sat behind the
-    //  wall face while the left one stood proud. Its feet's front and back edges are each stretched to a straight line)
-    if (square) untaper(geo);
+    const b = geo.boundingBox, side = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) || 1;
+    geo.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+    geo.scale(1 / side, 1 / side, 1 / side);
   }
   geo.computeVertexNormals();   // non-indexed: flat normals per face
   geo.computeBoundingBox();
@@ -507,16 +567,6 @@ export function loadEra(era, pre) {
     else if (WANTED.has(era)) setTimeout(() => { if (menuAge < 0) loadEra(era + 1, true); else menuLater(); }, 1500);
   };
   for (const type of FILES[era]) {
-    if (type === 'sur') {
-      const set = SUR[era], got = (R) => { if (R) { for (const n in R) GEO.set(era + '|sur:' + n, R[n]); version++; queueWarm('sur|' + set, R.duz0, era + '|sur:duz0'); } settle(); };
-      let S = SHARED.get('sur|' + set);
-      if (S) { if (S.wait) S.wait.push(got); else setTimeout(() => got(S.r), 0); continue; }
-      SHARED.set('sur|' + set, S = { r: null, wait: [got] });
-      const fin = (r) => { S.r = r; const w = S.wait; S.wait = null; for (const f of w) f(r); };
-      loadGlb('sur/' + set + '.glb', (gltf) => prepLater(() => { try { prepSur(gltf.scene, 'sur|' + set, fin); } catch (err) { console.warn('[glb] prepare failed', set, err); fin(null); } }),
-        (err) => { console.warn('[glb] load failed', set, err && err.message); fin(null); });
-      continue;
-    }
     if (isYapi(type)) {
       const file = type, got = (r) => { if (r) { const key = era + '|' + type; GEO.set(key, r); version++; queueWarm('yapi|' + file, r, key); } settle(); };
       // (the file is read once; each age's own mesh in it is prepared when that age is first drawn, all with one picture)
@@ -526,16 +576,19 @@ export function loadEra(era, pre) {
         if (!S.scene) return f(null);
         if (was) { if (was.wait) was.wait.push(f); else setTimeout(() => f(was.r), 0); return; }
         const M = { r: null, wait: [f] }; S.made.set(id, M);
-        const fin = (r) => { if (r) { r.sk = 'yapi|' + file; if (!S.base) S.base = r; if (file === 'blacksmith') r.chim = detectChimneys(r.geo); } M.r = r; const w = M.wait; M.wait = null; for (const q of w) q(r); };
-        prepLater(() => { try { prepare(S.scene, false, '9|' + file, fin, o, S.base); } catch (err) { console.warn('[glb] prepare failed', file, err); fin(null); } });
+        const fin = (r) => { if (r) { r.sk = 'yapi|' + file; if (!S.base) S.base = r; } M.r = r; const w = M.wait; M.wait = null; for (const q of w) q(r); };
+        prepLater(() => { try { prepare(S.scene, '9|' + file, fin, o, S.base); } catch (err) { console.warn('[glb] prepare failed', file, err); fin(null); } });
       };
       if (S) { if (S.wait) S.wait.push(() => give(era, got)); else give(era, got); continue; }
       SHARED.set(file, S = { scene: null, base: null, made: new Map(), wait: [() => give(era, got)] });
       const ready = (scene) => { S.scene = scene; const w = S.wait; S.wait = null; for (const f of w) f(); };
-      loadGlb('yapi/' + file + '.glb', (gltf) => file === 'towncenter' ? loadCrests().then(() => ready(gltf.scene)) : ready(gltf.scene), (err) => { console.warn('[glb] load failed', file, err && err.message); ready(null); });
+      loadGlb('yapi/' + file + '.glb', (gltf) => ready(gltf.scene), (err) => { console.warn('[glb] load failed', file, err && err.message); ready(null); });
       continue;
     }
-    settle();
+    const key = era + '|' + type;
+    loadGlb((era === 2 && type === 'academy' ? 3 : era) + '/' + type + '.glb', (gltf) => prepLater(() => {
+      try { prepare(gltf.scene, key, (r) => { if (r) { if (type === 'blacksmith') r.chim = CHIM[era] || detectChimneys(r.geo); GEO.set(key, r); version++; queueWarm(key, r); } if (type === 'towncenter') loadCrests().then(settle); else settle(); }); } catch (err) { console.warn('[glb] prepare failed', key, err); settle(); }
+    }), (err) => { console.warn('[glb] load failed', key, err && err.message); settle(); });
   }
 }
 // an era's files have all arrived (or failed): a building can be drawn in it without waiting any longer
@@ -570,12 +623,10 @@ function menuNext() {
   }
 }
 export function glbVersion() { return version; }
-export function hasGlb(type, era) { return GEO.has((era | 0) + '|' + type) || (type in SUR_AS && GEO.has((era | 0) + '|sur:' + SUR_AS[type])); }
-export const hasSur = (era) => GEO.has((era | 0) + '|sur:duz0');
+export function hasGlb(type, era) { return GEO.has((era | 0) + '|' + type); }
 // this type has (or will have) a model in this era
 export function glbPlanned(type, era) {
   const f = FILES[era | 0];
-  if (f && f.includes('sur') && (type === 'wall' || type === 'gate' || type === 'tower')) return enabled();
   if (type === 'wall' || type === 'gate') type = 'wallseg';
   else if (type === 'farm') type = 'farmmill';
   return !!f && f.includes(type) && enabled();
@@ -587,35 +638,57 @@ const _paintCol = new THREE.Color();
 const TEAM_FRAG = `#ifdef USE_MAP
   vec4 sampledDiffuseColor = texture2D( map, vMapUv );
   vec3 _tbS = mix(sampledDiffuseColor.rgb * 12.92, pow(max(sampledDiffuseColor.rgb, vec3(0.0)), vec3(1.0 / 2.4)) * 1.055 - 0.055, step(vec3(0.0031308), sampledDiffuseColor.rgb));
-  float _tbMn = min(_tbS.r, _tbS.g), _tbD = _tbS.b - _tbMn, _tbRg = _tbS.r - _tbS.g;
-  if (_tbS.b >= _tbS.r && _tbS.b >= _tbS.g && _tbS.b > 0.447 && _tbD > _tbS.b * 0.55 && _tbRg * 3.0 > -2.0 * _tbD && _tbRg * 12.0 < _tbD) {
-    float _tbL = clamp((_tbS.r + _tbS.g + _tbS.b) * (255.0 / 420.0), 0.55, 1.3);
+  float _tbMn = min(_tbS.r, _tbS.g), _tbMx = max(_tbS.r, _tbS.g), _tbD = _tbS.b - _tbMn;
+  float _tbBlue = smoothstep(0.035, 0.11, _tbS.b - _tbMx);
+  float _tbSat = smoothstep(0.26, 0.46, _tbD / max(_tbS.b, 0.001));
+  float _tbVal = smoothstep(0.08, 0.20, _tbS.b);
+  float _tbHue = 1.0 - smoothstep(0.08, 0.24, (_tbS.r - _tbS.g) / max(_tbD, 0.001));
+  float _tbW = _tbBlue * _tbSat * _tbVal * _tbHue;
+  if (uEra4 > 0.5 && _tbW < 0.99) {
+    float _rtGB = min(_tbS.g, _tbS.b) - _tbS.r;
+    float _rtW = smoothstep(0.012, 0.055, _rtGB) * smoothstep(0.18, 0.30, _tbS.b) * smoothstep(0.70, 0.86, _tbS.b / max(_tbS.g, 0.001)) * (1.0 - _tbW);
+    if (_rtW > 0.001) {
+      float _rtLum = dot(_tbS, vec3(0.299, 0.587, 0.114));
+      vec3 _rtNeu = vec3(_rtLum * 0.98, _rtLum * 0.96, _rtLum * 0.93);
+      vec3 _rtTint = clamp(uGlbTeam * (_rtLum * 1.15), vec3(0.0), vec3(1.0));
+      vec3 _rtS = mix(_rtNeu, _rtTint, 0.30);
+      vec3 _rtLin = mix(_rtS / 12.92, pow((_rtS + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), _rtS));
+      sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, _rtLin, _rtW);
+    }
+  }
+  if (_tbW > 0.001) {
+    float _tbL = clamp((_tbS.r * 0.22 + _tbS.g * 0.35 + _tbS.b * 0.78) * 1.45, 0.22, 1.28);
     vec3 _tbC = min(vec3(1.0), uGlbTeam * _tbL);
-    sampledDiffuseColor.rgb = mix(_tbC / 12.92, pow((_tbC + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), _tbC));
+    vec3 _tbLin = mix(_tbC / 12.92, pow((_tbC + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), _tbC));
+    sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, _tbLin, _tbW);
   }
   diffuseColor *= sampledDiffuseColor;
 #endif`;
-function teamMat(m, color) {
+function teamMat(m, color, era4 = false) {
   const tc = _paintCol.setHex(color).convertLinearToSRGB();
   const uTeam = { value: new THREE.Vector3(tc.r, tc.g, tc.b) };
+  const uEra4 = { value: era4 ? 1 : 0 };
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey && m.customProgramCacheKey.call(m);
   m.onBeforeCompile = (sh, rr) => {
     if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(m, sh, rr);
     sh.uniforms.uGlbTeam = uTeam;
-    sh.fragmentShader = 'uniform vec3 uGlbTeam;\n' + sh.fragmentShader.replace('#include <map_fragment>', TEAM_FRAG);
+    sh.uniforms.uEra4 = uEra4;
+    sh.fragmentShader = 'uniform vec3 uGlbTeam;\nuniform float uEra4;\n' + sh.fragmentShader.replace('#include <map_fragment>', TEAM_FRAG);
   };
-  m.customProgramCacheKey = () => (prevKey || '') + '|glbt1';
+  m.customProgramCacheKey = () => (prevKey || '') + (era4 ? '|glbt3e4' : '|glbt3');
   return m;
 }
 function look(key, color) {
-  const base = GEO.get(key), k = (base.sk || key) + '|' + color;
+  const base = GEO.get(key), era4 = key.startsWith('4|'), k = (base.sk || key) + '|' + color;
   if (base.hasImg) {
     let m = MATS.get(k);
     if (!m) {
       const tex = base.map;
       if (tex && tex.anisotropy < 8) { tex.anisotropy = 8; tex.needsUpdate = true; }
       m = new THREE.MeshStandardMaterial({ map: tex, roughness: .9, metalness: 0, vertexColors: !!base.geo.attributes.color });   // (the ships carry their own soft shade in the corners)
-      if (color !== 0xffffff) teamMat(m, color);
+      if (color !== 0xffffff) teamMat(m, color, era4);
+      if (base.geo.attributes.doku) dokuMat(m);
+      m.userData.many = true;   // (its shader places every copy of an instanced building right: static-batch.js draws them from one model)
       fowMat(m);
       if (base.geo.attributes.sal) fxSal(m);
       MATS.set(k, m);
@@ -638,18 +711,52 @@ function look(key, color) {
   return { geo: g, mat: VC_MAT };
 }
 
+// the geometry without its wolf heads (the last triangles of the file, tools/import-models.mjs), for every people but the Turks
+function forCiv(geo, plain = false) {   // (plain: a wall's corner without its roof)
+  const w = plain ? geo.userData.cati : CIV === 'turk' ? 0 : geo.userData.wolf; if (!w) return geo;
+  const bk = plain ? 'bareC' : 'bareW';
+  if (!geo.userData[bk]) {
+    const L = geo.userData.lod;
+    if (L && geo.index) {
+      // (the same corners and index, only the tail is not drawn)
+      const g = geo.userData[bk] = new THREE.BufferGeometry();
+      for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+      g.setIndex(geo.index);
+      g.boundingBox = geo.boundingBox; g.boundingSphere = geo.boundingSphere;
+      const c = plain ? 1 : 0, fFull = L.full - w, fFar = L.far - L.cut[0][c];
+      g.userData.lod = { full: fFull, farStart: L.farStart, far: fFar, shStart: L.shStart, sh: L.sh - L.cut[1][c], cut: [[0, 0], [0, 0]] };
+      g.setDrawRange(glbFar ? L.farStart : 0, glbFar ? fFar : fFull);
+      LOD_GEOS.push(g);
+    } else {
+      const g = geo.userData[bk] = new THREE.BufferGeometry(), n = geo.attributes.position.count - w;
+      for (const k in geo.attributes) { const a = geo.attributes[k]; g.setAttribute(k, new THREE.BufferAttribute(a.array.slice(0, n * a.itemSize), a.itemSize)); }
+      g.computeBoundingBox();
+    }
+  }
+  return geo.userData[bk];
+}
+
+// a building drawn on its own (being built, just aged up): its shadow from the light copy too
+function bindGlbShadowLod(m) {
+  const L = m.geometry && m.geometry.userData && m.geometry.userData.lod;
+  if (!L) return;
+  m.onBeforeShadow = () => m.geometry.setDrawRange(L.shStart, L.sh);
+  m.onAfterShadow = () => m.geometry.setDrawRange(glbFar ? L.farStart : 0, glbFar ? L.far : L.full);
+}
+
 // add the model to a building's body group: fills `fit` (0..1) of the footprint `size`; returns its height (0: no model)
 // (height > 0: stretched upward to that height, footprint unchanged)
 export function addGlbBuilding(body, type, era, size, color, fit = .96, height = 0, even = false) {
   const key = (era | 0) + '|' + type;
   if (!GEO.has(key)) return 0;
-  const L = look(key, color), m = new THREE.Mesh(L.geo, L.mat);
+  const L = look(key, color), m = new THREE.Mesh(forCiv(L.geo), L.mat);
   let k = size * fit, mh = GEO.get(key).geo.boundingBox.max.y * k, m0y = 0;
   if (even === 'exact' && height) { m0y = height / mh; mh = height; }   // (exact: stretched or squashed to the height, width kept)
   else if (even && height && mh > height) { k *= height / mh; mh = height; }   // (even: a taller model shrinks whole to the height)
   m.scale.set(k, m0y ? k * m0y : height > mh ? k * height / mh : k, k);
-  m.position.y = isYapi(type) || own0(era, type) ? 0 : -.14;   // (owner: the model's own grass base ringed it in green on the soil; it sinks under the ground)
+  m.position.y = isYapi(type) || own(era, type) ? 0 : -.14;   // (owner: the model's own grass base ringed it in green on the soil; it sinks under the ground)
   m.castShadow = true; m.receiveShadow = true; m.userData.glb = true;   // (shared geometry: bake() keeps it as is)
+  bindGlbShadowLod(m);
   body.add(m);
   return Math.max(mh, height);
 }
@@ -661,41 +768,14 @@ export function glbChimneys(type, era, size, fit = .96) {
   return out;
 }
 
-// one wall piece (unit box from prepare) stretched to w (along the line) x h x d, centred at (x, z), turned by rot
-export function addGlbPiece(body, type, era, color, w, h, d, x, z, rot) {
+// an OWNT model, as large as its file (in tiles), its own origin at (x, y, z) turned by rot; returns its mesh (null: not loaded)
+export function addGlbOwn(body, type, era, color, x = 0, z = 0, rot = 0, y = 0, plain = false) {
   const key = (era | 0) + '|' + type;
-  if (!GEO.has(key)) return false;
-  const L = look(key, color), m = new THREE.Mesh(L.geo, L.mat);
-  m.scale.set(w, h, d); m.position.set(x, 0, z); m.rotation.y = rot || 0;
-  m.castShadow = true; m.receiveShadow = true; m.userData.glb = true;
-  body.add(m);
-  return true;
-}
-
-// one piece of the age's wall set at its own size (tiles, ground y = 0); k: scale, kx: along its line
-export function addSurPiece(body, name, era, color, x, z, rot, k = 1, kx = k) {
-  const key = (era | 0) + '|sur:' + name; if (!GEO.has(key)) return null;
-  const L = look(key, color), m = new THREE.Mesh(L.geo, L.mat);
-  m.scale.set(kx, k, k); m.position.set(x, 0, z); m.rotation.y = rot || 0; m.castShadow = true; m.receiveShadow = true; m.userData.glb = true;
+  if (!hasOwnT(type, era) || !GEO.has(key)) return null;
+  const L = look(key, color), m = new THREE.Mesh(forCiv(L.geo, plain), L.mat);
+  m.position.set(x, y, z); m.rotation.y = rot; m.castShadow = true; m.receiveShadow = true; m.userData.glb = true;
+  bindGlbShadowLod(m);
   body.add(m); return m;
-}
-// a wall set's file: every mesh is one piece, all share one picture (and so one material per player colour)
-// split one piece per prepLater task so mid-match age-up never stalls on all wall pieces in one tick
-function prepSur(scene, sk, done) {
-  const meshes = [];
-  scene.traverse((o) => { if (o.isMesh) meshes.push(o); });
-  const R = {}; let first = null, i = 0;
-  const step = () => {
-    if (i >= meshes.length) { done(R); return; }
-    const o = meshes[i++];
-    try {
-      const geo = plainGeo(o); geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere();
-      if (!first) { first = prepMask(geo, o.material && o.material.map); first.sk = sk; }
-      R[o.name] = Object.assign({}, first, { geo });
-    } catch (err) { console.warn('[glb] sur piece failed', sk, o.name, err); }
-    if (i < meshes.length) prepLater(step, true); else done(R);
-  };
-  step();
 }
 
 // ---------- farm crops ----------
@@ -733,7 +813,7 @@ function loadCrests() {
     let base = null, i = 0;
     const next = () => {
       if (i >= CREST.length * 2) return res(); const n = i++;
-      prepLater(() => { try { prepare(gltf.scene, false, 'c|' + n, (r) => { if (r) { r.sk = 'yapi|simge'; if (!base) base = r; GEO.set('c|' + n, r); if (!n) queueWarm('c|' + n, r); } next(); }, ownMesh(gltf.scene, n), base); } catch (err) { console.warn('[glb] crest prepare failed', n, err); next(); } });
+      prepLater(() => { try { prepare(gltf.scene, 'c|' + n, (r) => { if (r) { r.sk = 'yapi|simge'; if (!base) base = r; GEO.set('c|' + n, r); if (!n) queueWarm('c|' + n, r); } next(); }, ownMesh(gltf.scene, n), base); } catch (err) { console.warn('[glb] crest prepare failed', n, err); next(); } });
     };
     next();
   }, (err) => { console.warn('[glb] crests load failed', err && err.message); res(); })));
@@ -760,7 +840,7 @@ export function loadSea() {
     let base = null, i = 0;
     const next = () => {
       if (i >= SHIPS.length) return; const n = (i++ + 5) % SHIPS.length, key = 's|' + SHIPS[n];   // (the oars first: a ship is built with them)
-      prepLater(() => { try { prepare(gltf.scene, false, key, (r) => { if (r) { r.sk = 'yapi|gemi'; if (!base) base = r; r.geo.computeBoundingBox(); GEO.set(key, r); version++; queueWarm(key, r); } next(); }, ownMesh(gltf.scene, n), base); } catch (err) { console.warn('[glb] ship prepare failed', SHIPS[n], err); next(); } });
+      prepLater(() => { try { prepare(gltf.scene, key, (r) => { if (r) { r.sk = 'yapi|gemi'; if (!base) base = r; r.geo.computeBoundingBox(); GEO.set(key, r); version++; queueWarm(key, r); } next(); }, ownMesh(gltf.scene, n), base); } catch (err) { console.warn('[glb] ship prepare failed', SHIPS[n], err); next(); } });
     };
     next();
   }, (err) => console.warn('[glb] ships load failed', err && err.message));
@@ -788,7 +868,7 @@ function loadDock() {
     let base = null, a = 0;
     const next = () => {
       if (a > 4) return; const era = a++;
-      prepLater(() => { try { prepare(gltf.scene, false, 's|dock' + era, (r) => { if (r) { r.sk = 'yapi|dock'; if (!base) base = r; r.geo.computeBoundingBox(); GEO.set('s|dock' + era, r); version++; queueWarm('s|dock' + era, r); } next(); }, ownMesh(gltf.scene, era), base); } catch (err) { console.warn('[glb] dock prepare failed', err); } });
+      prepLater(() => { try { prepare(gltf.scene, 's|dock' + era, (r) => { if (r) { r.sk = 'yapi|dock'; if (!base) base = r; r.geo.computeBoundingBox(); GEO.set('s|dock' + era, r); version++; queueWarm('s|dock' + era, r); } next(); }, ownMesh(gltf.scene, era), base); } catch (err) { console.warn('[glb] dock prepare failed', err); } });
     };
     next();
   }, (err) => console.warn('[glb] dock load failed', err && err.message));

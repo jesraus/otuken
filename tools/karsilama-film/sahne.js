@@ -40,7 +40,7 @@ function rig(fig, mat) {
 export async function buildScene(me) {
   me.cfg = FIGURES; const { cv } = me, low = false, X = me.film?.dense || 1;
   const [sky, blades, runes, cloth, clothN, horse, man, giant, stone, camp] = await Promise.all([picture('gok.webp'), picture('cimen.webp', false), picture('runik.webp', false), picture('sancak.webp'), picture('sancak-n.webp', false), figure('at'), figure('adam'), figure('dev'), figure('balbal'),
-    new GLTFLoader().loadAsync(assetUrls('models/yapi/house.glb')[0]).catch(() => null)]);
+    new GLTFLoader().loadAsync(DIR + 'yurt.glb').catch(() => null)]);
   const R = new THREE.WebGLRenderer({ canvas: cv, antialias: !low, alpha: false, stencil: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   R.toneMapping = THREE.NoToneMapping; R.setClearColor(new THREE.Color(...FOG)); R.autoClear = false; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
   const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(FOV, 1, .3, 400); S.fog = new THREE.FogExp2(new THREE.Color(...FOG), .0043);
