@@ -116,6 +116,7 @@ html, body { margin: 0; background: #04070d; }
     let cssOk = !css || css.tagName !== 'LINK' || !!css.sheet, audioOk = false;
     const show = () => {
       if (!splash || !splash.classList.contains('bs-wait')) return;
+      if (document.hidden) { document.addEventListener('visibilitychange', show, { once: true }); return; }   // (opened in a tab behind: the opening waits for the player)
       splash.classList.remove('bs-wait');
       window.otukenGreetingAt = performance.now();
       resolve(window.otukenGreetingAt);
@@ -140,7 +141,9 @@ html, body { margin: 0; background: #04070d; }
 (function () {
   var base = window.OTUKEN_CODE || './';
   function dropSplash() { var el = document.getElementById('boot-splash'); if (el && el.remove) el.remove(); }
-  function onBootFail() { if (!window.__otukenBooted) dropSplash(); }
+  // (one failed request or a browser extension's error took the loading sign away while the game was still coming: it only goes when
+  // the game has not started 20 s after the error)
+  function onBootFail() { window.setTimeout(function () { if (!window.__otukenBooted) dropSplash(); }, 20000); }
   if (typeof window.addEventListener === 'function') {
     window.addEventListener('error', onBootFail);
     window.addEventListener('unhandledrejection', onBootFail);

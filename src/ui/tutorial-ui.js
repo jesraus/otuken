@@ -174,7 +174,7 @@ export class TutorialUI {
       btn(tr('Ana Menü'), toMenu, 'primary');
       btn(tr('Yeni Oyun Kur'), () => { toMenu(); try { ui._menuSetup(); } catch (err) { /* ignore */ } });
     } else {
-      btn(tr('Yeniden Başla'), (b) => withBusy(b, () => { ui._closeModal(true); this.app.newGame({ ...TUT_CFG }); }, { paint: true }), 'primary');
+      btn(tr('Yeniden Başla'), (b) => withBusy(b, () => ui.withScreen(() => { ui._closeModal(true); return this.app.newGame({ ...TUT_CFG }); }, {}, tr('Öğretici'))), 'primary');
       btn(tr('Ana Menü'), toMenu);
     }
     return m;

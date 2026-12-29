@@ -779,6 +779,11 @@ export class UI {
     const who = C.map((c, i) => ({ c, name: (P[i] && P[i].kind === 'human' && P[i].name) || (i === 0 && !cfg.mp && safe(() => this.app.getProfile?.()?.name, null)) || (CIVS[c] ? tr(CIVS[c].name) : '') })).filter((p) => CIVS[p.c] && p.name).slice(0, 8);
     return { type: t, name: MAP_TYPE_TR[t], desc: MAP_DESC[t], src, who: who.map((p) => ({ flag: civFlag(p.c), face: leaderIcon(p.c), name: p.name })) };
   }
+  // a match that starts without the "Yeni Oyun" screen (a save, free play, the lesson again) comes behind the same loading screen
+  async withScreen(fn, cfg = {}, name = '') {
+    showLoading(tr('Dünya kuruluyor'), { ...this._loadCard(cfg), ...(cfg.mapType ? {} : { name: '', desc: '' }), ...(name ? { name } : {}) });
+    try { await new Promise((r) => setTimeout(r, 620)); await afterPaint(); return await fn(); } finally { hideLoading(() => this._matchReady()); }
+  }
   // the models of the age the match stands in are on screen (the loading screen waits for this)
   _matchReady() {
     const g = this.app.game, R = this.app.renderer; if (!g || g.cfg?.demo) return true;
@@ -876,7 +881,7 @@ export class UI {
           err.classList.add('hidden');
           if (s.cloud === 'only' || s.cloud === 'newer') simgeYaz(d.querySelector('small'), tr('☁ İndiriliyor...'));
           withBusy(d, async () => {
-            const ok = await Promise.resolve(safe(() => this.app.loadGame(s.key), false)).catch(() => false);
+            const ok = await this.withScreen(() => Promise.resolve(safe(() => this.app.loadGame(s.key), false)).catch(() => false), { mapType: s.mapType }, s.name);
             if (!ok && this.mode === 'menu') this._menuSaves(this.app.lastLoadError || tr('Kayıt açılamadı.'));
           }, { paint: true }).finally(() => { busy = false; });
         };

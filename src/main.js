@@ -344,7 +344,7 @@ const app = {
     const [sp, mp] = await Promise.all([app.listSaves(), app.listMpSaves()]);
     const last = newestSave(sp, mp);
     if (!last) return false;
-    if (!last.mp) return app.loadGame(last.key);
+    if (!last.mp) return app.ui.withScreen(() => app.loadGame(last.key), { mapType: last.mapType }, last.name);
     const m = await import('./ui/mp-resume.js');
     return m.openResume(app.ui, last.key);
   },
@@ -1000,37 +1000,29 @@ function fontsReady() {
   const all = Promise.all(MENU_FACES.map((f) => fs.load(f).catch(() => null))).then(() => fs.ready).catch(() => null);
   return Promise.race([all, new Promise((r) => setTimeout(r, FONT_WAIT_MS))]);
 }
-// the greeting on the loading sign (the words of the Kül Tigin stele, index.html) is read to its end every time the page opens; a click or a key goes on at once
-const GREET_MIN_MS = 3500, GREET_MS = 12600, GREET_AGAIN_MS = 6600;   // (owner 2026-12-23 & 2026-12-28: always wait for the loading bar animation to finish cleanly)
+// the greeting on the loading sign (the words of the Kül Tigin stele, index.html), then its loading line (src/ui/karsilama.css): the line runs to
+// its end every time (owner 2026-12-28: "yükleme kısmı hâlâ bazen tam gelmiyor"). A click, Enter, Space or Escape after the first seconds only
+// leaves out the rest of the greeting: it goes on at the loading line.
+const GREET_MIN_MS = 3500, GREET_MS = 11700, GREET_AGAIN_MS = 5800;   // (the two lengths: the first visit, a refresh)
 function greeted() {
-  let at0 = 0, doneCalled = false;
-  return new Promise((done) => {
-    const finish = () => { if (doneCalled) return; doneCalled = true; removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); done(); };
+  const splash = document.getElementById('boot-splash');
+  return Promise.resolve(window.otukenGreeting).then((at) => new Promise((done) => {
+    const short = document.documentElement.classList.contains('bs-kisa'), length = short ? GREET_AGAIN_MS : GREET_MS, lineAt = short ? 2900 : 6900;
+    let at0 = at || performance.now();
+    const all = () => { try { return splash && splash.getAnimations ? splash.getAnimations({ subtree: true }) : []; } catch (err) { return []; } };
+    const line = all().find((a) => a.animationName === 'ks-dol');
     const go = (event) => {
-      // A first tap to enable the music should not skip the inscription.
-      if (event && event.target && event.target.closest && event.target.closest('#acilis-ses')) return;   // (turning the sound down is not "go on")
-      if (event && (event.target?.id === 'bs-sound' || document.getElementById('bs-sound')?.hidden === false)) return;
-      // Do not allow an early click to skip before the loading bar phase has had time to appear
-      const minMs = document.documentElement.classList.contains('bs-kisa') ? 4200 : 8400;
-      if (event && (!at0 || performance.now() - at0 < minMs || event.repeat || (event.type === 'keydown' && !['Enter', ' ', 'Escape'].includes(event.key)))) return;
-      finish();
+      if (event.target && event.target.closest && event.target.closest('#acilis-ses, #bs-sound')) return;   // (the sound buttons are not "go on")
+      const now = performance.now() - at0, skip = lineAt - now;
+      if (now < GREET_MIN_MS || skip <= 0 || event.repeat || (event.type === 'keydown' && !['Enter', ' ', 'Escape'].includes(event.key))) return;
+      for (const a of all()) if (a.animationName !== 'ks-parla' && a.currentTime != null) a.currentTime += skip;
+      at0 -= skip; window.otukenGreetingAt = at0;
     };
+    const end = () => { clearInterval(watch); removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); done(); };
+    // (the line's own clock says when it is full; a browser without it goes by the time, and nothing can hold the sign for ever)
+    const watch = setInterval(() => { const past = performance.now() - at0; if (line && past < length + 6000 ? line.playState === 'finished' : past >= length) end(); }, 100);
     addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
-    Promise.resolve(window.otukenGreeting).then(at => {
-      at0 = at || performance.now();
-      const short = document.documentElement.classList.contains('bs-kisa');
-      const dur = short ? GREET_AGAIN_MS : GREET_MS;
-      // Wait for the actual CSS loading bar animation (ks-dol) to finish so heavy JS parsing never cuts it off halfway
-      const bar = document.querySelector('#boot-splash .bs-yuk u');
-      const anims = bar && bar.getAnimations ? bar.getAnimations({ subtree: true }).filter(a => a.animationName === 'ks-dol') : [];
-      if (anims.length) {
-        Promise.all(anims.map(a => a.finished.catch(() => null))).then(() => setTimeout(finish, 260));
-        setTimeout(finish, Math.max(2500, at0 + dur + 3500 - performance.now()));
-      } else {
-        setTimeout(finish, Math.max(0, at0 + dur - performance.now()));
-      }
-    });
-  });
+  }));
 }
 let splashGoing = false;
 function hideSplash() {
@@ -1039,8 +1031,8 @@ function hideSplash() {
   if (!el || el.classList.contains('out') || splashGoing) return;
   splashGoing = true;
   Promise.all([fontsReady(), welcomeOn() ? Promise.race([welcomeShow(), new Promise((r) => setTimeout(r, MODEL_WAIT_MS))]) : villageReady(), greeted()]).then(() => {
-    el.classList.add('out');   // (a short fade, then gone)
-    setTimeout(() => { el.remove(); preloadIcons(); warmNet(); }, 300);
+    el.classList.add('bs-tamam');   // (everything is here: the loading line fills its last piece, then a short fade)
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); preloadIcons(); warmNet(); }, 300); }, 420);
   });
 }
 

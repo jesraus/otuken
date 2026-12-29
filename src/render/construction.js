@@ -21,7 +21,7 @@ function m(hex, r = .9, mt = 0) {
 const M = {
   soil: m(0x6b4a30, 1), peg: m(0x5a3d22), string: m(0xf2e8c8, .8), branch: m(0x6e5232), timber: m(0xa98352, .85),
   iron: m(0x5a5e66, .5, .6), log: m(0x8a6238), hide: m(0x9a7a52, .97), mud: m(0x7a5a3a, 1), mudbrick: m(0xc9a070, .95),
-  stone: m(0xa7a399, .95), brick: m(0xa6503a, .88), plaster: m(0xe8e0cc, .9), rope: m(0xd8c89a, .9), concrete: m(0x9c9a94, .95),
+  stone: m(0x857d70, .95), brick: m(0xa6503a, .88), plaster: m(0xe8e0cc, .9), rope: m(0xd8c89a, .9), concrete: m(0x9c9a94, .95),
 };
 // (player: "the ground turns brown when building starts, keep the original ground") the site plot is a
 // soft patch of trodden earth fading into the grass at its edges, not a hard brown square
@@ -40,7 +40,7 @@ function plotMat() {
     d[k] = 92 * t; d[k + 1] = 70 * t; d[k + 2] = 44 * t; d[k + 3] = a * 255;
   }
   g.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(c);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;   // (without it the earth came out pale and speckled, like paving)
   _plotMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 1, metalness: 0 });
   return _plotMat;
 }
@@ -50,7 +50,7 @@ const ERA = [
   { found: 'mudbrick', a: 'mudbrick', b: 'log', pole: M.timber },
   { found: 'stone', a: 'stone', b: 'log', pole: M.timber },
   { found: 'stone', a: 'brick', b: 'plaster', pole: M.timber },
-  { found: 'concrete', a: 'brick', b: 'beam', pole: M.timber },
+  { found: 'stone', a: 'stone', b: 'log', pole: M.timber },   // (no concrete, no steel: the last age builds of stone and timber too)
 ];
 // light sites keep their own simple look (entities.js): farm plot, wall/gate scaffold, pasture stakes
 const SKIP = { wall: 1, gate: 1, farm: 1, pasture: 1 };
@@ -326,16 +326,16 @@ function buildRig(v, e, color) {
   if (E.a === 'brick') { const pA2 = new THREE.Group(); pA2.position.set(0, 0, .16); pA.add(pA2); for (let i = 0; i < 6; i++) item(pA2, 'brick', i); }
   for (let i = 0; i < 5; i++) item(pB, E.b, i);
   if (E.b === 'plaster' || E.b === 'hide') pB.rotation.y = .4;
-  // age 4: small crane on big sites
+  // age 4: a wooden hoist on big sites
   if (era >= 4 && s >= 3 && !rig.dock) { // the dock model has its own crane
     const cg = new THREE.Group(); cg.position.set(-hs - .45, 0, -hs - .45); cg.visible = false; G.add(cg);
     const CH = bTop + 1.6;
-    const mast = new THREE.Mesh(GEO.box, M.iron); mast.scale.set(.12, CH, .12); mast.castShadow = true; cg.add(mast);
+    const mast = new THREE.Mesh(GEO.box, M.log); mast.scale.set(.09, CH, .09); mast.castShadow = true; cg.add(mast);
     const jib = new THREE.Group(); jib.position.y = CH; cg.add(jib);
-    const arm = new THREE.Mesh(GEO.cbox, M.iron); arm.scale.set(.07, .08, s * .95); arm.position.set(0, 0, s * .35); arm.castShadow = true; jib.add(arm);
-    const cw = new THREE.Mesh(GEO.cbox, M.concrete); cw.scale.set(.2, .16, .22); cw.position.set(0, -.04, -.32); jib.add(cw);
+    const arm = new THREE.Mesh(GEO.cbox, M.timber); arm.scale.set(.07, .08, s * .95); arm.position.set(0, 0, s * .35); arm.castShadow = true; jib.add(arm);
+    const cw = new THREE.Mesh(GEO.cbox, M.stone); cw.scale.set(.2, .16, .22); cw.position.set(0, -.04, -.32); jib.add(cw);
     const cab = new THREE.Mesh(GEO.box, M.rope); cab.scale.set(.012, 1, .012); cab.position.set(0, -1.05, s * .62); jib.add(cab);
-    const hook = new THREE.Mesh(GEO.cbox, M.iron); hook.scale.set(.08, .08, .08); hook.position.set(0, -1.08, s * .62); jib.add(hook);
+    const hook = new THREE.Mesh(GEO.cbox, M.stone); hook.scale.set(.08, .08, .08); hook.position.set(0, -1.08, s * .62); jib.add(hook);
     jib.rotation.y = PI * .25; rig.jib = jib;
     rig.pieces.push({ o: cg, th: .2, hide: .975, fall: null, shrink: false, sx: 1, sy: 1, sz: 1, x: cg.position.x, y: 0, z: cg.position.z, rx: 0, rz: 0, a: -1, f: null, dir: 1 });
   }
@@ -344,7 +344,7 @@ function buildRig(v, e, color) {
   const mr = mainRoof(U, hs, bTop, rMax, e.type, era), rb = mr.base;
   const rh = Math.max(.25, Math.min(1.2, mr.top - rb)), n = Math.max(2, Math.round(sx2 * 1.3)), L = Math.sqrt(hf * hf + rh * rh), an = Math.atan2(rh, hf);
   rig.rBase = rb;
-  const rm = era >= 4 ? M.iron : M.timber;
+  const rm = M.timber;
   for (let i = 0; i < n; i++) {
     const x = -ht * .85 + (ht * 1.7) * (n > 1 ? i / (n - 1) : .5), th = .75 + (i / n) * .06;
     add(rig, G, GEO.cbox, rm, .05, .05, L, x, rb + rh * .5, hf * .5, th, { hide: .95 }).o.rotation.x = an;

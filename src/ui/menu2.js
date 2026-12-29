@@ -242,7 +242,7 @@ export function menu2Main(ui, note) {
   const multiBtn = navItem(ico('x-ally'), tr('Çok Oyunculu'), () => ui._menuMulti());
   safe(() => interruptedEntry(ui, navList, multiBtn));
   navItem(ico('u-villager'), tr('Arkadaşlar'), () => import('./friends-ui.js').then((m) => m.menuFriends(ui)));
-  navItem(ico('x-build'), tr('Serbest Oyun'), () => ui.app.newGame({ mapSize: 256, enemies: 1, difficulty: 'normal', startRes: 'high', startAge: 0, sandbox: true, seed: (Math.random() * 1e9) | 0 }));
+  navItem(ico('x-build'), tr('Serbest Oyun'), () => ui.withScreen(() => ui.app.newGame({ mapSize: 256, enemies: 1, difficulty: 'normal', startRes: 'high', startAge: 0, sandbox: true, seed: (Math.random() * 1e9) | 0 }), {}, tr('Serbest Oyun')));
   const contBtn = navItem(SVG_PLAY, tr('Devam Et'), () => Promise.resolve(safe(() => ui.app.continueLast(), false)).then((ok) => {
     if (!ok && ui.app.lastLoadError && ui.mode === 'menu') ui._menuSaves(ui.app.lastLoadError);
   }).catch(() => {}), { meta: '' });

@@ -73,7 +73,9 @@ const DEF_LEASH = 5;
 // body radius per class for the idle separation (two infantry stay 0.56 apart as before; siege engines need more room)
 // (2026-12-22: horses are drawn at their real size next to a man, so they keep more room; men and horses in a melee
 // are pushed apart too, FIGHT_SEP of their bodies, and a blow reaches over both bodies: see bodyReach)
-const SEP_R = { titan: 1.35, siege: 0.78, cavalry: 0.54, other: 0.36 }, FIGHT_SEP = 0.96;
+// (a titan is wide: soldiers are pushed out from under it, harder than it is moved by them. Everybody else keeps the room they had: with more
+// of it groups got stuck in a crowded base, test/stuck-test.mjs)
+const SEP_R = { titan: 1.35, siege: 0.75, cavalry: 0.52, other: 0.3 }, FIGHT_SEP = 0.92;
 const UNIT_SEP_R = Object.fromEntries(Object.entries(UNITS).map(([k, d]) => [k, d.titan ? SEP_R.titan : (SEP_R[d.cls] || SEP_R.other)]));
 const bodyR = (e) => { if (e.kind !== 'unit' || e.naval) return SEP_R.other; const d = UNITS[e.type]; return d && d.titan ? SEP_R.titan : ((d && SEP_R[d.cls]) || SEP_R.other); };
 const bodyReach = (a, b) => bodyR(a) + bodyR(b) - 2 * SEP_R.other;
@@ -4782,11 +4784,12 @@ export class Game {
       this._sepList = new Array(sz); this._sepRad = new Float64Array(sz);
       this._sepX = new Float64Array(sz); this._sepZ = new Float64Array(sz);
     }
+    let titans = false;
     const sepList = this._sepList, sepRad = this._sepRad, sepX = this._sepX, sepZ = this._sepZ;
     for (let i = 0; i < uLen; i++) {
       const c = sepCell[i]; if (c < 0) continue;
       const e = units[i], k = sepC[c]++;
-      sepList[k] = e; sepRad[k] = UNIT_SEP_R[e.type] || SEP_R.other;
+      sepList[k] = e; sepRad[k] = UNIT_SEP_R[e.type] || SEP_R.other; if (sepRad[k] === SEP_R.titan) titans = true;
       sepX[k] = e.x; sepZ[k] = e.z;
     }
     let shS = this._shS, shE = this._shE, shList = this._shList;
@@ -4848,9 +4851,9 @@ export class Game {
       const isTitan = ru >= SEP_R.titan;
       const war = !!u.order && u.state === 'attack' && ru !== SEP_R.siege;
       const mv = !!u.order && u.state === 'move';
-      let px = 0, pz = 0;
-      const r = ru + SEP_R.titan + 0.2;
-      const ux = u.x, uz = u.z, fixedSr = mv ? (u.order ? 0.48 : 0.58) : 0;
+      let px = 0, pz = 0, byTitan = false;
+      const r = titans ? ru + SEP_R.titan + 0.2 : mv ? 0.7 : ru + SEP_R.siege + 0.15;
+      const ux = u.x, uz = u.z, fixedSr = mv ? (u.order ? 0.42 : 0.55) : 0;
       let fc0 = (ux - r) | 0; if (fc0 < 0) fc0 = 0;
       let fc1 = (ux + r) | 0; if (fc1 > sepN1) fc1 = sepN1;
       let fr0 = (uz - r) | 0; if (fr0 < 0) fr0 = 0;
@@ -4864,13 +4867,15 @@ export class Game {
             const e = sepList[k];
             if (e === u) continue;
             let dx = ux - sepX[k], dz = uz - sepZ[k];
-            const re = sepRad[k], pair = ru + re;
-            const sr = fixedSr ? Math.max(fixedSr, pair * 0.82) : (war ? pair * FIGHT_SEP : pair);
+            const re = sepRad[k], pair = ru + re, big = isTitan || re === SEP_R.titan;
+            const sr = fixedSr ? (big ? pair * 0.82 : fixedSr) : (war ? pair * FIGHT_SEP : pair);
             if (dx >= sr || dx <= -sr || dz >= sr || dz <= -sr) continue;
             const d2 = dx * dx + dz * dz;
-            if (d2 >= sr * sr) continue;
+            if (d2 > sr * sr) continue;
             const d = Math.sqrt(d2);
             // Weight push by overlap depth & relative size so soldiers push cleanly out of titans instead of clipping inside
+            if (!big) { if (d < sr) { if (d < 0.01) { const a = u.id * 2.39996; dx = dcos(a); dz = dsin(a); px += dx; pz += dz; } else { px += dx / d; pz += dz / d; } } continue; }
+            byTitan = true;
             const pen = (sr - d) / Math.max(0.25, sr);
             const wt = isTitan && re < SEP_R.titan ? 0.22 : (re >= SEP_R.titan && !isTitan ? 1.8 : 1.0);
             const f = (0.55 + pen * 1.45) * wt;
@@ -4880,9 +4885,10 @@ export class Game {
         }
       }
       if (px || pz) {
-        if (mv) { const L = dhypot(px, pz), c = Math.min(2.2, this._speed(u) * 0.72) / Math.max(1, L) / 1.8; px *= c; pz *= c; }
-        if (war) { const L = dhypot(px, pz); if (L > 1.8) { px *= 1.8 / L; pz *= 1.8 / L; } }
-        const nx = ux + px * dt * 2.0, nz = uz + pz * dt * 2.0;
+        const most = byTitan ? 1.8 : 0.8, k = byTitan ? 2.0 : 1.2;
+        if (mv) { const L = dhypot(px, pz), c = (byTitan ? Math.min(2.2, this._speed(u) * 0.72) / Math.max(1, L) / 1.8 : Math.min(1.2, this._speed(u) * 0.5) / Math.max(1, L) / 1.2); px *= c; pz *= c; }
+        if (war) { const L = dhypot(px, pz); if (L > most) { px *= most / L; pz *= most / L; } }
+        const nx = ux + px * dt * k, nz = uz + pz * dt * k;
         const flies = (u.type === 'evren' || u.type === 'tugrul') && this._flies(u);
         if (flies) this._airMode = true;
         if (this._canStep(ux, uz, nx, nz, u.owner)) {

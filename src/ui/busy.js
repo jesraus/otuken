@@ -99,8 +99,8 @@ export function showLoading(text, card) {
   veil._at = performance.now();
   void veil.offsetWidth; veil.classList.add('on');
 }
-// ready(): the match behind it has its models; the screen stays up until then (never longer than `most` ms, and at least 450 ms so it never flashes half-shown)
-export function hideLoading(ready, most = 6000) {
+// ready(): the match behind it has its models; the screen stays up until then (never longer than `most` ms, and at least 750 ms so it never flashes half-shown)
+export function hideLoading(ready, most = 15000) {
   if (!veil || !veil.isConnected) return;
   const v = veil, t0 = performance.now(), shownAt = v._at || t0;
   const go = () => {

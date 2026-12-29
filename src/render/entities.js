@@ -842,8 +842,8 @@ if (TON) G.patch = [0, 1, 2].map(() => {
 function ground(c) {
   if (!c.slab) return;
   c.slab.clear();
-  if (TON) { mk(G.patch[(c.seed >>> 0) % G.patch.length], c.slab, stp(c).yard || SM.yard, c.s * .98, 1, c.s * .98, 0, 0, 0).rotation.y = ((c.seed >> 2) & 3) * PI / 2; return; }
-  bx(c.slab, stp(c).yard || FM.yard, c.s * .94, .7, c.s * .94, 0, -.64, 0);   // (flagstones from the Iron Age on)
+  if (TON) { mk(G.patch[(c.seed >>> 0) % G.patch.length], c.slab, SM.yard, c.s * .98, 1, c.s * .98, 0, 0, 0).rotation.y = ((c.seed >> 2) & 3) * PI / 2; return; }
+  bx(c.slab, FM.yard, c.s * .94, .7, c.s * .94, 0, -.64, 0);   // (owner: no paving under the buildings, in no age)
 }
 // a felt yurt at (x, z): radius r, wall height h, roof rise rh. o: the age's look (stp) plus dw / dh (door size),
 // a (door turn, 0 = +z), door: false, smoke. The owner-colour band (kolan) goes round every yurt. Returns its top.

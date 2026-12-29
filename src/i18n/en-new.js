@@ -294,4 +294,5 @@ export default {
   'Verilerin bizim sunucumuzda saklanmaz. Hesabın ve kayıtların Google altyapısında (Firebase), ayarların bu tarayıcıda durur.': 'Your data is not stored on our server. Your account and saves live in Google\'s infrastructure (Firebase), your settings in this browser.',
   'Tek başına oynamak için hesap gerekmez, kayıtların bu tarayıcıda kalır. Google ile girersen adın, avatarın, puanın, maç geçmişin ve kayıtların hesabına bağlanır ve her bilgisayarda seninle gelir.': 'Playing alone needs no account, your saves stay in this browser. If you sign in with Google, your name, avatar, points, match history and saves are tied to your account and follow you to every computer.',
   'Adın ve kayıtların yalnız bu tarayıcıda kalır, bize gönderilmez. Çevrim içi oynamak istersen sonra Google ile girebilirsin.': 'Your name and saves stay in this browser only and are not sent to us. You can sign in with Google later to play online.',
+  "Öğretici": "Tutorial",
 };

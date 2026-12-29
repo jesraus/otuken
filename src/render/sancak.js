@@ -11,8 +11,8 @@ import { addCrest } from './glb-models.js';
 export const BAYRAK = ['turk', 'bizans', 'cin', 'sasani', 'viking', 'random'];
 const SHEET = 'ui/bayrak.webp', COLS = 3, ROWS = 2, W = 480, H = 320;
 // type: [x, z in shares of the building's size (the front corner, clear of the door), height of the pole]. Few and of one size (owner
-// 2026-12-28: "bayrakları dengele"): where a people is led, trains its men and prays; the other buildings show the owner by their blue cloth.
-const SPOTS = { towncenter: [.47, .47, 2.1], castle: [.5, .5, 2.5], barracks: [.46, .46, 1.7], temple: [.46, .46, 1.7] };
+// 2026-12-28: "bayrakları dengele"): where a people is led and trains its men; the other buildings show the owner by their blue cloth.
+const SPOTS = { towncenter: [.47, .47, 2.1], castle: [.5, .5, 2.5], barracks: [.46, .46, 1.7] };   // (owner 2026-12-29: "tapınağın üstünde bayrak olmasın")
 
 // (owner 2026-12-23: "seçilen ülkeye göre kurt yerine ... direkt bayrağı gelsin hoş bir şekilde") the same standard also hangs flat on a
 // building: type: [[x, y, z, width, lean back], ...] in shares of the building's size
@@ -48,176 +48,95 @@ export function sancakMat(hex, civ, still) {   // (still: hung on a wall)
 }
 
 const POLE = new THREE.CylinderGeometry(.5, .62, 1, 7).translate(0, .5, 0); POLE.clearGroups();   // (the static batches leave out a geometry with groups: the pole was never drawn)
-const BAR = new THREE.CylinderGeometry(.5, .5, 1, 6).rotateZ(Math.PI / 2); BAR.clearGroups();
 const KNOB = new THREE.SphereGeometry(.5, 8, 6);
 // (hung from its upper edge: the lower it is, the more the wind moves it, in tiles)
 const CLOTH = (() => { const g = new THREE.PlaneGeometry(1, 1, 5, 4), p = g.attributes.position, s = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const d = .5 - p.getY(i); s[i] = d * .05; p.setZ(i, d * .06); } g.setAttribute('sal', new THREE.BufferAttribute(s, 1)); return g; })();
 const WOOD = new THREE.MeshStandardMaterial({ color: 0x5b3d22, roughness: .9 }), GOLD = new THREE.MeshStandardMaterial({ color: 0xc99c4a, roughness: .42, metalness: .45 });
 
-// Role-identifying banners ONLY on military buildings, and clean sloped awnings (brandas) without flags on craft/trade
-// buildings (owner 2026-12-28: "her yapının önünde bayrak olsun demedim sadece askeri yapıların bayrağı olsun").
-// [bg hex, trim hex, pole height, banner width, x-share, z-share, awningStyle (0: none, 1: solid, 2: striped), hasFlag (0/1)]
-const ROLE = {
-  // Military buildings: role banner + matching awning
-  barracks:   ['#783630', '#dfd0ad', 2.25, .86, -.46, .46, 1, 1],
-  archery:    ['#3f5e41', '#dfd3ad', 2.20, .86, -.46, .46, 1, 1],
-  stable:     ['#825b37', '#e3d3b0', 2.20, .86, -.46, .46, 1, 1],
-  academy:    ['#5c4056', '#dfd0ae', 2.25, .86, -.46, .46, 1, 1],
-  siege:      ['#664c35', '#dfd0ac', 2.20, .86, -.46, .46, 1, 1],
-  // Non-military craft/trade buildings: awning (branda) ONLY, no role flag
-  blacksmith: ['#3e3a37', '#d89b56', 0, 0, 0, 0, 1, 0],
-  market:     ['#86493e', '#e2d2ae', 0, 0, 0, 0, 2, 0],
-  bank:       ['#7b673a', '#eddba8', 0, 0, 0, 0, 2, 0],
-  storage:    ['#7a6949', '#e4d6b4', 0, 0, 0, 0, 1, 0],
-  dock:       ['#38586a', '#ded6c4', 0, 0, 0, 0, 1, 0],
-};
-// Sloped fabric canopy (branda) geometry: 1x1x1 unit, sloping forward-down with scalloped front valance
-const AWNING = (() => {
-  const g = new THREE.PlaneGeometry(1, 1, 2, 2);
-  g.rotateX(-Math.PI / 2 + 0.32);
-  return g;
-})();
-const AWNING_MATS = new Map();
-function awningMat(type) {
-  let m = AWNING_MATS.get(type); if (m) return m;
-  const spec = ROLE[type], cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
-  const g = cv.getContext('2d');
-  g.fillStyle = spec[0]; g.fillRect(0, 0, 128, 128);
-  if (spec[6] === 2) {
-    g.fillStyle = '#cfc09e';
-    for (let x = 16; x < 128; x += 32) g.fillRect(x, 0, 14, 128);
-  } else {
-    g.fillStyle = 'rgba(255,255,255,0.06)';
-    for (let x = 0; x < 128; x += 24) g.fillRect(x, 0, 6, 128);
-  }
-  // trim hem along the front edge
-  g.fillStyle = spec[1]; g.fillRect(0, 114, 128, 8);
-  g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 122, 128, 6);
-  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
-  m = new THREE.MeshStandardMaterial({ map: tx, roughness: .92, metalness: 0, side: THREE.DoubleSide });
-  AWNING_MATS.set(type, m); return m;
+// What a building is (owner 2026-12-29: "yapı birimlerinin ne olduğu hiçbir çağda çok belli değil", then: flags and cloths on top look out of place,
+// "çatılarını sadece"): the roof alone tells it. It is dyed in the colour of its kind (in the model's picture, tools/import-models.mjs ROOF) and
+// carries the figure of its kind, cut out like the felt figures sewn into a yurt's roof: the roof's own faces, drawn once more where the
+// figure lies, on the side that looks at the camera. One sheet and one material for all: assets/ui/isaret.webp, tools/make-signs.py.
+const SIGNS = ['barracks', 'archery', 'stable', 'siege', 'academy', 'blacksmith', 'market', 'bank', 'storage', 'university', 'temple', 'dock', 'pasture', 'lumbercamp', 'minecamp'];
+let signMat = null;
+function signs() {
+  if (signMat) return signMat;
+  const tx = new THREE.TextureLoader().setCrossOrigin('anonymous').load(assetUrls('ui/isaret.webp')[0]); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+  return signMat = new THREE.MeshStandardMaterial({ map: tx, roughness: .95, metalness: 0, alphaTest: .42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 }
-const ROLE_MATS = new Map();
-function roleMat(type) {
-  let m = ROLE_MATS.get(type); if (m) return m;
-  const spec = ROLE[type], cv = document.createElement('canvas'); cv.width = 128; cv.height = 176;
-  const g = cv.getContext('2d');
-  // swallowtail pennant silhouette
-  g.clearRect(0, 0, 128, 176);
-  g.beginPath(); g.moveTo(8, 4); g.lineTo(120, 4); g.lineTo(120, 166); g.lineTo(64, 138); g.lineTo(8, 166); g.closePath();
-  g.fillStyle = spec[0]; g.fill();
-  // market: subtle woven stripes
-  if (type === 'market') {
-    g.save(); g.clip(); g.fillStyle = '#c8b38a';
-    for (let x = 22; x < 120; x += 28) g.fillRect(x, 0, 11, 176);
-    g.restore();
+// where on the roof, for the models whose best place is not found by itself: [the middle across, the middle to the front, the width] in shares of the
+// model's square, seen from above (0, 0: behind on the left). Two figures: left and right of the owner's cloth, a turret or an engine's arm. []: none
+const PLACE = {
+  'pasture|0': [[.397, .27, .28]], 'barracks|1': [[.5, .5, .3]], 'pasture|1': [[.65, .19, .2]], 'stable|1': [[.31, .32, .24]], 'minecamp|1': [],
+  'barracks|2': [[.49, .48, .3]], 'university|2': [[.468, .58, .3]], 'siege|2': [[.2, .28, .22], [.78, .28, .22]], 'pasture|2': [[.38, .16, .24]],
+  'blacksmith|3': [[.757, .6, .28]], 'blacksmith|4': [[.255, .53, .25]],
+  'bank|3': [[.49, .56, .25]], 'barracks|3': [[.5, .45, .27]], 'storage|3': [[.2, .57, .28], [.8, .57, .28]], 'lumbercamp|3': [[.125, .46, .16], [.455, .46, .16]], 'market|3': [[.175, .42, .2], [.817, .42, .2]],
+  'minecamp|3': [[.31, .79, .24]], 'pasture|3': [[.15, .21, .19], [.58, .21, .19]], 'siege|3': [[.17, .345, .22], [.83, .345, .22]], 'stable|3': [[.17, .34, .2], [.83, .34, .2]], 'university|3': [[.516, .54, .34]],
+  'archery|4': [[.258, .47, .22]], 'barracks|4': [[.165, .4, .2], [.85, .4, .2]], 'lumbercamp|4': [[.15, .5, .19], [.53, .5, .19]], 'market|4': [[.167, .32, .18], [.833, .32, .18]], 'minecamp|4': [[.206, .64, .19]],
+  'pasture|4': [[.47, .2, .18], [.86, .2, .18]], 'siege|4': [[.25, .32, .2], [.75, .32, .2]], 'stable|4': [[.17, .335, .21], [.85, .335, .21]], 'storage|4': [[.694, .755, .24]], 'university|4': [[.218, .49, .22]],
+};
+const ROOF_GEO = new Map();
+function roofGeo(geo, n, tile, place) {   // (tile: the length of a tile in the model's own measure)
+  let g = ROOF_GEO.get(geo); if (g !== undefined) return g;
+  ROOF_GEO.set(geo, null);
+  const P = geo.attributes.position, I = geo.index, L = geo.userData.lod, end = L ? L.full * 3 : I ? I.count : P.count;
+  geo.computeBoundingBox(); const b = geo.boundingBox, N = 84, S = Math.max(b.max.x - b.min.x, b.max.z - b.min.z), c = S / N, x0 = (b.min.x + b.max.x - S) / 2, z0 = (b.min.z + b.max.z - S) / 2, H = new Float32Array(N * N).fill(-1);
+  // the highest thing over each spot
+  for (let i = 0; i < end; i += 3) {
+    const [q, r, t] = I ? [I.getX(i), I.getX(i + 1), I.getX(i + 2)] : [i, i + 1, i + 2], ax = P.getX(q), ay = P.getY(q), az = P.getZ(q), bx = P.getX(r), by = P.getY(r), bz = P.getZ(r), cx = P.getX(t), cy = P.getY(t), cz = P.getZ(t);
+    const D = (bx - ax) * (cz - az) - (cx - ax) * (bz - az); if (Math.abs(D) < 1e-9) continue;
+    const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - x0) / c - .5)), i1 = Math.min(N - 1, Math.floor((Math.max(ax, bx, cx) - x0) / c - .5)), j0 = Math.max(0, Math.ceil((Math.min(az, bz, cz) - z0) / c - .5)), j1 = Math.min(N - 1, Math.floor((Math.max(az, bz, cz) - z0) / c - .5));
+    for (let j = j0; j <= j1; j++) for (let k = i0; k <= i1; k++) {
+      const x = x0 + (k + .5) * c, z = z0 + (j + .5) * c, u = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / D, w = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / D;
+      if (u > -.001 && w > -.001 && u + w < 1.001) { const y = ay + u * (by - ay) + w * (cy - ay), o = j * N + k; if (y > H[o]) H[o] = y; }
+    }
   }
-  // subtle fabric shading + border
-  g.save(); g.clip();
-  const gr = g.createLinearGradient(0, 0, 0, 170);
-  gr.addColorStop(0, 'rgba(0,0,0,0.22)'); gr.addColorStop(0.2, 'rgba(255,255,255,0.06)'); gr.addColorStop(1, 'rgba(0,0,0,0.24)');
-  g.fillStyle = gr; g.fillRect(0, 0, 128, 176);
-  g.restore();
-  g.strokeStyle = spec[1]; g.lineWidth = 4.5; g.stroke();
-  // bold, readable role emblem in the centre
-  g.strokeStyle = spec[1]; g.fillStyle = spec[1]; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 6.5;
-  const cx = 64, cy = 72;
-  if (type === 'barracks') {
-    // crossed swords
-    g.beginPath(); g.moveTo(cx - 26, cy + 28); g.lineTo(cx + 26, cy - 28); g.moveTo(cx + 26, cy + 28); g.lineTo(cx - 26, cy - 28); g.stroke();
-    g.lineWidth = 5; g.beginPath(); g.moveTo(cx - 26, cy + 12); g.lineTo(cx - 10, cy + 28); g.moveTo(cx + 26, cy + 12); g.lineTo(cx + 10, cy + 28); g.stroke();
-  } else if (type === 'archery') {
-    // composite bow + arrow
-    g.beginPath(); g.arc(cx - 8, cy, 28, -1.15, 1.15); g.stroke();
-    g.lineWidth = 3; g.beginPath(); g.moveTo(cx + 3, cy - 26); g.lineTo(cx + 3, cy + 26); g.stroke();
-    g.lineWidth = 5.5; g.beginPath(); g.moveTo(cx - 26, cy); g.lineTo(cx + 28, cy); g.moveTo(cx + 18, cy - 9); g.lineTo(cx + 28, cy); g.lineTo(cx + 18, cy + 9); g.stroke();
-  } else if (type === 'stable') {
-    // horseshoe
-    g.lineWidth = 9; g.beginPath(); g.arc(cx, cy + 2, 23, Math.PI * .78, Math.PI * 2.22); g.stroke();
-    g.fillRect(cx - 23, cy + 14, 10, 10); g.fillRect(cx + 13, cy + 14, 10, 10);
-  } else if (type === 'blacksmith') {
-    // anvil silhouette
-    g.beginPath(); g.moveTo(cx - 32, cy - 10); g.lineTo(cx + 26, cy - 10); g.lineTo(cx + 34, cy - 18); g.lineTo(cx + 26, cy + 4); g.lineTo(cx + 16, cy + 4); g.lineTo(cx + 22, cy + 24); g.lineTo(cx - 22, cy + 24); g.lineTo(cx - 16, cy + 4); g.lineTo(cx - 24, cy + 4); g.closePath(); g.fill();
-  } else if (type === 'market') {
-    // balance scales
-    g.fillStyle = '#3b241c'; g.beginPath(); g.arc(cx, cy, 34, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = spec[1]; g.fillStyle = spec[1]; g.lineWidth = 4.5;
-    g.beginPath(); g.moveTo(cx, cy - 22); g.lineTo(cx, cy + 22); g.moveTo(cx - 22, cy - 12); g.lineTo(cx + 22, cy - 12); g.moveTo(cx - 14, cy + 22); g.lineTo(cx + 14, cy + 22); g.stroke();
-    g.beginPath(); g.arc(cx - 20, cy + 4, 8, 0, Math.PI); g.arc(cx + 20, cy + 4, 8, 0, Math.PI); g.fill();
-  } else if (type === 'temple') {
-    // ancient sun & rays (pre-Islamic steppe motif)
-    g.beginPath(); g.arc(cx, cy, 13, 0, Math.PI * 2); g.fill();
-    g.lineWidth = 5; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.beginPath(); g.moveTo(cx + Math.cos(a) * 19, cy + Math.sin(a) * 19); g.lineTo(cx + Math.cos(a) * 30, cy + Math.sin(a) * 30); g.stroke(); }
-  } else if (type === 'university') {
-    // armillary rings
-    g.lineWidth = 4.5; g.beginPath(); g.arc(cx, cy, 24, 0, Math.PI * 2); g.stroke();
-    g.beginPath(); g.ellipse(cx, cy, 24, 9, 0.5, 0, Math.PI * 2); g.stroke();
-    g.beginPath(); g.ellipse(cx, cy, 9, 24, 0.5, 0, Math.PI * 2); g.stroke();
-  } else if (type === 'academy') {
-    // kite shield + star
-    g.beginPath(); g.moveTo(cx, cy - 28); g.lineTo(cx + 24, cy - 16); g.lineTo(cx + 19, cy + 10); g.lineTo(cx, cy + 30); g.lineTo(cx - 19, cy + 10); g.lineTo(cx - 24, cy - 16); g.closePath(); g.stroke();
-    g.beginPath(); g.moveTo(cx, cy - 16); g.lineTo(cx, cy + 16); g.moveTo(cx - 12, cy - 2); g.lineTo(cx + 12, cy - 2); g.stroke();
-  } else if (type === 'siege') {
-    // spoked siege wheel
-    g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, 24, 0, Math.PI * 2); g.stroke();
-    g.lineWidth = 4; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; g.beginPath(); g.moveTo(cx - Math.cos(a) * 23, cy - Math.sin(a) * 23); g.lineTo(cx + Math.cos(a) * 23, cy + Math.sin(a) * 23); g.stroke(); }
-  } else if (type === 'bank') {
-    // gold coin ring + diamond
-    g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, 24, 0, Math.PI * 2); g.stroke();
-    g.beginPath(); g.moveTo(cx, cy - 13); g.lineTo(cx + 12, cy); g.lineTo(cx, cy + 13); g.lineTo(cx - 12, cy); g.closePath(); g.fill();
-  } else if (type === 'storage') {
-    // grain sheaf
-    g.lineWidth = 5; g.beginPath(); g.moveTo(cx, cy + 28); g.lineTo(cx, cy - 24); g.stroke();
-    for (let y = -16; y <= 10; y += 12) { g.beginPath(); g.ellipse(cx - 10, cy + y, 8, 4, -0.6, 0, Math.PI * 2); g.ellipse(cx + 10, cy + y, 8, 4, 0.6, 0, Math.PI * 2); g.fill(); }
-  } else if (type === 'lumbercamp') {
-    // woodcutter axe
-    g.beginPath(); g.moveTo(cx - 18, cy + 28); g.lineTo(cx + 16, cy - 24); g.stroke();
-    g.beginPath(); g.moveTo(cx - 2, cy - 20); g.lineTo(cx + 26, cy - 16); g.quadraticCurveTo(cx + 28, cy + 4, cx + 6, cy + 4); g.closePath(); g.fill();
-  } else if (type === 'minecamp') {
-    // pickaxe
-    g.beginPath(); g.moveTo(cx - 20, cy + 28); g.lineTo(cx + 16, cy - 16); g.stroke();
-    g.lineWidth = 7; g.beginPath(); g.arc(cx + 2, cy - 2, 26, -1.65, 0.15); g.stroke();
-  } else if (type === 'pasture') {
-    // ram horns
-    g.lineWidth = 6; g.beginPath(); g.arc(cx - 13, cy + 2, 13, Math.PI * .2, Math.PI * 1.65); g.stroke();
-    g.beginPath(); g.arc(cx + 13, cy + 2, 13, Math.PI * 1.35, Math.PI * 2.8); g.stroke();
-    g.beginPath(); g.arc(cx, cy + 10, 7, 0, Math.PI * 2); g.fill();
-  } else if (type === 'dock') {
-    // anchor
-    g.lineWidth = 5.5; g.beginPath(); g.arc(cx, cy - 20, 7, 0, Math.PI * 2); g.stroke();
-    g.beginPath(); g.moveTo(cx, cy - 13); g.lineTo(cx, cy + 24); g.moveTo(cx - 16, cy - 4); g.lineTo(cx + 16, cy - 4); g.stroke();
-    g.beginPath(); g.arc(cx, cy + 4, 21, 0.25, Math.PI - 0.25); g.stroke();
+  const top = (x, z, r) => { let m = -1; const k = Math.floor((x - x0) / c), j = Math.floor((z - z0) / c); for (let b0 = Math.max(0, j - r); b0 <= Math.min(N - 1, j + r); b0++) for (let a = Math.max(0, k - r); a <= Math.min(N - 1, k + r); a++) if (H[b0 * N + a] > m) m = H[b0 * N + a]; return m; };
+  // the best place: 9 x 9 points of the roof tell its slope and how even it is. A dome may bend, an eave, a hole or the tip of a cone is a sharp
+  // step between three neighbours: not over that
+  let best = null; const Y = b.max.y, h = new Float32Array(81), tall = (w, d) => w * Math.min(1.15, 1 / (.77 + .64 * d));
+  if (!place) for (let w = Math.min(.5 * S, 1.9 * tile); w >= .12 * S; w -= .03 * S) for (let j = 5; j < N - 4; j += 2) for (let k = 5; k < N - 4; k += 2) {
+    const x = x0 + (k + .5) * c, z = z0 + (j + .5) * c; let mean = 0, sx = 0, sz = 0, ok = true;
+    for (let q = 0; q < 81 && ok; q++) { const u = q % 9 / 8 - .5, v = (q / 9 | 0) / 8 - .5; h[q] = top(x + u * w * .94, z + v * w * .9, 0); if (h[q] < Math.max(.2 * Y, .3 * tile)) ok = false; mean += h[q]; sx += h[q] * u; sz += h[q] * v; }
+    if (!ok) continue; mean /= 81; const a = -sx / 8.4375 / (w * .94), d = -sz / 8.4375 / (w * .9), nl = Math.hypot(a, 1, d), face = (.77 + .64 * d) / nl; if (face < .5 || Math.abs(a) > .7) continue;
+    let r = 0, m = 0, many = 0; const bend = (v) => { v = Math.abs(v) / w; r += v / 126; if (v > m) m = v; if (v > .09) many++; };
+    for (let q = 0; q < 81; q++) { const u = q % 9, v = q / 9 | 0; if (u && u < 8) bend(h[q - 1] + h[q + 1] - 2 * h[q]); if (v && v < 8) bend(h[q - 9] + h[q + 9] - 2 * h[q]); }
+    if (m > .3 || many > 14) continue;
+    const score = w * face * face * Math.max(.05, 1 - 11 * r - m) * (.5 + .5 * mean / Y) * (1 - .35 * Math.abs(x - (b.min.x + b.max.x) / 2) / S);
+    if (!best || score > best.score) best = { score, x, z, w, dz: tall(w, d) };
   }
-  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
-  m = new THREE.MeshStandardMaterial({ map: tx, roughness: .9, metalness: 0, side: THREE.DoubleSide, alphaTest: .5 });
-  if (FX_ON) fxSal(m);
-  ROLE_MATS.set(type, m); return m;
+  const all = place ? place.map(([u, v, k]) => { const x = x0 + u * S, z = z0 + v * S, w = k * S; let d = 0; for (const q of [-.3, 0, .3]) d += (top(x + q * w, z - w * .35, 0) - top(x + q * w, z + w * .35, 0)) / (2.1 * w); return { x, z, w, dz: tall(w, Math.max(0, d)) }; }) : best ? [best] : [];
+  // the faces of the roof under the figure, cut to its square; what lies beneath the roof stays out
+  const Nm = geo.attributes.normal, pos = [], nor = [], uv = [], lift = .012 * tile;
+  const cut = (Q, a, at, sg) => { const R = []; for (let i = 0; i < Q.length; i++) { const p = Q[i], q = Q[(i + 1) % Q.length], dp = (p[a] - at) * sg, dq = (q[a] - at) * sg; if (dp >= 0) R.push(p); if (dp * dq < 0) { const t = dp / (dp - dq); R.push(p.map((v, k) => v + (q[k] - v) * t)); } } return R; };
+  for (const { x, z, w, dz } of all) for (let i = 0, X0 = x - w / 2, Z0 = z - dz / 2, low = top(x, z, 1) * .5; i < end; i += 3) {
+    let Q = [0, 1, 2].map((k) => { const v = I ? I.getX(i + k) : i + k; return [P.getX(v), P.getY(v), P.getZ(v), Nm.getX(v), Nm.getY(v), Nm.getZ(v)]; });
+    if (Math.max(Q[0][0], Q[1][0], Q[2][0]) < X0 || Math.min(Q[0][0], Q[1][0], Q[2][0]) > X0 + w || Math.max(Q[0][2], Q[1][2], Q[2][2]) < Z0 || Math.min(Q[0][2], Q[1][2], Q[2][2]) > Z0 + dz) continue;
+    const [A, B, C] = Q, ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2], up = uz * vx - ux * vz;
+    if (up <= .3 * Math.hypot(uy * vz - uz * vy, up, ux * vy - uy * vx) || up < 1e-9) continue;   // (looks down, or stands upright: a wall, a tassel)
+    Q = cut(cut(cut(cut(Q, 0, X0, 1), 0, X0 + w, -1), 2, Z0, 1), 2, Z0 + dz, -1); if (Q.length < 3) continue;
+    const m = [0, 1, 2].map((a) => Q.reduce((v, q) => v + q[a], 0) / Q.length); if (top(m[0], m[2], 1) - m[1] > .16 * tile || m[1] < low) continue;   // (nor the ground before the eaves)
+    for (let k = 1; k < Q.length - 1; k++) for (const p of [Q[0], Q[k], Q[k + 1]]) { pos.push(p[0] + p[3] * lift, p[1] + p[4] * lift, p[2] + p[5] * lift); nor.push(p[3], p[4], p[5]); uv.push((n % 4 + (p[0] - X0) / w) / 4, 1 - ((n >> 2) + (p[2] - Z0) / dz) / 4); }
+  }
+  if (!pos.length) return null;
+  g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeBoundingBox();
+  ROOF_GEO.set(geo, g); return g;
 }
 
-// adds the standard (and role-identifying pennant where applicable) to a building's model
+// adds the standard and the figure of its kind to a building's model
 export function addSancak(parent, type, size, hex, civ, age = 0) {
-  const s = SPOTS[type], role = ROLE[type];
-  if (!(s || HANG[type] || role) || BAYRAK.indexOf(civ) < 0) return null;
+  const people = BAYRAK.indexOf(civ) >= 0, s = people && SPOTS[type], sign = type === 'temple' ? -1 : SIGNS.indexOf(type);   // (the temple carries none: its pale roof and the sun on its top tell it)
+  // (what it is shows with or without a people)
+  if (!(s || (people && HANG[type]) || sign >= 0)) return null;
   const add = (geo, mat, sx, sy, sz, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(px, py, pz); m.castShadow = true; m.userData.glb = true; parent.add(m); return m; };
-  if (type === 'towncenter') { const q = SIGN[Math.max(0, Math.min(4, age | 0))], u = size / 9; addCrest(parent, civ, age | 0, 0, q[0] * u, q[1] * u, q[2] * u, .2); }
-  for (const p of HANG[type] || []) add(CLOTH, sancakMat(hex, civ, true), size * p[3], size * p[3] / 1.5, 1, size * p[0], size * p[1], size * p[2]).rotation.x = p[4];
+  if (people && type === 'towncenter') { const q = SIGN[Math.max(0, Math.min(4, age | 0))], u = size / 9; addCrest(parent, civ, age | 0, 0, q[0] * u, q[1] * u, q[2] * u, .2); }
+  if (people) for (const p of HANG[type] || []) add(CLOTH, sancakMat(hex, civ, true), size * p[3], size * p[3] / 1.5, 1, size * p[0], size * p[1], size * p[2]).rotation.x = p[4];
   let out = null;
-  if (role) {
-    if (role[7]) {
-      const rh = role[2], rw = role[3], rht = rw * 1.32, rx = size * role[4], rz = size * role[5], rr = .028;
-      add(POLE, WOOD, rr * 2, rh, rr * 2, rx, 0, rz);
-      add(BAR, WOOD, rw * 1.12, rr * 2, rr * 2, rx, rh - .06, rz);
-      add(KNOB, GOLD, rr * 3.8, rr * 4.4, rr * 3.8, rx, rh, rz);
-      out = add(CLOTH, roleMat(type), rw, rht, 1, rx, rh - .06 - rht * .5, rz + rr * 1.2);
-    }
-    // Distinct sloped fabric awning (branda) on craft, military and trade buildings so they read from far zoom
-    if (role[6]) {
-      const aw = Math.min(1.55, size * 0.44), ad = Math.min(0.88, size * 0.25), ah = 0.96;
-      const ax = size * 0.14, az = size * 0.44;
-      add(AWNING, awningMat(type), aw, 1, ad, ax, ah, az);
-      add(POLE, WOOD, .042, ah - .12, .042, ax - aw * .44, 0, az + ad * .42);
-      add(POLE, WOOD, .042, ah - .12, .042, ax + aw * .44, 0, az + ad * .42);
-    }
+  if (sign >= 0) {
+    let body = null, root = parent; while (root.parent && root.userData.roof !== parent) root = root.parent;
+    root.traverse((o) => { if (!body && o.userData.model === type) body = o; });
+    const g = body && roofGeo(body.userData.whole || body.geometry, sign, 1 / body.scale.x, PLACE[type + '|' + (age | 0)]);
+    if (g) { out = new THREE.Mesh(g, signs()); out.position.copy(body.position); out.quaternion.copy(body.quaternion); out.scale.copy(body.scale); out.receiveShadow = true; out.userData.glb = true; body.parent.add(out); }
   }
   if (!s) return out;
   const h = s[2], fh = .38 + h * .06, x = size * s[0], z = size * s[1], r = .026;

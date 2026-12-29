@@ -73,10 +73,10 @@ const icons = fs.readFileSync(path.join(ROOT, 'src/icons.js'), 'utf8'), sheet = 
 ok([...icons.matchAll(/^  '[xnm]-.*$/gm)].length > 3 && [...icons.slice(icons.indexOf('const SIGNS'), icons.indexOf('};', icons.indexOf('const SIGNS'))).matchAll(/: '([a-z]+)'/g)].every((m) => sheet.includes('.gd-' + m[1] + ' {')), 'every sign of the bars is on the forged sheet (style.css .gd-*)');
 
 console.log('boot splash on errors');
-function runBody({ code = 'https://cdn.jsdelivr.net/gh/mrtdemissek/otuken@' + 'a'.repeat(40) + '/', fail = () => false, fire = null } = {}) {
-  let removed = 0;
+function runBody({ code = 'https://cdn.jsdelivr.net/gh/mrtdemissek/otuken@' + 'a'.repeat(40) + '/', fail = () => false, fire = null, boots = false } = {}) {
+  let removed = 0; const timers = [];
   const splash = { remove() { removed++; } }, listeners = {}, scripts = [];
-  const win = { OTUKEN_CODE: code, addEventListener: (k, fn) => { (listeners[k] = listeners[k] || []).push(fn); } };
+  const win = { OTUKEN_CODE: code, setTimeout: (fn, ms) => timers.push([fn, ms]), addEventListener: (k, fn) => { (listeners[k] = listeners[k] || []).push(fn); } };
   const document = {
     getElementById: (id) => (id === 'boot-splash' && !removed ? splash : null),
     createElement: () => ({ type: '', src: '', onerror: null }),
@@ -84,7 +84,8 @@ function runBody({ code = 'https://cdn.jsdelivr.net/gh/mrtdemissek/otuken@' + 'a
   };
   vm.runInContext(inline[inline.length - 1], vm.createContext({ window: win, document, console: { warn() {} } }));
   if (fire && listeners[fire]) for (const fn of listeners[fire]) fn();
-  return { removed, scripts };
+  const atOnce = removed; if (boots) win.__otukenBooted = true; for (const [fn] of timers) fn();
+  return { removed, scripts, atOnce, wait: timers[0] && timers[0][1] };
 }
 let b0 = runBody({ fail: (s) => s.startsWith('https://') });
 ok(b0.scripts.length === 2 && b0.removed === 0, 'CDN fails -> host fallback loads, splash stays until main.js runs');
@@ -93,9 +94,11 @@ ok(b0.scripts.length === 2 && b0.removed === 1, 'both CDN and host fail -> splas
 b0 = runBody({ code: './', fail: () => true });
 ok(b0.scripts.length === 1 && b0.removed === 1, 'local host fails -> splash is removed');
 b0 = runBody({ fire: 'error' });
-ok(b0.removed === 1, 'uncaught error before boot -> splash is removed');
+ok(b0.atOnce === 0 && b0.wait >= 10000 && b0.removed === 1, 'uncaught error, the game never starts -> splash is removed, after a wait');
+b0 = runBody({ fire: 'error', boots: true });
+ok(b0.removed === 0, 'an early error, the game starts all the same -> the loading sign stays');
 b0 = runBody({ fire: 'unhandledrejection' });
-ok(b0.removed === 1, 'unhandled rejection before boot -> splash is removed');
+ok(b0.atOnce === 0 && b0.removed === 1, 'unhandled rejection, the game never starts -> splash is removed, after a wait');
 const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
 ok(/function showError\([^)]*\)\s*\{\s*hideSplash\(\);/.test(mainSrc), 'showError() dismisses the boot splash');
 
