@@ -98,6 +98,11 @@ function loginNote(r, email) {
 // a game in progress (paused behind the menu) would be lost by a redirect: then a blocked popup is only reported
 const gameRunning = (ui) => !!safe(() => ui.game && !ui.game.over && !ui.app.demo, false);
 
+// the game page sits in a frame (nuveworks.com/otuken): Google refuses to be shown in a frame (error 403), so a blocked
+// popup must never turn into a redirect there
+const framed = () => { try { return window.self !== window.top; } catch (e) { return true; } };
+let popupBlocked = 0;   // the first blocked popup only asks for another click (the SDK is loaded by then, so it opens at once)
+
 let carriedError = '';   // an error to show on the screen that is rebuilt after a failed sign in
 // the Google sign-in flow. opts: {back() (rebuild the screen the button was on), done(note), say(text, good)}
 export async function googleLogin(ui, opts = {}) {
@@ -105,7 +110,8 @@ export async function googleLogin(ui, opts = {}) {
   const say = opts.say || (() => {});
   if (!cloud) { say(tr('Hesap sistemi bu tarayıcıda başlatılamadı.'), false); return null; }
   // (a new account gets a name from its e-mail first, so that it always has one; firstScreen then asks for the wanted one)
-  const r = await cloud.loginGoogle({ allowRedirect: !gameRunning(ui), askMerge: (n) => mergeQuestion(n) });
+  const r = await cloud.loginGoogle({ allowRedirect: popupBlocked > 0 && !framed() && !gameRunning(ui), askMerge: (n) => mergeQuestion(n) });
+  if (r && r.code === 'auth/popup-blocked') popupBlocked++;
   return finish(ui, r, opts);
 }
 function finish(ui, r, opts) {
@@ -114,7 +120,7 @@ function finish(ui, r, opts) {
   if (r.redirecting) { say(tr('Google sayfasına yönlendiriliyor...'), true); return r; }
   if (!r.ok) {
     if (!r.silent) safe(() => ui._error());
-    say(r.error || '', false);
+    say(r.code === 'auth/popup-blocked' ? tr('Tarayıcın Google penceresini engelledi. Düğmeye bir kez daha bas. Yine açılmazsa adres çubuğundan bu site için açılır pencerelere izin ver.') : r.error || '', false);
     return r;
   }
   const email = safe(() => cloud.user.email, '') || '';
@@ -149,6 +155,10 @@ export function googleBlock(ui, opts = {}) {
   msg.setAttribute('role', 'status');
   const say = (t, good) => { msg.textContent = t || ''; msg.className = t ? 'mperr' + (good ? ' prof-ok' : '') : 'mperr hidden'; };
   wrap.append(btn, msg);
+  // in a frame: the way out when the popup stays blocked, the game in its own tab (a plain link is never blocked)
+  const tab = h('a', 'gbtn-tab hidden', tr('Oyunu ayrı sekmede aç'));
+  tab.href = location.origin + location.pathname; tab.target = '_blank'; tab.rel = 'noopener';
+  if (framed()) wrap.append(tab);
   if (carriedError) { say(carriedError, false); carriedError = ''; }
   // the SDK starts loading when the pointer / focus reaches the button: the popup then opens right on the click
   const warm = () => safe(() => cloud && cloud.google && cloud.google.warm());
@@ -161,7 +171,7 @@ export function googleBlock(ui, opts = {}) {
     safe(() => ui._click()); safe(() => ui.app.audio?.resume());
     if (!cloud) { say(tr('Hesap sistemi bu tarayıcıda başlatılamadı.'), false); return; }
     busy = true; btn.disabled = true; say(tr('Google penceresi açılıyor...'), true);
-    try { await googleLogin(ui, { done: opts.done, say }); } catch (e) { console.warn('[cloud]', e); say(tr('Google ile giriş başarısız.'), false); } finally {
+    try { const r = await googleLogin(ui, { done: opts.done, say }); tab.classList.toggle('hidden', !(r && r.code === 'auth/popup-blocked')); } catch (e) { console.warn('[cloud]', e); say(tr('Google ile giriş başarısız.'), false); } finally {
       busy = false; btn.disabled = false;
       if (msg.textContent === tr('Google penceresi açılıyor...')) say('', false);
     }

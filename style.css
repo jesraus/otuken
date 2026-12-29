@@ -515,6 +515,9 @@ table.st.prof-h2h td.prof-pn { color: var(--ink); font-weight: 600; }
 /* "Google ile Giriş Yap" (Google sign-in button style: light theme, the multicolour G) */
 .acc-google { display: flex; flex-direction: column; align-items: center; margin: 10px 0 2px; }
 .acc-google .mperr { text-align: center; margin-top: 6px; }
+.gbtn-tab { display: inline-block; margin-top: 8px; padding: 9px 16px; border: 1px solid var(--gold); border-radius: 8px; color: inherit; font-weight: 700; text-decoration: none; }
+.gbtn-tab:hover { background: rgba(255, 255, 255, .08); }
+.gbtn-tab.hidden { display: none; }
 .gbtn { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 44px; max-width: 100%; padding: 0 18px; background: #fff; color: #1f1f1f; border: 1px solid #747775; border-radius: 22px; font-family: Roboto, "Segoe UI", Arial, sans-serif; font-size: 15px; font-weight: 500; letter-spacing: .25px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: background .15s, box-shadow .15s; }
 .gbtn:hover:not(:disabled) { background: #f2f2f2; box-shadow: 0 1px 3px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.2); }
 .gbtn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
