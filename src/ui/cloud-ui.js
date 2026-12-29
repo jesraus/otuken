@@ -9,7 +9,7 @@ import { TP_RULES } from '../cloud/sync.js';
 import { levelOf, tierById, PLACEMENT_MATCHES } from '../rank.js';
 import { checkName, guestName, lastGuest, NAME_MAX } from '../profile.js';
 import { ask } from './ask.js';
-import { tr, loc } from '../i18n.js';
+import { tr, loc, LANG, setLang } from '../i18n.js';
 import { GAME_NAME, GAME_RUNES } from './theme3.js';
 import { assetUrls } from '../cdn.js';
 
@@ -200,6 +200,17 @@ function nightGate(ui) {
   box.append(brand);
   return box;
 }
+// Türkçe / English, side by side: in the main menu's bottom corner and on the first screen (owner 2026-12-29). The page
+// loads again in the chosen language (i18n.js setLang)
+export function langSwitch(ui) {
+  const w = h('div', 'dilsec'); w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'Dil / Language');
+  for (const [v, t] of [['tr', 'Türkçe'], ['en', 'English']]) {
+    const b = h('button', LANG === v ? 'on' : '', t); b.type = 'button'; b.lang = v; b.setAttribute('aria-pressed', LANG === v ? 'true' : 'false');
+    b.onclick = () => { if (LANG === v) return; safe(() => ui._click()); setLang(v); };
+    w.append(b);
+  }
+  return w;
+}
 // opts.online: asked for on the way to a game with others (then: what goes on afterwards); playing alone needs no account
 export function loginScreen(ui, opts = {}) {
   const box = nightGate(ui);
@@ -214,7 +225,7 @@ export function loginScreen(ui, opts = {}) {
   const alone = h('button', 'mbtn ' + (LOCAL_PROFILE ? 'primary' : 'gate-tek'), opts.online ? tr('Geri dön') : old || had ? tr('{0} olarak devam et', (old || had).name) : LOCAL_PROFILE ? tr('Misafir olarak oyna') : tr('Misafir olarak tek başına oyna')); alone.type = 'button';
   alone.onclick = () => { safe(() => ui._click()); safe(() => ui.app.audio?.resume()); if (!safe(() => ui.app.getProfile(), null)) { if (old) ui.app.replaceProfile(old); else ui.app.createProfile(guestName()); } ui._menuMain(); };
   card.append(alone);
-  if (LOCAL_PROFILE) { box.append(card); return; }
+  if (LOCAL_PROFILE) { box.append(card, langSwitch(ui)); return; }
   // where the data lives, in three plain lines (owner 2026-12-23). It must stay true: src/ui/privacy-ui.js has the whole list
   const veri = h('ul', 'gate-veri');
   for (const s of [tr('Verilerin bizim sunucumuzda saklanmaz. Hesabın ve kayıtların Google altyapısında (Firebase), ayarların bu tarayıcıda durur.'), tr('Google parolanı görmeyiz. E-postanı oyunculara göstermeyiz.'), tr('Reklam ve izleme aracı yok, verilerini satmayız.')].slice(0, opts.online ? 1 : 3)) veri.append(h('li', '', s));
@@ -230,6 +241,7 @@ export function loginScreen(ui, opts = {}) {
   const [pre, post] = tr('Giriş yaparak {0} metnini okumuş sayılırsın.').split('{0}');
   import('./privacy-ui.js').then((m) => { const a = m.privacyLink(ui, 'gate-plink'); a.textContent = tr('Gizlilik Politikası'); pl.append(pre || '', a, post || ''); }).catch(() => pl.remove());
   box.append(pl);
+  if (!opts.online) box.append(langSwitch(ui));
 }
 
 // the only two questions after the first sign in (owner 2026-12-23): the user name, and man / woman / rather not say.

@@ -296,5 +296,12 @@ export default {
   'Adın ve kayıtların yalnız bu tarayıcıda kalır, bize gönderilmez. Çevrim içi oynamak istersen sonra Google ile girebilirsin.': 'Your name and saves stay in this browser only and are not sent to us. You can sign in with Google later to play online.',
   'Tarayıcın Google penceresini engelledi. Düğmeye bir kez daha bas. Yine açılmazsa adres çubuğundan bu site için açılır pencerelere izin ver.': 'Your browser blocked the Google window. Press the button once more. If it still does not open, allow pop-ups for this site from the address bar.',
   'Oyunu ayrı sekmede aç': 'Open the game in its own tab',
+  'Kılıçlı': 'Swordsman',
+  'Mızraklı': 'Spearman',
+  'Baltalı': 'Axeman',
+  'Atlı': 'Horseman',
+  'Ağır Atlı': 'Heavy Horseman',
+  'Kadın Okçu': 'Woman Archer',
+  'Kara Kam': 'Dark Shaman',
   "Öğretici": "Tutorial",
 };

@@ -3,7 +3,7 @@
 // "Yeni Oyun", the play list as framed cards), the live village in the middle ringed by a dark forest vignette, the
 // Genel Sohbet on the right and a slim tip bar at the bottom. Off without ?menu3; reuses newsBox / gchatPanel.
 import { levelOf } from '../rank.js';
-import { avatarEl, tpText, loginScreen, googleBlock, rankBadge, placementBadge } from './cloud-ui.js';
+import { avatarEl, tpText, loginScreen, googleBlock, rankBadge, placementBadge, langSwitch } from './cloud-ui.js';
 import { colorOf } from './banner.js';
 import { interruptedEntry } from './notice-ui.js';
 import { lastSaveText } from './mp-resume.js';
@@ -308,7 +308,7 @@ function otkLayout({ ui, body, leftInner, listEl, tabs, stage, chatCol, foot }) 
   // the bottom right: a word to the makers, the privacy page
   const row = h('div', 'altlik'), song = songStrip(ui);
   const say = h('button', 'altlik-b', tr('Öneri yaz')); say.type = 'button'; say.onclick = () => { safe(() => ui._click()); ui._fbBox(); };
-  row.append(foot, say); body.append(row, song);
+  row.append(langSwitch(ui), foot, say); body.append(row, song);
 }
 
 export default { MENU3, menu3Main };

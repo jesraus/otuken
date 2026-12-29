@@ -149,6 +149,11 @@ html.theme3 #ui .yan .gc-form { flex: none; margin: 0; gap: calc(8 * var(--p)); 
 .altlik .m3-foot { position: static; margin: 0; padding: 0; } #ui .altlik .m3-flink { font: 600 max(12px, calc(17 * var(--p)))/1.2 var(--sans); color: #c3ced6; opacity: 1; }
 #ui .altlik-b { appearance: none; border: 0; background: none; box-shadow: none; margin: 0; padding: calc(9 * var(--p)) calc(16 * var(--p)); font: 600 max(12px, calc(17 * var(--p)))/1.2 var(--sans); color: #c3ced6; cursor: pointer; }
 #ui .altlik > .altlik-b { padding: calc(9 * var(--p)) 0; }
+#ui .dilsec { display: flex; align-items: center; justify-content: center; pointer-events: auto; }
+#ui .dilsec button { appearance: none; border: 0; background: none; box-shadow: none; margin: 0; min-width: 0; min-height: 0; padding: 6px 9px; font: 600 max(12px, calc(17 * var(--p, 1px)))/1.2 var(--sans); letter-spacing: 0; text-transform: none; color: #9fb0bc; cursor: pointer; }
+#ui .dilsec button + button { border-left: 1px solid rgba(195, 206, 214, .35); }
+#ui .dilsec button:hover { color: #fff; } #ui .dilsec button.on { color: #7fd3dc; cursor: default; }
+#ui .dilsec button:focus-visible { outline: 2px solid #7fd3dc; outline-offset: 2px; } #ui .gate-night > .dilsec { position: fixed; z-index: 2; right: calc(30 * var(--p, 1px)); bottom: calc(24 * var(--p, 1px)); }
 #ui .altlik-b:hover { color: #fff; } #ui .altlik-b.on { background: #1f7f8c; color: #fff; }
 /* the menu's song (src/ui/muzik-ui.js): one small line at the bottom left */
 #ui .sarki { position: absolute; z-index: 1; left: calc(30 * var(--p)); bottom: calc(26 * var(--p)); display: flex; align-items: center; gap: calc(6 * var(--p)); max-width: 46vw; pointer-events: auto; font: 500 max(11px, calc(15 * var(--p)))/1.2 var(--sans); color: #a9b7c2; text-shadow: 0 1px 4px #000; }
